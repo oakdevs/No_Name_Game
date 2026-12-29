@@ -391,7 +391,7 @@
       "text": "The pit champions of the border citadel drill behind a narrow road of barricades and ruins. Every defender here is a veteran, and fresh fighters are already marching to their drum.",
       "title": "",
       "subtitle": "",
-      "background": "border_citadel"
+      "background": "trial_arena"
     },
     {
       "kind": "dialogue",
@@ -401,7 +401,7 @@
       "text": "Axes, lances, bows and fire, all dug into good ground. Break their line before the reinforcements pile in.",
       "title": "",
       "subtitle": "",
-      "background": "border_citadel"
+      "background": "trial_arena"
     },
     {
       "kind": "dialogue",
@@ -411,7 +411,7 @@
       "text": "No hedges, no tricks. Just iron. Show me what your little company can break.",
       "title": "",
       "subtitle": "",
-      "background": "border_citadel"
+      "background": "trial_arena"
     }
   ],
   "outro_victory": [
@@ -423,7 +423,7 @@
       "text": "That is the last of them! Even the pit champions are down.",
       "title": "",
       "subtitle": "",
-      "background": "border_citadel"
+      "background": "trial_arena"
     },
     {
       "kind": "dialogue",
@@ -433,7 +433,7 @@
       "text": "Do not linger. There are still drums in the hills.",
       "title": "",
       "subtitle": "",
-      "background": "border_citadel"
+      "background": "trial_arena"
     },
     {
       "kind": "narration",
@@ -456,7 +456,7 @@
       "text": "The pit is hungry today. Feed it another company.",
       "title": "",
       "subtitle": "",
-      "background": "border_citadel"
+      "background": "trial_arena"
     },
     {
       "kind": "narration",

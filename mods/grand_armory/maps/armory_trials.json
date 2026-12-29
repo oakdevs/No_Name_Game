@@ -737,7 +737,7 @@
     {
       "kind": "narration",
       "text": "The border crossing's old storehouse has been thrown open. New steel gleams on the racks, and Captain Vael's garrison has dug in around the inner keep to test the company's newest recruits.",
-      "background": "border_crossing"
+      "background": "armory"
     },
     {
       "kind": "dialogue",
@@ -745,7 +745,7 @@
       "portrait_id": "portrait_wren",
       "side": "left",
       "text": "The river bends around their flank, and the bridge is wide open. Give me a clear line and my gale tomes will knock their archers off the walls.",
-      "background": "border_crossing"
+      "background": "armory"
     },
     {
       "kind": "dialogue",
@@ -753,7 +753,7 @@
       "portrait_id": "portrait_cedric",
       "side": "left",
       "text": "I'll hold the bridge with the guardian lance. Oathkeeper is sharp enough for whatever Vael sends down the road.",
-      "background": "border_crossing"
+      "background": "armory"
     },
     {
       "kind": "dialogue",
@@ -761,7 +761,7 @@
       "portrait_id": "portrait_faye",
       "side": "right",
       "text": "The longbow reaches the back fort from the road. If their riders commit, I'll pin them before they cross.",
-      "background": "border_crossing"
+      "background": "armory"
     },
     {
       "kind": "dialogue",
@@ -769,7 +769,7 @@
       "portrait_id": "portrait_amara",
       "side": "right",
       "text": "Wren kept the quick tomes and left me the heavy ones. Good. Keep the riders off me, and I'll drop a star on that keep.",
-      "background": "border_crossing"
+      "background": "armory"
     },
     {
       "kind": "dialogue",
@@ -800,7 +800,7 @@
       "portrait_id": "portrait_wren",
       "side": "right",
       "text": "And the new tomes held together beautifully. I think we've found our edge for the road ahead.",
-      "background": "border_crossing"
+      "background": "armory"
     },
     {
       "kind": "narration",
@@ -816,7 +816,7 @@
       "portrait_id": "portrait_captain_vael",
       "side": "right",
       "text": "The armory stays sealed. Let the valley remember what happens to recruits who overreach.",
-      "background": "border_crossing"
+      "background": "armory"
     },
     {
       "kind": "narration",

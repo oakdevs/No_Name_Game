@@ -15,7 +15,7 @@ gradients, blur, compositing).
 | :--- | :--- |
 | `mk.py` | Low-level illustration toolkit: MVG `Layer` (paths, polygons, ellipses, opacity), multi-stop gradients, radial glows, blur, compositing modes, noise, vignette, PNG writers, PNG timestamp stripping. |
 | `scenery.py` | Shared landscape + architecture vocabulary: `Scene`, cloud banks, stars, rays, mountain ridges/snow caps, pine forests, towers, walls, castles, banners, reflections, particles, snowflakes. |
-| `backdrops.py` | **10** storybook 1280×720 RGB backdrops in `assets/backdrops/`. Run `python3 tools/art/backdrops.py [name ...]`. |
+| `backdrops.py` | The former **10** storybook 1280×720 RGB backdrops. The game now shows painted ones; running this overwrites them in `assets/backdrops/`. Run `python3 tools/art/backdrops.py [name ...]`. |
 | `portraits.py` | **5** core-cast painterly 512×512 RGB portraits (`rowan`, `lyra`, `maren`, `eira`, `ice_king`) plus shared face/feature helpers. |
 | `portraits_wave2.py` | **21** further 512×512 RGB portraits: new nightwatch leads (`seren`, `draven`, `veil_queen`) and roster coverage (`aldric`, `brigand`, `cavalier`, `cedric`, `citadel_warden`, `dark_mage`, `enemy_archer`, `faye`, `garrison_captain`, `goblin_shaman`, `knight_boss`, `krex`, `orc_chieftain`, `skeleton`, `thrain`, `wall_archer`, `wren`, `wyvern`). Includes a parametric armoured-bust helper + non-human head builders. |
 | `sprites.py` | **5** 256×256 transparent RGBA cel-shaded full-body unit sprites: `unit_eira`, `unit_ice_king`, `unit_seren`, `unit_draven`, `unit_veil_queen`. |

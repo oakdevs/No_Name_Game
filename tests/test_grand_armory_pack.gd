@@ -537,8 +537,9 @@ func _test_map_schema(t: TestContext) -> void:
 			var kind: String = String(beat.get("kind", ""))
 			t.assert_true(DataRegistry.SUPPORTED_CUTSCENE_KINDS.has(kind),
 				"Invalid cutscene kind '%s' in %s" % [kind, field_name])
-			t.assert_eq(String(beat.get("background", "")), "border_crossing",
-				"Cutscene backdrop override should reference border_crossing")
+			var background: String = String(beat.get("background", ""))
+			t.assert_true(background in ["border_crossing", "armory"],
+				"Cutscene backdrop should be the crossing or the armory, got '%s'" % background)
 			t.assert_true(String(beat.get("text", "")).strip_edges() != ""
 				or String(beat.get("title", "")).strip_edges() != "",
 				"Cutscene beat needs text or title in %s" % field_name)
