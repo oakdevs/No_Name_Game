@@ -9,8 +9,12 @@ extends Node3D
 
 const MODEL_DIR: String = "res://assets/models/duel/"
 const SUBSTEP: float = 1.0 / 120.0
+## Cloth that has to be moved further than this in one frame is looked at once more all over.
+const HARD_PUSH: float = 0.04
 ## How far the toe cap reaches beyond the ball of the foot.
 const TOE_CAP: float = 0.05
+## Least distance between two hands on the same shaft.
+const FIST: float = 0.09
 ## The most distance any cloth keeps from the body.
 const CLOTH_ROOM: float = 0.06
 ## Parts that decide how much room a fighter takes in the picture.
@@ -29,8 +33,15 @@ const FACTION_CLOTH: Dictionary = {
 ## Weapon hand: "r" for nearly everyone, "l" for archers.
 var weapon_side: String = "r"
 var has_shield: bool = false
+## A shield, a lantern or anything else is in the hand without the weapon.
+var other_hand_full: bool = false
 ## Weapon length above the hand, and height of the model.
 var reach: float = 0.5
+## The weapon is a pole: if the second hand cannot reach it, the first one brings it closer.
+var long_shaft: bool = false
+## How much of the shaft is below the hand, and how far up the hand is moved from where the model holds it.
+var butt: float = 0.1
+var grip: float = 0.0
 var height: float = 1.0
 var body_radius: float = 0.16
 ## Widest side of the striking end of the weapon.
@@ -57,6 +68,9 @@ var _limp: float = 0.0
 var _hulls: Dictionary = {}
 ## Bone index of hanging cloth -> half its width there.
 var _cloth_width: Dictionary = {}
+var _hard_push: bool = false
+## Distance kept from the body beyond the usual one.
+var _spare: float = 0.0
 var _solids: Array[_Solid] = []
 var _probes: Array[_Probe] = []
 static var _hull_cache: Dictionary = {}
@@ -153,6 +167,8 @@ func setup(key: String, faction: String) -> bool:
 	if _id.has("weapon"):
 		weapon_side = String(_skel.get_bone_name(_parent[_id["weapon"]])).right(1)
 		reach = (_rest[_id["weapon_tip"]].origin - _rest[_id["weapon"]].origin).length()
+	var other: int = int(_id.get("hand_l" if weapon_side == "r" else "hand_r", -1))
+	other_hand_full = other >= 0 and _parent.has(other)
 	height = _mesh.get_aabb().end.y
 	body_radius = clampf(absf(_rest[_id["uarm_l"]].origin.x) * 0.62, 0.11, 0.19)
 	_measure(key)
@@ -174,6 +190,7 @@ func _measure(key: String) -> void:
 			if q.y > reach * 0.55:
 				low = low.min(q)
 				high = high.max(q)
+			butt = maxf(butt, -q.y)
 		if low.x <= high.x:
 			blade_width = clampf(maxf(high.x - low.x, high.z - low.z), 0.05, 0.40)
 
@@ -330,7 +347,7 @@ func weapon_low_point() -> Array[Vector3]:
 ## How far the hand is from the grip it should hold (0 unless the arm cannot reach a planted weapon).
 func grip_gap(p: DuelPose) -> float:
 	var w: Transform3D = _xf[_id["weapon"]]
-	return (w.origin - w.basis.y * p.slide).distance_to(_xf[_parent[_id["weapon"]]].origin)
+	return (w.origin - w.basis.y * (p.slide - grip)).distance_to(_xf[_parent[_id["weapon"]]].origin)
 
 
 ## How far a part would be under the ground at `xf`.
@@ -364,7 +381,7 @@ func solve(p: DuelPose) -> void:
 	var hips_b: Basis = _euler(p.hips_rot)
 	var chest_b: Basis = hips_b * _euler(p.chest)
 	_solve_trunk(p, hips_b, chest_b, 0.0)
-	if chest_b.y.y < 0.75 or p.hips.y < -0.10:
+	if chest_b.y.y < 0.75 or p.hips.y < -0.10 or _under(_id["hips"], _xf[_id["hips"]]) > 0.0:
 		# A falling body comes to rest on the ground, never in it. Thick hair or a helmet pushes the chin to the chest,
 		# and on a broad back the trunk slopes, so that the seat lies on the ground as well.
 		var down: float = smoothstep(0.55, 0.15, chest_b.y.y)
@@ -427,7 +444,8 @@ func _solve_arms(p: DuelPose, chest: int, chest_b: Basis) -> void:
 	var second: Vector3 = Vector3.INF
 	if _id.has("weapon"):
 		var wi: int = _id["weapon"]
-		_place_weapon(held, p.slide)
+		var slide: float = p.slide - grip
+		_place_weapon(held, slide)
 		var pinned: Vector3 = Vector3.INF
 		if p.plant > 0.001:
 			# The blade is stuck: swing the shaft towards the hand and move the hand onto it.
@@ -435,16 +453,25 @@ func _solve_arms(p: DuelPose, chest: int, chest_b: Basis) -> void:
 			var free: Basis = Basis(held)
 			var turned: Basis = free
 			for _pass: int in range(4):
-				turned = Basis(_arc(free * (p.plant_on + Vector3.UP * p.slide), p.plant_at - grip)) * free
+				turned = Basis(_arc(free * (p.plant_on + Vector3.UP * slide), p.plant_at - grip)) * free
 				# The butt of a long shaft has to stay above the ground as well.
 				var sunk: float = _under(wi, Transform3D(turned, p.plant_at - turned * p.plant_on))
 				if sunk < 0.0005:
 					break
 				grip.y += sunk * 1.1
 			held = held.slerp(turned.get_rotation_quaternion(), p.plant)
-			pinned = p.plant_at - turned * (p.plant_on + Vector3.UP * p.slide)
+			pinned = p.plant_at - turned * (p.plant_on + Vector3.UP * slide)
 			_solve_arm(w, hand, chest, chest_b, pinned, held, true, p.plant)
-			_place_weapon(held, p.slide)
+			_place_weapon(held, slide)
+		if long_shaft and p.two_hand > 0.001 and p.plant < 0.001:
+			# Two arms on one shaft: if the second one is too short, the first gives way and brings the shaft closer.
+			for _pass: int in range(2):
+				var gap: Vector3 = _short_of_shaft(o, chest, _xf[wi].origin - _xf[wi].basis.y * slide, _xf[wi].basis.y, p.apart)
+				if gap.length_squared() < 0.000004:
+					break
+				pinned = _xf[_parent[wi]].origin + gap * p.two_hand
+				_solve_arm(w, hand, chest, chest_b, pinned, held, true, 1.0)
+				_place_weapon(held, slide)
 		var lift: float = 0.0
 		for _pass: int in range(3):
 			var under: float = _under(wi, _xf[wi])
@@ -452,10 +479,10 @@ func _solve_arms(p: DuelPose, chest: int, chest_b: Basis) -> void:
 				break
 			weapon_grounded = true
 			lift += under
-			_solve_arm(w, hand, chest, chest_b, pinned, held, true, p.plant if pinned != Vector3.INF else 0.0, lift)
-			_place_weapon(held, p.slide)
+			_solve_arm(w, hand, chest, chest_b, pinned, held, true, (1.0 if p.plant < 0.001 else p.plant) if pinned != Vector3.INF else 0.0, lift)
+			_place_weapon(held, slide)
 		if p.two_hand > 0.001:
-			second = _xf[wi] * Vector3(0.0, -p.slide - 0.15, 0.0)
+			second = _on_shaft(o, chest, _xf[wi].origin - _xf[wi].basis.y * slide, _xf[wi].basis.y, p.apart)
 	var other: Vector3 = p.hand_l if o == "l" else p.hand_r
 	_solve_arm(o, other, chest, chest_b, second, p.shield, false, p.two_hand)
 	if _id.has("shield"):
@@ -464,6 +491,37 @@ func _solve_arms(p: DuelPose, chest: int, chest_b: Basis) -> void:
 		if under > 0.0005:
 			_solve_arm(o, other, chest, chest_b, second, p.shield, false, p.two_hand, under)
 			_place_shield(p)
+
+
+## The way the shaft has to move until the arm of the second hand reaches it.
+func _short_of_shaft(side: String, chest: int, from: Vector3, way: Vector3, apart: float) -> Vector3:
+	var shoulder: Vector3 = _xf[chest] * (_rest[_id["uarm_" + side]].origin - _rest[chest].origin)
+	var to: Vector3 = shoulder - _on_shaft(side, chest, from, way, apart)
+	var far: float = to.length() - _arm_length(side) * 1.06
+	return to.normalized() * far if far > 0.0 else Vector3.ZERO
+
+
+## From the shoulder of the shield arm (or the one without the weapon) to its hand.
+func arm_length() -> float:
+	return _arm_length("l" if weapon_side == "r" else "r")
+
+
+func _arm_length(side: String) -> float:
+	var elbow: Vector3 = _rest[_id["farm_" + side]].origin
+	return elbow.distance_to(_rest[_id["uarm_" + side]].origin) + elbow.distance_to(_rest[_id["hand_" + side]].origin)
+
+
+## Where the second hand holds the shaft: `apart` up from the first one at `from`, or as near to that as its arm reaches.
+func _on_shaft(side: String, chest: int, from: Vector3, way: Vector3, apart: float) -> Vector3:
+	var ui: int = _id["uarm_" + side]
+	var shoulder: Vector3 = _xf[chest] * (_rest[ui].origin - _rest[chest].origin)
+	var arm: float = 1.06 * _arm_length(side)
+	var nearest: float = (shoulder - from).dot(way)
+	var span: float = sqrt(maxf(arm * arm - (from + way * nearest).distance_squared_to(shoulder), 0.0))
+	var at: float = clampf(apart, nearest - span, nearest + span)
+	# Two fists need two places.
+	at = maxf(at, FIST) if apart > 0.0 else minf(at, -FIST)
+	return from + way * at
 
 
 func _solve_trunk(p: DuelPose, hips_b: Basis, chest_b: Basis, lift: float, nod: float = 0.0) -> void:
@@ -774,6 +832,14 @@ func _distance(s: _Solid, q: Vector3) -> float:
 	return far
 
 
+## How far a point is from the surface of a solid part, negative inside; INF for parts that are not solid.
+func distance_to(part: String, at: Vector3) -> float:
+	for s: _Solid in _solids:
+		if s.bone == _id.get(part, -1):
+			return _distance(s, _xf[s.bone].affine_inverse() * at)
+	return INF
+
+
 func _swing_cloth(dt: float) -> void:
 	for c: _Chain in _chains:
 		_swing_chain(c, dt)
@@ -803,14 +869,20 @@ func _keep_cloth_out() -> void:
 				if closest.distance_squared_to(s.at) < (s.radius + CLOTH_ROOM + 0.02) * (s.radius + CLOTH_ROOM + 0.02):
 					near.append(k)
 			c.near[row] = near
+	_hard_push = false
 	for probe: _Probe in _probes:
 		probe.touched = _keep_out(probe)
 	for c: _Chain in _chains:
 		_hold_together(c)
-	for _pass: int in range(3):
+	# After a hard push, as in a whirl, spots beside the one that was pushed may have been drawn into the body, and
+	# the twisted cloth bulges between its bones.
+	var all: bool = _hard_push
+	_spare = HARD_PUSH * 0.5 if all else 0.0
+	for _pass: int in range(5 if all else 3):
 		for probe: _Probe in _probes:
-			if probe.touched:
+			if probe.touched or all:
 				probe.touched = _keep_out(probe)
+	_spare = 0.0
 	for c: _Chain in _chains:
 		for i: int in range(1, c.points.size()):
 			_shift(c, i, Vector3.UP * maxf(0.0, 0.012 - c.points[i].y))
@@ -908,7 +980,7 @@ func _keep_out(probe: _Probe) -> bool:
 		if not s.is_arm and not s.box.has_point(q):
 			continue
 		aim = aim * _xf[s.bone].basis
-		var room: float = probe.room[k]
+		var room: float = probe.room[k] + _spare
 		var least: float = INF
 		var way: Vector3 = Vector3.ZERO
 		for d: int in range(_directions.size()):
@@ -929,6 +1001,7 @@ func _keep_out(probe: _Probe) -> bool:
 			push += way
 	if push == Vector3.ZERO:
 		return false
+	_hard_push = _hard_push or push.length_squared() > HARD_PUSH * HARD_PUSH
 	var up: float = 1.0 - probe.down if probe.row > 1 else 0.0
 	var low: float = probe.down
 	var near: float = 1.0 - probe.across

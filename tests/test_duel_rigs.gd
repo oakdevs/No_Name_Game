@@ -8,7 +8,8 @@ const FRAME: float = 1.0 / 60.0
 const PICTURE: Vector2 = Vector2(1920, 1080)
 const CARDS_TOP: float = 842.4
 ## Every kind of blow, and both sides in both places: [left model, right model, blows]. A blow is
-## [left attacks, outcome, critical, lethal].
+## [left attacks, outcome, critical, lethal]. A model may name its style ("vargan:dragoon"); duels whose models do not
+## exist (yet) are left out.
 const DUELS: Array[Array] = [
 	["rowan", "brigand_1", [[true, "hit", false, false], [false, "hit", false, false]]],
 	["rowan", "brigand_1", [[true, "miss", false, false], [false, "hit", true, false]]],
@@ -17,6 +18,24 @@ const DUELS: Array[Array] = [
 	["rowan", "brigand_1", [[true, "hit", false, false], [false, "hit", false, true]]],
 	["brigand_1", "rowan", [[true, "miss", true, false], [false, "miss", true, false], [true, "hit", true, true]]],
 	["brigand_1", "rowan", [[true, "hit", false, false], [false, "hit", false, true]]],
+	["cedric", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
+	["cedric", "brigand_1", [[true, "block", false, false], [false, "hit", true, false], [true, "miss", false, false]]],
+	["brigand_1", "cedric", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["thrain", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
+	["thrain", "brigand_1", [[true, "block", false, false], [false, "hit", true, false], [true, "miss", false, false]]],
+	["brigand_1", "thrain", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["vargan:dragoon", "knight_boss:pike", [[true, "hit", false, false], [false, "hit", false, false]]],
+	["vargan:dragoon", "knight_boss:pike", [[true, "hit", true, false], [false, "hit", true, false]]],
+	["vargan:dragoon", "knight_boss:pike", [[true, "block", false, false], [false, "block", false, false]]],
+	["knight_boss:pike", "vargan:dragoon", [[true, "miss", true, false], [false, "miss", true, false], [true, "hit", false, true]]],
+	["rhaska:halberd", "boneguard:spear", [[true, "hit", true, false], [false, "hit", true, false]]],
+	["rhaska:halberd", "boneguard:spear", [[true, "block", false, false], [false, "block", false, false]]],
+	["boneguard:spear", "rhaska:halberd", [[true, "miss", false, false], [false, "miss", true, false], [true, "hit", true, true]]],
+	["draven:lantern", "brigand_1", [[true, "hit", false, false], [false, "hit", false, false]]],
+	["draven:lantern", "brigand_1", [[true, "miss", false, false], [false, "block", false, false]]],
+	["draven:lantern", "brigand_1", [[true, "hit", true, false], [false, "hit", true, true]]],
+	["rowan", "knight_boss:pike", [[true, "hit", true, false], [false, "block", false, false]]],
+	["rowan", "knight_boss:pike", [[true, "miss", false, false], [false, "miss", false, false], [true, "hit", false, true]]],
 ]
 
 
@@ -122,13 +141,24 @@ class _Cape:
 ## Plays a whole duel in a real DuelTheatre, frame by frame, without drawing anything.
 class _Play:
 	const PARTS: Array[String] = ["weapon", "shield", "head", "chest", "hips", "hand_l", "hand_r", "foot_l", "foot_r"]
+	const BODY: Array[String] = ["head", "chest", "hips", "foot_l", "foot_r"]
 	var shots: Array[_Shot] = []
+	var styles: Array[String] = []
+	var caped: Array[bool] = []
 	var theatre: DuelTheatre = DuelTheatre.new()
 	var blade_width: Array[float] = []
 	var _capes: Array[_Cape] = []
 	var _beat: int = -1
 	var _falling: bool = false
 	var _done: bool = false
+
+	static func model_of(who: String) -> String:
+		return who.get_slice(":", 0)
+
+	static func style_of(who: String) -> String:
+		if who.contains(":"):
+			return who.get_slice(":", 1)
+		return DuelClips.SWORD if who in ["rowan", "cedric"] else DuelClips.AXE
 
 	func run(duel: Array) -> void:
 		start(duel)
@@ -143,11 +173,12 @@ class _Play:
 		theatre.size = PICTURE
 		var fighters: Array[Dictionary] = []
 		for i: int in range(2):
-			var knight: bool = String(duel[i]) == "rowan"
-			fighters.append({"model": duel[i], "faction": "player" if knight else "enemy", "style": DuelClips.SWORD if knight else DuelClips.AXE, "terrain": "road"})
+			fighters.append({"model": model_of(duel[i]), "faction": "enemy" if model_of(duel[i]) == "brigand_1" else "player", "style": style_of(duel[i]), "terrain": "road"})
 		theatre.set_up(fighters, DuelCasting.PLAIN_MOOD, 1.0)
 		for actor: DuelActor in theatre._actors:
 			blade_width.append(actor.rig.blade_width)
+			styles.append(actor.style)
+			caped.append(actor.rig.has_bone("cape_l_0"))
 			_capes.append(_Cape.new(actor.rig))
 
 	func step() -> void:
@@ -204,11 +235,21 @@ class _Play:
 
 
 var _played: Array[_Play] = []
+var _cast: Array[Array] = []
+
+
+## The duels whose fighters have models.
+func _duels() -> Array[Array]:
+	if _cast.is_empty():
+		for duel: Array in DUELS:
+			if DuelRig.has_model(_Play.model_of(duel[0])) and DuelRig.has_model(_Play.model_of(duel[1])):
+				_cast.append(duel)
+	return _cast
 
 
 func _plays() -> Array[_Play]:
 	if _played.is_empty():
-		for duel: Array in DUELS:
+		for duel: Array in _duels():
 			var play: _Play = _Play.new()
 			play.run(duel)
 			_played.append(play)
@@ -246,9 +287,12 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("duel_setup_stays_hidden", func() -> void: _test_curtain(t))
 	t.run_case("duel_capes_hang_and_stay_out_of_the_body", func() -> void: _test_capes(t))
 	t.run_case("duel_blocks_stop_clear_of_the_fist", func() -> void: _test_block_spot(t))
+	t.run_case("duel_blocks_land_on_the_shield", func() -> void: _test_shields(t))
 	t.run_case("duel_numbers_stay_inside_and_end_with_a_cut", func() -> void: _test_number_edges(t))
 	t.run_case("duel_feet_on_the_ground_hold_their_place", func() -> void: _test_soles(t))
 	t.run_case("duel_faces", func() -> void: _test_faces(t))
+	t.run_case("duel_styles_suit_the_weapon", func() -> void: _test_styles(t))
+	t.run_case("duel_every_style_meets_every_other", func() -> void: _test_pairings(t))
 
 
 func _keys() -> Array[String]:
@@ -276,26 +320,27 @@ func _test_rigs(t: TestContext) -> void:
 
 
 func _test_reach(t: TestContext) -> void:
-	for left: bool in [true, false]:
+	for pair: Array in [["rowan", "brigand_1"], ["brigand_1", "rowan"], ["cedric", "brigand_1"], ["brigand_1", "cedric"], ["thrain", "brigand_1"], ["brigand_1", "thrain"]]:
+		var left: bool = pair[1] == "brigand_1"
 		for crit: bool in [true, false]:
-			var a: DuelActor = _actor("rowan" if left else "brigand_1", DuelClips.SWORD if left else DuelClips.AXE, left)
-			var b: DuelActor = _actor("brigand_1" if left else "rowan", DuelClips.AXE if left else DuelClips.SWORD, not left)
-			var clip: DuelClip = a.fitted_attack(crit, b.position.x - a.facing().x * b.rig.body_radius * 0.55)
+			var a: DuelActor = _actor(pair[0], _Play.style_of(pair[0]), left)
+			var b: DuelActor = _actor(pair[1], _Play.style_of(pair[1]), not left)
+			var clip: DuelClip = a.fitted_attack(crit, Vector3(b.position.x - a.facing().x * b.rig.body_radius * 0.55, b.bone("chest").y + 0.1, 0.0))
 			a.play(clip)
 			a.advance(clip.time_of(&"contact"))
 			var tip: Vector3 = a.bone("weapon_tip")
 			var gap: float = absf(tip.x - b.position.x)
-			t.assert_true(gap < 0.45, "%s crit=%s: blade is at the target (%.2f m away)" % [a.style, crit, gap])
-			t.assert_true(tip.y > 0.35 and tip.y < 1.3, "%s crit=%s: blade is at body height (%.2f)" % [a.style, crit, tip.y])
+			t.assert_true(gap < 0.45, "%s against %s crit=%s: blade is at the target (%.2f m away)" % [pair[0], pair[1], crit, gap])
+			t.assert_true(tip.y > 0.35 and tip.y < 1.3, "%s against %s crit=%s: blade is at body height (%.2f)" % [pair[0], pair[1], crit, tip.y])
 			a.free()
 			b.free()
 
 
 func _test_feet(t: TestContext) -> void:
-	for style: String in [DuelClips.SWORD, DuelClips.GREATAXE]:
+	for style: String in DuelStyles.TABLE:
 		var clips: Dictionary = {
 			"attack": DuelClips.attack(style, false, 0.6), "critical": DuelClips.attack(style, true, 0.6), "flinch": DuelClips.flinch(style),
-			"heavy_hit": DuelClips.heavy_hit(), "block": DuelClips.block(style == DuelClips.SWORD, style), "dodge": DuelClips.dodge(),
+			"heavy_hit": DuelClips.heavy_hit(style), "block": DuelClips.block(not DuelStyles.two_hands(style), style), "dodge": DuelClips.dodge(0.1, style),
 		}
 		for name: String in clips:
 			var clip: DuelClip = clips[name]
@@ -324,7 +369,7 @@ func _test_fallback(t: TestContext) -> void:
 
 
 func _test_framing(t: TestContext) -> void:
-	for d: int in range(DUELS.size()):
+	for d: int in range(_duels().size()):
 		var least: float = INF
 		var over_cards: float = INF
 		var shown: int = 0
@@ -343,17 +388,19 @@ func _test_framing(t: TestContext) -> void:
 
 
 func _test_first_touch(t: TestContext) -> void:
-	for d: int in range(DUELS.size()):
-		var blows: Array = DUELS[d][2]
+	for d: int in range(_duels().size()):
+		var blows: Array = _duels()[d][2]
 		for b: int in range(blows.size()):
 			var from: int = 0 if blows[b][0] else 1
 			var what: String = blows[b][1]
+			# Two long shafts cross in the picture as soon as both stand on guard.
+			var parts: Array[String] = _Play.BODY if DuelStyles.is_pole(_plays()[d].styles[1 - from]) and what != "block" else _Play.PARTS
 			var early: float = 0.0
 			var met: bool = false
 			for shot: _Shot in _plays()[d].shots:
 				if shot.beat != b:
 					continue
-				var touch: bool = _touches(shot.flat[from]["weapon"], shot.flat[1 - from], _Play.PARTS)
+				var touch: bool = _touches(shot.flat[from]["weapon"], shot.flat[1 - from], parts)
 				if touch and shot.since < -0.05:
 					early = minf(early, shot.since)
 				met = met or touch and absf(shot.since) < 0.02
@@ -362,24 +409,25 @@ func _test_first_touch(t: TestContext) -> void:
 
 
 func _test_daylight(t: TestContext) -> void:
-	for d: int in range(DUELS.size()):
-		var blows: Array = DUELS[d][2]
+	for d: int in range(_duels().size()):
+		var blows: Array = _duels()[d][2]
 		for b: int in range(blows.size()):
 			if blows[b][1] != "miss":
 				continue
 			var from: int = 0 if blows[b][0] else 1
+			var parts: Array[String] = _Play.BODY if DuelStyles.is_pole(_plays()[d].styles[1 - from]) else _Play.PARTS
 			var dark: int = 0
 			for shot: _Shot in _plays()[d].shots:
 				if shot.beat != b or shot.since > 0.3:
 					continue
 				var blade: PackedVector2Array = shot.flat[from]["weapon"]
-				if _touches(blade, shot.flat[1 - from], _Play.PARTS, 24.0):
+				if _touches(blade, shot.flat[1 - from], parts, 24.0):
 					dark += 1
 			t.assert_eq(dark, 0, "Duel %d blow %d: light shows between the blade and the one who dodges" % [d, b])
 
 
 func _test_ground(t: TestContext) -> void:
-	for d: int in range(DUELS.size()):
+	for d: int in range(_duels().size()):
 		var low: float = 0.0
 		var part: String = ""
 		for shot: _Shot in _plays()[d].shots:
@@ -392,7 +440,7 @@ func _test_ground(t: TestContext) -> void:
 
 func _test_bite(t: TestContext) -> void:
 	var bites: int = 0
-	for d: int in range(DUELS.size()):
+	for d: int in range(_duels().size()):
 		for i: int in range(2):
 			var before: bool = false
 			var moved: float = 0.0
@@ -427,8 +475,8 @@ static func _area(shape: PackedVector2Array) -> float:
 
 
 func _test_fall(t: TestContext) -> void:
-	for d: int in range(DUELS.size()):
-		var last: Array = (DUELS[d][2] as Array).back()
+	for d: int in range(_duels().size()):
+		var last: Array = (_duels()[d][2] as Array).back()
 		if not last[3]:
 			continue
 		var who: int = 1 if last[0] else 0
@@ -467,7 +515,7 @@ func _test_fall(t: TestContext) -> void:
 
 
 func _test_numbers(t: TestContext) -> void:
-	for d: int in range(DUELS.size()):
+	for d: int in range(_duels().size()):
 		var seen: int = 0
 		var covered: int = 0
 		for shot: _Shot in _plays()[d].shots:
@@ -486,6 +534,7 @@ func _test_curtain(t: TestContext) -> void:
 	play.start(DUELS[0])
 	play.theatre.intro()
 	var hidden: int = 0
+	t.assert_true(not play.theatre._furnished, "The set waits until the unit cards have found their place")
 	while not play.theatre._picture.visible and hidden < 60:
 		play.step()
 		hidden += 1
@@ -495,14 +544,22 @@ func _test_curtain(t: TestContext) -> void:
 		var actor: DuelActor = play.theatre._actors[i]
 		var ring: Vector3 = play.theatre._stage._rings[i].position
 		t.assert_true(ring.distance_to(actor.bone("hips") * Vector3(1, 0, 1)) < 0.25, "A fighter stands on its ring from the first picture on")
+	t.assert_true(play.theatre._furnished and not play.theatre._stage._sight_lines.is_empty(), "The set stands when the picture appears")
 	play.theatre.close()
 	play.theatre.free()
+	var view: SubViewport = SubViewport.new()
+	var board: BoardView = BoardView.new()
+	view.add_child(board)
+	t.assert_true(not DuelCasting.mood_of(view).has("biome"), "Without a map no land is named")
+	board._weather_biome = "frost"
+	t.assert_eq(DuelCasting.mood_of(view).get("biome", ""), "frost", "The land of the map goes to the duel")
+	view.free()
 
 
 func _test_capes(t: TestContext) -> void:
-	for d: int in range(DUELS.size()):
+	for d: int in range(_duels().size()):
 		for i: int in range(2):
-			if DUELS[d][i] != "rowan":
+			if not _plays()[d].caped[i]:
 				continue
 			var worst: float = 0.0
 			var part: String = ""
@@ -557,8 +614,27 @@ func _test_block_spot(t: TestContext) -> void:
 		b.free()
 
 
+## On a shield the weapon really arrives: high or low, on the near side or the far one, on tall and on short fighters.
+func _test_shields(t: TestContext) -> void:
+	for pair: Array in [["brigand_1", "rowan"], ["cedric", "rowan"], ["thrain", "rowan"], ["brigand_1", "thrain"], ["rowan", "thrain"], ["cedric", "thrain"], ["knight_boss:pike", "rowan"], ["rhaska:halberd", "thrain"]]:
+		if not DuelRig.has_model(_Play.model_of(pair[0])):
+			continue
+		for left: bool in [true, false]:
+			for crit: bool in [false, true]:
+				var a: DuelActor = _actor(_Play.model_of(pair[0]), _Play.style_of(pair[0]), left)
+				var b: DuelActor = _actor(_Play.model_of(pair[1]), _Play.style_of(pair[1]), not left)
+				var plan: DuelExchange = DuelExchange.new(a, b, "block", crit, false)
+				plan.solve(plan.contact)
+				var gap: float = INF
+				for q: Vector3 in a.outline(["weapon"]):
+					gap = minf(gap, b.rig.distance_to("shield", b.transform.affine_inverse() * q))
+				t.assert_true(absf(gap) < 0.07, "%s against the shield of %s, crit=%s: the weapon touches it (%.3f m off)" % [pair[0], pair[1], crit, gap])
+				a.free()
+				b.free()
+
+
 func _test_number_edges(t: TestContext) -> void:
-	for d: int in range(DUELS.size()):
+	for d: int in range(_duels().size()):
 		var least: float = INF
 		var left_over: int = 0
 		for shot: _Shot in _plays()[d].shots:
@@ -570,7 +646,7 @@ func _test_number_edges(t: TestContext) -> void:
 
 
 func _test_soles(t: TestContext) -> void:
-	for d: int in range(DUELS.size()):
+	for d: int in range(_duels().size()):
 		for foot: int in range(4):
 			var run: float = 0.0
 			var worst: float = 0.0
@@ -602,7 +678,7 @@ func _test_faces(t: TestContext) -> void:
 		seen.append(snappedf(skin.uv1_offset.x * 3.0, 0.01))
 	t.assert_eq(seen, [1.0, 2.0, 2.0, 0.0, 0.0] as Array[float], "Three faces: normal, effort, hurt; closed eyes borrow hurt, blinking is left out")
 	rig.free()
-	for style: String in [DuelClips.SWORD, DuelClips.GREATAXE]:
+	for style: String in DuelStyles.TABLE:
 		for crit: bool in [false, true]:
 			var clip: DuelClip = DuelClips.attack(style, crit, 0.5)
 			t.assert_eq(clip.face_at(0.0), &"effort", "The effort shows from the wind-up on")
@@ -610,3 +686,84 @@ func _test_faces(t: TestContext) -> void:
 			t.assert_eq(clip.face_at(clip.length), &"normal", "but not into the guard")
 	t.assert_eq(DuelClips.flinch(DuelClips.SWORD).face_at(0.0), &"hurt", "A hit hurts at once")
 	t.assert_eq(DuelClips.death(false).face_at(1.0), &"closed", "The fallen close their eyes")
+
+
+func _test_styles(t: TestContext) -> void:
+	t.assert_eq(DuelStyles.named("sword"), DuelStyles.SWORD, "A sword is used like a sword")
+	t.assert_eq(DuelStyles.named("lance"), DuelStyles.PIKE, "A lance has its usual style")
+	t.assert_eq(DuelStyles.named("lance", "dragoon"), DuelStyles.DRAGOON, "unless a style is asked for")
+	t.assert_eq(DuelStyles.named("sword", "dragoon"), DuelStyles.SWORD, "A style for another weapon does not count")
+	t.assert_eq(DuelStyles.named("lance", "no_such_style"), DuelStyles.PIKE, "nor does an unknown one")
+	t.assert_eq(DuelStyles.named("no_such_weapon"), "", "Weapons without moves are left to the 2D duel")
+	t.assert_eq(DuelStyles.fitting(DuelStyles.PIKE, 1.2, true), DuelStyles.SPEAR, "With a shield the lance is used in one hand")
+	t.assert_eq(DuelStyles.fitting(DuelStyles.LANTERN, 1.2, false), DuelStyles.PIKE, "Without a lantern in both")
+	t.assert_eq(DuelStyles.fitting(DuelStyles.PIKE, 0.5, true), DuelStyles.SWORD, "A model with a short weapon does not thrust with a shaft it has not got")
+	t.assert_eq(DuelStyles.fitting(DuelStyles.SWORD, 1.2, false), DuelStyles.PIKE, "nor does a lance cut like a sword")
+	for style: String in DuelStyles.TABLE:
+		for key: String in ["alone", "paired"]:
+			t.assert_true(DuelStyles.TABLE.has(DuelStyles.TABLE[style].get(key, style)), "%s %s is a style" % [style, key])
+
+
+## Every style against every other from both sides: the blow arrives on the body or is stopped by the guard, a weapon
+## held in both hands stays in both, and nothing goes through a body that it should not touch.
+func _test_pairings(t: TestContext) -> void:
+	var cast: Array[String] = ["rowan", "cedric", "thrain", "brigand_1:greataxe", "brigand:axe", "vargan:dragoon", "knight_boss:pike", "rhaska:halberd", "boneguard:spear", "draven:lantern"]
+	for one: String in cast:
+		for other: String in cast:
+			if one == other or not DuelRig.has_model(_Play.model_of(one)) or not DuelRig.has_model(_Play.model_of(other)):
+				continue
+			for blow: Array in [["hit", false], ["hit", true], ["block", false], ["miss", false], ["miss", true]]:
+				var a: DuelActor = _actor(_Play.model_of(one), _Play.style_of(one), true)
+				var b: DuelActor = _actor(_Play.model_of(other), _Play.style_of(other), false)
+				_check_pairing(t, a, b, blow[0], blow[1])
+				a.free()
+				b.free()
+
+
+func _check_pairing(t: TestContext, a: DuelActor, b: DuelActor, what: String, crit: bool) -> void:
+	var name: String = "%s against %s, %s%s" % [a.style, b.style, "critical " if crit else "", what]
+	var plan: DuelExchange = DuelExchange.new(a, b, what, crit, false)
+	plan.solve(plan.contact)
+	if what == "hit":
+		var gap: float = INF
+		var tip: Vector3 = a.bone("weapon_tip")
+		for i: int in range(9):
+			var q: Vector3 = tip.lerp(a.bone("weapon_base"), float(i) / 8.0)
+			for part: String in ["head", "chest", "hips"]:
+				gap = minf(gap, _depth_line(b, part, q))
+		t.assert_true(gap < 0.10, "%s: the blade is at the body (%.2f m off)" % [name, gap])
+	var off: float = 0.0
+	var through: float = 0.0
+	var part_hit: String = ""
+	for f: int in range(int(plan.length() * 30.0)):
+		var time: float = float(f) / 30.0
+		plan.solve(time)
+		for i: int in range(2):
+			var who: DuelActor = a if i == 0 else b
+			var line: DuelExchange._Line = plan._attacker_line if i == 0 else plan._target_line
+			if DuelStyles.is_pole(who.style) and DuelStyles.two_hands(who.style) and line.pose_at(time).two_hand > 0.98:
+				var fist: Vector3 = who.bone("hand_r")
+				var way: Vector3 = (who.bone("weapon_tip") - fist).normalized()
+				var from: Vector3 = who.bone("hand_l") - fist
+				off = maxf(off, (from - way * from.dot(way)).length())
+			if i == 0 and time > plan.contact - 0.05 and what != "miss":
+				continue
+			var foe: DuelActor = b if i == 0 else a
+			for k: int in range(9):
+				var q: Vector3 = who.bone("weapon_tip").lerp(who.bone("hand_" + who.rig.weapon_side), float(k) / 9.0)
+				for part: String in ["head", "chest", "hips"]:
+					var deep: float = -_depth_line(foe, part, q)
+					if deep > through:
+						through = deep
+						part_hit = "%s at %.2f of %.2f" % [part, time, plan.contact]
+	t.assert_true(off < 0.05, "%s: both hands stay on the shaft (%.2f m off)" % [name, off])
+	t.assert_true(through < 0.02, "%s: no weapon goes through the other (%s, %.2f m)" % [name, part_hit, through])
+
+
+## How far a point is outside the hull of a body part; negative inside.
+static func _depth_line(who: DuelActor, part: String, at: Vector3) -> float:
+	var b: int = who.rig._id[part]
+	for solid: DuelRig._Solid in who.rig._solids:
+		if solid.bone == b:
+			return who.rig._distance(solid, (who.transform * who.rig._xf[b]).affine_inverse() * at)
+	return INF

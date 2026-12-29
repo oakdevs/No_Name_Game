@@ -8,6 +8,8 @@ extends Node3D
 const GUARD_ABOVE_FIST: float = 0.20
 
 ## Seconds between two blinks.
+## How far a blow is tipped at most to reach the height it is meant for, in degrees.
+const MAX_TILT: float = 30.0
 const BLINK_EVERY: float = 2.9
 
 var rig: DuelRig = null
@@ -34,9 +36,10 @@ func setup(key: String, faction: String, weapon_style: String, on_left: bool, x:
 	add_child(rig)
 	if not rig.setup(key, faction):
 		return false
-	style = weapon_style
-	if style == DuelClips.AXE and not rig.has_shield:
-		style = DuelClips.GREATAXE
+	style = DuelStyles.fitting(weapon_style, (rig.reach + rig.butt) / rig.height, rig.other_hand_full)
+	if DuelStyles.is_pole(style):
+		rig.long_shaft = true
+		rig.grip = DuelPoleClips.BUTT - rig.butt
 	# Both face each other along the stage's X axis; mirroring swaps left and right hands.
 	if on_left:
 		transform = Transform3D(Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(1, 0, 0)), Vector3(-x, 0, 0))
@@ -115,19 +118,41 @@ func blade_at(back: float) -> PackedVector3Array:
 ## The attack clip for this fighter, with the approach fitted so that the blade arrives at `stop` on the stage's
 ## X axis: with its point when `point_first` (against a shield), otherwise with the part that cuts.
 ## A weapon that swings `through` into the ground bites there and is pulled out of the same spot again.
-func fitted_attack(crit: bool, stop: float, point_first: bool = false, through: bool = true) -> DuelClip:
+## Long weapons are also aimed at the height of `stop`, others only if they would be further off than `leeway`.
+func fitted_attack(crit: bool, stop: Vector3, point_first: bool = false, through: bool = true, leeway: float = INF) -> DuelClip:
 	var clip: DuelClip = DuelClips.attack(style, crit, 0.0)
-	solve_clip(clip, clip.time_of(&"contact"))
 	var side: float = facing().x
-	var mark: float = bone("weapon_tip").lerp(bone("weapon_base"), 0.22).x * side
-	if point_first:
-		for q: Vector3 in outline(["weapon"]):
-			mark = maxf(mark, q.x * side)
-	_approach = stop * side - mark
-	clip = DuelClips.attack(style, crit, _approach)
+	var rise: float = 0.0
+	var tilt: float = 0.0
+	_approach = 0.0
+	for _pass: int in range(4):
+		solve_clip(clip, clip.time_of(&"contact"))
+		var tip: Vector3 = bone("weapon_tip")
+		var edge: Vector3 = strike_mark(clip)
+		var mark: float = edge.x * side
+		if point_first or clip.thrust:
+			for q: Vector3 in outline(["weapon"]):
+				mark = maxf(mark, q.x * side)
+		_approach += stop.x * side - mark
+		if DuelStyles.is_pole(style):
+			var fist: Vector3 = bone("hand_" + rig.weapon_side)
+			rise = clampf(rise + (stop.y - tip.y) / maxf(absf(tip.x - fist.x), 0.3), -0.45, 0.45)
+		else:
+			var off: float = edge.y - stop.y
+			off -= clampf(off, -leeway, leeway)
+			tilt = clampf(tilt + rad_to_deg(off / maxf(edge.distance_to(bone("uarm_" + rig.weapon_side)), 0.3)), -MAX_TILT, MAX_TILT)
+		clip = DuelClips.attack(style, crit, _approach, rise)
+		clip.tilt = tilt
+		if rise == 0.0 and tilt == 0.0:
+			break
 	if through and clip.moments.has(&"lift"):
 		_plant_blade(clip)
 	return clip
+
+
+## The part of the weapon that is meant to land, in the last solved pose.
+func strike_mark(clip: DuelClip) -> Vector3:
+	return bone("weapon_tip").lerp(bone("weapon_base"), 0.0 if clip.thrust else 0.22)
 
 
 ## Finds the moment the swing reaches the ground and pins the lowest point of the blade there until "lift".

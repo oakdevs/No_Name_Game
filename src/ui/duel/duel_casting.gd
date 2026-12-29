@@ -11,11 +11,8 @@ const CLASS_FALLBACKS: Dictionary = {
 	"goblin_shaman": "dark_mage",
 	"frost_warden": "knight",
 }
-## Moves per weapon category. Categories without moves yet leave the duel to the 2D presentation.
-const STYLE_FOR: Dictionary = {
-	"sword": DuelClips.SWORD,
-	"axe": DuelClips.AXE,
-}
+## Riders have no moves in 3D yet, unless a `duel_style` says how they fight on their own feet.
+const NOT_ON_FOOT: Array[String] = ["cavalry", "flier"]
 const PLAIN_MOOD: Dictionary = {
 	"sun_color": Color(1.0, 0.94, 0.82), "sun_energy": 0.95, "fill_color": Color(0.58, 0.76, 0.98), "fill_energy": 0.24,
 	"rim_color": Color(1.0, 0.86, 0.66), "sky_top": Color(0.18, 0.42, 0.76), "sky_horizon": Color(0.56, 0.68, 0.80),
@@ -27,9 +24,24 @@ const PLAIN_MOOD: Dictionary = {
 ## A fighter for DuelTheatre.prepare(), or an empty dictionary if this unit cannot be played in 3D yet.
 static func fighter(unit: UnitInstance, registry: DataRegistry, category: String, terrain_id: String) -> Dictionary:
 	var model: String = model_key(unit, registry)
-	if model == "" or not STYLE_FOR.has(category):
+	var wish: String = _wished_style(unit, registry)
+	var style: String = DuelStyles.named(category, wish)
+	var now: ClassDef = registry.get_class_def(unit.active_class_id) if registry != null else null
+	var rides: bool = now != null and NOT_ON_FOOT.has(now.movement_type) and not DuelStyles.TABLE.has(wish)
+	if model == "" or style == "" or rides:
 		return {}
-	return {"model": model, "faction": unit.faction, "style": String(STYLE_FOR[category]), "terrain": terrain_id}
+	return {"model": model, "faction": unit.faction, "style": style, "terrain": terrain_id}
+
+
+## `duel_style` of the character while it has its first class, else of the class it has now.
+static func _wished_style(unit: UnitInstance, registry: DataRegistry) -> String:
+	if registry == null:
+		return ""
+	var character: CharacterDef = registry.get_character_def(unit.character_id)
+	if character != null and character.duel_style != "" and unit.active_class_id in ["", character.starting_class_id]:
+		return character.duel_style
+	var now: ClassDef = registry.get_class_def(unit.active_class_id)
+	return now.duel_style if now != null else ""
 
 
 ## The board's rule: the unit's own model (UnitInstance.get_model_key) unless the class was changed, then the class, then a stand-in.
@@ -52,6 +64,10 @@ static func model_key(unit: UnitInstance, registry: DataRegistry) -> String:
 ## The light and sky the board is shown in right now, so the duel looks like the same place and time.
 static func mood_of(board_viewport: Viewport) -> Dictionary:
 	var mood: Dictionary = PLAIN_MOOD.duplicate()
+	if board_viewport != null:
+		for board: Node in board_viewport.find_children("*", "BoardView", true, false):
+			if (board as BoardView).get_biome() != "":
+				mood["biome"] = (board as BoardView).get_biome()
 	var world: World3D = board_viewport.find_world_3d() if board_viewport != null else null
 	var env: Environment = world.environment if world != null else null
 	if env == null:

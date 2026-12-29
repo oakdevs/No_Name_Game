@@ -26,6 +26,7 @@
   },
   "dragoon": {
     "id": "dragoon",
+    "duel_style": "dragoon",
     "name": "Dragoon",
     "movement_type": "flier",
     "weapon_categories": ["lance"],

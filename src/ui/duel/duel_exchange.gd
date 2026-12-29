@@ -11,6 +11,15 @@ const SAMPLE: float = 1.0 / 30.0
 const DAYLIGHT: float = 0.10
 ## How deep a hit goes into the body it strikes.
 const DEPTH: float = 0.08
+const PAST_THE_SHAFT: float = 0.09
+## How far above or below its mark a blow may land before it is tipped, as a share of the target's height; on a shield
+## as a share of the way from its middle to its rim, sideways and up.
+const LEEWAY: float = 0.16
+const SHIELD_FACE: Vector2 = Vector2(0.25, 0.5)
+## How deep a weapon goes in at least, so that the picture shows it meet the target.
+const TOUCH: float = 0.03
+## How much higher or lower than usual a shield is held at most, in arm lengths.
+const MAX_RAISE: float = 0.7
 
 var attacker: DuelActor = null
 var target: DuelActor = null
@@ -62,14 +71,11 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 	lethal = kills and what == "hit"
 	_attacker_line.actor = attacker
 	_target_line.actor = target
-	var stop: float = 0.0
 	if outcome == "block":
-		brace = DuelClips.block(target.rig.has_shield, target.style)
-		stop = _guard_front()
+		_fit_block()
 	else:
 		brace = DuelClips.caught(target.style)
-		stop = _body_front()
-	attack = attacker.fitted_attack(crit, stop, outcome == "block" and target.rig.has_shield, outcome != "block")
+		_fit_attack(_body_front(), ["head", "chest", "hips"], LEEWAY * target.rig.height)
 	contact = attack.time_of(&"contact")
 	_attacker_line.add(0.0, attack)
 	match outcome:
@@ -79,7 +85,7 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 			brace_at = contact - DuelClips.BLOCK_LEAD
 		"miss":
 			brace_at = contact - DuelClips.DODGE_LEAD
-			brace = DuelClips.dodge(_room_to_dodge())
+			brace = DuelClips.dodge(_room_to_dodge(), target.style)
 		_:
 			brace_at = contact - DuelClips.caught_lead(target.style)
 			if lethal:
@@ -92,20 +98,78 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 	target.restore()
 
 
-## Where along the stage the target's shield or weapon will be when it meets the blow.
-func _guard_front() -> float:
+## The arm lifts the shield and the chest turns it to where the blow comes in, as far as they can; the blow is tipped
+## for the rest.
+func _fit_block() -> void:
+	if not target.rig.has_shield:
+		brace = DuelClips.block(false, target.style)
+		attack = attacker.fitted_attack(crit, _guard_front(), false, false, LEEWAY * target.rig.height)
+		return
+	var up: float = 0.0
+	var across: float = 0.0
+	for _pass: int in range(6):
+		brace = DuelClips.block(true, target.style, up, across)
+		var stop: Vector3 = _guard_front()
+		attack = attacker.fitted_attack(crit, stop, true, false)
+		attacker.solve_clip(attack, attack.time_of(&"contact"))
+		var off: Vector3 = target.transform.basis.inverse() * (attacker.strike_mark(attack) - stop)
+		var leeway: Vector2 = _shield_leeway()
+		var missing: Vector2 = Vector2(off.x, off.y) - Vector2(off.x, off.y).clamp(-leeway, leeway)
+		if missing.length() < 0.005:
+			break
+		up = clampf(up + missing.y / target.rig.arm_length(), -MAX_RAISE, MAX_RAISE)
+		across = clampf(across - missing.x / (target.rig.arm_length() * 0.8), -0.5, 1.5)
+	brace = DuelClips.block(true, target.style, up, across)
+	_fit_attack(_guard_front(), ["shield"], _shield_leeway().y)
+
+
+## Aims the attack at `stop`, then goes on until the weapon really touches one of these parts, round as they are. If
+## going on only leads past them, the closest one stays.
+func _fit_attack(stop: Vector3, parts: Array[String], leeway: float) -> void:
+	var on: Vector3 = stop
+	var closest: float = INF
+	for i: int in range(4):
+		var clip: DuelClip = attacker.fitted_attack(crit, on, outcome == "block", outcome != "block", leeway)
+		attacker.solve_clip(clip, clip.time_of(&"contact"))
+		var gap: float = INF
+		for q: Vector3 in attacker.outline(["weapon"]):
+			for part: String in parts:
+				gap = minf(gap, target.rig.distance_to(part, target.transform.affine_inverse() * q))
+		if i > 0 and gap >= closest:
+			return
+		attack = clip
+		closest = gap
+		if gap <= -0.6 * TOUCH or gap == INF:
+			return
+		on += attacker.facing() * (gap + TOUCH)
+
+
+## How far beside and above the middle of the shield a blow may land, in the last solved pose of the target.
+func _shield_leeway() -> Vector2:
+	var box: AABB = AABB(target.guard_mark(), Vector3.ZERO)
+	for q: Vector3 in target.outline(["shield"]):
+		box = box.expand(q)
+	return Vector2(box.size.z, box.size.y) * 0.5 * SHIELD_FACE
+
+
+## Where the target's shield or weapon will be when it meets the blow. A point is not stopped by a shaft: it slides
+## along and past it, and is beaten aside.
+func _guard_front() -> Vector3:
 	target.solve_clip(brace, DuelClips.BLOCK_LEAD)
-	return target.guard_mark().x
+	var mark: Vector3 = target.guard_mark()
+	if DuelStyles.is_pole(attacker.style) and not target.rig.has_shield:
+		mark += attacker.facing() * PAST_THE_SHAFT
+	return mark
 
 
-## Where along the stage an unprotected target's body is met by the blow.
-func _body_front() -> float:
+## Where an unprotected target's body is met by the blow.
+func _body_front() -> Vector3:
 	target.solve_clip(brace, DuelClips.caught_lead(target.style))
 	var forward: float = attacker.facing().x
 	var front: float = INF
 	for q: Vector3 in target.outline(["chest"]):
 		front = minf(front, q.x * forward)
-	return (front + DEPTH) * forward
+	return Vector3((front + DEPTH) * forward, target.bone("chest").y + 0.10 * target.rig.height, 0.0)
 
 
 ## The compass direction a blow is watched from, in degrees: more from behind the one who strikes.
@@ -119,7 +183,7 @@ func _room_to_dodge() -> float:
 	var side: float = attacker.facing().x
 	var angle: float = deg_to_rad(watched_from(side, crit))
 	var forward: Vector3 = Vector3(cos(angle), 0.0, -sin(angle)) * side
-	var wanted: float = clampf(attacker.rig.blade_width, DAYLIGHT, 0.20) + (0.04 if crit else 0.0)
+	var wanted: float = clampf(attacker.rig.blade_width, DAYLIGHT, 0.20) + (0.05 if crit else 0.02)
 	var reaches: PackedFloat32Array = PackedFloat32Array()
 	for i: int in range(-6, 13):
 		attacker.solve_clip(attack, contact + float(i) / 60.0)
@@ -129,7 +193,7 @@ func _room_to_dodge() -> float:
 		reaches.append(reach)
 	var more: float = 0.0
 	for _pass: int in range(3):
-		var clip: DuelClip = DuelClips.dodge(more)
+		var clip: DuelClip = DuelClips.dodge(more, target.style)
 		var gap: float = INF
 		for i: int in range(-6, 13):
 			target.solve_clip(clip, contact + float(i) / 60.0 - brace_at)

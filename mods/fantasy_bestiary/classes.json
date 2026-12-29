@@ -199,6 +199,7 @@
   },
   "halberdier": {
     "id": "halberdier",
+    "duel_style": "halberd",
     "name": "Halberdier",
     "movement_type": "infantry",
     "weapon_categories": ["lance", "axe"],

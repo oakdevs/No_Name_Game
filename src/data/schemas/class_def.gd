@@ -13,6 +13,8 @@ var mastery_xp: int = 100
 var class_skills: Array[Dictionary] = []
 var sight_bonus: int = 0
 var sprite_id: String = ""
+## Optional way to fight in the 3D duel (DuelStyles); empty means the usual one for the weapon.
+var duel_style: String = ""
 
 
 func get_base_stat(stat_name: String) -> int:
@@ -40,6 +42,7 @@ static func from_dict(d: Dictionary) -> ClassDef:
 	c.movement_type = String(d.get("movement_type", "infantry"))
 	c.mastery_xp = int(d.get("mastery_xp", 100))
 	c.sprite_id = String(d.get("sprite_id", ""))
+	c.duel_style = String(d.get("duel_style", ""))
 
 	var raw_sight: Variant = d.get("sight_bonus", 0)
 	var parsed_sight: int = 0

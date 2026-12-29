@@ -34,6 +34,8 @@ var _fx: DuelFx = null
 var _camera: DuelCamera = null
 var _actors: Array[DuelActor] = []
 var _terrains: Array[String] = ["plains", "plains"]
+var _mood: Dictionary = {}
+var _furnished: bool = false
 var _speed: float = 1.0
 var _skipped: bool = false
 var _active: bool = false
@@ -131,8 +133,9 @@ func set_up(fighters: Array[Dictionary], mood: Dictionary, speed: float) -> bool
 	_camera.current = true
 	_reach = DuelTheatre.ordinary_reach(_actors[0], _actors[1])
 	_exchange = null
+	_mood = mood
+	_furnished = false
 	_mind_the_cards()
-	_stage.build(_terrains[0], _terrains[1], mood, hash(_terrains[0] + _terrains[1]), _sight_lines())
 	_camera.cut_to(WIDE, _reach)
 	_place_rings()
 	_picture.texture = _viewport.get_texture()
@@ -154,6 +157,16 @@ func set_up(fighters: Array[Dictionary], mood: Dictionary, speed: float) -> bool
 	modulate = Color.WHITE
 	visible = true
 	return true
+
+
+## Builds the set. This waits until the unit cards have found their place, because the camera stands where they leave
+## room, and the set keeps clear of its view.
+func _furnish() -> void:
+	if _furnished:
+		return
+	_furnished = true
+	_mind_the_cards()
+	_stage.build(_terrains[0], _terrains[1], _mood, hash(_terrains[0] + _terrains[1]), _sight_lines())
 
 
 ## From every place the camera looks from, to every head: [eye, head]. Nothing tall should stand behind those.
@@ -356,8 +369,8 @@ func _on_moment(actor: DuelActor, name: StringName) -> void:
 		&"swing":
 			_trailing = actor
 			_trail_until = _clock + 0.24
-			_fx.start_trail(Color(0.62, 0.80, 1.0) if actor.style == DuelClips.SWORD else Color(1.0, 0.80, 0.58), 1.0)
-			_sound(["swing_light", "attack_melee"] if actor.style == DuelClips.SWORD else ["swing_heavy", "attack_melee"])
+			_fx.start_trail(DuelStyles.trail(actor.style), 1.0)
+			_sound(["swing_heavy", "attack_melee"] if DuelStyles.is_heavy(actor.style) else ["swing_light", "attack_melee"])
 		&"bite":
 			var at: Vector3 = actor.transform * actor.rig.weapon_low_point()[0]
 			_fx.dust(at, Vector3.ZERO, 16, 0.030, other_ground)
@@ -385,8 +398,11 @@ func intro() -> void:
 	var warm: Array[int] = [0]
 	await _until(func() -> bool:
 		warm[0] += 1
-		return warm[0] > 3 and _opacity() > 0.99 or warm[0] > 30
+		if warm[0] == 3:
+			_furnish()
+		return warm[0] > 5 and _opacity() > 0.99 or warm[0] > 30
 	)
+	_furnish()
 	_picture.visible = true
 	if _active and is_inside_tree():
 		_board_view = get_viewport()
@@ -413,6 +429,7 @@ func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damag
 	if _skipped:
 		on_contact.call()
 		return
+	_furnish()
 	_mind_the_cards()
 	var plan: DuelExchange = DuelExchange.new(attacker, target, outcome, crit, lethal)
 	_exchange = plan
@@ -477,7 +494,7 @@ func _land_blow(plan: DuelExchange, damage: int) -> void:
 	# In front of the figures, where it can be seen.
 	spot += (_camera.position - spot).normalized() * 0.12
 	if plan.outcome == "miss":
-		_number(target, "MISS", Color(0.86, 0.90, 0.96), 44)
+		_number(target, "Miss", Color(0.86, 0.90, 0.96), 44)
 		return
 	_struck = target
 	if plan.outcome == "block":
@@ -512,14 +529,14 @@ func _land_blow(plan: DuelExchange, damage: int) -> void:
 		_camera.glide_to({"azimuth": -14.0 * side, "distance": 2.85, "target": Vector3(0.40 * side, 0.52, 0.0)}, _live(), 11.0)
 		_camera.include(_above_the_head(plan))
 		_exchange.look_from(plan.contact)
-		_number(target, str(damage), Color(1.0, 0.84, 0.30), 84, "CRITICAL")
+		_number(target, str(damage), Color(1.0, 0.84, 0.30), 84, "Critical")
 		_sound(["crit_impact", "crit"])
 	else:
 		_freeze = 0.085
 		_fx.sparks(spot, forward + Vector3.UP * 0.25, 16, 1.0)
 		_fx.chips(spot, forward, cloth, 6, 0.9)
 		_fx.flash_light(spot + Vector3(0.0, 0.12, 0.42) - forward * 0.1, Color(1.0, 0.88, 0.70), 0.22, 1.0, 0.10)
-		_camera.shake(0.014 if attacker.style == DuelClips.SWORD else 0.022)
+		_camera.shake(0.022 if DuelStyles.is_heavy(attacker.style) else 0.014)
 		_camera.glide_to({"distance": 3.25, "target": Vector3(0.16 * side, 0.49, 0.0)}, _live(), 8.0)
 		_exchange.look_from(plan.contact)
 		_number(target, str(damage), Color(1.0, 0.97, 0.92), 60)
@@ -590,7 +607,7 @@ func _number(target: DuelActor, text: String, color: Color, font_size: int, capt
 		var l: Label = Label.new()
 		l.text = line[0]
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_font_size_override("font_size", int(float(line[1]) * size.y / 720.0))
+		l.add_theme_font_size_override("font_size", TacticalUiTheme.text_size(int(float(line[1]) * size.y / 720.0)))
 		l.add_theme_color_override("font_color", color)
 		l.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.05, 0.95))
 		l.add_theme_constant_override("outline_size", 12)

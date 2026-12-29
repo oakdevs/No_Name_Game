@@ -21,8 +21,9 @@ var weapon: Quaternion = Quaternion.IDENTITY
 var shield: Quaternion = Quaternion.IDENTITY
 ## How far the weapon has slid up through the hand, in metres.
 var slide: float = 0.0
-## 1 when the second hand holds the weapon too.
+## 1 when the second hand holds the weapon too, and how far up the shaft from the first hand it does so.
 var two_hand: float = 0.0
+var apart: float = -0.15
 ## Foot offsets from the standing position. Rotation: x lifts the heel, y turns the toes to the left.
 var foot_l: Vector3 = Vector3.ZERO
 var foot_r: Vector3 = Vector3.ZERO
@@ -42,7 +43,7 @@ var gaze: float = 0.6
 
 const CHANNELS: Array[StringName] = [
 	&"hips", &"hips_rot", &"chest", &"head", &"hand_r", &"hand_l", &"weapon", &"shield", &"slide",
-	&"two_hand", &"foot_l", &"foot_r", &"foot_l_rot", &"foot_r_rot", &"stretch", &"gaze", &"plant", &"plant_at", &"plant_on", &"limp",
+	&"two_hand", &"apart", &"foot_l", &"foot_r", &"foot_l_rot", &"foot_r_rot", &"stretch", &"gaze", &"plant", &"plant_at", &"plant_on", &"limp",
 ]
 
 

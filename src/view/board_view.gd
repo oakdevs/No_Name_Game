@@ -452,6 +452,11 @@ func get_unit_view(unit_id: String) -> UnitView:
 	return null
 
 
+## The land of the current map ("plains", "frost", ...), empty before a battle is shown.
+func get_biome() -> String:
+	return _weather_biome
+
+
 func get_camera() -> TacticalCamera:
 	_ensure_scene_rig()
 	return _camera

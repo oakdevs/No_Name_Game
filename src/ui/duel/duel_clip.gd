@@ -15,6 +15,12 @@ var moments: Dictionary = {}
 var faces: Array[Array] = []
 ## Feet leave the ground only between two different foot keys; this is the height of that step.
 var step_height: Dictionary = {}
+## The blow goes in with its point and not with its edge.
+var thrust: bool = false
+## An attack that may start before the feet are back in the guard: the hips wait for them until the steps are done.
+var catches_up: bool = false
+## Degrees the arms and the blade are tipped forward (or back) around the contact, for low and for tall opponents.
+var tilt: float = 0.0
 
 
 func key(time: float, values: Dictionary, easing: int = SMOOTH) -> DuelClip:
@@ -31,6 +37,13 @@ func step(foot: StringName, from_time: float, to_time: float, target: Variant, h
 	key(from_time, {foot: &"stay"}, HOLD)
 	key(to_time, {foot: target}, easing)
 	(tracks[foot] as Array).back().append(height)
+	return self
+
+
+## Forgets everything about these channels, so that another performance can fill them in.
+func without(channels: Array[StringName]) -> DuelClip:
+	for channel: StringName in channels:
+		tracks.erase(channel)
 	return self
 
 
@@ -88,6 +101,15 @@ func sample(time: float, start: DuelPose, guard: DuelPose, out: DuelPose) -> voi
 			prev_value = target
 			prev_time = float(k[0])
 		out.set(channel, value if done else prev_value)
+	if catches_up and time < time_of(&"contact"):
+		var behind: float = (start.foot_l.z - guard.foot_l.z + start.foot_r.z - guard.foot_r.z) * 0.5
+		out.hips.z += behind * smoothstep(0.0, 0.15, time) * (1.0 - smoothstep(time_of(&"push"), time_of(&"contact"), time))
+	if tilt != 0.0:
+		var contact: float = time_of(&"contact")
+		var on: float = tilt * smoothstep(contact - 0.10, contact, time) * (1.0 - smoothstep(contact + 0.03, contact + 0.15, time))
+		out.chest.x += on * 0.35
+		out.hand_r = out.hand_r.rotated(Vector3.RIGHT, deg_to_rad(on))
+		out.weapon = Quaternion(Vector3.RIGHT, deg_to_rad(on)) * out.weapon
 
 
 static func ease_value(t: float, easing: int) -> float:
