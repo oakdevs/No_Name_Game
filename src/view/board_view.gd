@@ -1062,8 +1062,8 @@ func _setup_lighting_and_environment() -> void:
 	env.ambient_light_sky_contribution = 0.55
 	env.ambient_light_color = Color(0.84, 0.89, 0.98, 1.0)
 	env.ambient_light_energy = 0.30
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.92
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.74
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.0
 	env.adjustment_contrast = 1.04
@@ -1522,7 +1522,7 @@ func _get_biome_mood(biome: String) -> Dictionary:
 				"fog_enabled": true,
 				"fog_color": Color(0.28, 0.16, 0.13, 1.0),
 				"fog_density": 0.005,
-				"exposure": 0.90,
+				"exposure": 0.72,
 				"adjust_brightness": 1.0,
 				"adjust_contrast": 1.05,
 				"adjust_saturation": 1.06,
@@ -1544,7 +1544,7 @@ func _get_biome_mood(biome: String) -> Dictionary:
 				"fog_enabled": true,
 				"fog_color": Color(0.32, 0.44, 0.58, 1.0),
 				"fog_density": 0.005,
-				"exposure": 0.84,
+				"exposure": 0.67,
 				"adjust_brightness": 1.0,
 				"adjust_contrast": 1.04,
 				"adjust_saturation": 1.08,
@@ -1566,7 +1566,7 @@ func _get_biome_mood(biome: String) -> Dictionary:
 				"fog_enabled": true,
 				"fog_color": Color(0.48, 0.36, 0.22, 1.0),
 				"fog_density": 0.004,
-				"exposure": 0.90,
+				"exposure": 0.72,
 				"adjust_brightness": 1.0,
 				"adjust_contrast": 1.04,
 				"adjust_saturation": 1.08,
@@ -1588,7 +1588,7 @@ func _get_biome_mood(biome: String) -> Dictionary:
 				"fog_enabled": true,
 				"fog_color": Color(0.38, 0.46, 0.52, 1.0),
 				"fog_density": 0.006,
-				"exposure": 0.90,
+				"exposure": 0.72,
 				"adjust_brightness": 1.0,
 				"adjust_contrast": 1.04,
 				"adjust_saturation": 1.06,
@@ -1610,7 +1610,7 @@ func _get_biome_mood(biome: String) -> Dictionary:
 				"fog_enabled": false,
 				"fog_color": Color(0.30, 0.32, 0.38, 1.0),
 				"fog_density": 0.0,
-				"exposure": 0.92,
+				"exposure": 0.74,
 				"adjust_brightness": 1.0,
 				"adjust_contrast": 1.04,
 				"adjust_saturation": 1.06,
@@ -1619,20 +1619,20 @@ func _get_biome_mood(biome: String) -> Dictionary:
 			return {
 				"sun_color": Color(0.70, 0.78, 0.96, 1.0),
 				"sun_energy": 0.76,
-				"fill_color": Color(0.38, 0.44, 0.70, 1.0),
-				"fill_energy": 0.24,
+				"fill_color": Color(0.62, 0.68, 0.90, 1.0),
+				"fill_energy": 0.42,
 				"rim_color": Color(0.68, 0.76, 1.0, 1.0),
 				"rim_energy": 0.18,
 				"sky_top": Color(0.05, 0.08, 0.16, 1.0),
 				"sky_horizon": Color(0.14, 0.18, 0.30, 1.0),
 				"ground_bottom": Color(0.03, 0.04, 0.07, 1.0),
 				"ground_horizon": Color(0.09, 0.11, 0.18, 1.0),
-				"ambient_color": Color(0.42, 0.50, 0.72, 1.0),
-				"ambient_energy": 0.24,
+				"ambient_color": Color(0.66, 0.70, 0.88, 1.0),
+				"ambient_energy": 0.50,
 				"fog_enabled": true,
 				"fog_color": Color(0.10, 0.13, 0.22, 1.0),
 				"fog_density": 0.006,
-				"exposure": 0.88,
+				"exposure": 0.70,
 				"adjust_brightness": 1.0,
 				"adjust_contrast": 1.04,
 				"adjust_saturation": 1.06,
@@ -1654,7 +1654,7 @@ func _get_biome_mood(biome: String) -> Dictionary:
 				"fog_enabled": false,
 				"fog_color": Color(0.30, 0.34, 0.40, 1.0),
 				"fog_density": 0.0,
-				"exposure": 0.92,
+				"exposure": 0.74,
 				"adjust_brightness": 1.0,
 				"adjust_contrast": 1.04,
 				"adjust_saturation": 1.06,
