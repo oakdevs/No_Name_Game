@@ -1,74 +1,39 @@
 class_name DuelStage
 extends Node3D
-## The set a duel is fought on: ground made from the terrain under both fighters, scenery behind them built
-## from the board's props, hills in the haze, and light and sky in the mood of the map's biome.
+## The set a duel is fought on: painted ground made from the terrain under both fighters, painted props behind them,
+## a painted distance around the horizon, and the light of the map's biome. DuelLand says what belongs to which land.
 
-const TEXTURE_DIR: String = "res://assets/textures/terrain_%s.png"
-const PROP_DIR: String = "res://assets/models/props/prop_%s.glb"
-
-## Ground texture for terrains without their own.
-const TEXTURE_FOR: Dictionary = {
-	"cracked_wall": "fort", "barricade": "road", "rubble": "mountain", "burning_forest": "forest", "scorched_earth": "mountain",
-}
-## Scenery per terrain: [prop, how many, smallest scale, largest scale].
-const SCENERY: Dictionary = {
-	"plains": [["oak", 3, 2.0, 2.7], ["pine", 2, 2.2, 3.0]],
-	"road": [["oak", 2, 2.0, 2.6], ["pine", 3, 2.2, 3.0]],
-	"forest": [["pine", 7, 2.4, 3.6], ["oak", 4, 2.0, 2.9]],
-	"burning_forest": [["burning_forest", 3, 1.9, 2.4], ["pine", 3, 2.4, 3.2]],
-	"scorched_earth": [["rubble", 3, 1.4, 2.0]],
-	"fort": [["fort", 2, 2.6, 3.0], ["rubble", 1, 1.3, 1.6]],
-	"cracked_wall": [["cracked_wall", 3, 2.0, 2.4]],
-	"barricade": [["barricade", 3, 1.7, 2.0], ["pine", 2, 2.2, 3.0]],
-	"rubble": [["rubble", 3, 1.6, 2.2], ["cracked_wall", 1, 1.8, 2.0]],
-	"mountain": [["mountain", 4, 2.2, 3.4]],
-	"desert": [["desert_cactus", 3, 1.8, 2.6], ["mountain", 1, 2.0, 2.6]],
-	"snow": [["snow_pine", 6, 2.3, 3.4]],
-	"ice": [["ice_crystal", 4, 1.6, 2.6], ["snow_pine", 2, 2.2, 3.0]],
-	"bridge": [["pine", 3, 2.2, 3.0]],
-	"water": [["pine", 3, 2.2, 3.0]],
-}
+## Terrains with a set of their own; every other one is played on the set of the plains.
+const SCENERY: Dictionary = DuelLand.SETS
 const DUST: Dictionary = {
 	"plains": Color(0.50, 0.46, 0.30), "forest": Color(0.38, 0.31, 0.20), "road": Color(0.62, 0.54, 0.42), "desert": Color(0.80, 0.62, 0.38),
 	"snow": Color(0.86, 0.91, 0.97), "ice": Color(0.76, 0.88, 0.97), "mountain": Color(0.48, 0.48, 0.50), "fort": Color(0.58, 0.55, 0.49),
 }
 
-var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-var _rings: Array[MeshInstance3D] = []
-var _sight_lines: Array[PackedVector3Array] = []
-var _haze: StandardMaterial3D = null
-
 ## Render layer of the fighters, so that some lights can shape them without washing out the ground.
 const FIGURE_LAYER: int = 2
-## How much of the horizon's colour lies over the scenery, so that faces and weapons stand out against it.
-const HAZE: float = 0.22
+## A prop that gets this far behind a head in any shot is left out.
+const TOO_CLOSE: float = 0.25
+## A camera planned nearer than this to the fighters' line is in one of the low shots of a critical blow.
+const CLOSE_SHOT: float = 4.5
+## Where the camera of the wide shots stands, how high a camera stands per metre of distance, and from where on a plan
+## cannot be right.
+const WIDE_SHOT: float = 5.2
+const EYE_HEIGHT: float = 0.2
+const FAR_OFF: float = 6.0
+## Lenses of the two kinds of shots. While the camera changes from one to the other, the set moves from one arrangement to
+## the other.
+const WIDE_LENS: float = 28.2
+const CLOSE_LENS: float = 33.9
+## How often a thing may step aside to look for a place.
+const STEPS_ASIDE: int = 20
+## How far outwards things go that have no place in a low shot.
+const OUT_OF_SIGHT: float = 9.0
 
-const GROUND_SHADER: String = "
-shader_type spatial;
-render_mode diffuse_lambert, specular_disabled;
-uniform sampler2D left_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D right_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D noise_tex : filter_linear_mipmap, repeat_enable;
-uniform vec3 left_tint : source_color = vec3(1.0);
-uniform vec3 right_tint : source_color = vec3(1.0);
-varying vec3 world;
-void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-	float broad = texture(noise_tex, world.xz * 0.045).r;
-	float fine = texture(noise_tex, world.xz * 0.23).r;
-	// Two scales of the same texture hide the repeat.
-	vec2 uv = world.xz * 0.52;
-	vec2 far_uv = vec2(world.z, -world.x) * 0.31;
-	float mixer = smoothstep(0.42, 0.62, broad);
-	vec3 a = mix(texture(left_tex, uv).rgb, texture(left_tex, far_uv).rgb, mixer) * left_tint;
-	vec3 b = mix(texture(right_tex, uv).rgb, texture(right_tex, far_uv).rgb, mixer) * right_tint;
-	float edge = world.x + (fine - 0.5) * 1.5 + (broad - 0.5) * 1.2;
-	vec3 c = mix(a, b, smoothstep(-0.12, 0.12, edge));
-	c *= 0.82 + 0.36 * broad;
-	ALBEDO = c;
-	ROUGHNESS = 0.95;
-}
-"
+const GROUND_SHADER: Shader = preload("res://assets/models/duel/scenery/ground.gdshader")
+const PROP_SHADER: Shader = preload("res://assets/models/duel/scenery/scenery.gdshader")
+const SKY_SHADER: Shader = preload("res://assets/models/duel/scenery/sky.gdshader")
+const FLAME_SHADER: Shader = preload("res://assets/models/duel/scenery/flame.gdshader")
 const RING_SHADER: String = "
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled;
@@ -85,33 +50,127 @@ void fragment() {
 	ALPHA = a * strength;
 }
 "
+const SHADE_SHADER: String = "
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, fog_disabled;
+void fragment() {
+	float r = length(UV - 0.5) * 2.0;
+	ALBEDO = vec3(0.05, 0.06, 0.13);
+	ALPHA = smoothstep(1.0, 0.25, r) * 0.55 * COLOR.a;
+}
+"
+
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _rings: Array[MeshInstance3D] = []
+var _sight_lines: Array[PackedVector3Array] = []
+## Name of the painted distance and its entry in DuelLand.DISTANCES.
+var _distance: String = "green"
+var _land: Dictionary = {}
+var _grounds: Array[Dictionary] = []
+var _haze: Color = Color.WHITE
+var _strip_tint: Color = Color.WHITE
+var _night: float = 0.0
+var _exposure: float = 1.0
+var _grade: Vector2 = Vector2.ONE
+## Makes sunlit scenery look as it is painted, whatever the strength of the lamps.
+var _gain: float = 1.0
+var _strip: Texture2D = null
+var _noise: Texture2D = null
+var _materials: Dictionary = {}
+var _shade: ShaderMaterial = null
+## The corners in front of the fight. They step aside when the camera comes close.
+var _corners: Array[Node3D] = []
+## Props with their places in the wide shots, in the low shots from the left and in those from the right.
+var _movers: Array[Node3D] = []
+var _places: Array[PackedVector3Array] = []
+var _seen_from: Transform3D = Transform3D()
+var _seen_through: float = 0.0
+
+## Pictures and models of the last set, so that the next duel in the same land starts at once.
+static var _shelf: Dictionary = {}
+static var _next_shelf: Dictionary = {}
 
 
 ## `sight_lines`: [eye, head] pairs that scenery keeps clear of.
 func build(left_terrain: String, right_terrain: String, mood: Dictionary, seed_value: int, sight_lines: Array[PackedVector3Array] = []) -> void:
 	_rng.seed = seed_value
-	_sight_lines = sight_lines
-	_haze = StandardMaterial3D.new()
-	_haze.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_haze.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_haze.albedo_color = Color(mood["sky_horizon"], HAZE)
+	_sight_lines = _as_seen(sight_lines)
+	_next_shelf = {}
+	var biome: String = DuelLand.biome_of(mood)
+	_distance = DuelLand.distance_of(left_terrain, right_terrain, biome)
+	_land = DuelLand.DISTANCES[_distance]
+	_grounds = [DuelLand.ground_of(left_terrain, _distance), DuelLand.ground_of(right_terrain, _distance)]
+	_night = 1.0 if biome == "dusk" else 0.0
+	_strip_tint = Color(0.30, 0.36, 0.62) if _night > 0.0 else Color.WHITE
+	_haze = _times(_land["haze"], _strip_tint)
+	_exposure = float(mood["exposure"])
+	_grade = Vector2(mood["adjust_contrast"], mood["adjust_saturation"])
+	_strip = _take(DuelLand.PICTURES % ("distance_" + _distance)) as Texture2D
+	_noise = _make_noise()
 	_build_light(mood)
-	_build_ground(left_terrain, right_terrain)
-	_build_hills(mood)
-	_build_scenery(left_terrain, -1.0)
-	_build_scenery(right_terrain, 1.0)
-	_build_tufts(left_terrain, -1.0)
-	_build_tufts(right_terrain, 1.0)
+	# At night the land lies as dark as the sky behind it, only the fighters are in the light.
+	_gain = (0.52 if _night > 0.0 else 1.08) / (_exposure * (float(mood["sun_energy"]) * 1.05 * sin(deg_to_rad(41.0)) + float(mood["ambient_energy"]) * 1.25))
+	_build_ground()
+	for side: int in [-1, 1]:
+		var terrain: String = left_terrain if side < 0 else right_terrain
+		var corner: Node3D = Node3D.new()
+		add_child(corner)
+		_corners.append(corner)
+		_build_scenery(terrain, side)
+		_build_growth(side)
+	_shelf = _next_shelf
+	_step_aside(0.0, 0.0)
 
 
 static func dust_color(terrain: String) -> Color:
 	return DUST.get(terrain, Color(0.52, 0.47, 0.38))
 
 
+## A picture or model, from the last set if it was there too.
+static func _take(path: String) -> Resource:
+	var got: Resource = _next_shelf.get(path, _shelf.get(path))
+	if got == null:
+		got = load(path)
+	_next_shelf[path] = got
+	return got
+
+
+static func _times(a: Color, b: Color) -> Color:
+	return Color(a.r * b.r, a.g * b.g, a.b * b.b)
+
+
+static func _plain(c: Color) -> Vector3:
+	return Vector3(c.r, c.g, c.b)
+
+
+func _make_noise() -> Texture2D:
+	const KEY: String = "noise"
+	if _shelf.has(KEY):
+		_next_shelf[KEY] = _shelf[KEY]
+		return _shelf[KEY]
+	var noise: FastNoiseLite = FastNoiseLite.new()
+	noise.seed = 5
+	noise.frequency = 0.02
+	var img: Image = noise.get_seamless_image(128, 128)
+	img.generate_mipmaps()
+	_next_shelf[KEY] = ImageTexture.create_from_image(img)
+	return _next_shelf[KEY]
+
+
+## What every shader needs to draw the painted distance.
+func _set_strip(mat: ShaderMaterial) -> void:
+	mat.set_shader_parameter("strip", _strip)
+	mat.set_shader_parameter("strip_place", Vector4(_land["turns"], _land["begin"], 512.0 / 768.0, TAU / float(_land["turns"]) * 768.0 / 2048.0))
+	mat.set_shader_parameter("strip_tint", _strip_tint)
+	mat.set_shader_parameter("strip_light", 1.0 / _exposure)
+	mat.set_shader_parameter("grade", _grade)
+	mat.set_shader_parameter("gain", _gain)
+
+
 func _build_light(mood: Dictionary) -> void:
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
-	sun.light_color = mood["sun_color"]
-	sun.light_energy = float(mood["sun_energy"]) * 1.05
+	sun.light_color = (mood["sun_color"] as Color).lerp(_land["key"], 0.25 if _night > 0.0 else 0.6)
+	sun.light_energy = float(mood["sun_energy"]) * (0.80 if _night > 0.0 else 1.05)
 	sun.light_specular = 0.7
 	sun.rotation_degrees = Vector3(-41.0, -56.0, 0.0)
 	sun.shadow_enabled = true
@@ -138,258 +197,429 @@ func _build_light(mood: Dictionary) -> void:
 	rim.light_cull_mask = FIGURE_LAYER
 	add_child(rim)
 
-	var sky_mat: ProceduralSkyMaterial = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = mood["sky_top"]
-	sky_mat.sky_horizon_color = mood["sky_horizon"]
-	sky_mat.sky_curve = 0.12
-	sky_mat.ground_bottom_color = mood["ground_bottom"]
-	sky_mat.ground_horizon_color = mood["sky_horizon"]
-	sky_mat.sun_angle_max = 24.0
+	var sky_mat: ShaderMaterial = ShaderMaterial.new()
+	sky_mat.shader = SKY_SHADER
+	_set_strip(sky_mat)
+	sky_mat.set_shader_parameter("night", _night)
 	var sky: Sky = Sky.new()
 	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.55
-	env.ambient_light_color = mood["ambient_color"]
-	env.ambient_light_energy = float(mood["ambient_energy"]) * 1.15
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	# The shade is as cool as the sky above it.
+	env.ambient_light_color = (mood["ambient_color"] as Color).lerp(_land["fill"], 0.85)
+	env.ambient_light_energy = float(mood["ambient_energy"]) * 1.25
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = float(mood["exposure"])
+	env.tonemap_exposure = _exposure
 	env.adjustment_enabled = true
 	env.adjustment_contrast = float(mood["adjust_contrast"])
 	env.adjustment_saturation = float(mood["adjust_saturation"])
-	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_DEPTH
-	env.fog_light_color = (mood["sky_horizon"] as Color)
-	env.fog_light_energy = 1.0
-	env.fog_depth_begin = 9.0
-	env.fog_depth_end = 46.0
-	env.fog_depth_curve = 0.9
-	env.fog_density = 0.85
-	env.fog_sky_affect = 0.0
 	var node: WorldEnvironment = WorldEnvironment.new()
 	node.environment = env
 	add_child(node)
 
 
-static func _texture(terrain: String) -> Texture2D:
-	var id: String = terrain
-	if not ResourceLoader.exists(TEXTURE_DIR % id):
-		id = TEXTURE_FOR.get(terrain, "plains")
-	return load(TEXTURE_DIR % id) as Texture2D
-
-
-static func _tint(terrain: String) -> Color:
-	match terrain:
-		"scorched_earth":
-			return Color(0.45, 0.40, 0.38)
-		"burning_forest":
-			return Color(0.75, 0.55, 0.45)
-		"snow":
-			return Color(0.86, 0.90, 0.95)
-	return Color.WHITE
-
-
 static func _height(x: float, z: float) -> float:
-	# Level where the fighters move, gentle swells further out, rising towards the back.
+	# Level where the fighters move, gentle swells further out.
 	var away: float = smoothstep(1.5, 5.0, absf(z + 0.2)) + smoothstep(3.0, 7.0, absf(x))
-	return away * (0.10 * sin(x * 1.1 + z * 0.7) + 0.08 * sin(z * 1.7 - x * 0.6)) + 0.55 * smoothstep(-5.0, -13.0, z)
+	return away * (0.10 * sin(x * 1.1 + z * 0.7) + 0.08 * sin(z * 1.7 - x * 0.6))
 
 
-func _build_ground(left_terrain: String, right_terrain: String) -> void:
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cell: float = 0.5
-	for iz: int in range(-36, 10):
-		for ix: int in range(-30, 30):
-			var c: Array[Vector3] = []
-			for o: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
-				var x: float = (ix + o.x) * cell
-				var z: float = (iz + o.y) * cell
-				c.append(Vector3(x, _height(x, z), z))
-			for t: int in [0, 1, 2, 0, 2, 3]:
-				st.add_vertex(c[t])
-	st.index()
-	st.generate_normals()
-	var noise: FastNoiseLite = FastNoiseLite.new()
-	noise.seed = 5
-	noise.frequency = 0.02
-	var img: Image = noise.get_seamless_image(128, 128)
-	img.generate_mipmaps()
-	var shader: Shader = Shader.new()
-	shader.code = GROUND_SHADER
+## Height of the set at a place: built floors are level, water lies below a bridge.
+func _floor(x: float, z: float) -> float:
+	var ground: Dictionary = _grounds[0 if x < 0.0 else 1]
+	if ground["path"] == "flags":
+		return _height(x, z) * 0.0
+	var edge: Vector2 = ground["edge"]
+	if ground["path"] == "planks":
+		if z > edge.x - 0.04 and z < edge.y + 0.04:
+			return 0.0
+		# Next to land the water begins shallow.
+		var ashore: bool = _grounds[1 if x < 0.0 else 0]["path"] != "planks"
+		return -0.12 * smoothstep(0.0, 1.0, absf(x)) if ashore else -0.30
+	return _height(x, z) * (0.35 if ground["path"] == "water" else 1.0)
+
+
+func _build_ground() -> void:
+	var lip: float = float(_land["lip"])
+	if lip != 0.0 and not (_ends_at_lip(0) and _ends_at_lip(1)):
+		lip = 0.0
+	var rows: PackedFloat32Array = PackedFloat32Array()
+	var last: float = lip if lip != 0.0 else -15.0
+	var z: float = 5.0
+	while z > last + 0.2:
+		rows.append(z)
+		z -= 0.45 if z > -5.0 else 1.1
+	rows.append(last)
+	for ground: Dictionary in _grounds:
+		if ground["path"] == "planks":
+			for at: float in [-0.05, -0.03]:
+				rows.append((ground["edge"] as Vector2).x + at)
+				rows.append((ground["edge"] as Vector2).y - at)
+	rows.sort()
+	rows.reverse()
+	const COLUMNS: int = 48
+	var points: PackedVector3Array = PackedVector3Array()
+	var normals: PackedVector3Array = PackedVector3Array()
+	var index: PackedInt32Array = PackedInt32Array()
+	var ragged: bool = lip != 0.0 and not (_grounds[0]["path"] == "flags" and _grounds[1]["path"] == "flags")
+	for r: int in range(rows.size()):
+		# Wider the further away, as wide as any camera sees.
+		var half: float = 9.0 + 2.2 * maxf(0.0, -rows[r])
+		for c: int in range(COLUMNS + 1):
+			var u: float = float(c) / COLUMNS * 2.0 - 1.0
+			var at: Vector3 = Vector3(half * (0.45 * u + 0.55 * u * u * u), 0.0, rows[r])
+			if ragged and r == rows.size() - 1:
+				at.z += 0.16 * sin(at.x * 2.3) + 0.10 * sin(at.x * 5.1 + 1.0)
+			at.y = _floor(at.x, at.z)
+			points.append(at)
+			normals.append(Vector3(_floor(at.x - 0.1, at.z) - _floor(at.x + 0.1, at.z), 0.2, _height(at.x, at.z - 0.1) - _height(at.x, at.z + 0.1)).normalized())
+			if r > 0 and c > 0:
+				var k: int = r * (COLUMNS + 1) + c
+				index.append_array([k - COLUMNS - 2, k - 1, k, k - COLUMNS - 2, k, k - COLUMNS - 1])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mat: ShaderMaterial = ShaderMaterial.new()
-	mat.shader = shader
-	mat.set_shader_parameter("left_tex", _texture(left_terrain))
-	mat.set_shader_parameter("right_tex", _texture(right_terrain))
-	mat.set_shader_parameter("noise_tex", ImageTexture.create_from_image(img))
-	mat.set_shader_parameter("left_tint", _tint(left_terrain))
-	mat.set_shader_parameter("right_tint", _tint(right_terrain))
-	var ground: MeshInstance3D = MeshInstance3D.new()
-	ground.mesh = st.commit()
-	ground.material_override = mat
-	add_child(ground)
+	mat.shader = GROUND_SHADER
+	_set_strip(mat)
+	mat.set_shader_parameter("noise_tex", _noise)
+	mat.set_shader_parameter("haze", _haze)
+	mat.set_shader_parameter("dapple", _land["dapple"])
+	mat.set_shader_parameter("melt", (DuelLand.MELT_BRIDGE if _grounds[0]["path"] == "planks" and _grounds[1]["path"] == "planks" else DuelLand.MELT) if lip == 0.0 else Vector2(90.0, 100.0))
+	for i: int in range(2):
+		var name: String = ["left_", "right_"][i]
+		for part: String in ["path", "verge"]:
+			mat.set_shader_parameter(name + part, _take(DuelLand.PICTURES % ("ground_" + String(_grounds[i][part]))))
+			mat.set_shader_parameter(name + part + "_tint", _plain(_grounds[i][part + "_tint"]))
+	var a: Dictionary = _grounds[0]
+	var b: Dictionary = _grounds[1]
+	mat.set_shader_parameter("repeats", Vector4(a["often"].x, b["often"].x, a["often"].y, b["often"].y))
+	mat.set_shader_parameter("edges", Vector4(a["edge"].x, a["edge"].y, b["edge"].x, b["edge"].y))
+	mat.set_shader_parameter("ways", Vector4(a["wavy"], b["wavy"], a["mirror"], b["mirror"]))
+	var node: MeshInstance3D = MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
 
 
-func _build_hills(mood: Dictionary) -> void:
-	var haze: Color = mood["sky_horizon"]
-	var far_rock: Color = (mood["sky_top"] as Color).lerp(haze, 0.35)
-	for layer: int in range(3):
-		# Far mountains first, then two softer ridges in front of them.
-		var z: float = [-27.0, -21.0, -16.0][layer]
-		var tall: float = [5.4, 2.7, 1.5][layer]
-		var sharp: float = [1.0, 0.45, 0.25][layer]
-		var color: Color = [far_rock, far_rock.lerp(Color(0.20, 0.36, 0.26), 0.55), Color(0.17, 0.33, 0.20).lerp(haze, 0.18)][layer]
-		var st: SurfaceTool = SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var cols: int = 40
-		var rows: int = 3
-		var grid: Array[Vector3] = []
-		var phase: float = _rng.randf() * TAU
-		for i: int in range(cols + 1):
-			var x: float = lerpf(-30.0, 30.0, float(i) / cols)
-			var swell: float = 0.55 + 0.25 * sin(x * 0.23 + phase) + 0.20 * sin(x * 0.51 + phase * 2.3)
-			var peak: float = tall * maxf(0.15, swell + sharp * (_rng.randf() - 0.5) * 0.7)
-			for r: int in range(rows + 1):
-				var down: float = float(r) / rows
-				grid.append(Vector3(x + _rng.randf_range(-0.35, 0.35), peak * (1.0 - pow(down, 0.8)) - 0.6 * down, z + down * 4.0 + _rng.randf_range(-0.5, 0.5) * (1.0 - down)))
-		for i: int in range(cols):
-			for r: int in range(rows):
-				var k: int = i * (rows + 1) + r
-				var q: Array[Vector3] = [grid[k], grid[k + rows + 1], grid[k + rows + 2], grid[k + 1]]
-				for t: int in ([0, 1, 2, 0, 2, 3] if (i + r) % 2 == 0 else [0, 1, 3, 1, 2, 3]):
-					st.add_vertex(q[t])
-		st.set_smooth_group(-1)
-		st.generate_normals()
-		var mat: StandardMaterial3D = StandardMaterial3D.new()
-		mat.albedo_color = color
-		mat.roughness = 1.0
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		var node: MeshInstance3D = MeshInstance3D.new()
-		node.mesh = st.commit()
-		node.material_override = mat
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(node)
+func _ends_at_lip(side: int) -> bool:
+	return _grounds[side]["path"] in ["flags", "stony"]
 
 
-func _build_scenery(terrain: String, side: float) -> void:
-	var taken: Array[Vector2] = []
-	for entry: Array in SCENERY.get(terrain, SCENERY["plains"]):
-		var path: String = PROP_DIR % String(entry[0])
-		if not ResourceLoader.exists(path):
-			continue
-		var scene: PackedScene = load(path) as PackedScene
-		var shape: Vector2 = _prop_shape(scene)
-		for i: int in range(int(entry[1])):
-			var size: float = 1.0
-			var spot: Vector2 = Vector2.ZERO
-			var least: float = INF
-			for _try: int in range(120):
-				# Only where a camera about five metres in front of the fight can see it.
-				var deep: float = _rng.randf_range(-10.5, -3.0)
-				var here: Vector2 = Vector2(side * _rng.randf_range(0.3, (5.0 - deep) * 0.46), deep)
-				var big: float = _rng.randf_range(float(entry[2]), float(entry[3]))
-				# Leave a window behind the fight so the figures stand against open ground and sky.
-				if absf(here.x) < 1.6 and here.y > -6.0:
-					continue
-				if not taken.all(func(o: Vector2) -> bool: return o.distance_to(here) > 1.3):
-					continue
-				var bad: float = _behind_heads(here, shape * big)
-				if bad < least:
-					least = bad
-					spot = here
-					size = big
-				if bad <= 0.0:
-					break
-			if least > 0.28:
-				# Better one tree less than one growing out of somebody's head.
+# ---------------------------------------------------------------------------
+# Props
+# ---------------------------------------------------------------------------
+
+func _build_scenery(terrain: String, side: int) -> void:
+	for place: String in ["right", "far", "front_right"] if side > 0 else ["left", "far", "front"]:
+		for item: Array in DuelLand.props_of(terrain, place, _distance):
+			var spot: Vector2 = Vector2(side * float(item[1]), item[2])
+			var turn: float = deg_to_rad(float(item[3])) * (1.0 if place != "far" or side > 0 else -1.0)
+			if place.begins_with("front"):
+				_place(item[0], spot, turn, item[4], _corners[-1])
 				continue
-			taken.append(spot)
-			var prop: Node3D = scene.instantiate() as Node3D
-			prop.position = Vector3(spot.x, _height(spot.x, spot.y) - 0.03, spot.y)
-			prop.rotation.y = _rng.randf_range(0.0, TAU)
-			prop.scale = Vector3.ONE * size
-			for mesh: Node in prop.find_children("*", "MeshInstance3D", true, false):
-				(mesh as MeshInstance3D).material_overlay = _haze
-			add_child(prop)
+			var shape: Vector2 = DuelLand.shape_of(item[0]) * float(item[4])
+			var calm: bool = item[0] in DuelLand.CALM
+			spot = spot if calm else _clear_place(spot, shape, _lines_of(0), 0.20, TOO_CLOSE)
+			if spot == Vector2.INF:
+				continue
+			var node: Node3D = _place(item[0], spot, turn, item[4], self)
+			var places: PackedVector3Array = [node.position]
+			# The low cameras look up into crowns and past things that are far away: there the whole width counts.
+			var box: AABB = (node as MeshInstance3D).mesh.get_aabb()
+			shape = Vector2(maxf(shape.x, Vector2(box.size.x, box.size.z).length() * (0.30 if calm else 0.70) * float(item[4])), shape.y)
+			for view: int in [-1, 1]:
+				var low: Vector2 = _clear_place(spot, shape, _lines_of(view), 0.35, 0.05)
+				places.append(node.position + Vector3(side * OUT_OF_SIGHT, 0.0, 0.0) if low == Vector2.INF else Vector3(low.x, node.position.y, low.y))
+			_movers.append(node)
+			_places.append(places)
 
 
-## Half the width and the height of a prop at scale 1.
-static func _prop_shape(scene: PackedScene) -> Vector2:
-	var prop: Node3D = scene.instantiate() as Node3D
-	var box: AABB = AABB()
-	for node: Node in prop.find_children("*", "MeshInstance3D", true, false):
-		var mesh: MeshInstance3D = node as MeshInstance3D
-		var here: Transform3D = Transform3D.IDENTITY
-		var up: Node = mesh
-		while up != prop and up is Node3D:
-			here = (up as Node3D).transform * here
-			up = up.get_parent()
-		box = box.merge(here * mesh.get_aabb())
-	prop.free()
-	return Vector2(maxf(maxf(-box.position.x, box.end.x), maxf(-box.position.z, box.end.z)), box.end.y)
+## Before the first picture the unit cards are not in their place yet, and the camera is planned much too far away and too
+## low. Brings such lines to where the camera will really stand.
+static func _as_seen(lines: Array[PackedVector3Array]) -> Array[PackedVector3Array]:
+	var farthest: float = 0.0
+	for line: PackedVector3Array in lines:
+		farthest = maxf(farthest, line[0].z)
+	if farthest < FAR_OFF:
+		return lines
+	var out: Array[PackedVector3Array] = []
+	for line: PackedVector3Array in lines:
+		var eye: Vector3 = line[0] * (WIDE_SHOT / farthest)
+		out.append(PackedVector3Array([Vector3(eye.x, eye.z * EYE_HEIGHT, eye.z), line[1]]))
+	return out
+
+
+## Sight lines of the wide shots (0), or of the low shots from the left (-1) or right (1).
+func _lines_of(view: int) -> Array[PackedVector3Array]:
+	return _sight_lines.filter(func(line: PackedVector3Array) -> bool: return _view_of(line) == view)
+
+
+## A blow from the left is watched from the left. When it lands the camera stands nearly in the middle and only the one
+## who is struck is in its way.
+static func _view_of(line: PackedVector3Array) -> int:
+	if line[0].z > CLOSE_SHOT:
+		return 0
+	return int(signf(line[0].x if absf(line[0].x) > 0.5 else -line[1].x))
+
+
+## The nearest place outwards or further back where the prop is behind no head, or INF if there is none.
+func _clear_place(spot: Vector2, shape: Vector2, lines: Array[PackedVector3Array], pace: float, tolerance: float) -> Vector2:
+	var best: Vector2 = spot
+	var least: float = INF
+	for step: int in range(STEPS_ASIDE):
+		for way: Vector2 in [Vector2(signf(spot.x), 0.0), Vector2(signf(spot.x) * 0.7, -0.7), Vector2(0.0, -1.0)]:
+			var here: Vector2 = spot + way * float(step) * pace
+			var bad: float = _behind_heads(here, shape, lines)
+			if bad < least:
+				least = bad
+				best = here
+			if bad <= 0.02:
+				return here
+	# Better one tree less than one growing out of somebody's head.
+	return best if least <= tolerance else Vector2.INF
+
+
+func _place(prop: String, spot: Vector2, turn: float, size: float, parent: Node3D) -> Node3D:
+	var node: MeshInstance3D = MeshInstance3D.new()
+	node.mesh = _mesh_of(prop)
+	node.material_override = _material_of(prop)
+	node.position = Vector3(spot.x, _floor(spot.x, spot.y) - 0.02 * size, spot.y)
+	node.rotation.y = turn
+	node.scale = Vector3.ONE * size
+	parent.add_child(node)
+	if prop == "banner_wall":
+		node.position.y = 0.80
+		return node
+	_add_shade(node, DuelLand.shape_of(prop).x)
+	if prop == "brazier":
+		_add_flame(node, 0.66, 0.46, true)
+	elif prop == "embers":
+		_add_flame(node, 0.04, 0.34, false)
+	return node
+
+
+static func _mesh_of(prop: String) -> Mesh:
+	var key: String = "mesh " + prop
+	if _shelf.has(key):
+		_next_shelf[key] = _shelf[key]
+	if not _next_shelf.has(key):
+		var model: Node = (load(DuelLand.model_path(prop)) as PackedScene).instantiate()
+		var found: MeshInstance3D = model as MeshInstance3D
+		if found == null:
+			found = model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		_next_shelf[key] = found.mesh
+		model.free()
+	return _next_shelf[key]
+
+
+func _material_of(prop: String) -> ShaderMaterial:
+	var picture: String = DuelLand.picture_path(prop)
+	if _materials.has(picture):
+		return _materials[picture]
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = PROP_SHADER
+	_set_strip(mat)
+	mat.set_shader_parameter("haze", _haze)
+	if ResourceLoader.exists(picture):
+		mat.set_shader_parameter("picture", _take(picture))
+	var model: String = DuelLand.model_of(prop)
+	if model in DuelLand.WITH_BUMP:
+		mat.set_shader_parameter("bump", _take(DuelLand.MODELS % (model + "_n.png")))
+		mat.set_shader_parameter("bumpy", 1.0)
+	mat.set_shader_parameter("tint", _plain(DuelLand.TINTS.get(picture.get_file().get_basename(), Color.WHITE)))
+	mat.set_shader_parameter("veil", Vector3(6.5, 18.0, 0.42))
+	_materials[picture] = mat
+	return mat
+
+
+func _add_flame(under: Node3D, height: float, size: float, lamp: bool) -> void:
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2.ONE
+	quad.center_offset = Vector3(0.0, 0.5, 0.0)
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = FLAME_SHADER
+	mat.set_shader_parameter("noise_tex", _noise)
+	mat.set_shader_parameter("beat", _rng.randf() * 7.0)
+	var node: MeshInstance3D = MeshInstance3D.new()
+	node.mesh = quad
+	node.material_override = mat
+	node.position.y = height
+	node.scale = Vector3.ONE * size
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	under.add_child(node)
+	if lamp:
+		var light: OmniLight3D = OmniLight3D.new()
+		light.light_color = Color(1.0, 0.62, 0.28)
+		light.light_energy = 0.30 + 0.9 * _night
+		light.omni_range = 1.3
+		light.position = Vector3(0.0, height + 0.3, 0.3)
+		light.light_cull_mask = ~FIGURE_LAYER
+		under.add_child(light)
+
+
+## A soft dark patch where a prop touches the ground.
+func _add_shade(under: Node3D, radius: float) -> void:
+	if _shade == null:
+		var shader: Shader = Shader.new()
+		shader.code = SHADE_SHADER
+		_shade = ShaderMaterial.new()
+		_shade.shader = shader
+		_shade.render_priority = -1
+	var quad: PlaneMesh = PlaneMesh.new()
+	quad.size = Vector2(3.0, 2.2) * radius
+	var node: MeshInstance3D = MeshInstance3D.new()
+	node.mesh = quad
+	node.material_override = _shade
+	node.position = Vector3(0.0, 0.032 / under.scale.x, 0.0) + (Vector3(0.12, 0.0, 0.0) * radius).rotated(Vector3.UP, -under.rotation.y)
+	node.rotation.y = -under.rotation.y
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	under.add_child(node)
 
 
 ## How badly something this wide and tall at `spot` gets behind a head: 0 not at all, 1 if there is a view in
-## which a head is right in front of its middle.
-func _behind_heads(spot: Vector2, shape: Vector2) -> float:
+## which a head is right in front of its middle. `shape`: half its width at the height of heads, and its height.
+func _behind_heads(spot: Vector2, shape: Vector2, lines: Array[PackedVector3Array]) -> float:
 	var bad: float = 0.0
-	for line: PackedVector3Array in _sight_lines:
+	for line: PackedVector3Array in lines:
 		var eye: Vector3 = line[0]
 		var far: float = (spot.y - eye.z) / minf(line[1].z - eye.z, -0.1)
 		var at: Vector3 = eye + (line[1] - eye) * far
-		if _height(spot.x, spot.y) + shape.y < at.y - 0.25 * far:
+		if _height(spot.x, spot.y) + shape.y < at.y - 0.16 * far:
 			continue
-		# A head and the hair around it are about 0.4 m wide; a crown is rarely as wide as its longest branch.
-		var room: float = shape.x * 0.75 + 0.2 * far
+		# A head and the hair around it are about 0.4 m wide.
+		var room: float = shape.x + 0.2 * far
 		bad = maxf(bad, 1.0 - absf(spot.x - at.x) / room)
 	return bad
 
 
-func _build_tufts(terrain: String, side: float) -> void:
-	var grassy: bool = terrain in ["plains", "forest", "road", "bridge", "barricade", "water"]
-	var stone: Color = dust_color(terrain).darkened(0.25)
-	var blades: SurfaceTool = SurfaceTool.new()
-	blades.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rocks: SurfaceTool = SurfaceTool.new()
-	rocks.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ball: Mesh = _pebble()
-	for i: int in range(150 if grassy else 26):
-		var x: float = side * _rng.randf_range(0.1, 6.5)
-		var z: float = _rng.randf_range(-6.0, 2.2)
-		if absf(z) < 0.62 and absf(x) < 2.4:
-			continue
-		var p: Vector3 = Vector3(x, _height(x, z), z)
-		if grassy and i % 14 != 0:
-			var tall: float = _rng.randf_range(0.05, 0.13)
-			var green: Color = Color(0.24, 0.50, 0.10).lerp(Color(0.50, 0.72, 0.20), _rng.randf())
-			for b: int in range(5):
-				var ang: float = _rng.randf_range(0.0, TAU)
-				var out: Vector3 = Vector3(cos(ang), 0, sin(ang))
-				var wide: Vector3 = Vector3(-out.z, 0, out.x) * tall * 0.13
-				var tip: Vector3 = p + out * tall * _rng.randf_range(0.2, 0.7) + Vector3.UP * tall * _rng.randf_range(0.7, 1.1)
-				for v: Array in [[p - wide, 0.7], [p + wide, 0.7], [tip, 1.0]]:
-					blades.set_normal((Vector3.UP + out * 0.4).normalized())
-					blades.set_color(green * float(v[1]))
-					blades.add_vertex(v[0])
-		else:
-			var s: float = _rng.randf_range(0.03, 0.09)
-			var xf: Transform3D = Transform3D(Basis(Vector3.UP, _rng.randf_range(0, TAU)).scaled(Vector3(s * 1.3, s * 0.75, s)), p)
-			rocks.append_from(ball, 0, xf)
-	for pair: Array in [[blades, Color.WHITE, true], [rocks, stone, false]]:
-		var mesh: ArrayMesh = (pair[0] as SurfaceTool).commit()
-		if mesh.get_surface_count() == 0:
-			continue
-		var mat: StandardMaterial3D = StandardMaterial3D.new()
-		mat.albedo_color = pair[1]
-		mat.vertex_color_use_as_albedo = bool(pair[2])
-		mat.roughness = 1.0
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED if bool(pair[2]) else BaseMaterial3D.CULL_BACK
-		var node: MeshInstance3D = MeshInstance3D.new()
-		node.mesh = mesh
-		node.material_override = mat
-		add_child(node)
+# ---------------------------------------------------------------------------
+# Small things: grass, flowers, pebbles, shade
+# ---------------------------------------------------------------------------
+
+## Colours of the blades: dark and light end, by painted distance.
+const BLADES: Dictionary = {
+	"green": [Color(0.55, 0.72, 0.16), Color(0.78, 0.88, 0.30)], "castle": [Color(0.50, 0.64, 0.18), Color(0.70, 0.78, 0.28)], "mountain": [Color(0.52, 0.65, 0.18), Color(0.76, 0.80, 0.30)],
+	"burned": [Color(0.16, 0.13, 0.12), Color(0.52, 0.34, 0.20)], "desert": [Color(0.72, 0.52, 0.18), Color(0.88, 0.70, 0.30)], "snow": [Color(0.60, 0.70, 0.80), Color(0.85, 0.90, 0.98)],
+}
+
+
+## The corners in front lie in the half shade of something outside the picture.
+const CORNER_SHADE: Color = Color(0.80, 0.82, 0.88)
+
+
+func _build_growth(side: int) -> void:
+	var ground: Dictionary = _grounds[0 if side < 0 else 1]
+	var lush: float = ground["grass"]
+	var edge: Vector2 = ground["edge"]
+	var corner: Node3D = _corners[-1]
+	var built: bool = ground["path"] == "flags"
+	var back: float = edge.x if edge.x > -20.0 else (float(_land["lip"]) if float(_land["lip"]) != 0.0 else -3.0)
+	var near: Array[Transform3D] = []
+	var here: Array[Transform3D] = []
+	if lush > 0.0:
+		# Along the far edge of the path, thinner towards the meadow; in tufts between the slabs of a floor.
+		for i: int in range(int(80 * lush)):
+			var deep: float = back - 0.12 - 0.95 * _rng.randf() * _rng.randf()
+			if built or edge.x < -20.0:
+				deep = back + 0.10 + 0.30 * _rng.randf() if i % 3 != 0 else _rng.randf_range(back + 0.3, -1.2)
+			here.append(_tuft(side * _rng.randf_range(0.0, 7.0), deep, 0.75, 1.15))
+		if not built:
+			for i: int in range(int(34 * lush)):
+				here.append(_tuft(side * _rng.randf_range(0.2, 8.0), _rng.randf_range(minf(back - 1.0, -2.4), -5.8), 0.8, 1.2) if float(_land["lip"]) == 0.0 else _tuft(side * _rng.randf_range(2.0, 6.0), _rng.randf_range(back + 0.2, -1.2), 0.8, 1.3))
+			# The corner in front.
+			var shore: float = 0.35 if ground["path"] == "water" else 0.0
+			for i: int in range(int(110 * lush)):
+				var deep: float = _rng.randf_range(0.95 + 2.0 * shore, 2.35)
+				var out: float = 1.18 + shore + 0.30 * maxf(0.0, 1.9 - deep) + absf(_rng.randfn(0.0, 0.52))
+				near.append(_tuft(side * out, deep, 0.7, 1.15))
+	var tones: Array = BLADES[_distance]
+	_scatter("grass", here, tones[0], tones[1], self)
+	_scatter("grass", near, _times(tones[0], CORNER_SHADE), _times(tones[1], CORNER_SHADE), corner)
+	if _distance in ["green", "castle", "mountain"] and lush > 0.3:
+		for patch: int in range(2):
+			var bloom: Array[Transform3D] = []
+			var tone: Color = [Color(1.0, 1.0, 1.0), Color(1.0, 0.86, 0.22)][patch]
+			for bed: int in range(4):
+				var mid: Vector2 = Vector2(side * _rng.randf_range(1.0, 5.0), _rng.randf_range(minf(back, -1.4) - 1.6, minf(back, -1.4) - 0.3) if float(_land["lip"]) == 0.0 else _rng.randf_range(back + 0.2, -1.4))
+				for i: int in range(6 if patch == 0 else 3):
+					bloom.append(_tuft(mid.x + _rng.randfn(0.0, 0.30), mid.y + _rng.randfn(0.0, 0.14), 0.9, 1.3))
+			_scatter("flower", bloom, tone, tone, self)
+			var close: Array[Transform3D] = []
+			for i: int in range(4):
+				close.append(_tuft(side * _rng.randf_range(1.35, 1.75), _rng.randf_range(1.55, 2.05) + (0.6 if ground["path"] == "water" else 0.0), 1.1, 1.4))
+			_scatter("flower", close, tone, tone, corner)
+	# Pebbles everywhere, flat stones in the dirt of the high road.
+	var stones: Array[Transform3D] = []
+	var grain: Color = {"desert": Color(0.98, 0.66, 0.50), "snow": Color(0.62, 0.70, 0.90), "burned": Color(0.42, 0.38, 0.40)}.get(_distance, Color.WHITE)
+	for i: int in range(9 if ground["path"] in ["earth", "stony", "sand"] else 3):
+		var at: Vector2 = Vector2(side * _rng.randf_range(0.2, 3.4), _rng.randf_range(maxf(back, -2.4), 1.6))
+		if absf(at.y) > 0.62 or absf(at.x) > 2.4:
+			stones.append(_tuft(at.x, at.y, 0.35, 1.0))
+	if ground["path"] not in ["planks", "water", "ice", "snow"]:
+		_scatter("pebble", stones, grain, grain, self)
+	if ground["path"] == "stony":
+		var slabs: Array[Transform3D] = []
+		for at: Vector2 in [Vector2(1.55, -0.95), Vector2(2.0, -0.72), Vector2(0.55, -1.45), Vector2(2.5, 0.15), Vector2(1.75, 0.95), Vector2(0.62, 1.05), Vector2(1.15, 1.45), Vector2(0.15, 1.75)]:
+			var slab: Transform3D = _tuft(side * at.x + _rng.randfn(0.0, 0.12), at.y + _rng.randfn(0.0, 0.06), 0.55, 1.05)
+			slabs.append(slab.translated(Vector3(0.0, -0.014 * slab.basis.get_scale().y, 0.0)))
+		_scatter("slab", slabs, Color(0.86, 0.80, 0.76), Color(0.98, 0.93, 0.90), self)
+
+
+func _tuft(x: float, z: float, small: float, large: float) -> Transform3D:
+	var size: float = _rng.randf_range(small, large)
+	return Transform3D(Basis(Vector3.UP, _rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * size), Vector3(x, _floor(x, z) - 0.004, z))
+
+
+func _scatter(prop: String, places: Array[Transform3D], dark: Color, light: Color, parent: Node3D) -> void:
+	if places.is_empty():
+		return
+	var many: MultiMesh = MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.mesh = _mesh_of(prop)
+	many.instance_count = places.size()
+	for i: int in range(places.size()):
+		many.set_instance_transform(i, places[i])
+		many.set_instance_color(i, Color(dark.lerp(light, _rng.randf()).srgb_to_linear(), 1.0))
+	var node: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	node.multimesh = many
+	node.material_override = _material_of(prop)
+	if prop == "grass" or prop == "flower":
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)
+
+
+func _process(_delta: float) -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if camera == null or (camera.transform.is_equal_approx(_seen_from) and is_equal_approx(camera.fov, _seen_through)):
+		return
+	_seen_from = camera.transform
+	_seen_through = camera.fov
+	_step_aside(smoothstep(WIDE_LENS, CLOSE_LENS, camera.fov), camera.basis.z.x)
+
+
+## The set is arranged for the wide shots. When the camera comes in for a critical blow it looks along the fight, and
+## things that would stand behind a head move out of the way; the corners in front, too.
+## `close`: 0 in the wide shots, 1 in those of a critical blow. `turned`: below 0 if the camera looks from the left,
+## above 0 from the right.
+func _step_aside(close: float, turned: float) -> void:
+	var right: float = smoothstep(-0.05, 0.05, turned)
+	for i: int in range(_movers.size()):
+		var places: PackedVector3Array = _places[i]
+		_movers[i].position = places[0].lerp(places[1].lerp(places[2], right), close)
+	for i: int in range(_corners.size()):
+		_corners[i].position.x = [-1.0, 1.0][i] * 3.4 * close
+		_corners[i].visible = close < 0.98
 
 
 ## The disc a miniature stands on, drawn on the ground: contact shadow plus a ring in the side's colour.
@@ -414,18 +644,3 @@ func move_ring(index: int, under: Vector3, lift: float) -> void:
 	var node: MeshInstance3D = _rings[index]
 	node.position = Vector3(under.x, 0.006 + index * 0.001, under.z)
 	(node.material_override as ShaderMaterial).set_shader_parameter("strength", clampf(1.0 - lift * 2.2, 0.15, 1.0))
-
-
-## A faceted ball, squashed and turned into every small rock on the ground.
-static func _pebble() -> Mesh:
-	var ball: SphereMesh = SphereMesh.new()
-	ball.radius = 1.0
-	ball.height = 2.0
-	ball.radial_segments = 7
-	ball.rings = 4
-	var st: SurfaceTool = SurfaceTool.new()
-	st.create_from(ball, 0)
-	st.deindex()
-	st.set_smooth_group(-1)
-	st.generate_normals()
-	return st.commit()

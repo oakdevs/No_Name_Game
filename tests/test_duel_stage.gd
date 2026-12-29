@@ -1,0 +1,148 @@
+extends RefCounted
+## Headless checks of the set a 3D duel is fought on: every terrain has a set of its own in every land, all pictures and
+## models are there, the set stays light enough, and nothing grows out of a head.
+
+const MOST_TRIANGLES: int = 60000
+const LANDS: Array[String] = ["plains", "citadel", "highland", "desert", "frost", "ember", "dusk"]
+## Where the fighters stand, step and fall.
+const ARENA: AABB = AABB(Vector3(-1.75, 0.03, -0.75), Vector3(3.5, 1.2, 1.5))
+const PICTURE_SIZES: Array[int] = [128, 256, 512, 768, 1024, 2048]
+
+
+func run_tests(ctx: TestContext) -> void:
+	ctx.run_case("all pictures and models are there", func() -> void: _test_files(ctx))
+	ctx.run_case("the land is known from its mood", func() -> void: _test_lands(ctx))
+	ctx.run_case("sight lines planned before the cards are in place", func() -> void: _test_early_plan(ctx))
+	ctx.run_case("every terrain in every land", func() -> void: _test_sets(ctx))
+
+
+## Every prop, ground and distance the tables name exists, in a size the card can take.
+func _test_files(ctx: TestContext) -> void:
+	var pictures: Dictionary = {}
+	for distance: String in DuelLand.DISTANCES:
+		pictures[DuelLand.PICTURES % ("distance_" + distance)] = true
+		for terrain: String in DuelLand.SETS:
+			ctx.assert_true(DuelLand.GROUNDS.has(terrain), "%s has a ground" % terrain)
+			var ground: Dictionary = DuelLand.ground_of(terrain, distance)
+			pictures[DuelLand.PICTURES % ("ground_" + String(ground["path"]))] = true
+			pictures[DuelLand.PICTURES % ("ground_" + String(ground["verge"]))] = true
+			for place: String in DuelLand.PLACES:
+				for item: Array in DuelLand.props_of(terrain, place, distance):
+					ctx.assert_true(ResourceLoader.exists(DuelLand.model_path(item[0])), "%s: model of %s" % [terrain, item[0]])
+					ctx.assert_true(DuelLand.SHAPES.has(DuelLand.model_of(item[0])), "%s has a size" % item[0])
+					pictures[DuelLand.picture_path(item[0])] = true
+	for prop: String in DuelLand.WITH_BUMP:
+		pictures[DuelLand.MODELS % (prop + "_n.png")] = true
+	for path: String in pictures:
+		ctx.assert_true(ResourceLoader.exists(path), "%s exists" % path)
+		if not ResourceLoader.exists(path):
+			continue
+		var size: Vector2 = (load(path) as Texture2D).get_size()
+		ctx.assert_true(int(size.x) in PICTURE_SIZES and int(size.y) in PICTURE_SIZES, "%s is %s" % [path, size])
+
+
+## The land is known again from the board's own moods.
+func _test_lands(ctx: TestContext) -> void:
+	var board: BoardView = BoardView.new()
+	for biome: String in LANDS:
+		var mood: Dictionary = board._get_biome_mood(biome).duplicate()
+		mood.erase("biome")
+		ctx.assert_eq(DuelLand.biome_of(mood), biome, "Mood of %s" % biome)
+	board.free()
+
+
+## In the game the lines are drawn before the cards have found their place. The stage still has to tell which shot is which.
+func _test_early_plan(ctx: TestContext) -> void:
+	var right: Array[PackedVector3Array] = _sight_lines()
+	var early: Array[PackedVector3Array] = DuelStage._as_seen(_sight_lines(0.5))
+	ctx.assert_eq(DuelStage._as_seen(right), right, "A good plan stays as it is")
+	for i: int in range(right.size()):
+		ctx.assert_eq(DuelStage._view_of(early[i]), DuelStage._view_of(right[i]), "Kind of shot %d" % i)
+		ctx.assert_true(early[i][0].distance_to(right[i][0]) < 0.9, "Camera of shot %d: %s instead of %s" % [i, early[i][0], right[i][0]])
+
+
+func _test_sets(ctx: TestContext) -> void:
+	var board: BoardView = BoardView.new()
+	var lines: Array[PackedVector3Array] = _sight_lines()
+	var terrains: Array = DuelLand.SETS.keys()
+	for i: int in range(terrains.size()):
+		for biome: String in LANDS:
+			# On its own at home, next to every other terrain somewhere.
+			var other: String = terrains[i] if biome == "plains" else terrains[(i + 1 + LANDS.find(biome)) % terrains.size()]
+			_check_set(ctx, terrains[i], other, biome, board._get_biome_mood(biome), lines)
+	board.free()
+
+
+## The real ones: from every place the camera of a duel goes to, past both heads.
+## `floor_line`: where the unit cards begin, as DuelCamera has it.
+func _sight_lines(floor_line: float = 0.78) -> Array[PackedVector3Array]:
+	var theatre: DuelTheatre = DuelTheatre.new()
+	theatre.size = Vector2(1920, 1080)
+	var fighters: Array[Dictionary] = [
+		{"model": "rowan", "faction": "player", "style": DuelClips.SWORD, "terrain": "road"},
+		{"model": "brigand_1", "faction": "enemy", "style": DuelClips.AXE, "terrain": "road"},
+	]
+	theatre.set_up(fighters, DuelCasting.PLAIN_MOOD, 1.0)
+	theatre._camera.floor_line = floor_line
+	var lines: Array[PackedVector3Array] = theatre._sight_lines()
+	theatre.close()
+	theatre.free()
+	return lines
+
+
+func _check_set(ctx: TestContext, left: String, right: String, biome: String, mood: Dictionary, lines: Array[PackedVector3Array]) -> void:
+	var name: String = "%s/%s in %s" % [left, right, biome]
+	var stage: DuelStage = DuelStage.new()
+	stage.build(left, right, mood, hash(left + right), lines)
+	var triangles: int = 0
+	for node: Node in stage.find_children("*", "GeometryInstance3D", true, false):
+		if node is MultiMeshInstance3D:
+			var many: MultiMesh = (node as MultiMeshInstance3D).multimesh
+			triangles += _triangles(many.mesh) * many.instance_count
+		else:
+			triangles += _triangles((node as MeshInstance3D).mesh)
+	ctx.assert_true(stage._movers.size() >= 4, "%s has %d props" % [name, stage._movers.size()])
+	ctx.assert_true(triangles < MOST_TRIANGLES, "%s has %d triangles" % [name, triangles])
+	for line: PackedVector3Array in lines:
+		var view: int = DuelStage._view_of(line)
+		stage._step_aside(absf(view), view)
+		var way: Vector3 = (line[1] - line[0]).normalized()
+		for prop: Node3D in stage._movers:
+			var one: MeshInstance3D = prop as MeshInstance3D
+			var box: AABB = one.transform * one.mesh.get_aabb()
+			# Nobody stands or steps inside a prop.
+			if box.intersects(ARENA):
+				ctx.assert_false(_any_corner(one, func(at: Vector3) -> bool: return ARENA.has_point(at)), "%s: %s is where they fight" % [name, box])
+			if box.grow(0.1).intersects_segment(line[1], line[1] + way * 30.0) != null and not _is_calm(one):
+				ctx.assert_false(_any_corner(one, func(at: Vector3) -> bool: return _is_behind(at, line)), "%s: %s stands behind a head, seen from %s" % [name, box, line[0]])
+	stage.free()
+
+
+func _is_calm(prop: MeshInstance3D) -> bool:
+	for name: String in DuelLand.CALM:
+		if DuelStage._mesh_of(name) == prop.mesh:
+			return true
+	return false
+
+
+## In the picture this point is covered by the head, 0.2 m wide.
+func _is_behind(at: Vector3, line: PackedVector3Array) -> bool:
+	var far: float = (at.z - line[0].z) / (line[1].z - line[0].z)
+	return far > 1.0 and at.distance_to(line[0].lerp(line[1], far)) < 0.10 * far
+
+
+func _any_corner(prop: MeshInstance3D, found: Callable) -> bool:
+	for surface: int in range(prop.mesh.get_surface_count()):
+		for at: Vector3 in prop.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+			if found.call(prop.transform * at):
+				return true
+	return false
+
+
+func _triangles(mesh: Mesh) -> int:
+	var sum: int = 0
+	for surface: int in range(mesh.get_surface_count()):
+		var arrays: Array = mesh.surface_get_arrays(surface)
+		var index: Variant = arrays[Mesh.ARRAY_INDEX]
+		sum += (index.size() if index != null else arrays[Mesh.ARRAY_VERTEX].size()) / 3
+	return sum
