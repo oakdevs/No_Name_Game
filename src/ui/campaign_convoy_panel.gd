@@ -23,9 +23,11 @@ const COLOR_FALLEN_BG: Color = Color(0.32, 0.09, 0.09, 0.95)
 const COLOR_FALLEN_BORDER: Color = Color("#e85c5c")
 const COLOR_FALLEN_TEXT: Color = Color("#ffb4b4")
 const DEFAULT_DEFEAT_MODE: String = "casual"
+const MISSING_ITEM_REASON: String = "This item's data pack is not installed. It is kept until the pack is back."
 const COLOR_SUPPORT_BOND: Color = Color("#ff8fb8")
 
 var _ui_built: bool = false
+var _hint_label: Label = null
 var _campaign: Variant = null
 var _registry: DataRegistry = null
 var _enter_tween: Tween = null
@@ -98,6 +100,24 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		UiScreen.kill_tween(_enter_tween)
 		_enter_tween = null
+
+
+## Shows the bound buttons of the device in use. Call again when the device changes.
+func update_control_hints(config: InputConfig, active_device: String) -> void:
+	_ensure_ui_built()
+	if active_device == InputRouter.DEVICE_MOUSE:
+		_hint_label.text = "LMB Select  •  RMB Close"
+		return
+	var cfg: InputConfig = config if config != null else InputConfig.new()
+	var dev: String = active_device if active_device != "" else InputRouter.DEVICE_KEYBOARD
+	_hint_label.text = "[%s/%s] Navigate  •  [%s/%s] Switch Column  •  [%s] Confirm  •  [%s] Close" % [
+		cfg.format_action_hint("move_up", dev),
+		cfg.format_action_hint("move_down", dev),
+		cfg.format_action_hint("move_left", dev),
+		cfg.format_action_hint("move_right", dev),
+		cfg.format_action_hint("confirm", dev),
+		cfg.format_action_hint("cancel", dev),
+	]
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -211,7 +231,7 @@ func _refresh_give_button_states() -> void:
 	var can_give: bool = _can_give_convoy_to_selected()
 	var reason: String = _give_disabled_reason()
 	for give_btn: Button in _give_buttons:
-		if give_btn == null or not is_instance_valid(give_btn):
+		if give_btn == null or not is_instance_valid(give_btn) or give_btn.get_meta("missing_item", false):
 			continue
 		give_btn.disabled = not can_give
 		give_btn.tooltip_text = "Move this item into the selected unit's bag" if can_give else reason
@@ -538,13 +558,13 @@ func _build_footer(parent: VBoxContainer) -> void:
 	footer_hbox.add_theme_constant_override("separation", 10)
 	parent.add_child(footer_hbox)
 
-	var hint_label: Label = Label.new()
-	hint_label.text = "Up/Down: Navigate  •  Left/Right: Switch Column  •  Enter: Confirm  •  Esc: Close"
-	hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hint_label.add_theme_font_size_override("font_size", 12)
-	hint_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	footer_hbox.add_child(hint_label)
+	_hint_label = Label.new()
+	update_control_hints(null, "")
+	_hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hint_label.add_theme_font_size_override("font_size", 12)
+	_hint_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
+	footer_hbox.add_child(_hint_label)
 
 	_close_btn = Button.new()
 	_close_btn.text = "Close"
@@ -727,7 +747,12 @@ func _make_convoy_row(entry: Variant, convoy_index: int) -> PanelContainer:
 	info_vbox.add_child(name_label)
 
 	var value_label: Label = Label.new()
-	value_label.text = "Sell value: +%dG" % sell_price
+	var is_missing: bool = _registry != null and def == null
+	value_label.text = (
+		"Its data pack is not installed"
+		if is_missing
+		else "Uses: %s  •  Sell value: +%dG" % [_format_entry_uses(entry, def), sell_price]
+	)
 	value_label.add_theme_font_size_override("font_size", 11)
 	value_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
 	value_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -740,9 +765,10 @@ func _make_convoy_row(entry: Variant, convoy_index: int) -> PanelContainer:
 	give_btn.focus_mode = Control.FOCUS_ALL
 	give_btn.add_theme_font_size_override("font_size", 12)
 	give_btn.tooltip_text = "Move this item into the selected unit's bag"
-	give_btn.disabled = not _can_give_convoy_to_selected()
+	give_btn.set_meta("missing_item", is_missing)
+	give_btn.disabled = is_missing or not _can_give_convoy_to_selected()
 	if give_btn.disabled:
-		give_btn.tooltip_text = _give_disabled_reason()
+		give_btn.tooltip_text = MISSING_ITEM_REASON if is_missing else _give_disabled_reason()
 	give_btn.pressed.connect(_on_give_pressed.bind(convoy_index))
 	give_btn.focus_entered.connect(_on_control_focused.bind(give_btn))
 	UiScreen.wire_press_feedback(give_btn)
@@ -756,6 +782,9 @@ func _make_convoy_row(entry: Variant, convoy_index: int) -> PanelContainer:
 	sell_btn.focus_mode = Control.FOCUS_ALL
 	sell_btn.add_theme_font_size_override("font_size", 12)
 	sell_btn.tooltip_text = "Sell for +%dG (50%% of buy price)" % sell_price
+	sell_btn.disabled = is_missing
+	if is_missing:
+		sell_btn.tooltip_text = MISSING_ITEM_REASON
 	sell_btn.pressed.connect(_on_sell_pressed.bind(convoy_index))
 	sell_btn.focus_entered.connect(_on_control_focused.bind(sell_btn))
 	UiScreen.wire_press_feedback(sell_btn)
@@ -921,9 +950,12 @@ func _rebuild_loadout_section() -> void:
 	var accessory_id: String = _extract_convoy_item_id(equipment.get("accessory", null))
 	if _loadout_equipped_label != null:
 		_loadout_equipped_label.text = "Weapon: %s  •  Accessory: %s" % [
-			_resolve_item_display_name(weapon_id),
-			_resolve_item_display_name(accessory_id),
+			_format_equipped_item(weapon_id, equipment.get("weapon", null)),
+			_format_equipped_item(accessory_id, equipment.get("accessory", null)),
 		]
+		var missing_names: PackedStringArray = _get_missing_item_names(entry)
+		if not missing_names.is_empty():
+			_loadout_equipped_label.text += "\nKept until their data pack is back: %s" % ", ".join(missing_names)
 
 	if _loadout_bag_header_label != null:
 		_loadout_bag_header_label.text = "BAG (%d / %d)" % [
@@ -971,7 +1003,7 @@ func _make_loadout_bag_row(raw_entry: Variant, bag_index: int, fallen: bool) -> 
 	info_vbox.add_child(name_label)
 
 	var detail_label: Label = Label.new()
-	detail_label.text = _format_item_detail(item_def) if item_def != null else "Item"
+	detail_label.text = _format_item_detail(item_def, _format_entry_uses(raw_entry, item_def))
 	detail_label.add_theme_font_size_override("font_size", 10)
 	detail_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
 	detail_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -984,7 +1016,9 @@ func _make_loadout_bag_row(raw_entry: Variant, bag_index: int, fallen: bool) -> 
 		equip_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		equip_btn.focus_mode = Control.FOCUS_ALL
 		equip_btn.add_theme_font_size_override("font_size", 12)
-		equip_btn.disabled = fallen
+		var blocked_reason: String = _equip_blocked_reason(raw_entry, item_def, fallen)
+		equip_btn.disabled = blocked_reason != ""
+		equip_btn.tooltip_text = blocked_reason
 		equip_btn.pressed.connect(_on_bag_equip_pressed.bind(bag_index))
 		equip_btn.focus_entered.connect(_on_control_focused.bind(equip_btn))
 		UiScreen.wire_press_feedback(equip_btn)
@@ -1007,18 +1041,20 @@ func _make_loadout_bag_row(raw_entry: Variant, bag_index: int, fallen: bool) -> 
 	return row
 
 
-func _format_item_detail(def: ItemDef) -> String:
+func _format_item_detail(def: ItemDef, uses_text: String = "") -> String:
 	if def == null:
 		return "Item"
+	if uses_text == "":
+		uses_text = _format_uses(def)
 	if def.is_consumable():
-		return "Consumable  •  Uses: %s" % _format_uses(def)
+		return "Consumable  •  Uses: %s" % uses_text
 	if def.is_staff():
 		var heal: int = int(def.effect.get("base_heal", def.might))
-		return "Healing Staff  •  Heal %d  •  Uses: %s" % [heal, _format_uses(def)]
+		return "Healing Staff  •  Heal %d  •  Uses: %s" % [heal, uses_text]
 	if def.is_weapon():
 		var category: String = def.weapon_category.capitalize() if def.weapon_category != "" else "Weapon"
 		return "%s  •  Mt %d  •  Hit %d  •  Uses: %s" % [
-			category, def.might, def.hit, _format_uses(def)
+			category, def.might, def.hit, uses_text
 		]
 	return def.item_type.capitalize() if def.item_type != "" else "Item"
 
@@ -1029,6 +1065,54 @@ func _format_uses(def: ItemDef) -> String:
 	if def.is_infinite_uses():
 		return "Infinite"
 	return str(maxi(0, def.max_uses))
+
+
+## Remaining uses of one owned copy, e.g. "4/25".
+func _format_entry_uses(entry: Variant, def: ItemDef) -> String:
+	if def == null or def.is_infinite_uses() or not (entry is Dictionary and (entry as Dictionary).has("uses")):
+		return _format_uses(def)
+	var uses: int = _variant_to_int((entry as Dictionary)["uses"], def.max_uses)
+	if uses < 0:
+		return "Infinite"
+	return "%d/%d%s" % [uses, def.max_uses, " (broken)" if uses == 0 else ""]
+
+
+func _format_equipped_item(item_id: String, entry: Variant) -> String:
+	var def: ItemDef = _registry.get_item_def(item_id) if _registry != null and item_id != "" else null
+	if def == null or def.is_infinite_uses():
+		return _resolve_item_display_name(item_id)
+	return "%s (%s)" % [_resolve_item_display_name(item_id), _format_entry_uses(entry, def)]
+
+
+func _get_missing_item_names(entry: Variant) -> PackedStringArray:
+	var names: PackedStringArray = PackedStringArray()
+	if not (entry is Dictionary) or not ((entry as Dictionary).get("missing_content", null) is Dictionary):
+		return names
+	var missing: Dictionary = (entry as Dictionary)["missing_content"] as Dictionary
+	var items: Array = []
+	if missing.get("equipment", null) is Dictionary:
+		items.append_array((missing["equipment"] as Dictionary).values())
+	if missing.get("bag", null) is Array:
+		items.append_array(missing["bag"] as Array)
+	for item: Variant in items:
+		names.append(_resolve_item_display_name(_extract_convoy_item_id(item)))
+	return names
+
+
+## Why the selected unit cannot equip this bag item, or "" when it can.
+func _equip_blocked_reason(entry: Variant, def: ItemDef, fallen: bool) -> String:
+	if fallen:
+		return "Fallen units cannot change equipment"
+	if not def.is_infinite_uses() and entry is Dictionary and _variant_to_int((entry as Dictionary).get("uses", -1), -1) == 0:
+		return "This item is broken"
+	if not def.is_weapon() or _registry == null:
+		return ""
+	var unit_entry: Variant = _find_roster_entry(_selected_character_id)
+	var class_id: String = _read_entry_string(unit_entry, ["active_class_id", "class_id"], "")
+	var class_def: ClassDef = _registry.get_class_def(class_id) if class_id != "" else null
+	if class_def == null or class_def.can_use_weapon(def.weapon_category):
+		return ""
+	return "%s cannot wield %s weapons" % [class_def.name, def.weapon_category.capitalize()]
 
 
 func _fallback_item_price(def: ItemDef) -> int:
@@ -1583,9 +1667,10 @@ func _get_selected_unit_bag_entries() -> Array:
 		if char_def != null:
 			for bag_item_id: String in char_def.starting_bag:
 				if bag_item_id.strip_edges() != "":
+					var bag_item_def: ItemDef = _registry.get_item_def(bag_item_id)
 					entries.append({
 						"item_id": bag_item_id,
-						"uses": -1,
+						"uses": bag_item_def.max_uses if bag_item_def != null else -1,
 					})
 	return entries
 
@@ -1976,7 +2061,11 @@ func _clear_container(container: Node) -> void:
 		if child is CanvasItem:
 			UiScreen.cancel_control_motion(child as CanvasItem)
 		container.remove_child(child)
-		child.free()
+		# A clicked row is still emitting its signal, so freeing it now can crash the game.
+		if is_inside_tree():
+			child.queue_free()
+		else:
+			child.free()
 
 
 func _make_inset_box(

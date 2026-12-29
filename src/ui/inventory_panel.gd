@@ -69,6 +69,8 @@ var _trade_status_label: Label = null
 
 # Footer controls
 var _footer_hint_label: Label = null
+var _input_config: InputConfig = null
+var _input_device: String = InputRouter.DEVICE_KEYBOARD
 var _close_btn: Button = null
 
 
@@ -82,6 +84,32 @@ func _ready() -> void:
 	_ensure_ui_built()
 	_focus_default_control()
 	_play_open_animation()
+
+
+## Shows the bound buttons of the device in use. Call again when the device changes.
+func update_control_hints(config: InputConfig, active_device: String) -> void:
+	_input_config = config
+	_input_device = active_device if active_device != "" else InputRouter.DEVICE_KEYBOARD
+	_ensure_ui_built()
+	_refresh_control_hints()
+
+
+func _refresh_control_hints() -> void:
+	if _input_config == null:
+		_input_config = InputConfig.new()
+	var parts: PackedStringArray = PackedStringArray()
+	if _input_device == InputRouter.DEVICE_MOUSE:
+		parts.append("LMB Select")
+		parts.append("RMB Close")
+	else:
+		if not _adjacent_allies.is_empty():
+			parts.append("[%s/%s] Switch Tab" % [
+				_input_config.format_action_hint("camera_rot_left", _input_device),
+				_input_config.format_action_hint("camera_rot_right", _input_device),
+			])
+		parts.append("[%s] Confirm" % _input_config.format_action_hint("confirm", _input_device))
+		parts.append("[%s] Close" % _input_config.format_action_hint("cancel", _input_device))
+	_footer_hint_label.text = "  •  ".join(parts)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -533,7 +561,7 @@ func _ensure_ui_built() -> void:
 	root_vbox.add_child(footer_hbox)
 
 	_footer_hint_label = Label.new()
-	_footer_hint_label.text = "Cancel / Right-Click: Close Inventory"
+	_refresh_control_hints()
 	_footer_hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_footer_hint_label.add_theme_font_size_override("font_size", 12)
 	_footer_hint_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
@@ -611,10 +639,7 @@ func _refresh_all() -> void:
 	if show_trade:
 		_rebuild_trade_view(ruleset)
 
-	if has_trade_partners:
-		_footer_hint_label.text = "Q/E: Switch Tab  •  Cancel / Right-Click: Close"
-	else:
-		_footer_hint_label.text = "Cancel / Right-Click: Close"
+	_refresh_control_hints()
 
 
 func _rebuild_equipment_slots(ruleset: RulesetDef) -> void:
@@ -887,6 +912,7 @@ func _add_bag_consumable_controls(
 	var effect_type: String = String(item_def.effect.get("type", ""))
 	var heal_amount: int = int(item_def.effect.get("amount", 0))
 	var is_heal: bool = (effect_type == "heal_hp")
+	var effect_text: String = _describe_consumable_effect(item_def)
 	var at_full_hp: bool = is_heal and (_unit.hp >= max_hp)
 
 	var btn: Button = Button.new()
@@ -901,17 +927,91 @@ func _add_bag_consumable_controls(
 		btn.text = "Use (Full HP)"
 		btn.disabled = true
 		btn.tooltip_text = "%s is already at full HP (%d/%d)." % [_unit.display_name, _unit.hp, max_hp]
-	elif not is_heal or heal_amount <= 0:
+	elif effect_type == "cure_status" and not _has_curable_status(item_def):
+		btn.text = "Use (No Ailment)"
+		btn.disabled = true
+		btn.tooltip_text = "%s has nothing this item can cure." % _unit.display_name
+	elif not _is_usable_effect(item_def, heal_amount):
 		btn.text = "Cannot Use"
 		btn.disabled = true
+		btn.tooltip_text = "This item has no usable effect."
 	else:
 		btn.text = "Use (Ends Turn)"
 		_apply_warning_button_style(btn)
-		btn.tooltip_text = "Restores up to %d HP and ends %s's turn." % [heal_amount, _unit.display_name]
+		btn.tooltip_text = "%s. Ends %s's turn." % [effect_text, _unit.display_name]
 		btn.pressed.connect(_on_use_item_pressed.bind(bag_idx))
 
 	row.add_child(btn)
 	UiScreen.wire_press_feedback(btn)
+
+
+## Mirrors the effect rules in BattleState._validate_use_item().
+func _is_usable_effect(item_def: ItemDef, heal_amount: int) -> bool:
+	match String(item_def.effect.get("type", "")):
+		"heal_hp":
+			return heal_amount > 0
+		"cure_status":
+			return true
+		"apply_status":
+			var status: Dictionary = _get_effect_status(item_def)
+			return String(status.get("id", "")) != "" and int(status.get("turns", 0)) > 0
+	return false
+
+
+func _get_effect_status(item_def: ItemDef) -> Dictionary:
+	var raw_status: Variant = item_def.effect.get("status", {})
+	return raw_status as Dictionary if raw_status is Dictionary else {}
+
+
+func _get_curable_statuses(item_def: ItemDef) -> Array[String]:
+	var curable: Array[String] = []
+	var raw_statuses: Variant = item_def.effect.get("statuses", [])
+	if raw_statuses is Array or raw_statuses is PackedStringArray:
+		for raw_status: Variant in raw_statuses:
+			var status_id: String = String(raw_status).strip_edges()
+			if status_id != "" and not curable.has(status_id):
+				curable.append(status_id)
+	if curable.is_empty():
+		curable.append("poison")
+		curable.append("slow")
+	return curable
+
+
+func _has_curable_status(item_def: ItemDef) -> bool:
+	for status_id: String in _get_curable_statuses(item_def):
+		if _unit.has_status(status_id):
+			return true
+	return false
+
+
+func _describe_consumable_effect(item_def: ItemDef) -> String:
+	match String(item_def.effect.get("type", "")):
+		"heal_hp":
+			return "Heal +%d HP" % int(item_def.effect.get("amount", 0))
+		"cure_status":
+			var names: PackedStringArray = PackedStringArray()
+			for status_id: String in _get_curable_statuses(item_def):
+				names.append(status_id.capitalize())
+			return "Cures %s" % ", ".join(names)
+		"apply_status":
+			var status: Dictionary = _get_effect_status(item_def)
+			var status_id: String = String(status.get("id", ""))
+			var turns: int = int(status.get("turns", 0))
+			var potency: int = int(status.get("potency", 0))
+			var turn_text: String = "for %d turn%s" % [turns, "" if turns == 1 else "s"]
+			match status_id:
+				"guard_up":
+					return "DEF/RES +%d %s" % [potency if potency > 0 else 3, turn_text]
+				"power_up":
+					return "STR/MAG +%d %s" % [potency if potency > 0 else 3, turn_text]
+				"torch":
+					return "Sight +%d %s" % [potency if potency > 0 else 3, turn_text]
+				"regen":
+					return "Regain %d HP per turn %s" % [potency if potency > 0 else 5, turn_text]
+				"":
+					return "Consumable"
+			return "%s %s" % [status_id.capitalize(), turn_text]
+	return "Consumable"
 
 
 func _rebuild_trade_view(ruleset: RulesetDef) -> void:
@@ -1201,11 +1301,7 @@ func _format_item_summary(item_inst: ItemInstance, item_def: ItemDef) -> String:
 
 	if item_def.is_consumable():
 		var parts: PackedStringArray = PackedStringArray()
-		var eff_type: String = String(item_def.effect.get("type", ""))
-		if eff_type == "heal_hp":
-			parts.append("Heal +%d HP" % int(item_def.effect.get("amount", 0)))
-		else:
-			parts.append("Consumable")
+		parts.append(_describe_consumable_effect(item_def))
 		parts.append("Wt %d" % item_def.weight)
 		var uses_str: String = "∞" if item_inst.is_infinite() else "%d/%d" % [item_inst.uses, item_def.max_uses]
 		parts.append(uses_str)
@@ -1323,12 +1419,12 @@ func _make_pill_style(border_col: Color, bg_col: Color) -> StyleBoxFlat:
 
 
 func _get_default_focus_control() -> Control:
-	# Prefer the first enabled action control in the active view, then mode tabs,
-	# and only fall back to Close when nothing else can receive focus.
+	# In the inventory view, prefer the bag over the equipment slots: "Unequip" ends the
+	# unit's turn, so a repeated confirm press must not land on it.
 	var candidates: Array[Button] = []
 	if _inventory_view != null and _inventory_view.visible:
-		_collect_focusable_buttons(_equip_vbox, candidates)
 		_collect_focusable_buttons(_bag_vbox, candidates)
+		return candidates[0] if not candidates.is_empty() else _close_btn
 	if candidates.is_empty() and _trade_view != null and _trade_view.visible:
 		_collect_focusable_buttons(_trade_view, candidates)
 	if candidates.is_empty() and _mode_tabs_hbox != null and _mode_tabs_hbox.visible:

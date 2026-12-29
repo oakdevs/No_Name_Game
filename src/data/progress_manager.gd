@@ -2,6 +2,7 @@ class_name ProgressManager
 extends RefCounted
 ## Pure RefCounted persistence for per-map clear records (user://progress.json).
 
+const SafeFile := preload("res://src/data/safe_file.gd")
 const DEFAULT_PROGRESS_PATH: String = "user://progress.json"
 const SCHEMA_VERSION: int = 1
 const RANK_ORDER: PackedStringArray = ["S", "A", "B", "C"]
@@ -9,14 +10,18 @@ const VALID_DIFFICULTIES: PackedStringArray = ["story", "normal", "trial"]
 
 var maps: Dictionary = {}
 var _seen_cutscenes: Array[String] = []
+var _unreadable_path: String = ""
 
 
 func load_from_disk(path: String = DEFAULT_PROGRESS_PATH) -> bool:
 	var trimmed: String = path.strip_edges()
+	SafeFile.recover(trimmed)
+	_unreadable_path = ""
 	if trimmed == "" or not FileAccess.file_exists(trimmed):
 		reset()
 		return false
 
+	_unreadable_path = trimmed
 	var file: FileAccess = FileAccess.open(trimmed, FileAccess.READ)
 	if file == null:
 		reset()
@@ -34,6 +39,7 @@ func load_from_disk(path: String = DEFAULT_PROGRESS_PATH) -> bool:
 		reset()
 		return false
 
+	_unreadable_path = ""
 	_merge_maps_from_root(root)
 	_apply_seen_cutscenes_from_root(root)
 	return true
@@ -48,12 +54,12 @@ func save_to_disk(path: String = DEFAULT_PROGRESS_PATH) -> bool:
 	if parent_dir != "" and parent_dir != "user://" and parent_dir != "res://":
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(parent_dir))
 
-	var file: FileAccess = FileAccess.open(trimmed, FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(JSON.stringify(serialize(), "  "))
-	file.close()
-	return true
+	# Keep a file the last load could not read before anything replaces it.
+	if _unreadable_path == trimmed:
+		if SafeFile.backup(trimmed) != OK:
+			return false
+		_unreadable_path = ""
+	return SafeFile.write_text(trimmed, JSON.stringify(serialize(), "  ")) == OK
 
 
 func record_result(

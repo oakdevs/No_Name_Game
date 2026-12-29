@@ -2,6 +2,7 @@ class_name GameSettings
 extends RefCounted
 ## Pure RefCounted persistent user settings container with JSON disk save/load.
 
+const SafeFile := preload("res://src/data/safe_file.gd")
 const DEFAULT_SETTINGS_PATH: String = "user://settings.json"
 const MIN_ANIMATION_SPEED: float = 0.5
 const MAX_ANIMATION_SPEED: float = 3.0
@@ -69,17 +70,12 @@ func save_to_disk(path: String = DEFAULT_SETTINGS_PATH) -> bool:
 	if parent_dir != "" and parent_dir != "user://" and parent_dir != "res://":
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(parent_dir))
 
-	var file: FileAccess = FileAccess.open(trimmed, FileAccess.WRITE)
-	if file == null:
-		return false
-
-	file.store_string(JSON.stringify(serialize(), "  "))
-	file.close()
-	return true
+	return SafeFile.write_text(trimmed, JSON.stringify(serialize(), "  ")) == OK
 
 
 func load_from_disk(path: String = DEFAULT_SETTINGS_PATH) -> bool:
 	var trimmed: String = path.strip_edges()
+	SafeFile.recover(trimmed)
 	if trimmed == "" or not FileAccess.file_exists(trimmed):
 		return false
 

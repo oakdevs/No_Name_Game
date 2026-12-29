@@ -18,6 +18,7 @@ const COLOR_STATUS_MOVED_TEXT: Color = Color("#b4ab97")
 const COLOR_STATUS_MOVED_BORDER: Color = Color(0.5, 0.48, 0.44, 0.65)
 
 var _ui_built: bool = false
+var _hint_label: Label = null
 var _state: BattleState = null
 var _registry: DataRegistry = null
 var _listed_unit_ids: Array[String] = []
@@ -62,6 +63,22 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		UiScreen.kill_tween(_enter_tween)
 		_enter_tween = null
+
+
+## Shows the bound buttons of the device in use. Call again when the device changes.
+func update_control_hints(config: InputConfig, active_device: String) -> void:
+	_ensure_ui_built()
+	if active_device == InputRouter.DEVICE_MOUSE:
+		_hint_label.text = "LMB Select / Confirm  •  RMB Clear / Close"
+		return
+	var cfg: InputConfig = config if config != null else InputConfig.new()
+	var dev: String = active_device if active_device != "" else InputRouter.DEVICE_KEYBOARD
+	_hint_label.text = "[%s/%s] Navigate  •  [%s] Select / Confirm  •  [%s] Clear / Close" % [
+		cfg.format_action_hint("move_up", dev),
+		cfg.format_action_hint("move_down", dev),
+		cfg.format_action_hint("confirm", dev),
+		cfg.format_action_hint("cancel", dev),
+	]
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -279,13 +296,13 @@ func _ensure_ui_built() -> void:
 	footer_hbox.add_theme_constant_override("separation", 10)
 	root_vbox.add_child(footer_hbox)
 
-	var hint_label: Label = Label.new()
-	hint_label.text = "Up/Down: Navigate  •  Enter: Select / Confirm  •  Esc: Clear / Close"
-	hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hint_label.add_theme_font_size_override("font_size", 12)
-	hint_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	footer_hbox.add_child(hint_label)
+	_hint_label = Label.new()
+	update_control_hints(null, "")
+	_hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hint_label.add_theme_font_size_override("font_size", 12)
+	_hint_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
+	footer_hbox.add_child(_hint_label)
 
 	_inspect_btn = Button.new()
 	_inspect_btn.text = "Inspect Selected"
@@ -376,7 +393,11 @@ func _clear_list_rows() -> void:
 		if child is CanvasItem:
 			UiScreen.cancel_control_motion(child as CanvasItem)
 		_list_vbox.remove_child(child)
-		child.free()
+		# A clicked row is still emitting its signal, so freeing it now can crash the game.
+		if is_inside_tree():
+			child.queue_free()
+		else:
+			child.free()
 
 
 func _make_unit_row(unit: UnitInstance) -> Button:
