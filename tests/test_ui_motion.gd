@@ -580,12 +580,6 @@ func _find_attackable_pair(state: BattleState, registry: DataRegistry) -> Dictio
 	return {}
 
 
-func _expected_hp_after(forecast: CombatForecast, hp_before: int, incoming_damage: int, incoming_strikes: int, can_be_hit: bool) -> int:
-	if not can_be_hit:
-		return hp_before
-	return maxi(0, hp_before - incoming_damage * incoming_strikes)
-
-
 func _test_combat_forecast_motion(t: TestContext) -> void:
 	var registry: DataRegistry = DataRegistry.new()
 	var errors: Array[String] = registry.load_all()
@@ -624,20 +618,9 @@ func _test_combat_forecast_motion(t: TestContext) -> void:
 	)
 	panel.configure(forecast, attacker, defender, registry)
 
-	var def_hp_after: int = _expected_hp_after(
-		forecast,
-		forecast.defender_hp_before,
-		forecast.attacker_damage,
-		forecast.attacker_strikes,
-		forecast.attacker_can_attack
-	)
-	var atk_hp_after: int = _expected_hp_after(
-		forecast,
-		forecast.attacker_hp_before,
-		forecast.defender_damage,
-		forecast.defender_strikes,
-		forecast.defender_can_counter
-	)
+	var projected: Vector2i = forecast.projected_hp()
+	var atk_hp_after: int = projected.x
+	var def_hp_after: int = projected.y
 	var def_max_hp: int = defender.get_max_hp(registry)
 	var atk_max_hp: int = attacker.get_max_hp(registry)
 	t.assert_eq(panel._def_hp_bar.value, float(def_hp_after), "Defender HP bar reaches projected value synchronously headless")

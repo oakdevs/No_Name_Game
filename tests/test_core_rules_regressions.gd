@@ -13,12 +13,33 @@ func run_tests(t: TestContext) -> void:
 		["terrain_change_keeps_map_height", _test_terrain_change_keeps_height],
 		["forecast_stops_at_the_last_weapon_use", _test_forecast_last_use],
 		["forecast_counts_a_replacement_weapon", _test_forecast_replacement],
+		["projected_hp_stops_at_a_killing_blow", _test_projected_hp],
 		["dance_only_targets_own_faction", _test_dance_own_faction],
 		["class_change_equips_a_bag_weapon", _test_class_change_equips_bag_weapon],
 		["roster_does_not_add_a_weapon_each_battle", _test_roster_no_extra_weapon],
 		["roster_replaces_a_broken_last_weapon", _test_roster_replaces_broken_weapon],
 	]:
 		t.run_case(String(case_def[0]), func() -> void: (case_def[1] as Callable).call(t))
+
+
+func _test_projected_hp(t: TestContext) -> void:
+	var fc: CombatForecast = CombatForecast.new()
+	fc.attacker_can_attack = true
+	fc.defender_can_counter = true
+	fc.attacker_hp_before = 10
+	fc.defender_hp_before = 10
+	fc.attacker_damage = 12
+	fc.attacker_strikes = 1
+	fc.defender_damage = 6
+	fc.defender_strikes = 2
+	t.assert_eq(fc.projected_hp(), Vector2i(10, 0), "A foe who falls to the first hit does not strike back")
+	fc.attacker_damage = 5
+	fc.attacker_strikes = 2
+	t.assert_eq(fc.projected_hp(), Vector2i(4, 0), "One counter comes before the second hit, none after it")
+	fc.defender_damage = 10
+	t.assert_eq(fc.projected_hp(), Vector2i(0, 5), "A fallen attacker does not strike a second time")
+	fc.attacker_can_attack = false
+	t.assert_eq(fc.projected_hp(), Vector2i(10, 10), "Out of range nothing happens")
 
 
 func _new_state(map_id: String) -> BattleState:

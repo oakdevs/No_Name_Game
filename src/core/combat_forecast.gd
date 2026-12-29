@@ -40,6 +40,21 @@ var defender_support_crit: int = 0
 var defender_support_rank: String = ""
 
 
+## HP of both sides (x = attacker, y = defender) if every hit lands, in the order CombatResolver
+## strikes. Whoever falls does not strike again.
+func projected_hp() -> Vector2i:
+	var atk_hp: int = attacker_hp_before
+	var def_hp: int = defender_hp_before
+	if not attacker_can_attack:
+		return Vector2i(atk_hp, def_hp)
+	for round_index: int in range(maxi(attacker_strikes, defender_strikes)):
+		if round_index < attacker_strikes and atk_hp > 0:
+			def_hp = maxi(0, def_hp - attacker_damage)
+		if defender_can_counter and round_index < defender_strikes and def_hp > 0:
+			atk_hp = maxi(0, atk_hp - defender_damage)
+	return Vector2i(atk_hp, def_hp)
+
+
 func to_dict() -> Dictionary:
 	var atk_skills: Array[String] = []
 	for sid: String in attacker_triggered_skills:

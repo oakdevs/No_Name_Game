@@ -252,13 +252,12 @@ func _populate() -> void:
 	# --- Projected HP ---
 	var atk_max_hp: int = _attacker.get_max_hp(_registry) if _attacker != null and _registry != null else maxi(1, forecast.attacker_hp_before)
 	var def_max_hp: int = _defender.get_max_hp(_registry) if _defender != null and _registry != null else maxi(1, forecast.defender_hp_before)
-	var def_total_dmg: int = forecast.attacker_damage * forecast.attacker_strikes if forecast.attacker_can_attack else 0
-	var atk_total_dmg: int = forecast.defender_damage * forecast.defender_strikes if forecast.defender_can_counter else 0
+	var projected: Vector2i = forecast.projected_hp()
 	_update_hp_display(
-		_atk_hp_label, _atk_hp_bar, forecast.attacker_hp_before, maxi(0, forecast.attacker_hp_before - atk_total_dmg), atk_max_hp
+		_atk_hp_label, _atk_hp_bar, forecast.attacker_hp_before, projected.x, atk_max_hp
 	)
 	_update_hp_display(
-		_def_hp_label, _def_hp_bar, forecast.defender_hp_before, maxi(0, forecast.defender_hp_before - def_total_dmg), def_max_hp
+		_def_hp_label, _def_hp_bar, forecast.defender_hp_before, projected.y, def_max_hp
 	)
 
 	# --- Combat numbers ---
@@ -319,8 +318,6 @@ func _show_verdict(atk_name: String, def_name: String) -> void:
 	_title_label.text = TITLE_TEXT + ", if every hit lands" if _can_attack else TITLE_TEXT
 	if not _can_attack:
 		text = "%s is out of range" % def_name
-	elif _def_hp_final <= 0.0 and _atk_hp_final <= 0.0:
-		text = "Either could fall"
 	elif _def_hp_final <= 0.0:
 		text = "%s defeats %s" % [atk_name, def_name]
 		color = TacticalUiTheme.faction_color(atk_faction)
