@@ -4,6 +4,7 @@ extends RefCounted
 ## Loads res://data/base/ first, then discovered mod packs from user://mods/,
 ## res://mods/, and optional extra_pack_dirs sorted by manifest load_order then id.
 
+const UiSkinRules := preload("res://src/data/ui_skin_rules.gd")
 const BASE_PACK_DIR: String = "res://data/base"
 const USER_MODS_DIR: String = "user://mods"
 const RES_MODS_DIR: String = "res://mods"
@@ -61,6 +62,8 @@ var _maps: Dictionary = {}
 var _raw_maps: Dictionary = {}
 ## Map id -> position of the pack that introduced it.
 var _map_pack_index: Dictionary = {}
+## UI skin id -> its JSON object, with full texture and font paths.
+var _ui_skins: Dictionary = {}
 
 
 func load_all(extra_pack_dirs: Array[String] = []) -> Array[String]:
@@ -130,6 +133,7 @@ func load_all(extra_pack_dirs: Array[String] = []) -> Array[String]:
 		_merge_collection_file(pdir + "/items.json", raw_items, errors)
 		_merge_collection_file(pdir + "/skills.json", raw_skills, errors)
 		_merge_maps_dir(pdir + "/maps", raw_maps, errors)
+		_merge_ui_skins_dir(pdir, errors)
 		for map_id: Variant in raw_maps.keys():
 			if not _map_pack_index.has(String(map_id)):
 				_map_pack_index[String(map_id)] = _manifests.find(manifest)
@@ -170,6 +174,8 @@ func load_all(extra_pack_dirs: Array[String] = []) -> Array[String]:
 			_maps[String(mid)] = MapDef.from_dict(mdict)
 
 	# 6. Validate cross-references across all loaded definitions.
+	for skin_id: String in get_ui_skin_ids():
+		errors.append_array(UiSkinRules.problems(_ui_skins[skin_id] as Dictionary))
 	_validate_cross_references(errors)
 
 	return errors
@@ -213,6 +219,30 @@ func get_map_def(id: String) -> MapDef:
 	if _maps.has(id):
 		return _maps[id] as MapDef
 	return null
+
+
+## UI skins in the order the settings menu shows them.
+func get_ui_skin_ids() -> PackedStringArray:
+	var ids: Array[String] = []
+	ids.assign(_ui_skins.keys())
+	ids.sort_custom(func(id_a: String, id_b: String) -> bool:
+		var order_a: int = _ui_skin_order(id_a)
+		var order_b: int = _ui_skin_order(id_b)
+		return order_a < order_b if order_a != order_b else id_a < id_b
+	)
+	return PackedStringArray(ids)
+
+
+## A copy of the skin's JSON object with full paths; empty for an unknown id.
+func get_ui_skin(id: String) -> Dictionary:
+	if not _ui_skins.has(id):
+		return {}
+	return (_ui_skins[id] as Dictionary).duplicate(true)
+
+
+## Skins without an order come last.
+func _ui_skin_order(id: String) -> int:
+	return int((_ui_skins[id] as Dictionary).get("order", 1000))
 
 
 func list_ids(category: String) -> PackedStringArray:
@@ -279,6 +309,7 @@ func _clear() -> void:
 	_maps.clear()
 	_raw_maps.clear()
 	_map_pack_index.clear()
+	_ui_skins.clear()
 
 
 func _normalize_dir(path: String) -> String:
@@ -410,21 +441,7 @@ func _merge_collection_file(path: String, target: Dictionary, errors: Array[Stri
 
 
 func _merge_maps_dir(maps_dir: String, target: Dictionary, errors: Array[String]) -> void:
-	var dir: DirAccess = DirAccess.open(maps_dir)
-	if dir == null:
-		return
-
-	var json_files: Array[String] = []
-	dir.list_dir_begin()
-	var fname: String = dir.get_next()
-	while fname != "":
-		if not dir.current_is_dir() and fname.ends_with(".json"):
-			json_files.append(fname)
-		fname = dir.get_next()
-	dir.list_dir_end()
-	json_files.sort()
-
-	for file_name: String in json_files:
+	for file_name: String in _list_json_files(maps_dir):
 		var full_path: String = maps_dir + "/" + file_name
 		var parsed: Variant = _read_json_file(full_path, errors)
 		if parsed == null:
@@ -439,6 +456,40 @@ func _merge_maps_dir(maps_dir: String, target: Dictionary, errors: Array[String]
 			continue
 		entry["id"] = map_id
 		_merge_entity(target, map_id, entry)
+
+
+func _merge_ui_skins_dir(pack_dir: String, errors: Array[String]) -> void:
+	for file_name: String in _list_json_files(pack_dir + "/ui_skins"):
+		var full_path: String = pack_dir + "/ui_skins/" + file_name
+		var parsed: Variant = _read_json_file(full_path, errors)
+		if parsed == null:
+			continue
+		if not (parsed is Dictionary):
+			errors.append("UI skin file '%s' must contain a JSON object." % full_path)
+			continue
+		var skin: Dictionary = parsed as Dictionary
+		var skin_id: String = String(skin.get("id", file_name.get_basename()))
+		skin["id"] = skin_id
+		UiSkinRules.resolve_paths(skin, pack_dir)
+		var replace_all: bool = bool(skin.get("_replace", false))
+		skin.erase("_replace")
+		if replace_all or not _ui_skins.has(skin_id):
+			_ui_skins[skin_id] = skin
+		else:
+			UiSkinRules.merge(_ui_skins[skin_id] as Dictionary, skin)
+
+
+## Names of the JSON files directly in a folder, sorted. A missing folder has none.
+func _list_json_files(dir_path: String) -> Array[String]:
+	var json_files: Array[String] = []
+	var dir: DirAccess = DirAccess.open(dir_path)
+	if dir == null:
+		return json_files
+	for file_name: String in dir.get_files():
+		if file_name.ends_with(".json"):
+			json_files.append(file_name)
+	json_files.sort()
+	return json_files
 
 
 func _merge_entity(target: Dictionary, entity_id: String, incoming: Dictionary) -> void:

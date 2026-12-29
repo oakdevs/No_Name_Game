@@ -18,6 +18,74 @@ var blocks_underlying_focus: bool = true
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	follow_skin(self, on_skin_changed)
+
+
+## Called after the shared theme has taken on another UI skin. A screen that uses palette
+## colours, style overrides or skin pictures rebuilds itself here from the data it holds.
+func on_skin_changed() -> void:
+	pass
+
+
+## Keeps a control in step with the active skin: sets its texture filter now and at each
+## change, calls rebuild, and puts keyboard focus back on the control at the same place.
+## Calling it again for the same control does nothing. The control owns the follower, so the
+## connection ends with the control; one outside the tree does not miss a change.
+static func follow_skin(ctrl: Control, rebuild: Callable) -> void:
+	if not ctrl.has_meta(&"skin_follower"):
+		ctrl.set_meta(&"skin_follower", SkinFollower.new(ctrl, rebuild))
+
+
+## One object per control: static functions bound to different controls count as the same
+## callable, so a signal would only ever keep the first of them.
+class SkinFollower extends RefCounted:
+	var _ctrl_id: int = 0
+	var _rebuild: Callable
+
+	func _init(ctrl: Control, rebuild: Callable) -> void:
+		_ctrl_id = ctrl.get_instance_id()
+		_rebuild = rebuild
+		ctrl.texture_filter = TacticalUiTheme.texture_filter()
+		TacticalUiTheme.skin_events().changed.connect(_on_skin_changed)
+
+	func _on_skin_changed() -> void:
+		var ctrl: Control = instance_from_id(_ctrl_id) as Control
+		if ctrl == null or ctrl.is_queued_for_deletion():
+			return
+		ctrl.texture_filter = TacticalUiTheme.texture_filter()
+		var place: PackedInt32Array = UiScreen._focus_place(ctrl)
+		_rebuild.call()
+		if place.is_empty():
+			return
+		var found: Node = ctrl
+		for index: int in place:
+			if index >= found.get_child_count():
+				return
+			found = found.get_child(index)
+		if found is Control and (found as Control).focus_mode != Control.FOCUS_NONE:
+			(found as Control).grab_focus()
+
+
+## Child indices from ctrl down to the control that has focus; empty if none in ctrl has it.
+static func _focus_place(ctrl: Control) -> PackedInt32Array:
+	var place: PackedInt32Array = PackedInt32Array()
+	if not ctrl.is_inside_tree():
+		return place
+	var node: Node = ctrl.get_viewport().gui_get_focus_owner()
+	if node == null or not ctrl.is_ancestor_of(node):
+		return place
+	while node != ctrl:
+		place.insert(0, node.get_index())
+		node = node.get_parent()
+	return place
+
+
+## Takes a control's children out at once and frees them at the end of the frame, for a
+## rebuild that may have been started by one of them.
+static func remove_children(parent: Node) -> void:
+	for child: Node in parent.get_children():
+		parent.remove_child(child)
+		child.queue_free()
 
 
 func on_pushed() -> void:

@@ -354,7 +354,11 @@ func _test_defeat_summary(t: TestContext) -> void:
 func _test_hud_phase_buttons(t: TestContext) -> void:
 	var hud: BattleHud = BattleHud.new()
 	hud.update_turn_info(1, "enemy", 5, 8, true, false)
-	t.assert_true(hud._end_turn_btn.disabled, "End Turn is disabled during the enemy phase")
+	var ended: Array[int] = [0]
+	hud.end_turn_clicked.connect(func() -> void: ended[0] += 1)
+	hud._end_turn_btn.pressed.emit()
+	t.assert_eq(ended[0], 0, "The turn cannot be ended during the enemy phase")
+	t.assert_eq(hud._end_turn_btn.text, "Skip", "The button offers to skip the enemy phase instead")
 	t.assert_true(hud._rollback_btn.disabled, "Undo is disabled during the enemy phase")
 	hud.update_turn_info(2, "player", 5, 8, true, false)
 	t.assert_false(hud._end_turn_btn.disabled, "End Turn is enabled during the player phase")

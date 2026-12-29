@@ -414,11 +414,38 @@ Corrupt/missing files load as empty progress without crashing. `record_result(ma
   "master_volume": 1.0,
   "music_volume": 1.0,
   "sfx_volume": 1.0,
-  "fullscreen": false
+  "fullscreen": false,
+  "ui_skin_id": "royal_gilt"
 }
 ```
+- `ui_skin_id: String` (default `"royal_gilt"`): id of a UI skin (§12). An id no loaded pack has is kept, and the default skin is shown.
 - `combat_animations_enabled: bool` (default `true`), `sfx_muted: bool` (default `false`), `cutscenes_enabled: bool` (default `true`), `skip_seen_cutscenes: bool` (default `false`), `music_enabled: bool` (default `true`), `fullscreen: bool` (default `false`).
 - `animation_speed: float` (default `1.0`, clamped `0.5–3.0`).
 - `difficulty_id: String` (default `"normal"`; accepts `"story"`, `"normal"`, `"trial"`, unknown values fall back to `"normal"`).
 - `master_volume`, `music_volume`, `sfx_volume: float` (default `1.0`, linear range `0.0–1.0`, non-numeric/NaN fall back to `1.0`). `PauseControlsMenu` cycles these through `1.0, 0.8, 0.6, 0.4, 0.2, 0.0`; runtime audio converts linear volume via `GameSettings.volume_to_db(linear)` (`<= 0.001` maps to `-80.0` dB).
 - Corrupt/missing files are ignored and defaults remain in effect; `load_from_disk()` returns `false` without throwing.
+
+## 12. UI Skins (`<pack>/ui_skins/<id>.json`)
+One file per UI theme. A mod adds a skin with a new `id`, or changes a shipped one: `palette`, `fonts`, `styles`, `textures` and `layout` are merged entry by entry. Pictures and fonts given as a plain file name are looked up in `<pack>/ui_skins/<id>/`, then in `res://assets/ui/skins/<id>/`; full `res://` or `user://` paths also work. `DataRegistry.load_all()` reports missing entries and files; the game then shows a plain box, colour or font instead.
+```json
+{
+  "id": "royal_gilt", "name": "Royal Gilt", "order": 1,
+  "description": "Navy enamel in polished gold.",
+  "texture_scale": 2, "filter": "linear",
+  "palette": { "panel": "#1a2340", "text": "#f2e8d0" },
+  "fonts": { "regular": { "path": "res://assets/fonts/X.ttf", "wght": 500, "baseline": 0.0, "scale": 1.0 } },
+  "styles": {
+    "card": { "texture": "card.png", "margins": [30, 30, 30, 30], "expand": [0, 0, 0, 0], "edges": "tile_fit",
+      "fill": { "texture": "tile.png" }, "fill_inset": [4, 4, 4, 4], "content": [12, 8, 12, 8] },
+    "row": { "color": "#00000000" }
+  },
+  "textures": { "logo": "logo.png" },
+  "layout": { "title": "flank", "action_menu": "popup", "margin": 16 }
+}
+```
+- Numbers are units of the 1280x720 base; pictures are drawn at `texture_scale` times that size. `filter` is `linear` or `nearest` (pixel art, placed on even units). Lists of four are left, top, right, bottom.
+- `palette`: hex colours (`#RRGGBB` or `#RRGGBBAA`), never the name of another entry. Required: `ink`, `scrim`, `panel`, `raised`, `edge`, `text`, `text_dim`, `text_faint`, `text_heading`, `on_focus`, `on_button`, `accent`, `blue`, `red`, `green`, `blue_field`, `red_field`, `green_field`, `on_field`, `health_high`, `health_mid`, `health_low`, `xp`. Optional: `text_shadow`. Text needs a contrast of 4.5:1, `text_faint` 3:1.
+- `fonts`: `display`, `heading`, `regular`, `medium`, `bold`. Only `path` is required; pixel fonts set `pixel: true` and `size_step`.
+- `styles`: a box is flat (`color`, optional `border` and `border_width`; both may name a palette entry) or a nine-slice `texture` with `margins`. `edges` is `stretch`, `tile` or `tile_fit`; `fill` is a texture, a `color` or a `top`/`bottom` gradient under the frame; `expand` is the part of the picture outside the box (baked shadow); `content` is the padding, required for bordered boxes that hold text. The required boxes are `REQUIRED_STYLES` in `src/data/ui_skin_rules.gd`; `objective` is optional and falls back to `slim`.
+- `textures`, all optional: `logo`, `emblem`, `rule`, `title_ornament`, `cursor`, `icon_attack`, `icon_items`, `icon_swap`, `icon_wait`, `icon_player`, `icon_enemy`, `arrow_left`, `arrow_right`, `arrow_down`, `backdrop`. `rule` and `title_ornament` may be a box instead of a file name.
+- `layout`: `title` (`flank`, `strip`, `column`, `console`), `logo` (`center`, `left`, `in_menu`), `briefing` (`right`, `bottom_right`, `top_right`, `bottom`, `console`), `action_menu` (`popup`, `dock_left`, `bar`), `menu_align` (`left`, `center`), `screen_border` (a box around the whole screen), `margin`.

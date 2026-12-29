@@ -1,75 +1,93 @@
 class_name BattleHud
 extends Control
-## Non-blocking tactical battle HUD overlay styled with TacticalUiTheme.
-## Strictly read-only observer of UnitInstance/TerrainDef/InputConfig; emits intent signals only.
+## Battle HUD, built from TacticalUiTheme components.
+## Read-only observer of UnitInstance/TerrainDef/InputConfig; emits intent signals only.
+##
+## Left column: turn and commands, objective, unit card. Right column: map, combat log,
+## terrain card. Bottom centre: key hints. Top centre: messages that come and go.
+## Only controls catch the mouse, so clicks on plain information reach the board.
 
 signal end_turn_clicked()
+## Pressed on the same button as End turn, while another faction is moving.
+signal skip_phase_clicked()
 signal rollback_clicked()
 signal danger_zone_clicked()
 signal pause_clicked()
+signal rotate_left_clicked()
+signal rotate_right_clicked()
+signal inspect_clicked()
 signal return_to_title_clicked()
 signal restart_battle_clicked()
 signal minimap_tile_clicked(tile: Vector2i)
 signal quick_rollback_requested()
 
-const MINIMAP_MAX_SIZE: Vector2 = Vector2(184.0, 138.0)
-const HINTS_MAX_WIDTH: float = 560.0
-const UNIT_CARD_MAX_WIDTH: float = 348.0
-const UNIT_PORTRAIT_SIZE: float = 48.0
+const GROUP: StringName = &"battle_hud"
+## Smallest widths of the columns. A skin with larger text gets wider ones, see _size_columns().
+const LEFT_COLUMN_WIDTH: float = 336.0
+const RIGHT_COLUMN_WIDTH: float = 216.0
+const MINIMAP_MAX_SIZE: Vector2 = Vector2(200.0, 120.0)
+const MINIMAP_MIN_HEIGHT: float = 80.0
+const MINIMAP_PANEL_HEIGHT: float = 176.0
+const UNIT_PORTRAIT_SIZE: float = 60.0
+const UNIT_MARK_GAP: int = 6
+const MESSAGE_WIDTH: float = 336.0
+const VIEW_ARROW_WIDTH: float = 28.0
 const COMBAT_LOG_MAX_ENTRIES: int = 30
-const COMBAT_LOG_PANEL_WIDTH: float = 264.0
-const COMBAT_LOG_PANEL_HEIGHT: float = 196.0
+const COMBAT_LOG_PANEL_HEIGHT: float = 200.0
+const COMBAT_LOG_MIN_HEIGHT: float = 104.0
+const RESULT_WIDTH: float = 560.0
+const RESULT_FACT_NAME_WIDTH: float = 96.0
+## Confirm presses left over from skipping the ending must not press a result button.
+const RESULT_INPUT_DELAY_MSEC: int = 500
 const DEFAULT_REPLAY_BANNER_TEXT: String = "REPLAY MODE • Esc: Exit"
 
 static var _portrait_texture_cache: Dictionary = {}
 
-const COLOR_HP_HIGH: Color = Color("#2ecc71")
-const COLOR_HP_MID: Color = Color("#f59e0b")
-const COLOR_HP_LOW: Color = Color("#ef4444")
-const COLOR_HP_BG: Color = Color("#111622")
-const COLOR_HP_BORDER: Color = Color("#475569")
-const COLOR_XP_GOLD: Color = Color("#f5c542")
-const COLOR_BURN_ORANGE: Color = Color("#ff6b35")
 
 var _ui_built: bool = false
+var _left_width: float = LEFT_COLUMN_WIDTH
+var _right_width: float = RIGHT_COLUMN_WIDTH
+## The last update of each kind, by method name, to show the same after a rebuild.
+var _shown: Dictionary = {}
 
-# Top-left Turn & Phase Banner
+# Turn, unit counts and commands
 var _turn_panel: PanelContainer = null
 var _faction_badge_panel: PanelContainer = null
 var _faction_badge_label: Label = null
 var _turn_number_label: Label = null
-var _unit_counts_label: Label = null
+var _ready_count_label: Label = null
+var _player_count_label: Label = null
+var _ally_count_label: Label = null
+var _enemy_count_label: Label = null
 var _end_turn_btn: Button = null
 var _rollback_btn: Button = null
 var _danger_zone_btn: Button = null
 var _combat_log_btn: Button = null
 var _pause_btn: Button = null
 
-# Right-edge Toggleable Combat Log Drawer (hidden by default)
+# Combat log, hidden until opened
 var _combat_log_panel: PanelContainer = null
 var _combat_log_scroll: ScrollContainer = null
 var _combat_log_list: VBoxContainer = null
 var _combat_log_entries: PackedStringArray = PackedStringArray()
 var _combat_log_open: bool = false
 
-# Top-right Tactical Minimap
+# Minimap and view buttons
 var _minimap_panel: PanelContainer = null
-var _minimap_title_label: Label = null
 var _minimap_toggle_btn: Button = null
 var _minimap_frame: PanelContainer = null
 var _minimap_canvas: _MinimapCanvas = null
 var _minimap_collapsed: bool = false
+var _rotate_left_btn: Button = null
+var _rotate_right_btn: Button = null
+var _inspect_btn: Button = null
 
-# Bottom-left Hovered Unit Card
+# Unit card
 var _unit_card_panel: PanelContainer = null
-var _unit_faction_bar: ColorRect = null
-var _unit_body_row: HBoxContainer = null
 var _unit_portrait_frame: PanelContainer = null
 var _unit_portrait_rect: TextureRect = null
-var _unit_portrait: TextureRect = null
-var _unit_info_vbox: VBoxContainer = null
+var _unit_mark_slot: HBoxContainer = null
 var _unit_name_label: Label = null
-var _unit_level_panel: PanelContainer = null
 var _unit_level_label: Label = null
 var _unit_class_label: Label = null
 var _unit_status_label: Label = null
@@ -78,17 +96,23 @@ var _unit_hp_value_label: Label = null
 var _unit_xp_row: HBoxContainer = null
 var _unit_xp_bar: ProgressBar = null
 var _unit_xp_value_label: Label = null
+var _unit_gear_flow: HFlowContainer = null
 var _unit_loadout_label: Label = null
+var _unit_uses_label: Label = null
+var _unit_move_label: Label = null
+var _unit_weight_label: Label = null
+var _unit_weight_name: Label = null
 var _unit_status_pills_flow: HFlowContainer = null
-var _unit_inspect_hint_label: Label = null
 var _last_unit_movement_type: String = ""
 
-# Bottom-right Hovered Terrain Card
+# Terrain card. The *_label members of the facts are their value cells.
 var _terrain_card_panel: PanelContainer = null
-var _terrain_color_bar: ColorRect = null
+var _terrain_color_mark: ColorRect = null
 var _terrain_name_label: Label = null
 var _terrain_pos_label: Label = null
-var _terrain_bonus_label: Label = null
+var _terrain_avoid_label: Label = null
+var _terrain_def_label: Label = null
+var _terrain_res_label: Label = null
 var _terrain_elev_label: Label = null
 var _terrain_cost_label: Label = null
 var _terrain_heal_label: Label = null
@@ -99,16 +123,16 @@ var _terrain_hp_bar: ProgressBar = null
 var _terrain_preview_panel: PanelContainer = null
 var _terrain_preview_label: Label = null
 
-# Bottom-center Control Hints Bar
+# Key hints
 var _hints_panel: PanelContainer = null
-var _hints_label: Label = null
+var _hints_flow: HFlowContainer = null
 
-# Upper-center Status Toast
+# Messages at the top centre. Each is placed below the ones already showing.
+var _top_messages: Array[Control] = []
 var _toast_panel: PanelContainer = null
 var _toast_label: Label = null
 var _toast_tween: Tween = null
 
-# Post-combat XP Gain Banner
 var _xp_banner_panel: PanelContainer = null
 var _xp_banner_name_label: Label = null
 var _xp_banner_gain_label: Label = null
@@ -116,63 +140,61 @@ var _xp_banner_bar: ProgressBar = null
 var _xp_banner_value_label: Label = null
 var _xp_banner_tween: Tween = null
 
-# Post-combat Level-Up Banner
 var _level_up_panel: PanelContainer = null
 var _level_up_title_label: Label = null
-var _level_up_chips_flow: HFlowContainer = null
+var _level_up_chips_flow: GridContainer = null
 var _level_up_tween: Tween = null
 
-# Center-screen Animated Phase Banner
 var _phase_banner_panel: PanelContainer = null
-var _phase_banner_accent_top: ColorRect = null
-var _phase_banner_accent_bot: ColorRect = null
 var _phase_banner_title: Label = null
 var _phase_banner_subtitle: Label = null
 var _phase_tween: Tween = null
 
-# Compact Objective Panel (top-left below turn panel)
+# Objective
 var _objective_panel: PanelContainer = null
-var _objective_style: StyleBoxFlat = null
-var _objective_accent_bar: ColorRect = null
-var _objective_header_label: Label = null
+var _objective_line: BoxContainer = null
+var _objective_mark: ColorRect = null
+var _objective_notes: HBoxContainer = null
 var _objective_fog_label: Label = null
 var _objective_state_label: Label = null
 var _objective_label: Label = null
+var _objective_progress_row: HBoxContainer = null
+var _objective_progress_name: Label = null
 var _objective_progress_label: Label = null
 var _objective_telegraph_label: Label = null
 var _reinforcement_telegraph_text: String = ""
 
-# Replay Mode Banner
 var _replay_banner_panel: PanelContainer = null
 var _replay_banner_label: Label = null
+var _replay_hint_label: Label = null
 var _replay_banner_active: bool = false
 var _replay_banner_text: String = ""
 
-# Center-upper Reinforcements Alert Banner
 var _reinforcements_panel: PanelContainer = null
-var _reinforcements_style: StyleBoxFlat = null
 var _reinforcements_label: Label = null
 var _reinforcements_tween: Tween = null
 
-# Center-screen Victory / Defeat Result Overlay
+# Victory / defeat
 var _result_overlay: ColorRect = null
+var _result_band: PanelContainer = null
 var _result_title_label: Label = null
 var _result_summary_label: Label = null
-var _result_detail_label: Label = null
-var _result_rank_panel: PanelContainer = null
-var _result_rank_style: StyleBoxFlat = null
+var _result_facts: GridContainer = null
+var _result_rank_panel: HBoxContainer = null
 var _result_rank_label: Label = null
-var _result_badges_panel: PanelContainer = null
-var _result_badges_label: Label = null
 var _result_badges: Array[String] = []
+var _result_badge_names: Array[String] = []
+var _result_detail: String = ""
 var _result_rollback_btn: Button = null
 var _result_restart_btn: Button = null
 var _result_title_btn: Button = null
 var _result_can_rollback: bool = false
 var _result_focus_index: int = 0
+var _result_shown_msec: int = 0
 
-# Cached battle state/counts used to keep the turn banner ready count in sync.
+# Last known battle values, reused when only part of the HUD is refreshed.
 var _last_state: BattleState = null
+var _last_turn_number: int = 1
 var _last_turn_faction: String = "player"
 var _last_player_alive: int = 0
 var _last_ally_alive: int = 0
@@ -183,10 +205,37 @@ var _last_can_rollback: bool = false
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_to_group(GROUP)
+	UiScreen.follow_skin(self, _rebuild_for_skin)
 
 
 func _ready() -> void:
 	_ensure_ui_built()
+
+
+## Builds the HUD again in the new look and shows the same battle values. Passing messages
+## such as the phase banner are dropped; they would be gone in a second anyway.
+func _rebuild_for_skin() -> void:
+	if not _ui_built:
+		return
+	for tween: Tween in [_toast_tween, _xp_banner_tween, _level_up_tween, _phase_tween, _reinforcements_tween] as Array[Tween]:
+		UiScreen.kill_tween(tween)
+	var result_focus: int = _result_focus_index
+	var result_shown_msec: int = _result_shown_msec
+	UiScreen.remove_children(self)
+	_top_messages.clear()
+	_ui_built = false
+	_ensure_ui_built()
+	# The unit card comes before the terrain card, whose movement cost depends on it.
+	for method: StringName in [
+		&"update_turn_info", &"update_minimap", &"update_unit_card", &"update_terrain_card",
+		&"update_control_hints", &"update_objective", &"update_reinforcement_telegraph",
+		&"set_replay_banner", &"show_battle_result", &"set_result_can_rollback", &"set_result_badges",
+	] as Array[StringName]:
+		if _shown.has(method):
+			callv(method, _shown[method] as Array)
+	_result_focus_index = result_focus
+	_result_shown_msec = result_shown_msec
 
 
 func update_turn_info(
@@ -199,25 +248,15 @@ func update_turn_info(
 	ally_alive: int = 0,
 	ready_player: int = -1
 ) -> void:
+	_shown[&"update_turn_info"] = [
+		turn_number, faction, player_alive, enemy_alive, can_rollback, danger_on, ally_alive, ready_player,
+	]
 	_ensure_ui_built()
 
-	var faction_col: Color = _get_faction_color(faction)
-	var faction_title: String = _get_faction_display_name(faction)
-
-	_turn_number_label.text = "TURN %d" % maxi(1, turn_number)
-	_faction_badge_label.text = "%s PHASE" % faction_title.to_upper()
-	_faction_badge_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-
-	var badge_style: StyleBoxFlat = StyleBoxFlat.new()
-	badge_style.bg_color = Color(faction_col.r * 0.45, faction_col.g * 0.45, faction_col.b * 0.45, 0.95)
-	badge_style.border_color = faction_col
-	badge_style.set_border_width_all(1)
-	badge_style.set_corner_radius_all(3)
-	badge_style.content_margin_left = 8.0
-	badge_style.content_margin_right = 8.0
-	badge_style.content_margin_top = 2.0
-	badge_style.content_margin_bottom = 2.0
-	_faction_badge_panel.add_theme_stylebox_override("panel", badge_style)
+	_last_turn_number = maxi(1, turn_number)
+	_turn_number_label.text = "Turn %d" % _last_turn_number
+	_faction_badge_label.text = "%s phase" % _get_faction_display_name(faction)
+	_faction_badge_panel.add_theme_stylebox_override("panel", _make_band_style(faction))
 
 	_last_turn_faction = faction.strip_edges().to_lower()
 	_last_player_alive = maxi(0, player_alive)
@@ -229,37 +268,37 @@ func update_turn_info(
 			resolved_ready = _count_ready_players(_last_state)
 		if resolved_ready < 0:
 			resolved_ready = _last_player_alive
-	_update_unit_counts_label(maxi(0, resolved_ready))
+	_update_unit_counts(maxi(0, resolved_ready))
 
 	_last_can_rollback = can_rollback
+	_refresh_turn_buttons()
+	_danger_zone_btn.theme_type_variation = (
+		TacticalUiTheme.BUTTON_DANGER_ON if danger_on else TacticalUiTheme.BUTTON_SMALL
+	)
+
+
+## End turn becomes Skip while another faction moves. A replay has neither.
+func _refresh_turn_buttons() -> void:
 	var is_player_phase: bool = _last_turn_faction == "player"
-	_rollback_btn.disabled = (not can_rollback) or _replay_banner_active or not is_player_phase
-	_end_turn_btn.disabled = not is_player_phase
+	_end_turn_btn.text = "End turn" if is_player_phase else "Skip"
+	_end_turn_btn.visible = not _replay_banner_active
+	_end_turn_btn.disabled = _replay_banner_active
+	_rollback_btn.visible = not _replay_banner_active
+	_rollback_btn.disabled = _replay_banner_active or not _last_can_rollback or not is_player_phase
 	_pause_btn.disabled = not is_player_phase and not _replay_banner_active
-	if _replay_banner_active:
-		_rollback_btn.visible = false
-		_end_turn_btn.visible = false
-	_danger_zone_btn.text = "Danger: ON" if danger_on else "Danger Zone"
-	if danger_on:
-		_danger_zone_btn.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ENEMY_CRIMSON)
-	else:
-		_danger_zone_btn.remove_theme_color_override("font_color")
 
 
-func _update_unit_counts_label(ready_player: int) -> void:
-	if _unit_counts_label == null:
+func _update_unit_counts(ready_player: int) -> void:
+	if _enemy_count_label == null:
 		return
-	var player_text: String = "Player: %d" % _last_player_alive
-	if _last_turn_faction == "player":
-		player_text += " (%d Ready)" % clampi(ready_player, 0, _last_player_alive)
-	if _last_ally_alive > 0:
-		_unit_counts_label.text = "%s  •  Ally: %d  •  Enemy: %d" % [
-			player_text,
-			_last_ally_alive,
-			_last_enemy_alive,
-		]
-	else:
-		_unit_counts_label.text = "%s  •  Enemy: %d" % [player_text, _last_enemy_alive]
+	var is_player_phase: bool = _last_turn_faction == "player"
+	(_ready_count_label.get_parent() as Control).visible = is_player_phase
+	(_player_count_label.get_parent() as Control).visible = not is_player_phase
+	(_ally_count_label.get_parent() as Control).visible = _last_ally_alive > 0
+	_ready_count_label.text = "%d/%d" % [clampi(ready_player, 0, _last_player_alive), _last_player_alive]
+	_player_count_label.text = str(_last_player_alive)
+	_ally_count_label.text = str(_last_ally_alive)
+	_enemy_count_label.text = str(_last_enemy_alive)
 
 
 func _count_ready_players(state: BattleState) -> int:
@@ -280,25 +319,25 @@ func update_minimap(
 	fog_enabled: bool = false
 ) -> void:
 	_ensure_ui_built()
+	_shown[&"update_minimap"] = [state, cursor_tile, fog_visible_tiles, fog_explored_tiles, fog_enabled]
 	if state == null or state.grid == null or state.grid.width <= 0 or state.grid.height <= 0:
 		_minimap_panel.visible = false
 		return
 
 	var grid: TacticalGrid = state.grid
 	_minimap_panel.visible = true
-	_minimap_title_label.text = "MAP %d×%d" % [grid.width, grid.height]
 
+	var inside: Vector4 = TacticalUiTheme.box_padding("card") + TacticalUiTheme.box_padding("minimap")
 	var fit_scale: float = minf(
-		MINIMAP_MAX_SIZE.x / float(grid.width),
-		MINIMAP_MAX_SIZE.y / float(grid.height)
+		minf(MINIMAP_MAX_SIZE.x, _right_width - inside.x - inside.z) / float(grid.width),
+		_minimap_max_height() / float(grid.height)
 	)
 	var target_size: Vector2 = Vector2(
-		maxf(16.0, roundf(float(grid.width) * fit_scale)),
-		maxf(16.0, roundf(float(grid.height) * fit_scale))
+		maxf(16.0, _even(floorf(float(grid.width) * fit_scale) - 1.0)),
+		maxf(16.0, _even(floorf(float(grid.height) * fit_scale) - 1.0))
 	)
 	if not _minimap_canvas.custom_minimum_size.is_equal_approx(target_size):
 		_minimap_canvas.custom_minimum_size = target_size
-		_reset_minimap_panel_bounds()
 
 	_minimap_canvas.update_snapshot(
 		state,
@@ -308,18 +347,21 @@ func update_minimap(
 		fog_enabled
 	)
 	_last_state = state
-	if _last_turn_faction == "player" and _unit_counts_label != null:
-		_update_unit_counts_label(_count_ready_players(state))
+	if _last_turn_faction == "player":
+		_update_unit_counts(_count_ready_players(state))
 
 
-static func _label_text_width(label: Label) -> float:
-	return label.get_theme_font("font").get_string_size(
-		label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")
-	).x
+## Skins with a heavy frame get a smaller map, so that its panel covers no more of the board.
+func _minimap_max_height() -> float:
+	var around: Vector4 = TacticalUiTheme.box_padding("card") + TacticalUiTheme.box_padding("minimap")
+	var buttons: float = float(TacticalUiTheme.button_height(TacticalUiTheme.BUTTON_SMALL) + TacticalUiTheme.SPACE_S)
+	return clampf(MINIMAP_PANEL_HEIGHT - around.y - around.w - buttons, MINIMAP_MIN_HEIGHT, MINIMAP_MAX_SIZE.y)
 
 
 func update_unit_card(unit: UnitInstance, registry: DataRegistry) -> void:
 	_ensure_ui_built()
+	_shown[&"update_unit_card"] = [unit, registry]
+	_inspect_btn.disabled = unit == null
 	if unit == null:
 		_unit_card_panel.visible = false
 		_last_unit_movement_type = ""
@@ -327,14 +369,13 @@ func update_unit_card(unit: UnitInstance, registry: DataRegistry) -> void:
 		return
 
 	_unit_card_panel.visible = true
-
-	var faction_col: Color = _get_faction_color(unit.faction)
-	_unit_faction_bar.color = faction_col
+	_clear_children(_unit_mark_slot)
+	_unit_mark_slot.add_child(TacticalUiTheme.faction_mark(unit.faction))
 	_last_unit_movement_type = unit.get_movement_type(registry)
-
 	_update_unit_portrait(unit, registry)
 
 	_unit_name_label.text = unit.display_name if unit.display_name != "" else unit.unit_id
+	_fit_unit_name()
 	_unit_level_label.text = "Lv %d" % maxi(1, unit.level)
 
 	var class_name_text: String = unit.active_class_id
@@ -343,63 +384,48 @@ func update_unit_card(unit: UnitInstance, registry: DataRegistry) -> void:
 		if cdef != null and cdef.name != "":
 			class_name_text = cdef.name
 	_unit_class_label.text = class_name_text
-	# Split the row by text width so a long class name is not cut off next to a short unit name.
-	_unit_name_label.size_flags_stretch_ratio = maxf(1.0, _label_text_width(_unit_name_label))
-	_unit_class_label.size_flags_stretch_ratio = maxf(1.0, _label_text_width(_unit_class_label))
 
+	# has_acted is only reset when a faction's own phase starts, so it says nothing about
+	# the factions that are waiting.
+	var is_moving_faction: bool = unit.faction.strip_edges().to_lower() == _last_turn_faction
+	_unit_status_label.visible = is_moving_faction or not unit.alive
 	if not unit.alive:
-		_unit_status_label.text = "DEFEATED"
-		_unit_status_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ENEMY_CRIMSON)
-	elif unit.has_acted:
-		_unit_status_label.text = "ACTED"
-		_unit_status_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
+		_unit_status_label.text = "Defeated"
 	else:
-		_unit_status_label.text = "READY"
-		_unit_status_label.add_theme_color_override("font_color", COLOR_HP_HIGH)
+		_unit_status_label.text = "Acted" if unit.has_acted else "Ready"
 
-	# Semantic health-colored HP bar (never faction blue)
-	var max_hp: int = unit.get_max_hp(registry)
+	var max_hp: int = maxi(1, unit.get_max_hp(registry))
 	var cur_hp: int = clampi(unit.hp, 0, max_hp)
-	_unit_hp_bar.min_value = 0.0
-	_unit_hp_bar.max_value = float(maxi(1, max_hp))
+	_unit_hp_bar.max_value = float(max_hp)
 	_unit_hp_bar.value = float(cur_hp)
-	_unit_hp_value_label.text = "%d / %d" % [cur_hp, max_hp]
+	_unit_hp_value_label.text = "%d/%d" % [cur_hp, max_hp]
+	TacticalUiTheme.set_gauge_color(_unit_hp_bar, TacticalUiTheme.health_color(float(cur_hp) / float(max_hp)))
 
-	var hp_ratio: float = float(cur_hp) / float(maxi(1, max_hp))
-	_unit_hp_bar.add_theme_stylebox_override("fill", _make_hp_bar_fill_style(hp_ratio))
-
-	# Compact gold Unit XP progress bar (player units only; hidden for enemies)
-	var show_xp: bool = unit.faction.strip_edges().to_lower() == "player"
-	if _unit_xp_row != null:
-		_unit_xp_row.visible = show_xp
+	_unit_xp_row.visible = unit.faction.strip_edges().to_lower() == "player"
 	var cur_xp: int = clampi(unit.xp, 0, 100)
-	_unit_xp_bar.min_value = 0.0
-	_unit_xp_bar.max_value = 100.0
 	_unit_xp_bar.value = float(cur_xp)
-	_unit_xp_value_label.text = "XP %d/100" % cur_xp
+	_unit_xp_value_label.text = "%d/100" % cur_xp
 
-	# Compact single weapon + weight + effective MOV line
 	var weapon: ItemInstance = unit.get_equipped_weapon()
-	var weapon_str: String = "Unarmed"
+	_unit_loadout_label.text = "Unarmed"
+	_unit_uses_label.text = ""
 	if weapon != null:
 		var w_def: ItemDef = registry.get_item_def(weapon.item_id) if registry != null else null
-		var w_name: String = w_def.name if (w_def != null and w_def.name != "") else weapon.item_id
-		var dur_text: String = "∞"
-		if not weapon.is_infinite():
-			var max_u: int = w_def.max_uses if (w_def != null and w_def.max_uses > 0) else weapon.uses
-			dur_text = "%d/%d" % [weapon.uses, max_u]
-		weapon_str = "%s (%s)" % [w_name, dur_text]
+		_unit_loadout_label.text = w_def.name if (w_def != null and w_def.name != "") else weapon.item_id
+		if weapon.is_infinite():
+			_unit_uses_label.text = "∞"
+		else:
+			var max_uses: int = w_def.max_uses if (w_def != null and w_def.max_uses > 0) else weapon.uses
+			_unit_uses_label.text = "%d/%d" % [weapon.uses, max_uses]
 
-	var equipped_wt: int = unit.get_equipped_weight(registry)
-	var eff_mov: int = unit.get_effective_mov(registry)
-	var encumbered: bool = unit.is_encumbered(registry)
-
-	if encumbered:
-		_unit_loadout_label.text = "%s  •  Wt %d  •  MOV %d  •  ENC!" % [weapon_str, equipped_wt, eff_mov]
-		_unit_loadout_label.add_theme_color_override("font_color", COLOR_HP_MID)
-	else:
-		_unit_loadout_label.text = "%s  •  Wt %d  •  MOV %d" % [weapon_str, equipped_wt, eff_mov]
-		_unit_loadout_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
+	_unit_move_label.text = str(unit.get_effective_mov(registry))
+	_unit_weight_label.text = str(unit.get_equipped_weight(registry))
+	var too_heavy: bool = unit.is_encumbered(registry)
+	_unit_weight_name.text = "Heavy" if too_heavy else "Weight"
+	_fit_gear_line()
+	_unit_weight_label.add_theme_color_override(
+		"font_color", TacticalUiTheme.HEALTH_MID if too_heavy else TacticalUiTheme.BONE
+	)
 
 	_update_unit_status_pills(unit)
 
@@ -417,7 +443,7 @@ func _update_unit_portrait(unit: UnitInstance, registry: DataRegistry) -> void:
 			if sprite_id == "":
 				sprite_id = char_def.sprite_id.strip_edges()
 	var tex: Texture2D = _resolve_unit_portrait_texture(portrait_id, sprite_id)
-	_unit_portrait_rect.texture = tex
+	_unit_portrait_rect.texture = TacticalUiTheme.portrait_picture(tex, _portrait_size())
 	var has_tex: bool = tex != null
 	_unit_portrait_rect.visible = has_tex
 	_unit_portrait_frame.visible = has_tex
@@ -467,25 +493,21 @@ func update_terrain_card(
 	movement_type: String = ""
 ) -> void:
 	_ensure_ui_built()
+	_shown[&"update_terrain_card"] = [
+		terrain, elevation, tile_pos, tile_hp, tile_max_hp, attack_preview, movement_type,
+	]
 	if terrain == null:
 		_terrain_card_panel.visible = false
 		return
 
 	_terrain_card_panel.visible = true
-	_terrain_color_bar.color = terrain.get_color()
+	_terrain_color_mark.color = terrain.get_color()
 	_terrain_name_label.text = terrain.name if terrain.name != "" else terrain.id
-	_terrain_pos_label.text = "(%d, %d)" % [tile_pos.x, tile_pos.y]
-
-	_terrain_bonus_label.text = "AVO %s%d   DEF %s%d   RES %s%d" % [
-		"+" if terrain.avoid >= 0 else "",
-		terrain.avoid,
-		"+" if terrain.def >= 0 else "",
-		terrain.def,
-		"+" if terrain.res >= 0 else "",
-		terrain.res,
-	]
-
-	_terrain_elev_label.text = "Elev %.1f" % elevation
+	_terrain_pos_label.text = "%d, %d" % [tile_pos.x, tile_pos.y]
+	_terrain_avoid_label.text = "%+d" % terrain.avoid
+	_terrain_def_label.text = "%+d" % terrain.def
+	_terrain_res_label.text = "%+d" % terrain.res
+	_terrain_elev_label.text = "%.1f" % elevation
 
 	# Movement cost for the hovered/selected unit's movement type (or infantry default)
 	var resolved_movement: String = movement_type.strip_edges()
@@ -493,43 +515,25 @@ func update_terrain_card(
 		resolved_movement = _last_unit_movement_type.strip_edges()
 	if resolved_movement == "":
 		resolved_movement = "infantry"
-	if _terrain_cost_label != null:
-		var move_cost: int = terrain.get_move_cost(resolved_movement)
-		if move_cost < 0:
-			_terrain_cost_label.text = "Impassable"
-			_terrain_cost_label.add_theme_color_override("font_color", COLOR_HP_LOW)
-		else:
-			_terrain_cost_label.text = "Cost %d" % move_cost
-			_terrain_cost_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
+	var move_cost: int = terrain.get_move_cost(resolved_movement)
+	_terrain_cost_label.text = "Blocked" if move_cost < 0 else str(move_cost)
+	TacticalUiTheme.fact_name_of(_terrain_cost_label).text = "Cost" if move_cost >= 0 else ""
 
-	if terrain.heal_pct > 0:
-		_terrain_heal_label.visible = true
-		_terrain_heal_label.text = "HEAL +%d%%" % terrain.heal_pct
-		_terrain_heal_label.add_theme_color_override("font_color", COLOR_HP_HIGH)
-	elif terrain.heal_pct < 0:
-		_terrain_heal_label.visible = true
-		_terrain_heal_label.text = "BURN %d%%" % terrain.heal_pct
-		_terrain_heal_label.add_theme_color_override("font_color", COLOR_BURN_ORANGE)
-	else:
-		_terrain_heal_label.visible = false
+	TacticalUiTheme.show_fact(_terrain_heal_label, terrain.heal_pct != 0)
+	TacticalUiTheme.fact_name_of(_terrain_heal_label).text = "Heals" if terrain.heal_pct > 0 else "Burns"
+	_terrain_heal_label.text = "%d%%" % absi(terrain.heal_pct)
 
-	# Destructible terrain Structure HP bar
+	_terrain_hp_box.visible = tile_max_hp > 0
 	if tile_max_hp > 0:
-		_terrain_hp_box.visible = true
-		var safe_max: int = maxi(1, tile_max_hp)
-		var clamped_hp: int = clampi(tile_hp, 0, safe_max)
-		_terrain_hp_label.text = "Structure HP: %d / %d" % [clamped_hp, safe_max]
-		if terrain.destroyed_terrain != "":
-			_terrain_hp_dest_label.visible = true
-			_terrain_hp_dest_label.text = "→ %s" % _format_terrain_id_name(terrain.destroyed_terrain)
-		else:
-			_terrain_hp_dest_label.visible = false
-		_terrain_hp_bar.min_value = 0.0
-		_terrain_hp_bar.max_value = float(safe_max)
+		var clamped_hp: int = clampi(tile_hp, 0, tile_max_hp)
+		_terrain_hp_label.text = "%d/%d" % [clamped_hp, tile_max_hp]
+		TacticalUiTheme.show_fact(_terrain_hp_dest_label, terrain.destroyed_terrain != "")
+		_terrain_hp_dest_label.text = _format_terrain_id_name(terrain.destroyed_terrain)
+		_terrain_hp_bar.max_value = float(tile_max_hp)
 		_terrain_hp_bar.value = float(clamped_hp)
-		_terrain_hp_bar.add_theme_stylebox_override("fill", _make_hp_bar_fill_style(float(clamped_hp) / float(safe_max)))
-	else:
-		_terrain_hp_box.visible = false
+		TacticalUiTheme.set_gauge_color(
+			_terrain_hp_bar, TacticalUiTheme.health_color(float(clamped_hp) / float(tile_max_hp))
+		)
 
 	# Terrain strike / transition preview banner
 	if not attack_preview.is_empty():
@@ -541,32 +545,56 @@ func update_terrain_card(
 
 func update_control_hints(config: InputConfig, active_device: String) -> void:
 	_ensure_ui_built()
+	_shown[&"update_control_hints"] = [config, active_device]
 	var cfg: InputConfig = config if config != null else InputConfig.new()
 	var dev: String = active_device if active_device != "" else InputRouter.DEVICE_KEYBOARD
 
-	var parts: PackedStringArray = PackedStringArray()
+	var key_dev: String = InputRouter.DEVICE_KEYBOARD if dev == InputRouter.DEVICE_MOUSE else dev
+	var hints: Array[PackedStringArray] = []
 	if dev == InputRouter.DEVICE_MOUSE:
-		parts.append("LMB Select")
-		parts.append("RMB Cancel/Pan")
-		parts.append("%s/%s Rotate" % [
-			cfg.format_action_hint("camera_rot_left", InputRouter.DEVICE_KEYBOARD),
-			cfg.format_action_hint("camera_rot_right", InputRouter.DEVICE_KEYBOARD),
-		])
-		parts.append("%s Inspect" % cfg.format_action_hint("inspect", InputRouter.DEVICE_KEYBOARD))
-		parts.append("%s Undo" % cfg.format_action_hint("rollback", InputRouter.DEVICE_KEYBOARD))
-		parts.append("%s Menu" % cfg.format_action_hint("pause", InputRouter.DEVICE_KEYBOARD))
+		hints.append(PackedStringArray(["Left click", "Select"]))
+		hints.append(PackedStringArray(["Right click", "Cancel"]))
 	else:
-		parts.append("[%s] Select" % cfg.format_action_hint("confirm", dev))
-		parts.append("[%s] Cancel" % cfg.format_action_hint("cancel", dev))
-		parts.append("[%s/%s] Rotate" % [
-			cfg.format_action_hint("camera_rot_left", dev),
-			cfg.format_action_hint("camera_rot_right", dev),
-		])
-		parts.append("[%s] Inspect" % cfg.format_action_hint("inspect", dev))
-		parts.append("[%s] Undo" % cfg.format_action_hint("rollback", dev))
-		parts.append("[%s] Menu" % cfg.format_action_hint("pause", dev))
+		hints.append(PackedStringArray([cfg.format_action_hint("confirm", dev), "Select"]))
+		hints.append(PackedStringArray([cfg.format_action_hint("cancel", dev), "Cancel"]))
+	hints.append(PackedStringArray([
+		"%s / %s" % [
+			cfg.format_action_hint("camera_rot_left", key_dev),
+			cfg.format_action_hint("camera_rot_right", key_dev),
+		],
+		"Rotate",
+	]))
+	hints.append(PackedStringArray([cfg.format_action_hint("inspect", key_dev), "Inspect"]))
+	hints.append(PackedStringArray([cfg.format_action_hint("rollback", key_dev), "Undo"]))
+	hints.append(PackedStringArray([cfg.format_action_hint("pause", key_dev), "Menu"]))
 
-	_hints_label.text = "  •  ".join(parts)
+	_clear_children(_hints_flow)
+	for hint: PackedStringArray in hints:
+		_hints_flow.add_child(TacticalUiTheme.key_hint(hint[0], hint[1]))
+	_fit_hints_panel()
+
+
+## One line, as wide as its text and centred between the columns. When not everything fits,
+## the last hints go first; those actions also have buttons on the HUD.
+func _fit_hints_panel() -> void:
+	var pad: Vector4 = TacticalUiTheme.box_padding("slim")
+	var free: float = _center_width() - pad.x - pad.z
+	var content: float = -float(TacticalUiTheme.SPACE_L)
+	for child: Node in _hints_flow.get_children():
+		var hint: Control = child as Control
+		var wide: float = hint.get_combined_minimum_size().x + TacticalUiTheme.SPACE_L
+		hint.visible = content + wide <= free
+		if hint.visible:
+			content += wide
+		else:
+			free = 0.0
+	var half: float = ceilf((content + pad.x + pad.z) * 0.5)
+	var middle: float = roundf((_left_width - _right_width) * 0.5)
+	if TacticalUiTheme.is_pixel_skin():
+		half = _even(half)
+		middle = _even(middle) + _center_shift(size.x)
+	_hints_panel.offset_left = middle - half
+	_hints_panel.offset_right = middle + half
 
 
 func append_combat_log(line: String) -> void:
@@ -595,6 +623,8 @@ func set_combat_log_visible(show: bool) -> void:
 	_combat_log_open = show
 	if _combat_log_panel != null:
 		_combat_log_panel.visible = show
+	if show:
+		_scroll_log_to_newest()
 
 
 func is_combat_log_open() -> bool:
@@ -610,16 +640,15 @@ func _rebuild_combat_log_entries() -> void:
 		return
 	_clear_children(_combat_log_list)
 	for entry: String in _combat_log_entries:
-		var line_label: Label = Label.new()
-		line_label.text = entry
-		line_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		line_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		line_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		line_label.add_theme_font_size_override("font_size", 11)
-		line_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
+		var line_label: Label = TacticalUiTheme.paragraph(entry, TacticalUiTheme.TEXT_CAPTION)
+		line_label.add_theme_color_override("font_color", TacticalUiTheme.BONE)
 		_combat_log_list.add_child(line_label)
-	if _combat_log_scroll != null and is_inside_tree():
-		_combat_log_scroll.set_deferred("scroll_vertical", 999999)
+
+
+## Wrapped lines get their height a frame late, and none while the log is hidden, so this
+## also runs whenever the scroll range changes.
+func _scroll_log_to_newest() -> void:
+	_combat_log_scroll.set_deferred("scroll_vertical", int(_combat_log_scroll.get_v_scroll_bar().max_value))
 
 
 static func get_unit_status_effects(unit: UnitInstance) -> Variant:
@@ -721,17 +750,17 @@ static func _status_display_info(raw_id: String) -> Dictionary:
 	var key: String = raw_id.strip_edges().to_lower().replace(" ", "_")
 	match key:
 		"poison", "poisoned", "psn", "toxic":
-			return { "short": "PSN", "full": "Poison", "color": Color("#a3e635") }
+			return { "short": "PSN", "full": "Poison", "color": TacticalUiTheme.HEALTH_HIGH }
 		"regen", "regeneration", "reg", "healing":
-			return { "short": "REG", "full": "Regen", "color": Color("#2ecc71") }
+			return { "short": "REG", "full": "Regen", "color": TacticalUiTheme.GREEN }
 		"guard_up", "guard+", "guard", "grd+", "defense_up", "def_up", "guarded":
-			return { "short": "GRD+", "full": "Guard+", "color": Color("#60a5fa") }
+			return { "short": "GRD+", "full": "Guard+", "color": TacticalUiTheme.BLUE }
 		"power_up", "power+", "power", "pwr+", "strength_up", "attack_up", "atk_up", "empowered":
-			return { "short": "PWR+", "full": "Power+", "color": Color("#f59e0b") }
+			return { "short": "PWR+", "full": "Power+", "color": TacticalUiTheme.HEALTH_MID }
 		"slow", "slowed", "slw", "heavy":
-			return { "short": "SLW", "full": "Slow", "color": Color("#94a3b8") }
+			return { "short": "SLW", "full": "Slow", "color": TacticalUiTheme.BONE_DIM }
 		"torch", "torchlight", "lit_torch", "tor":
-			return { "short": "TOR", "full": "Torch", "color": Color("#ffbe42") }
+			return { "short": "TOR", "full": "Torch", "color": TacticalUiTheme.TORCHLIGHT }
 		_:
 			var short_code: String = key.replace("_", " ").to_upper()
 			if short_code.length() > 4:
@@ -772,34 +801,10 @@ func _update_unit_status_pills(unit: UnitInstance) -> void:
 	_clear_children(_unit_status_pills_flow)
 	var entries: Array[Dictionary] = parse_status_effects(get_unit_status_effects(unit))
 	_unit_status_pills_flow.visible = not entries.is_empty()
-	if entries.is_empty():
-		return
 	for entry: Dictionary in entries:
-		_unit_status_pills_flow.add_child(_make_unit_status_pill(entry))
-
-
-func _make_unit_status_pill(entry: Dictionary) -> PanelContainer:
-	var accent: Color = entry.get("color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	var pill: PanelContainer = PanelContainer.new()
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = Color(accent.r * 0.2, accent.g * 0.2, accent.b * 0.2, 0.94)
-	box.border_color = accent
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(3)
-	box.content_margin_left = 4.0
-	box.content_margin_right = 4.0
-	box.content_margin_top = 1.0
-	box.content_margin_bottom = 1.0
-	pill.add_theme_stylebox_override("panel", box)
-
-	var lbl: Label = Label.new()
-	lbl.text = format_status_short(entry)
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lbl.add_theme_font_size_override("font_size", 9)
-	lbl.add_theme_color_override("font_color", accent)
-	pill.add_child(lbl)
-	return pill
+		_unit_status_pills_flow.add_child(
+			TacticalUiTheme.label(format_status_short(entry), TacticalUiTheme.TEXT_NUMERIC_STRONG)
+		)
 
 
 func show_xp_gain_banner(
@@ -817,13 +822,11 @@ func show_xp_gain_banner(
 	var clamped_before: int = clampi(xp_before, 0, 100)
 	var clamped_after: int = clampi(xp_after, 0, 100)
 
-	_xp_banner_name_label.text = "%s   Lv %d" % [clean_name, maxi(1, level)]
+	_xp_banner_name_label.text = "%s, Lv %d" % [clean_name, maxi(1, level)]
 	_xp_banner_gain_label.text = "+%d XP" % maxi(0, gained)
-	_xp_banner_bar.min_value = 0.0
-	_xp_banner_bar.max_value = 100.0
-	_xp_banner_value_label.text = "%d / 100" % clamped_after
+	_xp_banner_value_label.text = "%d/100" % clamped_after
 
-	_xp_banner_panel.visible = true
+	_show_top_message(_xp_banner_panel)
 	if not is_inside_tree():
 		_xp_banner_bar.value = float(clamped_after)
 		_xp_banner_panel.modulate.a = 1.0
@@ -860,7 +863,7 @@ func show_level_up_banner(
 		_level_up_tween.kill()
 
 	var clean_name: String = unit_name if unit_name != "" else "Unit"
-	_level_up_title_label.text = "★ LEVEL UP! ★   %s   Lv %d → Lv %d" % [
+	_level_up_title_label.text = "%s   Lv %d → Lv %d" % [
 		clean_name,
 		maxi(1, old_level),
 		maxi(1, new_level),
@@ -874,7 +877,7 @@ func show_level_up_banner(
 		if stat_gains.has(stat_key):
 			var gain: int = int(stat_gains[stat_key])
 			if gain > 0:
-				_level_up_chips_flow.add_child(_make_stat_gain_chip(stat_key, gain))
+				_add_stat_gain(stat_key, gain)
 				added_any = true
 			seen_keys[stat_key] = true
 
@@ -884,18 +887,13 @@ func show_level_up_banner(
 			continue
 		var extra_gain: int = int(stat_gains[raw_key])
 		if extra_gain > 0:
-			_level_up_chips_flow.add_child(_make_stat_gain_chip(k, extra_gain))
+			_add_stat_gain(k, extra_gain)
 			added_any = true
 
 	if not added_any:
-		var none_lbl: Label = Label.new()
-		none_lbl.text = "Level increased!"
-		none_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		none_lbl.add_theme_font_size_override("font_size", 12)
-		none_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-		_level_up_chips_flow.add_child(none_lbl)
+		_level_up_chips_flow.add_child(TacticalUiTheme.label("No stats improved", TacticalUiTheme.TEXT_CAPTION))
 
-	_level_up_panel.visible = true
+	_show_top_message(_level_up_panel)
 	if not is_inside_tree():
 		_level_up_panel.modulate.a = 1.0
 		return
@@ -913,16 +911,11 @@ func show_phase_banner(faction: String, turn_number: int) -> void:
 	if _phase_tween != null and _phase_tween.is_valid():
 		_phase_tween.kill()
 
-	var faction_col: Color = _get_faction_color(faction)
-	var faction_title: String = _get_faction_display_name(faction)
+	_phase_banner_title.text = "%s phase" % _get_faction_display_name(faction)
+	_phase_banner_subtitle.text = "Turn %d" % maxi(1, turn_number)
+	_phase_banner_panel.add_theme_stylebox_override("panel", _make_band_style(faction))
 
-	_phase_banner_title.text = "%s PHASE" % faction_title.to_upper()
-	_phase_banner_title.add_theme_color_override("font_color", faction_col)
-	_phase_banner_subtitle.text = "TURN %d" % maxi(1, turn_number)
-	_phase_banner_accent_top.color = faction_col
-	_phase_banner_accent_bot.color = faction_col
-
-	_phase_banner_panel.visible = true
+	_show_top_message(_phase_banner_panel)
 	if not is_inside_tree():
 		_phase_banner_panel.modulate.a = 1.0
 		return
@@ -937,6 +930,7 @@ func show_phase_banner(faction: String, turn_number: int) -> void:
 
 func update_objective(summary: Dictionary, fog_enabled: bool = false) -> void:
 	_ensure_ui_built()
+	_shown[&"update_objective"] = [summary, fog_enabled]
 	if summary == null or summary.is_empty():
 		if _objective_panel != null:
 			_objective_panel.visible = false
@@ -954,41 +948,19 @@ func update_objective(summary: Dictionary, fog_enabled: bool = false) -> void:
 
 	_objective_panel.visible = true
 	_objective_label.text = label_text
-	_objective_progress_label.text = progress_text
-	_objective_progress_label.visible = progress_text != ""
-	# Keep the progress text intact for callers/tests, but visually suppress an exact
-	# duplicate of the primary objective label (e.g. "Defeat Captain Vael").
-	var progress_is_duplicate: bool = (
-		progress_text != ""
-		and progress_text.to_lower() == label_text.strip_edges().to_lower()
+	# "Enemies remaining: 4" reads as a label and a value.
+	var cut: int = progress_text.find(":")
+	_objective_progress_name.text = progress_text.substr(0, cut) if cut > 0 else ""
+	_objective_progress_name.visible = cut > 0
+	_objective_progress_row.move_child(_objective_progress_name, 0)
+	_objective_progress_label.text = progress_text.substr(cut + 1).strip_edges()
+	_objective_progress_row.visible = (
+		progress_text != "" and progress_text.to_lower() != label_text.to_lower()
 	)
-	_objective_progress_label.modulate.a = 0.0 if progress_is_duplicate else 1.0
 	_objective_state_label.visible = completed
-	_objective_state_label.text = "✓ COMPLETE" if completed else ""
-	if _objective_fog_label != null:
-		_objective_fog_label.visible = show_fog
-		_objective_fog_label.text = "FOG OF WAR"
-
-	var accent: Color = COLOR_HP_HIGH if completed else TacticalUiTheme.COLOR_ACCENT_GOLD
-	if _objective_accent_bar != null:
-		_objective_accent_bar.color = accent
-	if _objective_style != null:
-		_objective_style.border_color = accent
-		_objective_style.bg_color = Color("#10241c") if completed else Color(0.06, 0.08, 0.13, 0.92)
-	if _objective_header_label != null:
-		_objective_header_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	if _objective_state_label != null:
-		_objective_state_label.add_theme_color_override("font_color", Color("#6ee7b7") if completed else COLOR_HP_HIGH)
-	if _objective_progress_label != null:
-		_objective_progress_label.add_theme_color_override(
-			"font_color",
-			Color("#86efac") if completed else TacticalUiTheme.COLOR_TEXT_IVORY
-		)
-	if _objective_label != null:
-		_objective_label.add_theme_color_override(
-			"font_color",
-			Color("#d1fae5") if completed else TacticalUiTheme.COLOR_TEXT_BRIGHT
-		)
+	_objective_fog_label.visible = show_fog
+	_objective_mark.color = TacticalUiTheme.HEALTH_HIGH if completed else TacticalUiTheme.GOLD
+	_fit_objective_line()
 
 
 func _default_objective_label(obj_type: String) -> String:
@@ -1007,46 +979,73 @@ func _default_objective_label(obj_type: String) -> String:
 
 func update_reinforcement_telegraph(upcoming: Array[Dictionary]) -> void:
 	_ensure_ui_built()
+	_shown[&"update_reinforcement_telegraph"] = [upcoming]
+	_reinforcement_telegraph_text = _describe_next_wave(upcoming)
+	_objective_telegraph_label.text = _reinforcement_telegraph_text
+	_objective_telegraph_label.visible = _reinforcement_telegraph_text != ""
+
+
+## "4 enemies arrive after this turn, more after turn 5."
+func _describe_next_wave(upcoming: Array[Dictionary]) -> String:
 	if upcoming.is_empty():
-		_reinforcement_telegraph_text = ""
-		if _objective_telegraph_label != null:
-			_objective_telegraph_label.text = ""
-			_objective_telegraph_label.visible = false
-		return
+		return ""
+	var soonest: Dictionary = upcoming[0]
+	for wave: Dictionary in upcoming:
+		if _wave_turn(wave) < _wave_turn(soonest):
+			soonest = wave
+	var later: Dictionary = {}
+	for wave: Dictionary in upcoming:
+		if _wave_when(wave) == _wave_when(soonest):
+			continue
+		if later.is_empty() or _wave_turn(wave) < _wave_turn(later):
+			later = wave
 
-	var soonest_idx: int = 0
-	var soonest_turn: int = _read_reinforcement_int(upcoming[0], ["turn", "turn_number"], 0)
-	for i: int in range(1, upcoming.size()):
-		var candidate_turn: int = _read_reinforcement_int(upcoming[i], ["turn", "turn_number"], 0)
-		if candidate_turn < soonest_turn:
-			soonest_turn = candidate_turn
-			soonest_idx = i
+	var count: int = _read_reinforcement_count(soonest)
+	var many: bool = count != 1
+	var who: String = "reinforcements" if many else "reinforcement"
+	match String(soonest.get("faction", soonest.get("phase", ""))).strip_edges().to_lower():
+		"enemy":
+			who = "enemies" if many else "enemy"
+		"ally":
+			who = "allies" if many else "ally"
+	var text: String = "%d %s %s %s" % [count, who, "arrive" if many else "arrives", _wave_when(soonest)]
+	if not later.is_empty():
+		text += ", more %s" % _wave_when(later)
+	return text + "."
 
-	var wave: Dictionary = upcoming[soonest_idx]
-	var turn: int = maxi(0, _read_reinforcement_int(wave, ["turn", "turn_number"], soonest_turn))
-	var phase_text: String = _format_reinforcement_phase(wave)
-	var count: int = _read_reinforcement_count(wave)
-	var text: String = "Next Wave: Turn %d %s (%d)" % [turn, phase_text, count]
-	if upcoming.size() > 1:
-		text += " +%d more" % (upcoming.size() - 1)
 
-	_reinforcement_telegraph_text = text
-	if _objective_telegraph_label != null:
-		_objective_telegraph_label.text = text
-		_objective_telegraph_label.visible = true
+## "REINFORCEMENTS — ENEMY (2)" becomes "2 enemies have arrived".
+func _describe_arrival(text: String) -> String:
+	var pattern: RegEx = RegEx.create_from_string("^REINFORCEMENTS — (ENEMY|ALLY)(?: [(]([0-9]+)[)])?$")
+	var found: RegExMatch = pattern.search(text)
+	if found == null:
+		return TacticalUiTheme.sentence_case(text)
+	var side: String = found.get_string(1).to_lower()
+	var count: int = int(found.get_string(2))
+	if count <= 0:
+		return "%s reinforcements have arrived" % side.capitalize()
+	if count == 1:
+		return "1 %s has arrived" % side
+	return "%d %s have arrived" % [count, "enemies" if side == "enemy" else "allies"]
+
+
+func _wave_turn(wave: Dictionary) -> int:
+	return maxi(0, _read_reinforcement_int(wave, ["turn", "turn_number"], 0))
+
+
+## A wave appears when its phase starts. Other factions move after the player each turn.
+func _wave_when(wave: Dictionary) -> String:
+	var turn: int = _wave_turn(wave)
+	var phase: String = String(wave.get("phase", "")).strip_edges().to_lower()
+	if phase == "":
+		phase = String(wave.get("faction", "")).strip_edges().to_lower()
+	if phase == "player":
+		return "at the start of turn %d" % turn
+	return "after this turn" if turn <= _last_turn_number else "after turn %d" % turn
 
 
 func get_reinforcement_telegraph_text() -> String:
 	return _reinforcement_telegraph_text
-
-
-func _format_reinforcement_phase(wave: Dictionary) -> String:
-	var phase: String = String(wave.get("phase", "")).strip_edges()
-	var faction: String = String(wave.get("faction", "")).strip_edges()
-	var display: String = phase if phase != "" else faction
-	if display == "":
-		display = "Any"
-	return display.capitalize()
 
 
 func _read_reinforcement_count(wave: Dictionary) -> int:
@@ -1078,25 +1077,23 @@ func _read_reinforcement_int(wave: Dictionary, keys: Array[String], fallback: in
 
 func set_replay_banner(active: bool, text: String = "") -> void:
 	_ensure_ui_built()
+	_shown[&"set_replay_banner"] = [active, text]
 	_replay_banner_active = active
 	if active:
 		var clean_text: String = text.strip_edges()
 		if clean_text == "":
 			clean_text = DEFAULT_REPLAY_BANNER_TEXT
 		_replay_banner_text = clean_text
-		if _replay_banner_label != null:
-			_replay_banner_label.text = clean_text
-		if _replay_banner_panel != null:
-			_replay_banner_panel.visible = true
-	elif _replay_banner_panel != null:
+		# "REPLAY — Step 3/40  •  Esc: Exit": what is playing, then the way out.
+		var parts: PackedStringArray = clean_text.split("•", false, 1)
+		_replay_banner_label.text = parts[0].strip_edges().replace("REPLAY MODE", "Replay").replace("REPLAY", "Replay")
+		_replay_hint_label.text = parts[1].strip_edges() if parts.size() > 1 else ""
+		_replay_hint_label.visible = _replay_hint_label.text != ""
+		if not _replay_banner_panel.visible:
+			_show_top_message(_replay_banner_panel)
+	else:
 		_replay_banner_panel.visible = false
-
-	if _end_turn_btn != null:
-		_end_turn_btn.visible = not active
-		_end_turn_btn.disabled = active
-	if _rollback_btn != null:
-		_rollback_btn.visible = not active
-		_rollback_btn.disabled = active or (not _last_can_rollback)
+	_refresh_turn_buttons()
 
 
 func is_replay_banner_visible() -> bool:
@@ -1109,16 +1106,19 @@ func get_replay_banner_text() -> String:
 	return _replay_banner_text
 
 
-func show_reinforcements_banner(text: String = "REINFORCEMENTS ARRIVED!") -> void:
+func show_reinforcements_banner(text: String = "Reinforcements have arrived") -> void:
 	_ensure_ui_built()
 	if _reinforcements_tween != null and _reinforcements_tween.is_valid():
 		_reinforcements_tween.kill()
 
 	var clean_text: String = text.strip_edges()
 	if clean_text == "":
-		clean_text = "REINFORCEMENTS ARRIVED!"
+		clean_text = "Reinforcements have arrived"
+	clean_text = _describe_arrival(clean_text)
 	_reinforcements_label.text = clean_text
-	_reinforcements_panel.visible = true
+	var is_ally: bool = clean_text.to_lower().contains("ally") or clean_text.contains("allies")
+	_reinforcements_panel.add_theme_stylebox_override("panel", _make_band_style("ally" if is_ally else "enemy"))
+	_show_top_message(_reinforcements_panel)
 
 	if not is_inside_tree():
 		_reinforcements_panel.modulate.a = 1.0
@@ -1132,20 +1132,6 @@ func show_reinforcements_banner(text: String = "REINFORCEMENTS ARRIVED!") -> voi
 	_reinforcements_tween.tween_callback(_hide_reinforcements_banner)
 
 
-static func get_rank_color(rank: String) -> Color:
-	match rank.strip_edges().to_upper():
-		"S":
-			return Color("#fde047")
-		"A":
-			return Color("#2ecc71")
-		"B":
-			return Color("#60a5fa")
-		"C":
-			return Color("#f59e0b")
-		_:
-			return TacticalUiTheme.COLOR_ACCENT_GOLD
-
-
 func show_battle_result(
 	victory: bool,
 	summary: String,
@@ -1155,27 +1141,22 @@ func show_battle_result(
 	badges: Array = []
 ) -> void:
 	_ensure_ui_built()
+	_shown[&"show_battle_result"] = [victory, summary, rank, detail, can_rollback, badges]
 	set_result_can_rollback(can_rollback)
-	_result_title_label.text = "VICTORY" if victory else "DEFEAT"
-	var title_col: Color = TacticalUiTheme.COLOR_ACCENT_GOLD if victory else TacticalUiTheme.COLOR_ENEMY_CRIMSON
-	_result_title_label.add_theme_color_override("font_color", title_col)
+	_result_title_label.text = "Victory" if victory else "Defeat"
+	_result_band.add_theme_stylebox_override("panel", TacticalUiTheme.band_style(
+		TacticalUiTheme.BLUE_FIELD if victory else TacticalUiTheme.RED_FIELD,
+		TacticalUiTheme.SPACE_L,
+		TacticalUiTheme.SPACE_XS
+	))
 	_result_summary_label.text = summary if summary != "" else (
 		"All enemy forces have been routed." if victory else "Your forces have fallen on the field."
 	)
 
 	var clean_rank: String = rank.strip_edges().to_upper()
-	if _result_rank_panel != null and _result_rank_label != null:
-		_result_rank_panel.visible = clean_rank != ""
-		_result_rank_label.text = clean_rank
-		var rank_col: Color = get_rank_color(clean_rank)
-		_result_rank_label.add_theme_color_override("font_color", rank_col)
-		if _result_rank_style != null:
-			_result_rank_style.border_color = rank_col
-			_result_rank_style.bg_color = Color(rank_col.r * 0.16 + 0.03, rank_col.g * 0.16 + 0.03, rank_col.b * 0.16 + 0.04, 0.96)
-	if _result_detail_label != null:
-		var clean_detail: String = detail.strip_edges()
-		_result_detail_label.text = clean_detail
-		_result_detail_label.visible = clean_detail != ""
+	_result_rank_panel.visible = clean_rank != ""
+	_result_rank_label.text = clean_rank
+	_result_detail = detail.strip_edges()
 
 	var typed_badges: Array[String] = []
 	for entry: Variant in badges:
@@ -1185,11 +1166,29 @@ func show_battle_result(
 
 	_result_overlay.visible = true
 	_result_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	var nav_buttons: Array[Button] = get_result_nav_buttons()
-	var restart_idx: int = nav_buttons.find(_result_restart_btn)
-	_result_focus_index = maxi(0, restart_idx)
+	_result_shown_msec = Time.get_ticks_msec()
+	# After a win the next thing to do is leave; after a loss it is to try again.
+	var first_btn: Button = _result_title_btn if victory else _result_restart_btn
+	_result_focus_index = maxi(0, get_result_nav_buttons().find(first_btn))
 	if is_inside_tree():
-		UiScreen.focus_deferred(_result_restart_btn)
+		UiScreen.focus_deferred(first_btn)
+
+
+## Label/value rows of the result, in display order.
+func get_result_facts() -> Array[PackedStringArray]:
+	var rows: Array[PackedStringArray] = TacticalUiTheme.parse_facts(_result_detail)
+	if not _result_badge_names.is_empty():
+		rows.append(PackedStringArray(["Honours", ", ".join(_result_badge_names)]))
+	return rows
+
+
+func _rebuild_result_facts() -> void:
+	_clear_children(_result_facts)
+	var rows: Array[PackedStringArray] = get_result_facts()
+	_result_facts.visible = not rows.is_empty()
+	for fact: PackedStringArray in rows:
+		var value: Label = TacticalUiTheme.add_fact(_result_facts, fact[0], fact[1], false)
+		TacticalUiTheme.fact_name_of(value).custom_minimum_size.x = RESULT_FACT_NAME_WIDTH
 
 
 static func format_result_badge(raw: String) -> String:
@@ -1202,7 +1201,7 @@ static func format_result_badge(raw: String) -> String:
 		"no_rollback", "ironman":
 			return "Ironman"
 		"no_casualties", "no_deaths":
-			return "No Deaths"
+			return "No deaths"
 		"speed_clear", "speed":
 			return "Speed"
 		"trial_clear", "trial":
@@ -1213,6 +1212,7 @@ static func format_result_badge(raw: String) -> String:
 
 func set_result_badges(badges: Array[String]) -> void:
 	_ensure_ui_built()
+	_shown[&"set_result_badges"] = [badges]
 	var cleaned: Array[String] = []
 	var display: Array[String] = []
 	for raw_entry: String in badges:
@@ -1221,14 +1221,8 @@ func set_result_badges(badges: Array[String]) -> void:
 			display.append(label_text)
 			cleaned.append(raw_entry.strip_edges())
 	_result_badges = cleaned
-	if _result_badges_panel == null or _result_badges_label == null:
-		return
-	if display.is_empty():
-		_result_badges_panel.visible = false
-		_result_badges_label.text = ""
-		return
-	_result_badges_label.text = "★ " + " · ".join(display)
-	_result_badges_panel.visible = true
+	_result_badge_names = display
+	_rebuild_result_facts()
 
 
 func get_result_badges() -> Array[String]:
@@ -1236,6 +1230,7 @@ func get_result_badges() -> Array[String]:
 
 
 func hide_battle_result() -> void:
+	_shown.erase(&"show_battle_result")
 	if not _ui_built or _result_overlay == null:
 		return
 	_result_overlay.visible = false
@@ -1244,6 +1239,7 @@ func hide_battle_result() -> void:
 
 func set_result_can_rollback(can: bool) -> void:
 	_ensure_ui_built()
+	_shown[&"set_result_can_rollback"] = [can]
 	_result_can_rollback = can
 	if _result_rollback_btn != null:
 		_result_rollback_btn.visible = can
@@ -1252,8 +1248,7 @@ func set_result_can_rollback(can: bool) -> void:
 	_refresh_result_focus_neighbors()
 	var nav_buttons: Array[Button] = get_result_nav_buttons()
 	if _result_focus_index < 0 or _result_focus_index >= nav_buttons.size():
-		var restart_idx: int = nav_buttons.find(_result_restart_btn)
-		_result_focus_index = maxi(0, restart_idx)
+		_result_focus_index = maxi(0, nav_buttons.find(_result_restart_btn))
 
 
 func get_result_nav_buttons() -> Array[Button]:
@@ -1304,7 +1299,13 @@ func _refresh_result_focus_neighbors() -> void:
 		btn.focus_neighbor_bottom = btn.get_path_to(next_btn)
 
 
+func _is_result_input_early() -> bool:
+	return Time.get_ticks_msec() - _result_shown_msec < RESULT_INPUT_DELAY_MSEC
+
+
 func _on_result_rollback_pressed() -> void:
+	if _is_result_input_early():
+		return
 	quick_rollback_requested.emit()
 	rollback_clicked.emit()
 
@@ -1317,7 +1318,7 @@ func show_status_toast(text: String) -> void:
 		_toast_tween.kill()
 
 	_toast_label.text = text
-	_toast_panel.visible = true
+	_show_top_message(_toast_panel)
 	if not is_inside_tree():
 		_toast_panel.modulate.a = 1.0
 		return
@@ -1336,1103 +1337,766 @@ func _ensure_ui_built() -> void:
 	_ui_built = true
 
 	theme = TacticalUiTheme.build_theme()
+	_size_columns()
 
-	_build_turn_banner()
+	_build_turn_panel()
+	# After the turn card: the straps of some objective frames lie over its lower edge.
+	_build_objective_panel()
+	_build_unit_card()
 	_build_minimap()
 	_build_combat_log_drawer()
-	_build_unit_card()
 	_build_terrain_card()
 	_build_control_hints_bar()
+	_build_phase_banner()
+	_build_replay_banner()
+	_build_reinforcements_banner()
 	_build_status_toast()
 	_build_xp_gain_banner()
 	_build_level_up_banner()
-	_build_phase_banner()
-	_build_objective_panel()
-	_build_replay_banner()
-	_build_reinforcements_banner()
 	_build_battle_result_overlay()
 
-	update_turn_info(1, "player", 0, 0, false, false, 0)
-	update_control_hints(InputConfig.new(), InputRouter.DEVICE_KEYBOARD)
+	TacticalUiTheme.add_screen_border(self)
+
+	if not _shown.has(&"update_turn_info"):
+		update_turn_info(1, "player", 0, 0, false, false, 0)
+	if not _shown.has(&"update_control_hints"):
+		update_control_hints(InputConfig.new(), InputRouter.DEVICE_KEYBOARD)
+	_dock_below(_objective_panel, _turn_panel)
+	_turn_panel.minimum_size_changed.connect(_dock_below.bind(_objective_panel, _turn_panel))
+	_fit_combat_log()
+	_minimap_panel.minimum_size_changed.connect(_fit_combat_log)
+	_terrain_card_panel.minimum_size_changed.connect(_fit_combat_log)
+	_terrain_card_panel.visibility_changed.connect(_fit_combat_log)
+	if not resized.is_connected(_fit_to_window):
+		resized.connect(_fit_to_window)
 
 
-func _build_turn_banner() -> void:
-	_turn_panel = PanelContainer.new()
-	_turn_panel.anchor_left = 0.0
-	_turn_panel.anchor_top = 0.0
-	_turn_panel.anchor_right = 0.0
-	_turn_panel.anchor_bottom = 0.0
-	_turn_panel.offset_left = 14.0
-	_turn_panel.offset_top = 12.0
-	_turn_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_turn_panel.add_theme_stylebox_override("panel", _make_compact_slate_style())
-	add_child(_turn_panel)
+# ---------------------------------------------------------------------------
+# Placement
+# ---------------------------------------------------------------------------
 
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
-	_turn_panel.add_child(vbox)
+## The columns are as wide as their button rows need in this skin.
+func _size_columns() -> void:
+	var gaps: float = 4.0 * TacticalUiTheme.SPACE_XS
+	var pad: Vector4 = TacticalUiTheme.box_padding("card")
+	var commands: float = maxf(_button_width("End turn"), _button_width("Skip"))
+	for text: String in ["Undo", "Danger", "Log", "Menu"]:
+		commands += _button_width(text)
+	_left_width = _even(maxf(LEFT_COLUMN_WIDTH, commands + gaps + pad.x + pad.z))
+	var view: float = 2.0 * VIEW_ARROW_WIDTH + _button_width("Inspect") + _button_width("Hide")
+	_right_width = _even(maxf(
+		maxf(RIGHT_COLUMN_WIDTH, view + gaps + pad.x + pad.z), _terrain_facts_width("Def")
+	))
 
-	# Row 1: Faction badge, Turn #, unit counts
-	var top_row: HBoxContainer = HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 10)
-	vbox.add_child(top_row)
+
+## Free width between the columns. right_edge is their distance from the screen's right side.
+func _center_width() -> float:
+	var used: float = _left_width + _right_width + 2.0 * (TacticalUiTheme.screen_margin() + TacticalUiTheme.PANEL_GAP)
+	return maxf(size.x, 1280.0) - used
+
+
+## Width of the widest message that stays clear of both columns when centred on the screen.
+func _message_max_width() -> float:
+	return 1280.0 - 2.0 * (_left_width + TacticalUiTheme.screen_margin() + TacticalUiTheme.PANEL_GAP)
+
+
+static func _button_width(text: String) -> float:
+	var box: StyleBox = TacticalUiTheme.build_theme().get_stylebox("normal", TacticalUiTheme.BUTTON_SMALL)
+	return TacticalUiTheme.text_width(text, TacticalUiTheme.BUTTON_SMALL) + box.get_minimum_size().x
+
+
+static func _even(value: float) -> float:
+	return ceilf(value * 0.5) * 2.0
+
+
+## Anchors a panel into a screen corner. It grows inwards from there.
+func _dock_corner(panel: Control, right: bool, bottom: bool, width: float) -> void:
+	var margin: float = float(TacticalUiTheme.screen_margin())
+	panel.anchor_left = 1.0 if right else 0.0
+	panel.anchor_right = panel.anchor_left
+	panel.anchor_top = 1.0 if bottom else 0.0
+	panel.anchor_bottom = panel.anchor_top
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
+	panel.offset_left = -margin if right else margin
+	panel.offset_right = panel.offset_left
+	panel.offset_top = -margin if bottom else margin
+	panel.offset_bottom = panel.offset_top
+	panel.custom_minimum_size = Vector2(width, 0.0)
+	add_child(panel)
+
+
+func _dock_below(panel: Control, above: Control) -> void:
+	var top: float = above.offset_top + above.get_combined_minimum_size().y + TacticalUiTheme.PANEL_GAP
+	panel.offset_top = top
+	panel.offset_bottom = top
+
+
+## The log sits between the map and the terrain card and gives up height when the card grows.
+func _fit_combat_log() -> void:
+	_dock_below(_combat_log_panel, _minimap_panel)
+	var bottom: float = size.y - float(TacticalUiTheme.screen_margin())
+	if _terrain_card_panel.visible:
+		bottom -= _terrain_card_panel.get_combined_minimum_size().y + TacticalUiTheme.PANEL_GAP
+	_combat_log_panel.custom_minimum_size.y = clampf(
+		bottom - _combat_log_panel.offset_top, COMBAT_LOG_MIN_HEIGHT, COMBAT_LOG_PANEL_HEIGHT
+	)
+
+
+func _fit_to_window() -> void:
+	_fit_combat_log()
+	_fit_hints_panel()
+	for panel: Control in _top_messages:
+		panel.offset_left = _center_shift(size.x)
+		panel.offset_right = panel.offset_left
+
+
+## Moves centred panels of pixel skins onto even units, where the art stays crisp.
+static func _center_shift(length: float) -> float:
+	return fposmod(roundf(length * 0.5), 2.0) if TacticalUiTheme.is_pixel_skin() else 0.0
+
+
+func _add_top_message(panel: Control, width: float = 0.0) -> void:
+	panel.anchor_left = 0.5
+	panel.anchor_right = 0.5
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_END
+	panel.offset_left = _center_shift(size.x)
+	panel.offset_right = panel.offset_left
+	panel.custom_minimum_size = Vector2(width, 0.0)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.visible = false
+	add_child(panel)
+	_top_messages.append(panel)
+
+
+## Shows a top-centre message in the first free space from the top, so messages never
+## cover each other and ones already on screen stay put.
+func _show_top_message(panel: Control) -> void:
+	var gap: float = TacticalUiTheme.PANEL_GAP
+	var height: float = panel.get_combined_minimum_size().y
+	var top: float = float(TacticalUiTheme.screen_margin())
+	var moved: bool = true
+	while moved:
+		moved = false
+		for other: Control in _top_messages:
+			if other == panel or not other.visible:
+				continue
+			var other_end: float = other.offset_top + other.get_combined_minimum_size().y
+			if top < other_end + gap and other.offset_top < top + height + gap:
+				top = other_end + gap
+				moved = true
+	panel.offset_top = top
+	panel.offset_bottom = top
+	panel.visible = true
+
+
+## The part of the board that HUD panels leave free, in viewport coordinates. Passing
+## messages at the top centre are not counted. Correct from the first frame on, because it
+## does not wait for the containers to be laid out.
+func get_visible_board_rect() -> Rect2:
+	_ensure_ui_built()
+	var view: Vector2 = get_viewport_rect().size if is_inside_tree() else size
+	if not visible:
+		return Rect2(Vector2.ZERO, view)
+	var margin: float = float(TacticalUiTheme.screen_margin())
+	var left: float = margin + _left_width
+	var right: float = view.x
+	if _minimap_panel.visible or _combat_log_panel.visible or _terrain_card_panel.visible:
+		right -= margin + _right_width
+	var top: float = 0.0
+	if _replay_banner_panel.visible:
+		top = _replay_banner_panel.offset_top + _replay_banner_panel.get_combined_minimum_size().y
+	var bottom: float = view.y - margin - _hints_panel.get_combined_minimum_size().y
+	return Rect2(left, top, maxf(0.0, right - left), maxf(0.0, bottom - top))
+
+
+## Where a skin docks the action menu instead of opening it beside the unit: above the unit
+## card, or as a bar above the key hints. The free space, in viewport coordinates.
+func get_action_menu_dock(as_bar: bool) -> Rect2:
+	_ensure_ui_built()
+	var board: Rect2 = get_visible_board_rect()
+	var gap: float = TacticalUiTheme.PANEL_GAP
+	if as_bar:
+		return Rect2(board.position.x + gap, board.position.y, board.size.x - 2.0 * gap, board.size.y - gap)
+	var top: float = _turn_panel.offset_top + _turn_panel.get_combined_minimum_size().y + gap
+	if _objective_panel.visible:
+		top = _objective_panel.offset_top + _objective_panel.get_combined_minimum_size().y + gap
+	var bottom: float = board.end.y
+	if _unit_card_panel.visible:
+		bottom = size.y + _unit_card_panel.offset_bottom - _unit_card_panel.get_combined_minimum_size().y - gap
+	return Rect2(float(TacticalUiTheme.screen_margin()), top, _left_width, maxf(0.0, bottom - top))
+
+
+# ---------------------------------------------------------------------------
+# Left column
+# ---------------------------------------------------------------------------
+
+func _build_turn_panel() -> void:
+	_turn_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_CARD)
+	_turn_panel.name = "TurnPanel"
+	_turn_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dock_corner(_turn_panel, false, false, _left_width)
+
+	var rows: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_XS)
+	_turn_panel.add_child(rows)
 
 	_faction_badge_panel = PanelContainer.new()
-	top_row.add_child(_faction_badge_panel)
+	_faction_badge_panel.name = "PhaseBand"
+	_faction_badge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.add_child(_faction_badge_panel)
+	var band_row: HBoxContainer = TacticalUiTheme.row()
+	_faction_badge_panel.add_child(band_row)
+	_faction_badge_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_BAND)
+	_faction_badge_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	band_row.add_child(_faction_badge_label)
+	_turn_number_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_BAND_VALUE)
+	band_row.add_child(_turn_number_label)
 
-	_faction_badge_label = Label.new()
-	_faction_badge_label.text = "PLAYER PHASE"
-	_faction_badge_label.add_theme_font_size_override("font_size", 13)
-	_faction_badge_panel.add_child(_faction_badge_label)
+	# With three sides on the map they may need a second line.
+	var counts: HFlowContainer = HFlowContainer.new()
+	counts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	counts.add_theme_constant_override("h_separation", TacticalUiTheme.SPACE_M)
+	counts.add_theme_constant_override("v_separation", 0)
+	rows.add_child(counts)
+	_ready_count_label = TacticalUiTheme.add_faction_stat(counts, "Ready", "", "player")
+	_player_count_label = TacticalUiTheme.add_faction_stat(counts, "Players", "", "player")
+	_ally_count_label = TacticalUiTheme.add_faction_stat(counts, "Allies", "", "ally")
+	_enemy_count_label = TacticalUiTheme.add_faction_stat(counts, "Enemies", "", "enemy")
 
-	_turn_number_label = Label.new()
-	_turn_number_label.text = "TURN 1"
-	_turn_number_label.add_theme_font_size_override("font_size", 14)
-	_turn_number_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	top_row.add_child(_turn_number_label)
-
-	_unit_counts_label = Label.new()
-	_unit_counts_label.text = "Player: 0  •  Enemy: 0"
-	_unit_counts_label.add_theme_font_size_override("font_size", 13)
-	_unit_counts_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	top_row.add_child(_unit_counts_label)
-
-	# Row 2: Quick clickable mouse actions
-	var btn_row: HBoxContainer = HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 6)
-	vbox.add_child(btn_row)
-
-	_end_turn_btn = _make_hud_button("End Turn", _on_end_turn_pressed)
-	_rollback_btn = _make_hud_button("Undo", _on_rollback_pressed)
-	_danger_zone_btn = _make_hud_button("Danger Zone", _on_danger_zone_pressed)
-	_combat_log_btn = _make_hud_button("Log", _on_combat_log_pressed)
-	_combat_log_btn.custom_minimum_size = Vector2(48.0, 28.0)
-	_pause_btn = _make_hud_button("Menu", _on_pause_pressed)
-
-	btn_row.add_child(_end_turn_btn)
-	btn_row.add_child(_rollback_btn)
-	btn_row.add_child(_danger_zone_btn)
-	btn_row.add_child(_combat_log_btn)
-	btn_row.add_child(_pause_btn)
+	var commands: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_XS)
+	# The gaps between buttons catch near misses, which would otherwise move a unit.
+	commands.mouse_filter = Control.MOUSE_FILTER_STOP
+	rows.add_child(commands)
+	_end_turn_btn = _add_hud_button(commands, "End turn", _on_end_turn_pressed)
+	# Fixed, so the row does not shift when the button reads Skip.
+	_end_turn_btn.size_flags_horizontal = Control.SIZE_FILL
+	_end_turn_btn.custom_minimum_size.x = maxf(_button_width("End turn"), _button_width("Skip"))
+	_rollback_btn = _add_hud_button(commands, "Undo", _on_rollback_pressed)
+	_danger_zone_btn = _add_hud_button(commands, "Danger", _on_danger_zone_pressed)
+	_danger_zone_btn.tooltip_text = "Show every tile the enemy can attack"
+	_combat_log_btn = _add_hud_button(commands, "Log", _on_combat_log_pressed)
+	_pause_btn = _add_hud_button(commands, "Menu", _on_pause_pressed)
 
 
-func _make_hud_button(label_text: String, handler: Callable) -> Button:
-	var btn: Button = Button.new()
-	btn.text = label_text
+func _add_hud_button(parent: Container, text: String, handler: Callable) -> Button:
+	var btn: Button = TacticalUiTheme.button(text, TacticalUiTheme.BUTTON_SMALL)
 	btn.focus_mode = Control.FOCUS_NONE
-	btn.custom_minimum_size = Vector2(72.0, 28.0)
-	btn.add_theme_font_size_override("font_size", 12)
 	btn.pressed.connect(handler)
+	parent.add_child(btn)
 	return btn
 
 
+## One line while objective and progress fit beside each other, else two.
+func _build_objective_panel() -> void:
+	_objective_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_OBJECTIVE)
+	_objective_panel.name = "ObjectivePanel"
+	_objective_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_objective_panel.visible = false
+	_dock_corner(_objective_panel, false, false, _left_width)
+
+	var marked: HBoxContainer = TacticalUiTheme.row()
+	_objective_panel.add_child(marked)
+	_objective_mark = TacticalUiTheme.tick_mark(TacticalUiTheme.GOLD)
+	_objective_mark.name = "ObjectiveMark"
+	_objective_mark.size_flags_vertical = Control.SIZE_FILL
+	marked.add_child(_objective_mark)
+
+	var column: VBoxContainer = TacticalUiTheme.column(0)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	marked.add_child(column)
+	_objective_line = BoxContainer.new()
+	_objective_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_objective_line.add_theme_constant_override("separation", 0)
+	column.add_child(_objective_line)
+	_objective_label = TacticalUiTheme.paragraph("", TacticalUiTheme.TEXT_STRONG)
+	_objective_label.name = "ObjectiveLabel"
+	_objective_line.add_child(_objective_label)
+
+	_objective_notes = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	_objective_line.add_child(_objective_notes)
+	_objective_progress_row = TacticalUiTheme.row(TacticalUiTheme.SPACE_XS)
+	_objective_notes.add_child(_objective_progress_row)
+	_objective_progress_name = TacticalUiTheme.label("", TacticalUiTheme.TEXT_CAPTION)
+	_objective_progress_row.add_child(_objective_progress_name)
+	_objective_progress_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_NUMERIC_SMALL)
+	_objective_progress_label.name = "ObjectiveProgressLabel"
+	_objective_progress_row.add_child(_objective_progress_label)
+	_objective_state_label = TacticalUiTheme.label("Complete", TacticalUiTheme.TEXT_NUMERIC_SMALL)
+	_objective_state_label.name = "ObjectiveStateLabel"
+	_objective_state_label.visible = false
+	_objective_notes.add_child(_objective_state_label)
+	_objective_fog_label = TacticalUiTheme.label("Fog", TacticalUiTheme.TEXT_CAPTION)
+	_objective_fog_label.name = "ObjectiveFogLabel"
+	_objective_fog_label.visible = false
+	_objective_notes.add_child(_objective_fog_label)
+
+	_objective_telegraph_label = TacticalUiTheme.paragraph("", TacticalUiTheme.TEXT_CAPTION)
+	_objective_telegraph_label.name = "ReinforcementTelegraphLabel"
+	_objective_telegraph_label.visible = false
+	column.add_child(_objective_telegraph_label)
+
+
+func _fit_objective_line() -> void:
+	var pad: Vector4 = TacticalUiTheme.box_padding("objective")
+	var free: float = _left_width - pad.x - pad.z - TacticalUiTheme.STRIPE_WIDTH - TacticalUiTheme.SPACE_S
+	var notes: float = _objective_notes.get_combined_minimum_size().x
+	var text: float = TacticalUiTheme.text_width(_objective_label.text, TacticalUiTheme.TEXT_STRONG)
+	if text + TacticalUiTheme.SPACE_M + notes > free and _objective_progress_name.text == "Enemies remaining":
+		# "8 left" says the same in half the width.
+		_objective_progress_name.text = "left"
+		_objective_progress_row.move_child(_objective_progress_name, 1)
+		notes = _objective_notes.get_combined_minimum_size().x
+	_objective_notes.visible = notes > 0.0
+	_objective_line.vertical = notes > 0.0 and text + TacticalUiTheme.SPACE_M + notes > free
+	_objective_notes.size_flags_horizontal = Control.SIZE_FILL
+
+
+func _build_unit_card() -> void:
+	_unit_card_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_CARD)
+	_unit_card_panel.name = "UnitCard"
+	_unit_card_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_unit_card_panel.visible = false
+	_dock_corner(_unit_card_panel, false, true, _left_width)
+
+	var column: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_XS)
+	_unit_card_panel.add_child(column)
+	var top: HBoxContainer = TacticalUiTheme.row(_portrait_gap())
+	column.add_child(top)
+
+	_unit_portrait_rect = TextureRect.new()
+	_unit_portrait_rect.name = "UnitPortrait"
+	_unit_portrait_rect.custom_minimum_size = Vector2(_portrait_size(), _portrait_size())
+	_unit_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_unit_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_unit_portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_unit_portrait_rect.visible = false
+	_unit_portrait_frame = TacticalUiTheme.framed(_unit_portrait_rect, TacticalUiTheme.FRAME_PORTRAIT)
+	_unit_portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_unit_portrait_frame.visible = false
+	top.add_child(_unit_portrait_frame)
+
+	var info: VBoxContainer = TacticalUiTheme.column(0)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_child(info)
+
+	var name_row: HBoxContainer = TacticalUiTheme.row(UNIT_MARK_GAP)
+	info.add_child(name_row)
+	_unit_mark_slot = TacticalUiTheme.row(0)
+	name_row.add_child(_unit_mark_slot)
+	_unit_name_label = _make_trimmed_label(TacticalUiTheme.TEXT_SUBHEADING)
+	name_row.add_child(_unit_name_label)
+
+	var class_row: HBoxContainer = TacticalUiTheme.row()
+	info.add_child(class_row)
+	_unit_class_label = _make_trimmed_label(TacticalUiTheme.TEXT_CAPTION)
+	class_row.add_child(_unit_class_label)
+	_unit_status_label = TacticalUiTheme.label("Ready", TacticalUiTheme.TEXT_CAPTION)
+	class_row.add_child(_unit_status_label)
+	_unit_level_label = TacticalUiTheme.label("Lv 1", TacticalUiTheme.TEXT_NUMERIC_SMALL)
+	class_row.add_child(_unit_level_label)
+
+	var hp_row: HBoxContainer = _make_gauge_row("HP")
+	info.add_child(hp_row)
+	_unit_hp_bar = hp_row.get_child(1) as ProgressBar
+	_unit_hp_value_label = hp_row.get_child(2) as Label
+	_unit_xp_row = _make_gauge_row("XP")
+	info.add_child(_unit_xp_row)
+	_unit_xp_bar = _unit_xp_row.get_child(1) as ProgressBar
+	_unit_xp_value_label = _unit_xp_row.get_child(2) as Label
+	TacticalUiTheme.set_gauge_color(_unit_xp_bar, TacticalUiTheme.XP)
+
+	# Move and Weight go to a line of their own when the weapon's name needs the width.
+	var gear: HFlowContainer = HFlowContainer.new()
+	gear.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gear.add_theme_constant_override("h_separation", TacticalUiTheme.SPACE_S)
+	gear.add_theme_constant_override("v_separation", 0)
+	column.add_child(gear)
+	_unit_gear_flow = gear
+	var weapon_row: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_S)
+	weapon_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gear.add_child(weapon_row)
+	_unit_loadout_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_STRONG)
+	weapon_row.add_child(_unit_loadout_label)
+	_unit_uses_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_NUMERIC)
+	weapon_row.add_child(_unit_uses_label)
+	var burden: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	gear.add_child(burden)
+	_unit_move_label = TacticalUiTheme.add_stat(burden, "Move", "5")
+	_unit_weight_label = TacticalUiTheme.add_stat(burden, "Weight", "0")
+	_unit_weight_name = _unit_weight_label.get_parent().get_child(0) as Label
+
+	_unit_status_pills_flow = HFlowContainer.new()
+	_unit_status_pills_flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_unit_status_pills_flow.add_theme_constant_override("h_separation", TacticalUiTheme.SPACE_L)
+	_unit_status_pills_flow.add_theme_constant_override("v_separation", 0)
+	_unit_status_pills_flow.visible = false
+	column.add_child(_unit_status_pills_flow)
+
+
+## The wide pixel font needs some of the portrait's room for the longest names.
+static func _portrait_size() -> float:
+	return UNIT_PORTRAIT_SIZE - 8.0 if TacticalUiTheme.is_pixel_skin() else UNIT_PORTRAIT_SIZE
+
+
+static func _portrait_gap() -> int:
+	return TacticalUiTheme.SPACE_S if TacticalUiTheme.is_pixel_skin() else TacticalUiTheme.SPACE_M
+
+
+## "Load" saves the second line where "Weight" is just too long for the first.
+func _fit_gear_line() -> void:
+	var pad: Vector4 = TacticalUiTheme.box_padding("card")
+	var free: float = _left_width - pad.x - pad.z - TacticalUiTheme.SPACE_S
+	for part: Node in _unit_gear_flow.get_children():
+		free -= (part as Control).get_combined_minimum_size().x
+	if free >= 0.0 or _unit_weight_name.text != "Weight":
+		return
+	var saved: float = TacticalUiTheme.text_width("Weight", TacticalUiTheme.TEXT_CAPTION) \
+		- TacticalUiTheme.text_width("Load", TacticalUiTheme.TEXT_CAPTION)
+	if free + saved >= 0.0:
+		_unit_weight_name.text = "Load"
+
+
+## Long names use the text font, and at last the place of the faction mark as well.
+func _fit_unit_name() -> void:
+	var frame: Vector4 = TacticalUiTheme.box_padding("portrait")
+	var pad: Vector4 = TacticalUiTheme.box_padding("card")
+	var free: float = _left_width - pad.x - pad.z
+	if _unit_portrait_frame.visible:
+		free -= _portrait_size() + frame.x + frame.z + _portrait_gap()
+	var mark: float = _unit_mark_slot.get_child(0).get_combined_minimum_size().x + UNIT_MARK_GAP
+	_unit_mark_slot.visible = true
+	_unit_name_label.theme_type_variation = TacticalUiTheme.TEXT_SUBHEADING
+	if TacticalUiTheme.text_width(_unit_name_label.text, TacticalUiTheme.TEXT_SUBHEADING) + mark <= free:
+		return
+	_unit_name_label.theme_type_variation = TacticalUiTheme.TEXT_STRONG
+	_unit_mark_slot.visible = (
+		TacticalUiTheme.text_width(_unit_name_label.text, TacticalUiTheme.TEXT_STRONG) + mark <= free
+	)
+
+
+## Takes the free width of its row and ends in an ellipsis when the text is longer.
+func _make_trimmed_label(variation: StringName) -> Label:
+	var lbl: Label = TacticalUiTheme.label("", variation)
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.clip_text = true
+	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	return lbl
+
+
+## Name, gauge and value in columns shared by every gauge on the card.
+func _make_gauge_row(gauge_name: String) -> HBoxContainer:
+	var line: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_S)
+	var name_label: Label = TacticalUiTheme.label(gauge_name, TacticalUiTheme.TEXT_CAPTION)
+	name_label.custom_minimum_size.x = maxf(
+		TacticalUiTheme.text_width("HP", TacticalUiTheme.TEXT_CAPTION),
+		TacticalUiTheme.text_width("XP", TacticalUiTheme.TEXT_CAPTION)
+	)
+	line.add_child(name_label)
+	line.add_child(TacticalUiTheme.gauge(TacticalUiTheme.SPACE_S))
+	var value_label: Label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_NUMERIC_SMALL)
+	value_label.custom_minimum_size.x = TacticalUiTheme.text_width("100/100", TacticalUiTheme.TEXT_NUMERIC_SMALL)
+	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	line.add_child(value_label)
+	return line
+
+
+# ---------------------------------------------------------------------------
+# Right column
+# ---------------------------------------------------------------------------
+
 func _build_minimap() -> void:
-	_minimap_panel = PanelContainer.new()
-	_minimap_panel.anchor_left = 1.0
-	_minimap_panel.anchor_right = 1.0
-	_minimap_panel.anchor_top = 0.0
-	_minimap_panel.anchor_bottom = 0.0
-	_minimap_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_minimap_panel.grow_vertical = Control.GROW_DIRECTION_END
-	_minimap_panel.offset_left = -14.0
-	_minimap_panel.offset_right = -14.0
-	_minimap_panel.offset_top = 12.0
-	_minimap_panel.offset_bottom = 12.0
-	_minimap_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_minimap_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_CARD)
+	_minimap_panel.name = "MinimapPanel"
+	_minimap_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_minimap_panel.visible = false
-	_minimap_panel.add_theme_stylebox_override("panel", _make_compact_slate_style())
-	add_child(_minimap_panel)
+	_dock_corner(_minimap_panel, true, false, _right_width)
 
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 5)
-	_minimap_panel.add_child(vbox)
-
-	var header_row: HBoxContainer = HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 8)
-	vbox.add_child(header_row)
-
-	_minimap_title_label = Label.new()
-	_minimap_title_label.text = "MAP"
-	_minimap_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_minimap_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_minimap_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_minimap_title_label.add_theme_font_size_override("font_size", 11)
-	_minimap_title_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	header_row.add_child(_minimap_title_label)
-
-	_minimap_toggle_btn = Button.new()
-	_minimap_toggle_btn.text = "–"
-	_minimap_toggle_btn.focus_mode = Control.FOCUS_NONE
-	_minimap_toggle_btn.custom_minimum_size = Vector2(20.0, 18.0)
-	_minimap_toggle_btn.add_theme_font_size_override("font_size", 11)
-	_minimap_toggle_btn.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	var toggle_normal: StyleBoxFlat = StyleBoxFlat.new()
-	toggle_normal.bg_color = Color(0.11, 0.15, 0.23, 0.9)
-	toggle_normal.border_color = Color(0.79, 0.64, 0.29, 0.5)
-	toggle_normal.set_border_width_all(1)
-	toggle_normal.set_corner_radius_all(3)
-	toggle_normal.content_margin_left = 4.0
-	toggle_normal.content_margin_right = 4.0
-	toggle_normal.content_margin_top = 0.0
-	toggle_normal.content_margin_bottom = 0.0
-	var toggle_hover: StyleBoxFlat = toggle_normal.duplicate() as StyleBoxFlat
-	toggle_hover.bg_color = Color(0.18, 0.24, 0.35, 0.95)
-	toggle_hover.border_color = TacticalUiTheme.COLOR_ACCENT_GOLD
-	var toggle_pressed: StyleBoxFlat = toggle_normal.duplicate() as StyleBoxFlat
-	toggle_pressed.bg_color = Color(0.08, 0.11, 0.17, 0.95)
-	_minimap_toggle_btn.add_theme_stylebox_override("normal", toggle_normal)
-	_minimap_toggle_btn.add_theme_stylebox_override("hover", toggle_hover)
-	_minimap_toggle_btn.add_theme_stylebox_override("pressed", toggle_pressed)
-	_minimap_toggle_btn.pressed.connect(_on_minimap_toggle_pressed)
-	header_row.add_child(_minimap_toggle_btn)
-
-	_minimap_frame = PanelContainer.new()
-	_minimap_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_minimap_frame.mouse_filter = Control.MOUSE_FILTER_STOP
-	var frame_style: StyleBoxFlat = StyleBoxFlat.new()
-	frame_style.bg_color = Color("#0b0f17")
-	frame_style.border_color = Color(0.79, 0.64, 0.29, 0.55)
-	frame_style.set_border_width_all(1)
-	frame_style.set_corner_radius_all(2)
-	frame_style.content_margin_left = 1.0
-	frame_style.content_margin_right = 1.0
-	frame_style.content_margin_top = 1.0
-	frame_style.content_margin_bottom = 1.0
-	_minimap_frame.add_theme_stylebox_override("panel", frame_style)
-	vbox.add_child(_minimap_frame)
+	var column: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
+	_minimap_panel.add_child(column)
+	var view_row: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_XS)
+	view_row.mouse_filter = Control.MOUSE_FILTER_STOP
+	column.add_child(view_row)
+	_rotate_left_btn = _add_hud_button(view_row, "←", rotate_left_clicked.emit)
+	_rotate_left_btn.tooltip_text = "Rotate the view left"
+	_rotate_right_btn = _add_hud_button(view_row, "→", rotate_right_clicked.emit)
+	_rotate_right_btn.tooltip_text = "Rotate the view right"
+	for arrow: Button in [_rotate_left_btn, _rotate_right_btn] as Array[Button]:
+		arrow.size_flags_horizontal = Control.SIZE_FILL
+		arrow.custom_minimum_size.x = VIEW_ARROW_WIDTH
+	_inspect_btn = _add_hud_button(view_row, "Inspect", inspect_clicked.emit)
+	_inspect_btn.tooltip_text = "Show everything about the unit in the unit card"
+	_inspect_btn.disabled = true
+	_minimap_toggle_btn = _add_hud_button(view_row, "", _on_minimap_toggle_pressed)
+	_minimap_toggle_btn.tooltip_text = "Show or hide the map"
+	_minimap_toggle_btn.size_flags_horizontal = Control.SIZE_FILL
+	_minimap_toggle_btn.custom_minimum_size.x = maxf(_button_width("Hide"), _button_width("Map"))
 
 	_minimap_canvas = _MinimapCanvas.new()
 	_minimap_canvas.custom_minimum_size = MINIMAP_MAX_SIZE
 	_minimap_canvas.tile_clicked.connect(_on_minimap_tile_clicked)
-	_minimap_frame.add_child(_minimap_canvas)
-
-
-func _reset_minimap_panel_bounds() -> void:
-	if _minimap_panel == null:
-		return
-	_minimap_panel.offset_left = -14.0
-	_minimap_panel.offset_right = -14.0
-	_minimap_panel.offset_top = 12.0
-	_minimap_panel.offset_bottom = 12.0
+	_minimap_frame = TacticalUiTheme.framed(_minimap_canvas, TacticalUiTheme.FRAME_MINIMAP)
+	_minimap_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_minimap_frame.mouse_filter = Control.MOUSE_FILTER_STOP
+	column.add_child(_minimap_frame)
+	_show_minimap_state()
 
 
 func _build_combat_log_drawer() -> void:
-	_combat_log_panel = PanelContainer.new()
+	_combat_log_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_CARD)
 	_combat_log_panel.name = "CombatLogPanel"
-	_combat_log_panel.anchor_left = 1.0
-	_combat_log_panel.anchor_right = 1.0
-	_combat_log_panel.anchor_top = 0.0
-	_combat_log_panel.anchor_bottom = 0.0
-	_combat_log_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_combat_log_panel.grow_vertical = Control.GROW_DIRECTION_END
-	_combat_log_panel.offset_left = -14.0
-	_combat_log_panel.offset_right = -14.0
-	_combat_log_panel.offset_top = 212.0
-	_combat_log_panel.offset_bottom = 212.0
-	_combat_log_panel.custom_minimum_size = Vector2(COMBAT_LOG_PANEL_WIDTH, COMBAT_LOG_PANEL_HEIGHT)
-	# STOP blocks board clicks behind the docked drawer; child labels stay IGNORE.
+	# The log scrolls, so it is a control and keeps the mouse.
 	_combat_log_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_combat_log_panel.visible = _combat_log_open
-	_combat_log_panel.add_theme_stylebox_override("panel", _make_compact_slate_style())
-	add_child(_combat_log_panel)
+	_dock_corner(_combat_log_panel, true, false, _right_width)
+	_combat_log_panel.custom_minimum_size.y = COMBAT_LOG_PANEL_HEIGHT
 
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_theme_constant_override("separation", 4)
-	_combat_log_panel.add_child(vbox)
-
-	var header_row: HBoxContainer = HBoxContainer.new()
-	header_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header_row.add_theme_constant_override("separation", 6)
-	vbox.add_child(header_row)
-
-	var title_label: Label = Label.new()
-	title_label.text = "COMBAT LOG"
+	var column: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
+	_combat_log_panel.add_child(column)
+	var header: HBoxContainer = TacticalUiTheme.row()
+	column.add_child(header)
+	var title_label: Label = TacticalUiTheme.label("Combat log", TacticalUiTheme.TEXT_CAPTION)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title_label.add_theme_font_size_override("font_size", 11)
-	title_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	header_row.add_child(title_label)
-
-	var close_btn: Button = Button.new()
-	close_btn.text = "×"
-	close_btn.focus_mode = Control.FOCUS_NONE
-	close_btn.custom_minimum_size = Vector2(20.0, 18.0)
-	close_btn.add_theme_font_size_override("font_size", 11)
-	close_btn.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	close_btn.pressed.connect(func() -> void: set_combat_log_visible(false))
-	header_row.add_child(close_btn)
+	header.add_child(title_label)
+	var close_btn: Button = _add_hud_button(header, "Hide", set_combat_log_visible.bind(false))
+	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 
 	_combat_log_scroll = ScrollContainer.new()
-	_combat_log_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_combat_log_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_combat_log_scroll.custom_minimum_size = Vector2(0.0, COMBAT_LOG_PANEL_HEIGHT - 44.0)
 	_combat_log_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_combat_log_scroll.follow_focus = false
-	vbox.add_child(_combat_log_scroll)
-
-	_combat_log_list = VBoxContainer.new()
+	_combat_log_scroll.get_v_scroll_bar().changed.connect(_scroll_log_to_newest)
+	column.add_child(_combat_log_scroll)
+	_combat_log_list = TacticalUiTheme.column(TacticalUiTheme.SPACE_XS)
 	_combat_log_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_combat_log_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_combat_log_list.add_theme_constant_override("separation", 3)
 	_combat_log_scroll.add_child(_combat_log_list)
 	_rebuild_combat_log_entries()
 
 
-func _build_unit_card() -> void:
-	_unit_card_panel = PanelContainer.new()
-	_unit_card_panel.anchor_left = 0.0
-	_unit_card_panel.anchor_right = 0.0
-	_unit_card_panel.anchor_top = 1.0
-	_unit_card_panel.anchor_bottom = 1.0
-	_unit_card_panel.grow_horizontal = Control.GROW_DIRECTION_END
-	_unit_card_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_unit_card_panel.offset_left = 14.0
-	_unit_card_panel.offset_bottom = -14.0
-	_unit_card_panel.custom_minimum_size = Vector2(304.0, 0.0)
-	# STOP blocks board clicks behind the docked card; child labels/containers stay IGNORE.
-	_unit_card_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_unit_card_panel.visible = false
-	_unit_card_panel.add_theme_stylebox_override("panel", _make_compact_slate_style())
-	add_child(_unit_card_panel)
+func _make_tight_facts() -> GridContainer:
+	var grid: GridContainer = TacticalUiTheme.facts()
+	grid.add_theme_constant_override("h_separation", TacticalUiTheme.SPACE_S)
+	grid.add_theme_constant_override("v_separation", 0)
+	return grid
 
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_theme_constant_override("separation", 5)
-	_unit_card_panel.add_child(vbox)
 
-	# Thin faction color accent bar (blue/green/red — identifies faction without coloring HP bar)
-	_unit_faction_bar = ColorRect.new()
-	_unit_faction_bar.custom_minimum_size = Vector2(0.0, 4.0)
-	_unit_faction_bar.color = TacticalUiTheme.COLOR_PLAYER_BLUE
-	_unit_faction_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(_unit_faction_bar)
-
-	# Body: portrait thumbnail on the left, compact stat rows on the right.
-	_unit_body_row = HBoxContainer.new()
-	_unit_body_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_unit_body_row.add_theme_constant_override("separation", 8)
-	vbox.add_child(_unit_body_row)
-
-	_unit_portrait_frame = PanelContainer.new()
-	_unit_portrait_frame.custom_minimum_size = Vector2(UNIT_PORTRAIT_SIZE, UNIT_PORTRAIT_SIZE)
-	_unit_portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_unit_portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_unit_portrait_frame.visible = false
-	var portrait_style: StyleBoxFlat = StyleBoxFlat.new()
-	portrait_style.bg_color = Color("#0b0f17")
-	portrait_style.border_color = TacticalUiTheme.COLOR_BORDER_GOLD
-	portrait_style.set_border_width_all(1)
-	portrait_style.set_corner_radius_all(3)
-	portrait_style.content_margin_left = 1.0
-	portrait_style.content_margin_right = 1.0
-	portrait_style.content_margin_top = 1.0
-	portrait_style.content_margin_bottom = 1.0
-	_unit_portrait_frame.add_theme_stylebox_override("panel", portrait_style)
-	_unit_body_row.add_child(_unit_portrait_frame)
-
-	_unit_portrait_rect = TextureRect.new()
-	_unit_portrait_rect.name = "UnitPortrait"
-	_unit_portrait_rect.custom_minimum_size = Vector2(UNIT_PORTRAIT_SIZE, UNIT_PORTRAIT_SIZE)
-	_unit_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_unit_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_unit_portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_unit_portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_unit_portrait_rect.visible = false
-	_unit_portrait_rect.clip_contents = true
-	_unit_portrait_frame.add_child(_unit_portrait_rect)
-	_unit_portrait = _unit_portrait_rect
-
-	_unit_info_vbox = VBoxContainer.new()
-	_unit_info_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_unit_info_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_unit_info_vbox.add_theme_constant_override("separation", 5)
-	_unit_body_row.add_child(_unit_info_vbox)
-
-	# Row 1: Name + Gold Lv badge + Class + Status tag
-	var header_row: HBoxContainer = HBoxContainer.new()
-	header_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header_row.add_theme_constant_override("separation", 7)
-	_unit_info_vbox.add_child(header_row)
-
-	_unit_name_label = Label.new()
-	_unit_name_label.text = "Unit"
-	_unit_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_unit_name_label.clip_text = true
-	_unit_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_unit_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_unit_name_label.add_theme_font_size_override("font_size", 15)
-	_unit_name_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	header_row.add_child(_unit_name_label)
-
-	_unit_level_panel = PanelContainer.new()
-	_unit_level_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_unit_level_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var lvl_style: StyleBoxFlat = StyleBoxFlat.new()
-	lvl_style.bg_color = Color("#2b210b")
-	lvl_style.border_color = COLOR_XP_GOLD
-	lvl_style.set_border_width_all(1)
-	lvl_style.set_corner_radius_all(3)
-	lvl_style.content_margin_left = 5.0
-	lvl_style.content_margin_right = 5.0
-	lvl_style.content_margin_top = 1.0
-	lvl_style.content_margin_bottom = 1.0
-	_unit_level_panel.add_theme_stylebox_override("panel", lvl_style)
-	header_row.add_child(_unit_level_panel)
-
-	_unit_level_label = Label.new()
-	_unit_level_label.text = "Lv 1"
-	_unit_level_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_unit_level_label.add_theme_font_size_override("font_size", 11)
-	_unit_level_label.add_theme_color_override("font_color", COLOR_XP_GOLD)
-	_unit_level_panel.add_child(_unit_level_label)
-
-	_unit_class_label = Label.new()
-	_unit_class_label.text = "Class"
-	_unit_class_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_unit_class_label.clip_text = true
-	_unit_class_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_unit_class_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_unit_class_label.add_theme_font_size_override("font_size", 13)
-	_unit_class_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	header_row.add_child(_unit_class_label)
-
-	_unit_status_label = Label.new()
-	_unit_status_label.text = "READY"
-	_unit_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_unit_status_label.add_theme_font_size_override("font_size", 11)
-	header_row.add_child(_unit_status_label)
-
-	# Row 2: Crisp health-colored HP bar + numeric readout
-	var hp_row: HBoxContainer = HBoxContainer.new()
-	hp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hp_row.add_theme_constant_override("separation", 8)
-	_unit_info_vbox.add_child(hp_row)
-
-	var hp_tag: Label = Label.new()
-	hp_tag.text = "HP"
-	hp_tag.custom_minimum_size = Vector2(22.0, 0.0)
-	hp_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hp_tag.add_theme_font_size_override("font_size", 12)
-	hp_tag.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	hp_row.add_child(hp_tag)
-
-	_unit_hp_bar = ProgressBar.new()
-	_unit_hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_unit_hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_unit_hp_bar.custom_minimum_size = Vector2(140.0, 13.0)
-	_unit_hp_bar.show_percentage = false
-	_unit_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_unit_hp_bar.add_theme_stylebox_override("background", _make_hp_bar_bg_style())
-	_unit_hp_bar.add_theme_stylebox_override("fill", _make_hp_bar_fill_style(1.0))
-	hp_row.add_child(_unit_hp_bar)
-
-	_unit_hp_value_label = Label.new()
-	_unit_hp_value_label.text = "20 / 20"
-	_unit_hp_value_label.custom_minimum_size = Vector2(62.0, 0.0)
-	_unit_hp_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_unit_hp_value_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_unit_hp_value_label.add_theme_font_size_override("font_size", 13)
-	_unit_hp_value_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	hp_row.add_child(_unit_hp_value_label)
-
-	# Row 3: Slim gold XP progress bar + compact XP readout
-	var xp_row: HBoxContainer = HBoxContainer.new()
-	xp_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	xp_row.add_theme_constant_override("separation", 8)
-	_unit_xp_row = xp_row
-	_unit_info_vbox.add_child(xp_row)
-
-	var xp_tag: Label = Label.new()
-	xp_tag.text = "XP"
-	xp_tag.custom_minimum_size = Vector2(22.0, 0.0)
-	xp_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	xp_tag.add_theme_font_size_override("font_size", 10)
-	xp_tag.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	xp_row.add_child(xp_tag)
-
-	_unit_xp_bar = ProgressBar.new()
-	_unit_xp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_unit_xp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_unit_xp_bar.custom_minimum_size = Vector2(140.0, 6.0)
-	_unit_xp_bar.show_percentage = false
-	_unit_xp_bar.min_value = 0.0
-	_unit_xp_bar.max_value = 100.0
-	_unit_xp_bar.value = 0.0
-	_unit_xp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_unit_xp_bar.add_theme_stylebox_override("background", _make_hp_bar_bg_style())
-	_unit_xp_bar.add_theme_stylebox_override("fill", _make_solid_bar_fill(COLOR_XP_GOLD))
-	xp_row.add_child(_unit_xp_bar)
-
-	_unit_xp_value_label = Label.new()
-	_unit_xp_value_label.text = "XP 0/100"
-	_unit_xp_value_label.custom_minimum_size = Vector2(62.0, 0.0)
-	_unit_xp_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_unit_xp_value_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_unit_xp_value_label.add_theme_font_size_override("font_size", 11)
-	_unit_xp_value_label.add_theme_color_override("font_color", COLOR_XP_GOLD)
-	xp_row.add_child(_unit_xp_value_label)
-
-	# Row 4: Single concise Weapon + Weight + MOV (+ ENC!) line.
-	# Clipped so long weapon names + ENC! never widen the card into the hints bar.
-	_unit_loadout_label = Label.new()
-	_unit_loadout_label.text = "Unarmed  •  Wt 0  •  MOV 5"
-	_unit_loadout_label.custom_minimum_size = Vector2(0.0, 0.0)
-	_unit_loadout_label.clip_text = true
-	_unit_loadout_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_unit_loadout_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_unit_loadout_label.add_theme_font_size_override("font_size", 11)
-	_unit_loadout_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	_unit_info_vbox.add_child(_unit_loadout_label)
-
-	# Compact status effect pills row (hidden when unit has no active status effects)
-	_unit_status_pills_flow = HFlowContainer.new()
-	_unit_status_pills_flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_unit_status_pills_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_unit_status_pills_flow.add_theme_constant_override("h_separation", 4)
-	_unit_status_pills_flow.add_theme_constant_override("v_separation", 3)
-	_unit_status_pills_flow.visible = false
-	_unit_info_vbox.add_child(_unit_status_pills_flow)
-
-	# Row 5: Subtle muted Inspect hint
-	_unit_inspect_hint_label = Label.new()
-	_unit_inspect_hint_label.text = "Press [I] to Inspect"
-	_unit_inspect_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_unit_inspect_hint_label.add_theme_font_size_override("font_size", 11)
-	_unit_inspect_hint_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	_unit_info_vbox.add_child(_unit_inspect_hint_label)
+## Width the terrain card needs for its widest values, with this name for the defence bonus.
+func _terrain_facts_width(defence: String) -> float:
+	var pad: Vector4 = TacticalUiTheme.box_padding("card")
+	var names: float = 0.0
+	var values: float = 0.0
+	for fact: PackedStringArray in [["Height", "10.0"], ["Heals", "10%"], ["Burns", "10%"]]:
+		names = maxf(names, TacticalUiTheme.text_width(fact[0], TacticalUiTheme.TEXT_FACT_NAME))
+		values = maxf(values, TacticalUiTheme.text_width(fact[1], TacticalUiTheme.TEXT_NUMERIC))
+	var ground: float = names + values
+	return pad.x + pad.z + ground + 2.0 * TacticalUiTheme.SPACE_S + TacticalUiTheme.SPACE_M \
+		+ maxf(
+			TacticalUiTheme.text_width("Avoid", TacticalUiTheme.TEXT_FACT_NAME),
+			TacticalUiTheme.text_width(defence, TacticalUiTheme.TEXT_FACT_NAME)
+		) \
+		+ TacticalUiTheme.text_width("+20", TacticalUiTheme.TEXT_NUMERIC)
 
 
 func _build_terrain_card() -> void:
-	_terrain_card_panel = PanelContainer.new()
-	_terrain_card_panel.anchor_left = 1.0
-	_terrain_card_panel.anchor_right = 1.0
-	_terrain_card_panel.anchor_top = 1.0
-	_terrain_card_panel.anchor_bottom = 1.0
-	_terrain_card_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_terrain_card_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_terrain_card_panel.offset_right = -14.0
-	_terrain_card_panel.offset_bottom = -14.0
-	_terrain_card_panel.custom_minimum_size = Vector2(236.0, 0.0)
-	# STOP blocks board clicks behind the docked card; child labels/containers stay IGNORE.
-	_terrain_card_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_terrain_card_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_CARD)
+	_terrain_card_panel.name = "TerrainCard"
+	_terrain_card_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_terrain_card_panel.visible = false
-	_terrain_card_panel.add_theme_stylebox_override("panel", _make_compact_slate_style())
-	add_child(_terrain_card_panel)
+	_dock_corner(_terrain_card_panel, true, true, _right_width)
 
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_theme_constant_override("separation", 4)
-	_terrain_card_panel.add_child(vbox)
+	var column: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_XS)
+	_terrain_card_panel.add_child(column)
+	var header: HBoxContainer = TacticalUiTheme.row()
+	column.add_child(header)
+	# Same colour as this terrain on the minimap.
+	_terrain_color_mark = TacticalUiTheme.tick_mark(TacticalUiTheme.BONE_DIM)
+	_terrain_color_mark.custom_minimum_size.x = TacticalUiTheme.SPACE_M
+	_terrain_color_mark.custom_minimum_size.y = TacticalUiTheme.SPACE_M
+	header.add_child(_terrain_color_mark)
+	_terrain_name_label = _make_trimmed_label(TacticalUiTheme.TEXT_SUBHEADING)
+	header.add_child(_terrain_name_label)
+	_terrain_pos_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_CAPTION)
+	header.add_child(_terrain_pos_label)
 
-	_terrain_color_bar = ColorRect.new()
-	_terrain_color_bar.custom_minimum_size = Vector2(0.0, 4.0)
-	_terrain_color_bar.color = Color("#6b8e4e")
-	_terrain_color_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(_terrain_color_bar)
-
-	var header_row: HBoxContainer = HBoxContainer.new()
-	header_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header_row.add_theme_constant_override("separation", 8)
-	vbox.add_child(header_row)
-
-	_terrain_name_label = Label.new()
-	_terrain_name_label.text = "Plain"
-	_terrain_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_terrain_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_terrain_name_label.add_theme_font_size_override("font_size", 15)
-	_terrain_name_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	header_row.add_child(_terrain_name_label)
-
-	_terrain_pos_label = Label.new()
-	_terrain_pos_label.text = "(0, 0)"
-	_terrain_pos_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_terrain_pos_label.add_theme_font_size_override("font_size", 12)
-	_terrain_pos_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	header_row.add_child(_terrain_pos_label)
-
-	# Single concise bonus row
-	_terrain_bonus_label = Label.new()
-	_terrain_bonus_label.text = "AVO +0   DEF +0   RES +0"
-	_terrain_bonus_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_terrain_bonus_label.add_theme_font_size_override("font_size", 12)
-	_terrain_bonus_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	vbox.add_child(_terrain_bonus_label)
-
-	# Elevation + conditional Heal/Burn row
-	var meta_row: HBoxContainer = HBoxContainer.new()
-	meta_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	meta_row.add_theme_constant_override("separation", 8)
-	vbox.add_child(meta_row)
-
-	_terrain_elev_label = Label.new()
-	_terrain_elev_label.text = "Elev 0.0"
-	_terrain_elev_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_terrain_elev_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_terrain_elev_label.add_theme_font_size_override("font_size", 12)
-	_terrain_elev_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	meta_row.add_child(_terrain_elev_label)
-
-	_terrain_cost_label = Label.new()
+	var facts: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	column.add_child(facts)
+	var bonuses: GridContainer = _make_tight_facts()
+	facts.add_child(bonuses)
+	_terrain_avoid_label = TacticalUiTheme.add_fact(bonuses, "Avoid", "+0")
+	var is_narrow: bool = _terrain_facts_width("Defence") > _right_width
+	_terrain_def_label = TacticalUiTheme.add_fact(bonuses, "Def" if is_narrow else "Defence", "+0")
+	_terrain_res_label = TacticalUiTheme.add_fact(bonuses, "Res" if is_narrow else "Resist", "+0")
+	var ground_column: VBoxContainer = TacticalUiTheme.column(0)
+	ground_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	facts.add_child(ground_column)
+	# In a table of its own: "Blocked" is wide and must not push the other values out.
+	var cost: GridContainer = _make_tight_facts()
+	ground_column.add_child(cost)
+	_terrain_cost_label = TacticalUiTheme.add_fact(cost, "Cost", "1")
 	_terrain_cost_label.name = "TerrainCostLabel"
-	_terrain_cost_label.text = "Cost 1"
-	_terrain_cost_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_terrain_cost_label.add_theme_font_size_override("font_size", 12)
-	_terrain_cost_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	meta_row.add_child(_terrain_cost_label)
+	var ground: GridContainer = _make_tight_facts()
+	ground_column.add_child(ground)
+	_terrain_elev_label = TacticalUiTheme.add_fact(ground, "Height", "0.0")
+	_terrain_heal_label = TacticalUiTheme.add_fact(ground, "Heals", "")
+	TacticalUiTheme.show_fact(_terrain_heal_label, false)
 
-	_terrain_heal_label = Label.new()
-	_terrain_heal_label.text = ""
-	_terrain_heal_label.visible = false
-	_terrain_heal_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_terrain_heal_label.add_theme_font_size_override("font_size", 12)
-	meta_row.add_child(_terrain_heal_label)
-
-	# Conditional Structure HP section
-	_terrain_hp_box = VBoxContainer.new()
-	_terrain_hp_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_terrain_hp_box.add_theme_constant_override("separation", 3)
+	_terrain_hp_box = TacticalUiTheme.column(TacticalUiTheme.SPACE_XS)
 	_terrain_hp_box.visible = false
-	vbox.add_child(_terrain_hp_box)
-
-	var hp_hdr_row: HBoxContainer = HBoxContainer.new()
-	hp_hdr_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hp_hdr_row.add_theme_constant_override("separation", 6)
-	_terrain_hp_box.add_child(hp_hdr_row)
-
-	_terrain_hp_label = Label.new()
-	_terrain_hp_label.text = "Structure HP: 15 / 15"
-	_terrain_hp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_terrain_hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_terrain_hp_label.add_theme_font_size_override("font_size", 11)
-	_terrain_hp_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	hp_hdr_row.add_child(_terrain_hp_label)
-
-	_terrain_hp_dest_label = Label.new()
-	_terrain_hp_dest_label.text = "→ Rubble"
-	_terrain_hp_dest_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_terrain_hp_dest_label.add_theme_font_size_override("font_size", 11)
-	_terrain_hp_dest_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	hp_hdr_row.add_child(_terrain_hp_dest_label)
-
-	_terrain_hp_bar = ProgressBar.new()
-	_terrain_hp_bar.custom_minimum_size = Vector2(0.0, 8.0)
-	_terrain_hp_bar.show_percentage = false
-	_terrain_hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_terrain_hp_bar.add_theme_stylebox_override("background", _make_hp_bar_bg_style())
-	_terrain_hp_bar.add_theme_stylebox_override("fill", _make_hp_bar_fill_style(1.0))
+	column.add_child(_terrain_hp_box)
+	_terrain_hp_box.add_child(TacticalUiTheme.rule())
+	var structure: GridContainer = _make_tight_facts()
+	_terrain_hp_box.add_child(structure)
+	_terrain_hp_label = TacticalUiTheme.add_fact(structure, "Structure", "")
+	_terrain_hp_dest_label = TacticalUiTheme.add_fact(structure, "Breaks into", "")
+	_terrain_hp_dest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_terrain_hp_bar = TacticalUiTheme.gauge(TacticalUiTheme.SPACE_S)
 	_terrain_hp_box.add_child(_terrain_hp_bar)
 
-	# Conditional amber strike / transition preview banner
-	_terrain_preview_panel = PanelContainer.new()
+	_terrain_preview_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_WELL)
 	_terrain_preview_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_terrain_preview_panel.visible = false
-	var prev_style: StyleBoxFlat = StyleBoxFlat.new()
-	prev_style.bg_color = Color("#2f1f0c")
-	prev_style.border_color = COLOR_HP_MID
-	prev_style.set_border_width_all(1)
-	prev_style.set_corner_radius_all(3)
-	prev_style.content_margin_left = 8.0
-	prev_style.content_margin_right = 8.0
-	prev_style.content_margin_top = 3.0
-	prev_style.content_margin_bottom = 3.0
-	_terrain_preview_panel.add_theme_stylebox_override("panel", prev_style)
-	vbox.add_child(_terrain_preview_panel)
-
-	_terrain_preview_label = Label.new()
-	_terrain_preview_label.text = ""
-	_terrain_preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_terrain_preview_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_terrain_preview_label.add_theme_font_size_override("font_size", 12)
-	_terrain_preview_label.add_theme_color_override("font_color", Color("#fcd34d"))
+	column.add_child(_terrain_preview_panel)
+	_terrain_preview_label = TacticalUiTheme.paragraph("", TacticalUiTheme.TEXT_STRONG)
 	_terrain_preview_panel.add_child(_terrain_preview_label)
 
 
+# ---------------------------------------------------------------------------
+# Bottom centre
+# ---------------------------------------------------------------------------
+
 func _build_control_hints_bar() -> void:
-	_hints_panel = PanelContainer.new()
+	_hints_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_SLIM)
+	_hints_panel.name = "HintsPanel"
+	_hints_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hints_panel.anchor_left = 0.5
 	_hints_panel.anchor_right = 0.5
 	_hints_panel.anchor_top = 1.0
 	_hints_panel.anchor_bottom = 1.0
 	_hints_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hints_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	# Fixed max width centered between the bottom-left unit card (~304px) and
-	# bottom-right terrain card (~236px) at 1280x720; long rebound key names wrap.
-	_hints_panel.offset_left = -HINTS_MAX_WIDTH * 0.5
-	_hints_panel.offset_right = HINTS_MAX_WIDTH * 0.5
-	_hints_panel.offset_top = -56.0
-	_hints_panel.offset_bottom = -12.0
-	_hints_panel.clip_contents = false
-	# STOP blocks board clicks behind the docked hints bar; inner label stays IGNORE.
-	_hints_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-
-	var bar_style: StyleBoxFlat = StyleBoxFlat.new()
-	bar_style.bg_color = Color(0.06, 0.08, 0.13, 0.84)
-	bar_style.border_color = Color(0.79, 0.64, 0.29, 0.45)
-	bar_style.set_border_width_all(1)
-	bar_style.set_corner_radius_all(3)
-	bar_style.content_margin_left = 12.0
-	bar_style.content_margin_right = 12.0
-	bar_style.content_margin_top = 5.0
-	bar_style.content_margin_bottom = 5.0
-	_hints_panel.add_theme_stylebox_override("panel", bar_style)
+	_hints_panel.offset_top = -float(TacticalUiTheme.screen_margin())
+	_hints_panel.offset_bottom = -float(TacticalUiTheme.screen_margin())
 	add_child(_hints_panel)
 
-	_hints_label = Label.new()
-	_hints_label.text = ""
-	_hints_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hints_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_hints_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_hints_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hints_label.clip_text = false
-	_hints_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hints_label.add_theme_font_size_override("font_size", 12)
-	_hints_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	_hints_panel.add_child(_hints_label)
+	_hints_flow = HFlowContainer.new()
+	_hints_flow.alignment = FlowContainer.ALIGNMENT_CENTER
+	_hints_flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hints_flow.add_theme_constant_override("h_separation", TacticalUiTheme.SPACE_L)
+	_hints_flow.add_theme_constant_override("v_separation", TacticalUiTheme.SPACE_XS)
+	_hints_panel.add_child(_hints_flow)
 
 
-func _build_status_toast() -> void:
-	_toast_panel = PanelContainer.new()
-	_toast_panel.anchor_left = 0.5
-	_toast_panel.anchor_right = 0.5
-	_toast_panel.anchor_top = 0.0
-	_toast_panel.anchor_bottom = 0.0
-	_toast_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_toast_panel.offset_top = 18.0
-	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast_panel.visible = false
-
-	var toast_style: StyleBoxFlat = StyleBoxFlat.new()
-	toast_style.bg_color = Color(0.08, 0.11, 0.18, 0.92)
-	toast_style.border_color = TacticalUiTheme.COLOR_ACCENT_GOLD
-	toast_style.set_border_width_all(1)
-	toast_style.set_corner_radius_all(4)
-	toast_style.content_margin_left = 16.0
-	toast_style.content_margin_right = 16.0
-	toast_style.content_margin_top = 7.0
-	toast_style.content_margin_bottom = 7.0
-	_toast_panel.add_theme_stylebox_override("panel", toast_style)
-	add_child(_toast_panel)
-
-	_toast_label = Label.new()
-	_toast_label.text = ""
-	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast_label.add_theme_font_size_override("font_size", 14)
-	_toast_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	_toast_panel.add_child(_toast_label)
-
-
-func _build_xp_gain_banner() -> void:
-	_xp_banner_panel = PanelContainer.new()
-	_xp_banner_panel.anchor_left = 0.5
-	_xp_banner_panel.anchor_right = 0.5
-	_xp_banner_panel.anchor_top = 0.0
-	_xp_banner_panel.anchor_bottom = 0.0
-	_xp_banner_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_xp_banner_panel.offset_top = 58.0
-	_xp_banner_panel.custom_minimum_size = Vector2(320.0, 0.0)
-	_xp_banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_xp_banner_panel.visible = false
-
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.07, 0.10, 0.16, 0.95)
-	style.border_color = COLOR_XP_GOLD
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(5)
-	style.content_margin_left = 14.0
-	style.content_margin_right = 14.0
-	style.content_margin_top = 8.0
-	style.content_margin_bottom = 8.0
-	_xp_banner_panel.add_theme_stylebox_override("panel", style)
-	add_child(_xp_banner_panel)
-
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_theme_constant_override("separation", 5)
-	_xp_banner_panel.add_child(vbox)
-
-	var top_row: HBoxContainer = HBoxContainer.new()
-	top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_row.add_theme_constant_override("separation", 10)
-	vbox.add_child(top_row)
-
-	_xp_banner_name_label = Label.new()
-	_xp_banner_name_label.text = "Unit   Lv 1"
-	_xp_banner_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_xp_banner_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_xp_banner_name_label.add_theme_font_size_override("font_size", 14)
-	_xp_banner_name_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	top_row.add_child(_xp_banner_name_label)
-
-	_xp_banner_gain_label = Label.new()
-	_xp_banner_gain_label.text = "+25 XP"
-	_xp_banner_gain_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_xp_banner_gain_label.add_theme_font_size_override("font_size", 14)
-	_xp_banner_gain_label.add_theme_color_override("font_color", COLOR_XP_GOLD)
-	top_row.add_child(_xp_banner_gain_label)
-
-	var bar_row: HBoxContainer = HBoxContainer.new()
-	bar_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar_row.add_theme_constant_override("separation", 8)
-	vbox.add_child(bar_row)
-
-	_xp_banner_bar = ProgressBar.new()
-	_xp_banner_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_xp_banner_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_xp_banner_bar.custom_minimum_size = Vector2(210.0, 10.0)
-	_xp_banner_bar.show_percentage = false
-	_xp_banner_bar.min_value = 0.0
-	_xp_banner_bar.max_value = 100.0
-	_xp_banner_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_xp_banner_bar.add_theme_stylebox_override("background", _make_hp_bar_bg_style())
-	_xp_banner_bar.add_theme_stylebox_override("fill", _make_solid_bar_fill(COLOR_XP_GOLD))
-	bar_row.add_child(_xp_banner_bar)
-
-	_xp_banner_value_label = Label.new()
-	_xp_banner_value_label.text = "25 / 100"
-	_xp_banner_value_label.custom_minimum_size = Vector2(56.0, 0.0)
-	_xp_banner_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_xp_banner_value_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_xp_banner_value_label.add_theme_font_size_override("font_size", 12)
-	_xp_banner_value_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	bar_row.add_child(_xp_banner_value_label)
-
-
-func _build_level_up_banner() -> void:
-	_level_up_panel = PanelContainer.new()
-	_level_up_panel.anchor_left = 0.5
-	_level_up_panel.anchor_right = 0.5
-	_level_up_panel.anchor_top = 0.0
-	_level_up_panel.anchor_bottom = 0.0
-	_level_up_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_level_up_panel.offset_top = 126.0
-	_level_up_panel.custom_minimum_size = Vector2(390.0, 0.0)
-	_level_up_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_level_up_panel.visible = false
-
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.09, 0.16, 0.96)
-	style.border_color = COLOR_XP_GOLD
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 16.0
-	style.content_margin_right = 16.0
-	style.content_margin_top = 10.0
-	style.content_margin_bottom = 10.0
-	_level_up_panel.add_theme_stylebox_override("panel", style)
-	add_child(_level_up_panel)
-
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_theme_constant_override("separation", 8)
-	_level_up_panel.add_child(vbox)
-
-	var accent: ColorRect = ColorRect.new()
-	accent.custom_minimum_size = Vector2(0.0, 3.0)
-	accent.color = COLOR_XP_GOLD
-	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(accent)
-
-	_level_up_title_label = Label.new()
-	_level_up_title_label.text = "★ LEVEL UP! ★"
-	_level_up_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_level_up_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_level_up_title_label.add_theme_font_size_override("font_size", 17)
-	_level_up_title_label.add_theme_color_override("font_color", Color("#ffd866"))
-	vbox.add_child(_level_up_title_label)
-
-	_level_up_chips_flow = HFlowContainer.new()
-	_level_up_chips_flow.alignment = FlowContainer.ALIGNMENT_CENTER
-	_level_up_chips_flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_level_up_chips_flow.add_theme_constant_override("h_separation", 6)
-	_level_up_chips_flow.add_theme_constant_override("v_separation", 5)
-	vbox.add_child(_level_up_chips_flow)
-
+# ---------------------------------------------------------------------------
+# Messages at the top centre
+# ---------------------------------------------------------------------------
 
 func _build_phase_banner() -> void:
 	_phase_banner_panel = PanelContainer.new()
-	_phase_banner_panel.anchor_left = 0.0
-	_phase_banner_panel.anchor_right = 1.0
-	_phase_banner_panel.anchor_top = 0.5
-	_phase_banner_panel.anchor_bottom = 0.5
-	_phase_banner_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_phase_banner_panel.offset_top = -54.0
-	_phase_banner_panel.offset_bottom = 54.0
-	_phase_banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_phase_banner_panel.visible = false
-
-	var ribbon_style: StyleBoxFlat = StyleBoxFlat.new()
-	ribbon_style.bg_color = Color(0.05, 0.07, 0.12, 0.88)
-	ribbon_style.border_color = TacticalUiTheme.COLOR_BORDER_GOLD
-	ribbon_style.border_width_top = 2
-	ribbon_style.border_width_bottom = 2
-	ribbon_style.content_margin_left = 0.0
-	ribbon_style.content_margin_right = 0.0
-	ribbon_style.content_margin_top = 0.0
-	ribbon_style.content_margin_bottom = 0.0
-	_phase_banner_panel.add_theme_stylebox_override("panel", ribbon_style)
-	add_child(_phase_banner_panel)
-
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_theme_constant_override("separation", 4)
-	_phase_banner_panel.add_child(vbox)
-
-	_phase_banner_accent_top = ColorRect.new()
-	_phase_banner_accent_top.custom_minimum_size = Vector2(0.0, 3.0)
-	_phase_banner_accent_top.color = TacticalUiTheme.COLOR_PLAYER_BLUE
-	_phase_banner_accent_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(_phase_banner_accent_top)
-
-	_phase_banner_title = Label.new()
-	_phase_banner_title.text = "PLAYER PHASE"
-	_phase_banner_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_phase_banner_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_phase_banner_title.add_theme_font_size_override("font_size", 34)
-	_phase_banner_title.add_theme_constant_override("outline_size", 5)
-	vbox.add_child(_phase_banner_title)
-
-	_phase_banner_subtitle = Label.new()
-	_phase_banner_subtitle.text = "TURN 1"
-	_phase_banner_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_phase_banner_subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_phase_banner_subtitle.add_theme_font_size_override("font_size", 14)
-	_phase_banner_subtitle.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	vbox.add_child(_phase_banner_subtitle)
-
-	_phase_banner_accent_bot = ColorRect.new()
-	_phase_banner_accent_bot.custom_minimum_size = Vector2(0.0, 3.0)
-	_phase_banner_accent_bot.color = TacticalUiTheme.COLOR_PLAYER_BLUE
-	_phase_banner_accent_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(_phase_banner_accent_bot)
-
-
-func _build_objective_panel() -> void:
-	_objective_panel = PanelContainer.new()
-	_objective_panel.name = "ObjectivePanel"
-	_objective_panel.anchor_left = 0.0
-	_objective_panel.anchor_right = 0.0
-	_objective_panel.anchor_top = 0.0
-	_objective_panel.anchor_bottom = 0.0
-	_objective_panel.offset_left = 14.0
-	_objective_panel.offset_top = 108.0
-	_objective_panel.grow_horizontal = Control.GROW_DIRECTION_END
-	_objective_panel.grow_vertical = Control.GROW_DIRECTION_END
-	_objective_panel.custom_minimum_size = Vector2(286.0, 0.0)
-	# STOP blocks accidental board clicks behind the compact objective panel.
-	_objective_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_objective_panel.visible = false
-
-	_objective_style = StyleBoxFlat.new()
-	_objective_style.bg_color = Color(0.06, 0.08, 0.13, 0.92)
-	_objective_style.border_color = TacticalUiTheme.COLOR_ACCENT_GOLD
-	_objective_style.border_width_left = 3
-	_objective_style.border_width_top = 1
-	_objective_style.border_width_right = 1
-	_objective_style.border_width_bottom = 1
-	_objective_style.set_corner_radius_all(4)
-	_objective_style.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
-	_objective_style.shadow_size = 5
-	_objective_style.content_margin_left = 0.0
-	_objective_style.content_margin_right = 0.0
-	_objective_style.content_margin_top = 0.0
-	_objective_style.content_margin_bottom = 0.0
-	_objective_panel.add_theme_stylebox_override("panel", _objective_style)
-	add_child(_objective_panel)
-
-	var outer_hbox: HBoxContainer = HBoxContainer.new()
-	outer_hbox.add_theme_constant_override("separation", 0)
-	outer_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_objective_panel.add_child(outer_hbox)
-
-	_objective_accent_bar = ColorRect.new()
-	_objective_accent_bar.custom_minimum_size = Vector2(4.0, 0.0)
-	_objective_accent_bar.color = TacticalUiTheme.COLOR_ACCENT_GOLD
-	_objective_accent_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	outer_hbox.add_child(_objective_accent_bar)
-
-	var margin: MarginContainer = MarginContainer.new()
-	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	margin.add_theme_constant_override("margin_left", 9)
-	margin.add_theme_constant_override("margin_right", 10)
-	margin.add_theme_constant_override("margin_top", 6)
-	margin.add_theme_constant_override("margin_bottom", 7)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	outer_hbox.add_child(margin)
-
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 2)
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(vbox)
-
-	var header_row: HBoxContainer = HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 8)
-	header_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(header_row)
-
-	_objective_header_label = Label.new()
-	_objective_header_label.name = "ObjectiveHeaderLabel"
-	_objective_header_label.text = "OBJECTIVE"
-	_objective_header_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_objective_header_label.add_theme_font_size_override("font_size", 11)
-	_objective_header_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	_objective_header_label.add_theme_color_override("font_outline_color", TacticalUiTheme.COLOR_OUTLINE_DARK)
-	_objective_header_label.add_theme_constant_override("outline_size", 2)
-	_objective_header_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header_row.add_child(_objective_header_label)
-
-	_objective_fog_label = Label.new()
-	_objective_fog_label.name = "ObjectiveFogLabel"
-	_objective_fog_label.text = "FOG OF WAR"
-	_objective_fog_label.visible = false
-	_objective_fog_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_objective_fog_label.add_theme_font_size_override("font_size", 10)
-	_objective_fog_label.add_theme_color_override("font_color", Color("#7dd3fc"))
-	_objective_fog_label.add_theme_color_override("font_outline_color", TacticalUiTheme.COLOR_OUTLINE_DARK)
-	_objective_fog_label.add_theme_constant_override("outline_size", 2)
-	_objective_fog_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header_row.add_child(_objective_fog_label)
-
-	_objective_state_label = Label.new()
-	_objective_state_label.name = "ObjectiveStateLabel"
-	_objective_state_label.text = ""
-	_objective_state_label.visible = false
-	_objective_state_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_objective_state_label.add_theme_font_size_override("font_size", 11)
-	_objective_state_label.add_theme_color_override("font_color", Color("#6ee7b7"))
-	_objective_state_label.add_theme_color_override("font_outline_color", TacticalUiTheme.COLOR_OUTLINE_DARK)
-	_objective_state_label.add_theme_constant_override("outline_size", 2)
-	_objective_state_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header_row.add_child(_objective_state_label)
-
-	_objective_label = Label.new()
-	_objective_label.name = "ObjectiveLabel"
-	_objective_label.text = ""
-	_objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_objective_label.custom_minimum_size = Vector2(258.0, 0.0)
-	_objective_label.add_theme_font_size_override("font_size", 13)
-	_objective_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	_objective_label.add_theme_color_override("font_outline_color", TacticalUiTheme.COLOR_OUTLINE_DARK)
-	_objective_label.add_theme_constant_override("outline_size", 2)
-	_objective_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(_objective_label)
-
-	_objective_progress_label = Label.new()
-	_objective_progress_label.name = "ObjectiveProgressLabel"
-	_objective_progress_label.text = ""
-	_objective_progress_label.add_theme_font_size_override("font_size", 12)
-	_objective_progress_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	_objective_progress_label.add_theme_color_override("font_outline_color", TacticalUiTheme.COLOR_OUTLINE_DARK)
-	_objective_progress_label.add_theme_constant_override("outline_size", 2)
-	_objective_progress_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(_objective_progress_label)
-
-	_objective_telegraph_label = Label.new()
-	_objective_telegraph_label.name = "ReinforcementTelegraphLabel"
-	_objective_telegraph_label.text = ""
-	_objective_telegraph_label.visible = false
-	_objective_telegraph_label.add_theme_font_size_override("font_size", 11)
-	_objective_telegraph_label.add_theme_color_override("font_color", Color("#fbbf24"))
-	_objective_telegraph_label.add_theme_color_override("font_outline_color", TacticalUiTheme.COLOR_OUTLINE_DARK)
-	_objective_telegraph_label.add_theme_constant_override("outline_size", 2)
-	_objective_telegraph_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(_objective_telegraph_label)
+	_phase_banner_panel.name = "PhaseBanner"
+	_add_top_message(_phase_banner_panel, _message_max_width())
+	var line: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_XL)
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	_phase_banner_panel.add_child(line)
+	_phase_banner_title = TacticalUiTheme.label("", TacticalUiTheme.TEXT_BAND_DISPLAY)
+	line.add_child(_phase_banner_title)
+	_phase_banner_subtitle = TacticalUiTheme.label("", TacticalUiTheme.TEXT_BAND)
+	line.add_child(_phase_banner_subtitle)
 
 
 func _build_replay_banner() -> void:
-	_replay_banner_panel = PanelContainer.new()
+	_replay_banner_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_SLIM)
 	_replay_banner_panel.name = "ReplayModeBanner"
-	_replay_banner_panel.anchor_left = 0.5
-	_replay_banner_panel.anchor_right = 0.5
-	_replay_banner_panel.anchor_top = 0.0
-	_replay_banner_panel.anchor_bottom = 0.0
-	_replay_banner_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_replay_banner_panel.grow_vertical = Control.GROW_DIRECTION_END
-	_replay_banner_panel.offset_top = 60.0
-	_replay_banner_panel.custom_minimum_size = Vector2(340.0, 0.0)
-	_replay_banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_replay_banner_panel.visible = false
-
-	var banner_style: StyleBoxFlat = StyleBoxFlat.new()
-	banner_style.bg_color = Color(0.06, 0.09, 0.15, 0.95)
-	banner_style.border_color = TacticalUiTheme.COLOR_ACCENT_GOLD
-	banner_style.set_border_width_all(1)
-	banner_style.border_width_left = 3
-	banner_style.border_width_right = 3
-	banner_style.set_corner_radius_all(4)
-	banner_style.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
-	banner_style.shadow_size = 5
-	banner_style.content_margin_left = 16.0
-	banner_style.content_margin_right = 16.0
-	banner_style.content_margin_top = 7.0
-	banner_style.content_margin_bottom = 7.0
-	_replay_banner_panel.add_theme_stylebox_override("panel", banner_style)
-	add_child(_replay_banner_panel)
-
-	_replay_banner_label = Label.new()
+	_add_top_message(_replay_banner_panel)
+	var line: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_XL)
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	_replay_banner_panel.add_child(line)
+	_replay_banner_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_NUMERIC_STRONG)
 	_replay_banner_label.name = "ReplayModeBannerLabel"
-	_replay_banner_label.text = DEFAULT_REPLAY_BANNER_TEXT
-	_replay_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_replay_banner_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_replay_banner_label.add_theme_font_size_override("font_size", 15)
-	_replay_banner_label.add_theme_color_override("font_color", Color("#fde68a"))
-	_replay_banner_label.add_theme_color_override("font_outline_color", TacticalUiTheme.COLOR_OUTLINE_DARK)
-	_replay_banner_label.add_theme_constant_override("outline_size", 3)
-	_replay_banner_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_replay_banner_panel.add_child(_replay_banner_label)
+	line.add_child(_replay_banner_label)
+	_replay_hint_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_CAPTION)
+	line.add_child(_replay_hint_label)
 
 
 func _build_reinforcements_banner() -> void:
 	_reinforcements_panel = PanelContainer.new()
 	_reinforcements_panel.name = "ReinforcementsBanner"
-	_reinforcements_panel.anchor_left = 0.5
-	_reinforcements_panel.anchor_right = 0.5
-	_reinforcements_panel.anchor_top = 0.35
-	_reinforcements_panel.anchor_bottom = 0.35
-	_reinforcements_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_reinforcements_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_reinforcements_panel.offset_left = -20.0
-	_reinforcements_panel.offset_right = 20.0
-	_reinforcements_panel.offset_top = -22.0
-	_reinforcements_panel.offset_bottom = 22.0
-	_reinforcements_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_reinforcements_panel.visible = false
-
-	_reinforcements_style = StyleBoxFlat.new()
-	_reinforcements_style.bg_color = Color(0.18, 0.07, 0.04, 0.94)
-	_reinforcements_style.border_color = Color("#f59e0b")
-	_reinforcements_style.set_border_width_all(2)
-	_reinforcements_style.border_width_top = 3
-	_reinforcements_style.border_width_bottom = 3
-	_reinforcements_style.set_corner_radius_all(4)
-	_reinforcements_style.shadow_color = Color(0.0, 0.0, 0.0, 0.6)
-	_reinforcements_style.shadow_size = 8
-	_reinforcements_style.content_margin_left = 22.0
-	_reinforcements_style.content_margin_right = 22.0
-	_reinforcements_style.content_margin_top = 7.0
-	_reinforcements_style.content_margin_bottom = 7.0
-	_reinforcements_panel.add_theme_stylebox_override("panel", _reinforcements_style)
-	add_child(_reinforcements_panel)
-
-	_reinforcements_label = Label.new()
+	_add_top_message(_reinforcements_panel, MESSAGE_WIDTH)
+	_reinforcements_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_BAND)
 	_reinforcements_label.name = "ReinforcementsLabel"
-	_reinforcements_label.text = "REINFORCEMENTS ARRIVED!"
 	_reinforcements_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_reinforcements_label.add_theme_font_size_override("font_size", 19)
-	_reinforcements_label.add_theme_color_override("font_color", Color("#fde68a"))
-	_reinforcements_label.add_theme_color_override("font_outline_color", Color(0.16, 0.04, 0.02, 0.96))
-	_reinforcements_label.add_theme_constant_override("outline_size", 4)
-	_reinforcements_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_reinforcements_panel.add_child(_reinforcements_label)
 
 
+func _build_status_toast() -> void:
+	_toast_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_SLIM)
+	_toast_panel.name = "Toast"
+	_add_top_message(_toast_panel)
+	_toast_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_BODY)
+	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_panel.add_child(_toast_label)
+
+
+func _build_xp_gain_banner() -> void:
+	_xp_banner_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_CARD)
+	_xp_banner_panel.name = "XpBanner"
+	_add_top_message(_xp_banner_panel, MESSAGE_WIDTH)
+	var column: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_XS)
+	_xp_banner_panel.add_child(column)
+	var top: HBoxContainer = TacticalUiTheme.row()
+	column.add_child(top)
+	_xp_banner_name_label = _make_trimmed_label(TacticalUiTheme.TEXT_STRONG)
+	top.add_child(_xp_banner_name_label)
+	_xp_banner_gain_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_NUMERIC_STRONG)
+	top.add_child(_xp_banner_gain_label)
+	var gauge_row: HBoxContainer = _make_gauge_row("XP")
+	column.add_child(gauge_row)
+	_xp_banner_bar = gauge_row.get_child(1) as ProgressBar
+	_xp_banner_value_label = gauge_row.get_child(2) as Label
+	TacticalUiTheme.set_gauge_color(_xp_banner_bar, TacticalUiTheme.XP)
+
+
+func _build_level_up_banner() -> void:
+	_level_up_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_CARD)
+	_level_up_panel.name = "LevelUpBanner"
+	_add_top_message(_level_up_panel, MESSAGE_WIDTH)
+	var column: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_XS)
+	_level_up_panel.add_child(column)
+	column.add_child(TacticalUiTheme.label("Level up", TacticalUiTheme.TEXT_HEADING))
+	_level_up_title_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_NUMERIC_STRONG)
+	column.add_child(_level_up_title_label)
+	_level_up_chips_flow = GridContainer.new()
+	_level_up_chips_flow.columns = 3
+	_level_up_chips_flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_level_up_chips_flow.add_theme_constant_override("h_separation", TacticalUiTheme.SPACE_XL)
+	_level_up_chips_flow.add_theme_constant_override("v_separation", 0)
+	column.add_child(_level_up_chips_flow)
+
+
+## Keeps the centred card on even units in pixel skins.
+func _place_result_card(center: CenterContainer, card: Control) -> void:
+	var shift: Vector2 = Vector2(
+		_center_shift(_result_overlay.size.x - card.size.x), _center_shift(_result_overlay.size.y - card.size.y)
+	)
+	center.offset_left = shift.x
+	center.offset_right = shift.x
+	center.offset_top = shift.y
+	center.offset_bottom = shift.y
+
+
+func _add_stat_gain(stat_key: String, gain: int) -> void:
+	var stat_name: String = stat_key.to_upper() if stat_key.length() <= 2 else stat_key.capitalize()
+	TacticalUiTheme.add_stat(_level_up_chips_flow, stat_name, "+%d" % gain)
+
+
+# ---------------------------------------------------------------------------
+# Victory / defeat
+# ---------------------------------------------------------------------------
+
 func _build_battle_result_overlay() -> void:
 	_result_overlay = ColorRect.new()
+	_result_overlay.name = "ResultOverlay"
 	_result_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_result_overlay.color = Color(0.03, 0.04, 0.08, 0.76)
+	_result_overlay.color = TacticalUiTheme.SCRIM
 	_result_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_result_overlay.visible = false
 	add_child(_result_overlay)
@@ -2441,181 +2105,52 @@ func _build_battle_result_overlay() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_result_overlay.add_child(center)
-
-	var card: PanelContainer = PanelContainer.new()
-	card.custom_minimum_size = Vector2(460.0, 0.0)
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.add_theme_stylebox_override("panel", TacticalUiTheme.make_panel_style(false))
+	var card: PanelContainer = TacticalUiTheme.panel(TacticalUiTheme.PANEL_DIALOG)
+	card.name = "ResultCard"
+	card.custom_minimum_size = Vector2(RESULT_WIDTH, 0.0)
 	center.add_child(card)
+	card.resized.connect(_place_result_card.bind(center, card))
+	var rows: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_L)
+	card.add_child(rows)
 
-	var margin: MarginContainer = MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_right", 16)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
-	card.add_child(margin)
-
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_theme_constant_override("separation", 12)
-	margin.add_child(vbox)
-
-	_result_title_label = Label.new()
-	_result_title_label.text = "VICTORY"
-	_result_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_result_title_label.add_theme_font_size_override("font_size", 36)
-	_result_title_label.add_theme_constant_override("outline_size", 5)
-	vbox.add_child(_result_title_label)
-
-	# Optional rank badge (S / A / B / C) centered beneath the verdict title
-	_result_rank_panel = PanelContainer.new()
-	_result_rank_panel.name = "ResultRankBadge"
-	_result_rank_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_result_rank_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_result_rank_panel.visible = false
-	_result_rank_style = StyleBoxFlat.new()
-	_result_rank_style.bg_color = Color(0.17, 0.13, 0.04, 0.96)
-	_result_rank_style.border_color = TacticalUiTheme.COLOR_ACCENT_GOLD
-	_result_rank_style.set_border_width_all(2)
-	_result_rank_style.set_corner_radius_all(6)
-	_result_rank_style.content_margin_left = 14.0
-	_result_rank_style.content_margin_right = 14.0
-	_result_rank_style.content_margin_top = 4.0
-	_result_rank_style.content_margin_bottom = 4.0
-	_result_rank_panel.add_theme_stylebox_override("panel", _result_rank_style)
-	vbox.add_child(_result_rank_panel)
-
-	var rank_row: HBoxContainer = HBoxContainer.new()
-	rank_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	rank_row.add_theme_constant_override("separation", 8)
-	rank_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_result_rank_panel.add_child(rank_row)
-
-	var rank_caption: Label = Label.new()
-	rank_caption.text = "RANK"
-	rank_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	rank_caption.add_theme_font_size_override("font_size", 11)
-	rank_caption.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	rank_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rank_row.add_child(rank_caption)
-
-	_result_rank_label = Label.new()
+	_result_band = PanelContainer.new()
+	rows.add_child(_result_band)
+	var band_row: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_L)
+	_result_band.add_child(band_row)
+	_result_title_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_BAND_DISPLAY)
+	_result_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	band_row.add_child(_result_title_label)
+	_result_rank_panel = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	_result_rank_panel.name = "ResultRank"
+	band_row.add_child(_result_rank_panel)
+	_result_rank_panel.add_child(TacticalUiTheme.label("Rank", TacticalUiTheme.TEXT_BAND))
+	_result_rank_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_BAND_DISPLAY)
 	_result_rank_label.name = "ResultRankLabel"
-	_result_rank_label.text = "S"
-	_result_rank_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_result_rank_label.add_theme_font_size_override("font_size", 26)
-	_result_rank_label.add_theme_color_override("font_color", Color("#fde047"))
-	_result_rank_label.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.01, 0.96))
-	_result_rank_label.add_theme_constant_override("outline_size", 4)
-	_result_rank_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rank_row.add_child(_result_rank_label)
+	_result_rank_panel.add_child(_result_rank_label)
 
-	vbox.add_child(HSeparator.new())
+	_result_summary_label = TacticalUiTheme.paragraph("", TacticalUiTheme.TEXT_BODY)
+	rows.add_child(_result_summary_label)
+	_result_facts = TacticalUiTheme.facts()
+	_result_facts.name = "ResultFacts"
+	_result_facts.visible = false
+	rows.add_child(_result_facts)
 
-	_result_summary_label = Label.new()
-	_result_summary_label.text = ""
-	_result_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_result_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_result_summary_label.custom_minimum_size = Vector2(390.0, 0.0)
-	_result_summary_label.add_theme_font_size_override("font_size", 15)
-	_result_summary_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	vbox.add_child(_result_summary_label)
-
-	_result_detail_label = Label.new()
-	_result_detail_label.name = "ResultDetailLabel"
-	_result_detail_label.text = ""
-	_result_detail_label.visible = false
-	_result_detail_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_result_detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_result_detail_label.custom_minimum_size = Vector2(390.0, 0.0)
-	_result_detail_label.add_theme_font_size_override("font_size", 13)
-	_result_detail_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	_result_detail_label.add_theme_color_override("font_outline_color", TacticalUiTheme.COLOR_OUTLINE_DARK)
-	_result_detail_label.add_theme_constant_override("outline_size", 2)
-	_result_detail_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(_result_detail_label)
-
-	_result_badges_panel = PanelContainer.new()
-	_result_badges_panel.name = "ResultBadgesPanel"
-	_result_badges_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_result_badges_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_result_badges_panel.visible = false
-	var badges_style: StyleBoxFlat = StyleBoxFlat.new()
-	badges_style.bg_color = Color(0.11, 0.09, 0.04, 0.94)
-	badges_style.border_color = Color(0.79, 0.64, 0.29, 0.72)
-	badges_style.set_border_width_all(1)
-	badges_style.set_corner_radius_all(4)
-	badges_style.content_margin_left = 10.0
-	badges_style.content_margin_right = 10.0
-	badges_style.content_margin_top = 3.0
-	badges_style.content_margin_bottom = 3.0
-	_result_badges_panel.add_theme_stylebox_override("panel", badges_style)
-	vbox.add_child(_result_badges_panel)
-
-	_result_badges_label = Label.new()
-	_result_badges_label.name = "ResultBadgesLabel"
-	_result_badges_label.text = ""
-	_result_badges_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_result_badges_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_result_badges_label.add_theme_font_size_override("font_size", 12)
-	_result_badges_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	_result_badges_label.add_theme_color_override("font_outline_color", TacticalUiTheme.COLOR_OUTLINE_DARK)
-	_result_badges_label.add_theme_constant_override("outline_size", 2)
-	_result_badges_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_result_badges_panel.add_child(_result_badges_label)
-
-	var btn_row: HBoxContainer = HBoxContainer.new()
-	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	btn_row.add_theme_constant_override("separation", 10)
-	vbox.add_child(btn_row)
-
-	_result_restart_btn = Button.new()
-	_result_restart_btn.text = "Restart Battle"
-	_result_restart_btn.custom_minimum_size = Vector2(156.0, 42.0)
-	_result_restart_btn.focus_mode = Control.FOCUS_ALL
-	_result_restart_btn.pressed.connect(_on_restart_battle_pressed)
-	btn_row.add_child(_result_restart_btn)
-
-	_result_rollback_btn = Button.new()
-	_result_rollback_btn.text = "Rollback / Undo"
-	_result_rollback_btn.custom_minimum_size = Vector2(156.0, 42.0)
+	# Same order as get_result_nav_buttons(), so left and right move the way they look.
+	var buttons: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_S)
+	rows.add_child(buttons)
+	_result_rollback_btn = TacticalUiTheme.button("Rollback")
 	_result_rollback_btn.focus_mode = Control.FOCUS_NONE
 	_result_rollback_btn.visible = false
 	_result_rollback_btn.disabled = true
 	_result_rollback_btn.pressed.connect(_on_result_rollback_pressed)
-	btn_row.add_child(_result_rollback_btn)
-
-	_result_title_btn = Button.new()
-	_result_title_btn.text = "Return to Title"
-	_result_title_btn.custom_minimum_size = Vector2(156.0, 42.0)
-	_result_title_btn.focus_mode = Control.FOCUS_ALL
+	buttons.add_child(_result_rollback_btn)
+	_result_restart_btn = TacticalUiTheme.button("Restart battle")
+	_result_restart_btn.pressed.connect(_on_restart_battle_pressed)
+	buttons.add_child(_result_restart_btn)
+	_result_title_btn = TacticalUiTheme.button("Return to title")
 	_result_title_btn.pressed.connect(_on_return_to_title_pressed)
-	btn_row.add_child(_result_title_btn)
-
+	buttons.add_child(_result_title_btn)
 	_refresh_result_focus_neighbors()
-
-
-func _make_stat_gain_chip(stat_key: String, gain: int) -> PanelContainer:
-	var chip: PanelContainer = PanelContainer.new()
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = Color("#0f2e1f")
-	box.border_color = COLOR_HP_HIGH
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(4)
-	box.content_margin_left = 8.0
-	box.content_margin_right = 8.0
-	box.content_margin_top = 3.0
-	box.content_margin_bottom = 3.0
-	chip.add_theme_stylebox_override("panel", box)
-
-	var lbl: Label = Label.new()
-	lbl.text = "+%d %s" % [gain, stat_key.to_upper()]
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lbl.add_theme_font_size_override("font_size", 13)
-	lbl.add_theme_color_override("font_color", Color("#6ee7b7"))
-	chip.add_child(lbl)
-	return chip
 
 
 func _format_terrain_preview(
@@ -2656,15 +2191,15 @@ func _format_terrain_preview(
 	))
 	if destroys and target_name != "":
 		if dmg > 0:
-			return "Strike: -%d dmg → %s" % [dmg, target_name]
+			return "%d damage → %s" % [dmg, target_name]
 		return "Destroys → %s" % target_name
 	if dmg > 0:
 		if tile_max_hp > 0:
-			return "Strike: -%d dmg (%d/%d HP)" % [dmg, maxi(0, tile_hp - dmg), tile_max_hp]
-		return "Strike: -%d dmg" % dmg
+			return "%d damage, %d/%d left" % [dmg, maxi(0, tile_hp - dmg), tile_max_hp]
+		return "%d damage" % dmg
 	if target_name != "":
-		return "Strike → %s" % target_name
-	return "Targetable Terrain"
+		return "Becomes → %s" % target_name
+	return "Can be struck"
 
 
 func _format_terrain_id_name(terrain_id: String) -> String:
@@ -2677,53 +2212,8 @@ func _format_terrain_id_name(terrain_id: String) -> String:
 	return " ".join(formatted)
 
 
-func _make_hp_bar_bg_style() -> StyleBoxFlat:
-	var bg: StyleBoxFlat = StyleBoxFlat.new()
-	bg.bg_color = COLOR_HP_BG
-	bg.border_color = COLOR_HP_BORDER
-	bg.set_border_width_all(1)
-	bg.set_corner_radius_all(2)
-	return bg
-
-
-func _get_hp_fill_color(ratio: float) -> Color:
-	if ratio > 0.60:
-		return COLOR_HP_HIGH
-	if ratio > 0.30:
-		return COLOR_HP_MID
-	return COLOR_HP_LOW
-
-
-func _make_hp_bar_fill_style(ratio: float) -> StyleBoxFlat:
-	return _make_solid_bar_fill(_get_hp_fill_color(ratio))
-
-
-func _make_solid_bar_fill(fill_color: Color) -> StyleBoxFlat:
-	var fill: StyleBoxFlat = StyleBoxFlat.new()
-	fill.bg_color = fill_color
-	fill.set_corner_radius_all(2)
-	return fill
-
-
-func _make_compact_slate_style() -> StyleBox:
-	var box: StyleBox = TacticalUiTheme.make_panel_style(false)
-	box.content_margin_left = 12.0
-	box.content_margin_right = 12.0
-	box.content_margin_top = 8.0
-	box.content_margin_bottom = 8.0
-	return box
-
-
-func _get_faction_color(faction: String) -> Color:
-	match faction.to_lower():
-		"player":
-			return TacticalUiTheme.COLOR_PLAYER_BLUE
-		"enemy":
-			return TacticalUiTheme.COLOR_ENEMY_CRIMSON
-		"ally":
-			return TacticalUiTheme.COLOR_ALLY_GREEN
-		_:
-			return TacticalUiTheme.COLOR_ACCENT_GOLD
+func _make_band_style(faction: String) -> StyleBox:
+	return TacticalUiTheme.band_style(TacticalUiTheme.faction_field(faction))
 
 
 func _get_faction_display_name(faction: String) -> String:
@@ -2769,7 +2259,12 @@ func _hide_reinforcements_banner() -> void:
 
 
 func _on_end_turn_pressed() -> void:
-	end_turn_clicked.emit()
+	if _replay_banner_active:
+		return
+	if _last_turn_faction == "player":
+		end_turn_clicked.emit()
+	else:
+		skip_phase_clicked.emit()
 
 
 func _on_rollback_pressed() -> void:
@@ -2789,20 +2284,25 @@ func _on_pause_pressed() -> void:
 
 
 func _on_restart_battle_pressed() -> void:
+	if _is_result_input_early():
+		return
 	restart_battle_clicked.emit()
 
 
 func _on_return_to_title_pressed() -> void:
+	if _is_result_input_early():
+		return
 	return_to_title_clicked.emit()
 
 
 func _on_minimap_toggle_pressed() -> void:
 	_minimap_collapsed = not _minimap_collapsed
-	if _minimap_frame != null:
-		_minimap_frame.visible = not _minimap_collapsed
-	if _minimap_toggle_btn != null:
-		_minimap_toggle_btn.text = "+" if _minimap_collapsed else "–"
-	_reset_minimap_panel_bounds()
+	_show_minimap_state()
+
+
+func _show_minimap_state() -> void:
+	_minimap_frame.visible = not _minimap_collapsed
+	_minimap_toggle_btn.text = "Map" if _minimap_collapsed else "Hide"
 
 
 func _on_minimap_tile_clicked(tile: Vector2i) -> void:
@@ -2812,21 +2312,17 @@ func _on_minimap_tile_clicked(tile: Vector2i) -> void:
 class _MinimapCanvas extends Control:
 	signal tile_clicked(tile: Vector2i)
 
-	const COLOR_SLATE_MUTE: Color = Color("#141b26")
-	const COLOR_PLAYER: Color = Color("#3b82f6")
-	const COLOR_PLAYER_RIM: Color = Color("#e0f7ff")
-	const COLOR_ALLY: Color = Color("#22c55e")
-	const COLOR_ALLY_RIM: Color = Color("#dcfce7")
-	const COLOR_ENEMY: Color = Color("#ef4444")
-	const COLOR_ENEMY_RIM: Color = Color("#450a0a")
-	const COLOR_NEUTRAL: Color = Color("#f5c542")
-	const COLOR_NEUTRAL_RIM: Color = Color("#2b210b")
-	const COLOR_CURSOR_GOLD: Color = Color("#ffd84d")
-	const COLOR_CURSOR_SHADOW: Color = Color(0.04, 0.06, 0.10, 0.88)
-	const COLOR_BOSS_GOLD: Color = Color("#ffd84d")
-	const COLOR_BOSS_CRIMSON: Color = Color("#ff3b3b")
-	const COLOR_SEIZE_GOLD: Color = Color("#ffd84d")
-	const COLOR_SEIZE_DARK: Color = Color(0.18, 0.11, 0.02, 0.92)
+	# Fixed: the map shows terrain colours in every skin, so its marks do not follow the panels.
+	const COLOR_MAP_SHADE: Color = Color("#110e0b")
+	const COLOR_PLAYER: Color = Color("#6da0dc")
+	const COLOR_ALLY: Color = Color("#6fb27c")
+	const COLOR_ENEMY: Color = Color("#de6a55")
+	const COLOR_NEUTRAL: Color = Color("#b9ae98")
+	const COLOR_RIM: Color = Color("#110e0b")
+	const COLOR_CURSOR: Color = Color("#ece2cd")
+	const COLOR_OBJECTIVE: Color = Color("#dba53a")
+	const FOG_EXPLORED_ALPHA: float = 0.48
+	const FOG_UNEXPLORED_ALPHA: float = 0.86
 
 	var _grid_width: int = 0
 	var _grid_height: int = 0
@@ -2956,6 +2452,7 @@ class _MinimapCanvas extends Control:
 				"pos": unit.pos,
 				"faction": faction_lower,
 				"unit_id": unit.unit_id,
+				# Leftover from their last phase for everyone but the faction now moving.
 				"acted": unit.has_acted and faction_lower == state.get_current_faction(),
 				"is_boss": is_boss,
 			})
@@ -3033,10 +2530,10 @@ class _MinimapCanvas extends Control:
 				var pixel: Color = Color(0.0, 0.0, 0.0, 0.0)
 				if code == 1:
 					# Explored but not currently visible: lighter dim overlay
-					pixel = Color(0.02, 0.035, 0.07, 0.48)
+					pixel = Color(COLOR_RIM, FOG_EXPLORED_ALPHA)
 				elif code == 2:
 					# Unexplored: dark overlay hides terrain details completely
-					pixel = Color(0.008, 0.012, 0.025, 0.86)
+					pixel = Color(COLOR_RIM, FOG_UNEXPLORED_ALPHA)
 				_fog_image.set_pixel(x, y, pixel)
 				idx += 1
 		if _fog_texture == null or _fog_texture.get_width() != w or _fog_texture.get_height() != h:
@@ -3115,7 +2612,7 @@ class _MinimapCanvas extends Control:
 		if _terrain_texture != null:
 			draw_texture_rect(_terrain_texture, canvas_rect, false)
 		else:
-			draw_rect(canvas_rect, Color("#111722"), true)
+			draw_rect(canvas_rect, COLOR_MAP_SHADE, true)
 		# Fog overlay dims explored tiles and darkens unexplored tiles above terrain.
 		if _fog_enabled and _fog_texture != null:
 			draw_texture_rect(_fog_texture, canvas_rect, false)
@@ -3129,7 +2626,7 @@ class _MinimapCanvas extends Control:
 		var half_inner: float = floorf(inner_sz * 0.5)
 		var half_outer: float = half_inner + 1.0
 
-		# Seize objective tile marker (bright gold diamond/frame)
+		# Seize objective tile marker (diamond in a frame)
 		if _seize_tile.x >= 0 and _seize_tile.x < _grid_width and _seize_tile.y >= 0 and _seize_tile.y < _grid_height:
 			_draw_seize_marker(_seize_tile, tile_w, tile_h)
 
@@ -3144,17 +2641,14 @@ class _MinimapCanvas extends Control:
 				continue
 			var faction: String = String(entry["faction"])
 			var fill_col: Color = COLOR_NEUTRAL
-			var rim_col: Color = COLOR_NEUTRAL_RIM
+			var rim_col: Color = COLOR_RIM
 			match faction:
 				"player":
 					fill_col = COLOR_PLAYER
-					rim_col = COLOR_PLAYER_RIM
 				"ally":
 					fill_col = COLOR_ALLY
-					rim_col = COLOR_ALLY_RIM
 				"enemy":
 					fill_col = COLOR_ENEMY
-					rim_col = COLOR_ENEMY_RIM
 
 			var cx: float = floorf((float(pos.x) + 0.5) * tile_w)
 			var cy: float = floorf((float(pos.y) + 0.5) * tile_h)
@@ -3177,8 +2671,8 @@ class _MinimapCanvas extends Control:
 			var by: float = clampf(floorf(tile_cy - box_h * 0.5), 0.0, maxf(0.0, size.y - box_h))
 			var cursor_rect: Rect2 = Rect2(bx, by, box_w, box_h)
 			var shadow_rect: Rect2 = Rect2(bx - 1.0, by - 1.0, box_w + 2.0, box_h + 2.0)
-			draw_rect(shadow_rect, COLOR_CURSOR_SHADOW, false, 1.0)
-			draw_rect(cursor_rect, COLOR_CURSOR_GOLD, false, 1.5)
+			draw_rect(shadow_rect, COLOR_RIM, false, 1.0)
+			draw_rect(cursor_rect, COLOR_CURSOR, false, 1.5)
 
 	func _draw_unit_marker(
 		center: Vector2,
@@ -3191,7 +2685,7 @@ class _MinimapCanvas extends Control:
 	) -> void:
 		# Colorblind-safe silhouettes: Player=circle, Ally=diamond, Enemy=square.
 		if acted:
-			var hollow_rim: Color = Color(rim_col.r, rim_col.g, rim_col.b, 0.55)
+			var hollow_rim: Color = fill_col.lerp(COLOR_RIM, 0.45)
 			match faction:
 				"player":
 					draw_arc(center, half_outer, 0.0, TAU, 14, hollow_rim, 1.4, true)
@@ -3239,14 +2733,9 @@ class _MinimapCanvas extends Control:
 		return pts
 
 	func _draw_boss_marker(center: Vector2, radius: float) -> void:
-		# Bright gold ring + crimson core star/cross so bosses read instantly.
-		draw_arc(center, radius, 0.0, TAU, 16, COLOR_BOSS_CRIMSON, 2.4, true)
-		draw_arc(center, radius, 0.0, TAU, 16, COLOR_BOSS_GOLD, 1.2, true)
-		var star_r: float = maxf(2.5, radius * 0.9)
-		for i: int in range(4):
-			var angle: float = float(i) * PI * 0.25
-			var dir: Vector2 = Vector2(cos(angle), sin(angle))
-			draw_line(center - dir * star_r * 0.35, center + dir * star_r, COLOR_BOSS_GOLD, 1.3, true)
+		# The boss is the objective, so it gets the objective colour.
+		draw_arc(center, radius, 0.0, TAU, 16, COLOR_RIM, 4.0, true)
+		draw_arc(center, radius, 0.0, TAU, 16, COLOR_OBJECTIVE, 2.0, true)
 
 	func _draw_seize_marker(tile_pos: Vector2i, tile_w: float, tile_h: float) -> void:
 		var tile_cx: float = (float(tile_pos.x) + 0.5) * tile_w
@@ -3256,12 +2745,12 @@ class _MinimapCanvas extends Control:
 		var bx: float = clampf(floorf(tile_cx - frame_w * 0.5), 0.0, maxf(0.0, size.x - frame_w))
 		var by: float = clampf(floorf(tile_cy - frame_h * 0.5), 0.0, maxf(0.0, size.y - frame_h))
 		var frame_rect: Rect2 = Rect2(bx, by, frame_w, frame_h)
-		draw_rect(frame_rect, COLOR_SEIZE_DARK, true)
-		draw_rect(frame_rect, COLOR_SEIZE_GOLD, false, 1.6)
+		draw_rect(frame_rect, COLOR_RIM, true)
+		draw_rect(frame_rect, COLOR_OBJECTIVE, false, 1.6)
 		var diamond_r: float = maxf(4.0, minf(frame_w, frame_h) * 0.46)
 		var diamond: PackedVector2Array = _diamond_points(Vector2(bx + frame_w * 0.5, by + frame_h * 0.5), diamond_r)
 		diamond.append(diamond[0])
-		draw_polyline(diamond, COLOR_SEIZE_GOLD, 1.7, true)
+		draw_polyline(diamond, COLOR_OBJECTIVE, 1.7, true)
 
 	func _resolve_terrain_color(terrain_id: String, grid: TacticalGrid, pos: Vector2i) -> Color:
 		if _terrain_color_cache.has(terrain_id):
@@ -3283,4 +2772,4 @@ class _MinimapCanvas extends Control:
 			"cracked_wall":
 				return base.lightened(0.32).lerp(Color("#d8d3c5"), 0.35)
 			_:
-				return base.lerp(COLOR_SLATE_MUTE, 0.18)
+				return base.lerp(COLOR_MAP_SHADE, 0.18)

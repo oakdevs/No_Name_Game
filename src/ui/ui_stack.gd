@@ -15,6 +15,7 @@ var _screen_fade_tweens: Dictionary = {}
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	TacticalUiTheme.skin_events().settled.connect(_on_skin_settled)
 
 
 func _ready() -> void:
@@ -218,6 +219,16 @@ func _unlock_screen_focus(screen: UiScreen) -> void:
 			var ctrl: Control = ctrl_var as Control
 			ctrl.focus_mode = int(saved[ctrl_var]) as Control.FocusMode
 	_locked_focus_modes.erase(key)
+
+
+## Screens rebuild for a new skin. The controls of covered ones must be locked again, and all
+## need their key names back.
+func _on_skin_settled() -> void:
+	for screen: UiScreen in _screens:
+		var key: int = screen.get_instance_id()
+		if _locked_focus_modes.has(key):
+			_collect_and_disable_focus(screen, _locked_focus_modes[key] as Dictionary)
+		_update_screen_hints(screen)
 
 
 func _collect_and_disable_focus(node: Node, saved: Dictionary) -> void:

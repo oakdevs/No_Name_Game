@@ -1,12 +1,15 @@
 class_name ActionMenu
 extends UiScreen
-## Floating tactical unit action command menu styled with TacticalUiTheme.
+## The selected unit's commands. The active UI skin shows them as a popup next to the unit, in
+## the HUD's left column, or as a bar at the bottom (layout "action_menu").
 ## Emits high-level intent signals only; never mutates BattleState or UnitInstance.
 
 signal action_selected(action_id: String)
 signal cancelled()
 
-const MENU_MIN_WIDTH: float = 236.0
+const MENU_MIN_WIDTH: float = 224.0
+const OPTION_HEIGHT: float = 36.0
+const ICON_WIDTH: int = 24
 const VIEWPORT_MARGIN: float = 16.0
 const ANCHOR_OFFSET: Vector2 = Vector2(28.0, -24.0)
 
@@ -17,7 +20,7 @@ var _screen_anchor: Vector2 = Vector2(-1.0, -1.0)
 var _motion_root: Control = null
 var _panel: PanelContainer = null
 var _panel_target_pos: Vector2 = Vector2.ZERO
-var _options_vbox: VBoxContainer = null
+var _options_box: GridContainer = null
 var _hint_label: Label = null
 var _footer_hint_label: Label = null
 var _can_undo_move: bool = false
@@ -27,7 +30,6 @@ var _marker: TextureRect = null
 var _buttons: Array[Button] = []
 var _button_action_ids: Dictionary = {}
 var _button_hints: Dictionary = {}
-var _marker_row_holders: Dictionary = {}
 var _active_button: Button = null
 var _last_active_button: Button = null
 var _marker_initialized: bool = false
@@ -117,11 +119,17 @@ func on_revealed() -> void:
 func handle_semantic_action(action: String) -> bool:
 	_ensure_ui_built()
 	match action:
-		"move_up":
-			_shift_focus(-1)
+		"move_up", "move_down":
+			var step: int = -1 if action == "move_up" else 1
+			if _is_bar() and _options_box.columns < _buttons.size():
+				_shift_line(step)
+			else:
+				_shift_focus(step)
 			return true
-		"move_down":
-			_shift_focus(1)
+		"move_left", "move_right":
+			if not _is_bar():
+				return false
+			_shift_focus(-1 if action == "move_left" else 1)
 			return true
 		"confirm":
 			_activate_current_button()
@@ -137,7 +145,6 @@ func _ensure_ui_built() -> void:
 	if _ui_built:
 		return
 	_ui_built = true
-
 	theme = TacticalUiTheme.build_theme()
 
 	_motion_root = Control.new()
@@ -145,164 +152,215 @@ func _ensure_ui_built() -> void:
 	_motion_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_motion_root)
 
-	_panel = PanelContainer.new()
-	_panel.custom_minimum_size = Vector2(MENU_MIN_WIDTH, 0.0)
-	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.add_theme_stylebox_override("panel", TacticalUiTheme.make_panel_style(false))
+	_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_POPUP)
 	_motion_root.add_child(_panel)
+	var content: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
+	_panel.add_child(content)
 
-	var margin: MarginContainer = MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 6)
-	margin.add_theme_constant_override("margin_right", 6)
-	margin.add_theme_constant_override("margin_top", 4)
-	margin.add_theme_constant_override("margin_bottom", 4)
-	_panel.add_child(margin)
+	_options_box = GridContainer.new()
+	_options_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Rows with a frame of their own need air between them.
+	var has_framed_rows: bool = TacticalUiTheme.box("row").frame is StyleBoxTexture
+	_options_box.add_theme_constant_override("v_separation", TacticalUiTheme.SPACE_XS if has_framed_rows else 0)
+	_options_box.add_theme_constant_override("h_separation", 0)
+	content.add_child(_options_box)
 
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
-	margin.add_child(vbox)
-
-	var header_label: Label = Label.new()
-	header_label.text = "ACTION"
-	header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	header_label.add_theme_font_size_override("font_size", 13)
-	header_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	vbox.add_child(header_label)
-
-	var top_sep: HSeparator = HSeparator.new()
-	vbox.add_child(top_sep)
-
-	_options_vbox = VBoxContainer.new()
-	_options_vbox.add_theme_constant_override("separation", 6)
-	vbox.add_child(_options_vbox)
-
-	var bot_sep: HSeparator = HSeparator.new()
-	vbox.add_child(bot_sep)
-
-	_hint_label = Label.new()
-	_hint_label.text = "Choose an action"
-	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint_label.custom_minimum_size = Vector2(MENU_MIN_WIDTH - 24.0, 0.0)
-	_hint_label.add_theme_font_size_override("font_size", 12)
-	_hint_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	vbox.add_child(_hint_label)
-
-	_footer_hint_label = Label.new()
-	_footer_hint_label.text = get_undo_move_hint_text()
-	_footer_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_footer_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_footer_hint_label.custom_minimum_size = Vector2(MENU_MIN_WIDTH - 24.0, 0.0)
-	_footer_hint_label.add_theme_font_size_override("font_size", 11)
-	_footer_hint_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	vbox.add_child(_footer_hint_label)
+	_hint_label = TacticalUiTheme.paragraph("Choose an action", TacticalUiTheme.TEXT_CAPTION)
+	_footer_hint_label = TacticalUiTheme.label(get_undo_move_hint_text(), TacticalUiTheme.TEXT_CAPTION)
+	if _is_bar():
+		var line: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_XL)
+		content.add_child(line)
+		line.add_child(_hint_label)
+		line.add_child(_footer_hint_label)
+	else:
+		var lines: VBoxContainer = TacticalUiTheme.column(0)
+		content.add_child(lines)
+		lines.add_child(_hint_label)
+		lines.add_child(_footer_hint_label)
 
 	_marker = TextureRect.new()
-	_marker.texture = TacticalUiTheme.load_ui_texture(TacticalUiTheme.TEX_CURSOR_POINTER)
-	if _marker.texture == null:
-		_marker.texture = _make_fallback_marker_texture()
-	_marker.custom_minimum_size = Vector2(18.0, 18.0)
-	_marker.size = Vector2(18.0, 18.0)
-	_marker.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_marker.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_marker.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_marker.texture = TacticalUiTheme.picture("cursor") if _has_cursor() else null
+	_marker.size = _marker.texture.get_size() if _marker.texture != null else Vector2.ZERO
 	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_marker.modulate.a = 0.0
 	_marker.visible = false
 	_marker.z_index = 4
 	_motion_root.add_child(_marker)
 
 
-func _make_fallback_marker_texture() -> Texture2D:
-	var img: Image = Image.create(12, 12, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var gold: Color = TacticalUiTheme.COLOR_ACCENT_GOLD
-	var center: int = 6
-	for y: int in range(12):
-		for x: int in range(12):
-			if absi(x - center) + absi(y - center) <= 5:
-				img.set_pixel(x, y, gold)
-	return ImageTexture.create_from_image(img)
+func on_skin_changed() -> void:
+	if not _ui_built:
+		return
+	var active: int = _buttons.find(_active_button)
+	UiScreen.kill_tween(_enter_tween)
+	_enter_tween = null
+	UiScreen.remove_children(self)
+	_ui_built = false
+	_ensure_ui_built()
+	_rebuild_options()
+	if active >= 0 and active < _buttons.size():
+		_on_button_highlighted(_buttons[active])
+	_schedule_reposition()
+
+
+## Commands side by side at the bottom instead of below each other.
+static func _is_bar() -> bool:
+	return TacticalUiTheme.layout("action_menu") == "bar"
+
+
+static func _has_icons() -> bool:
+	return TacticalUiTheme.has_ornament("icon_attack")
+
+
+## Icons already lead the eye to each row, so centred menus with icons do without a pointer.
+static func _has_cursor() -> bool:
+	return _is_bar() or TacticalUiTheme.layout("menu_align") != "center" or not _has_icons()
+
+
+## The skin's picture for a command, or null. Only skins with action icons show any.
+static func _action_icon(action_id: String) -> Texture2D:
+	if not _has_icons():
+		return null
+	match action_id:
+		"attack", "attack_terrain":
+			return TacticalUiTheme.picture("icon_attack")
+		"inventory":
+			return TacticalUiTheme.picture("icon_items")
+		"trade", "formation":
+			return TacticalUiTheme.picture("icon_swap")
+		"wait":
+			return TacticalUiTheme.picture("icon_wait")
+		"heal":
+			return IconLibrary.get_badge_icon("hp_heart")
+	return null
+
+
+func _make_option(action_id: String, text: String) -> Button:
+	var btn: Button = TacticalUiTheme.button(text, TacticalUiTheme.BUTTON_LIST_ROW)
+	btn.custom_minimum_size.y = OPTION_HEIGHT
+	btn.icon = _action_icon(action_id)
+	btn.add_theme_constant_override("icon_max_width", ICON_WIDTH)
+	var is_centered: bool = _is_bar() or (TacticalUiTheme.layout("menu_align") == "center" and not _has_icons())
+	btn.alignment = HORIZONTAL_ALIGNMENT_CENTER if is_centered else HORIZONTAL_ALIGNMENT_LEFT
+	var left: float = _row_padding().x
+	var right: float = _row_padding().z
+	if _marker.texture != null and not _is_bar():
+		left += _marker.size.x + TacticalUiTheme.SPACE_S
+		if is_centered:
+			right = left
+	if _has_icons() and btn.icon == null and not _is_bar():
+		# Keeps the text in line with the rows that have an icon.
+		left += ICON_WIDTH + btn.get_theme_constant("h_separation", TacticalUiTheme.BUTTON_LIST_ROW)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var made: StyleBox = theme.get_stylebox(state, TacticalUiTheme.BUTTON_LIST_ROW).duplicate() as StyleBox
+		made.content_margin_left = left
+		made.content_margin_right = right
+		btn.add_theme_stylebox_override(state, made)
+	return btn
+
+
+static func _row_padding() -> Vector4:
+	return TacticalUiTheme.box_padding("row")
 
 
 func _rebuild_options() -> void:
-	if not _ui_built or _options_vbox == null:
+	if not _ui_built or _options_box == null:
 		return
-
-	for child: Node in _options_vbox.get_children():
-		_options_vbox.remove_child(child)
-		child.queue_free()
-
+	UiScreen.remove_children(_options_box)
 	_buttons.clear()
 	_button_action_ids.clear()
 	_button_hints.clear()
-	_marker_row_holders.clear()
 	_active_button = null
 	_last_active_button = null
 	_marker_initialized = false
 	UiScreen.kill_tween(_marker_tween)
 	_marker_tween = null
-	if _marker != null:
-		_marker.visible = false
-		_marker.modulate.a = 0.0
-
-	var enabled_buttons: Array[Button] = []
+	_marker.visible = false
 
 	for opt: Dictionary in _options:
 		var action_id: String = String(opt.get("id", ""))
-		var label_text: String = String(opt.get("label", action_id.capitalize()))
 		var is_enabled: bool = bool(opt.get("enabled", true))
-		var hint_text: String = String(opt.get("hint", ""))
-
-		var row: HBoxContainer = HBoxContainer.new()
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_theme_constant_override("separation", 6)
-		_options_vbox.add_child(row)
-
-		var ptr_holder: Control = Control.new()
-		ptr_holder.custom_minimum_size = Vector2(20.0, 20.0)
-		ptr_holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		ptr_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(ptr_holder)
-
-		var btn: Button = Button.new()
-		btn.text = label_text
+		var btn: Button = _make_option(action_id, String(opt.get("label", action_id.capitalize())))
 		btn.disabled = not is_enabled
-		btn.custom_minimum_size = Vector2(176.0, 36.0)
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		btn.focus_mode = Control.FOCUS_ALL if is_enabled else Control.FOCUS_NONE
-		btn.add_theme_font_size_override("font_size", 15)
 		btn.pressed.connect(_on_option_pressed.bind(action_id))
 		btn.focus_entered.connect(_on_button_highlighted.bind(btn))
 		btn.mouse_entered.connect(_on_button_mouse_entered.bind(btn))
 		btn.button_down.connect(_on_option_button_down.bind(btn))
 		UiScreen.wire_press_feedback(btn, 0.97, 0.08)
-		row.add_child(btn)
-
+		_options_box.add_child(btn)
 		_buttons.append(btn)
 		_button_action_ids[btn] = action_id
-		_button_hints[btn] = hint_text
-		_marker_row_holders[btn] = ptr_holder
-		if is_enabled:
-			enabled_buttons.append(btn)
+		_button_hints[btn] = String(opt.get("hint", ""))
 
-	# Wire circular focus neighbors across enabled buttons
-	var enabled_count: int = enabled_buttons.size()
-	for i: int in range(enabled_count):
-		var cur_btn: Button = enabled_buttons[i]
-		var prev_btn: Button = enabled_buttons[(i - 1 + enabled_count) % enabled_count]
-		var next_btn: Button = enabled_buttons[(i + 1) % enabled_count]
-		cur_btn.focus_neighbor_top = cur_btn.get_path_to(prev_btn)
-		cur_btn.focus_neighbor_bottom = cur_btn.get_path_to(next_btn)
-
-	if enabled_buttons.is_empty():
-		_update_hint_text("No actions available")
-		_update_marker(true)
+	_link_focus_neighbors()
+	_set_columns()
+	_reserve_hint_lines()
+	var enabled: Array[Button] = _get_enabled_buttons()
+	if enabled.is_empty():
+		_hint_label.text = "No actions available"
 	else:
-		_active_button = enabled_buttons[0]
+		_active_button = enabled[0]
 		_update_hint_for_button(_active_button)
-		_update_marker(true)
+	_update_marker(true)
+
+
+## The engine's own focus keys go around the enabled commands, like _shift_focus().
+func _link_focus_neighbors() -> void:
+	var enabled: Array[Button] = _get_enabled_buttons()
+	var count: int = enabled.size()
+	for i: int in range(count):
+		var btn: Button = enabled[i]
+		var before: NodePath = btn.get_path_to(enabled[(i - 1 + count) % count])
+		var after: NodePath = btn.get_path_to(enabled[(i + 1) % count])
+		if _is_bar():
+			btn.focus_neighbor_left = before
+			btn.focus_neighbor_right = after
+		else:
+			btn.focus_neighbor_top = before
+			btn.focus_neighbor_bottom = after
+
+
+## One column, or in a bar as few lines as the free width allows.
+func _set_columns() -> void:
+	_options_box.columns = 1
+	if not _is_bar() or _buttons.is_empty():
+		return
+	var padding: Vector4 = TacticalUiTheme.box_padding("popup")
+	var room: float = _dock_rect().size.x - padding.x - padding.z
+	for lines: int in range(1, _buttons.size() + 1):
+		_options_box.columns = ceili(_buttons.size() / float(lines))
+		if _options_width() <= room:
+			return
+
+
+## Width of the options in the current number of columns.
+func _options_width() -> float:
+	var widths: PackedFloat32Array = PackedFloat32Array()
+	widths.resize(_options_box.columns)
+	for i: int in range(_buttons.size()):
+		var place: int = i % _options_box.columns
+		widths[place] = maxf(widths[place], _buttons[i].get_combined_minimum_size().x)
+	var total: float = 0.0
+	for width: float in widths:
+		total += width
+	return total
+
+
+## Room for the longest hint, so that the menu keeps its size from command to command.
+func _reserve_hint_lines() -> void:
+	var padding: Vector4 = TacticalUiTheme.box_padding("popup")
+	var width: float = maxf(MENU_MIN_WIDTH - padding.x - padding.z, _options_width())
+	if _is_bar():
+		width -= _footer_hint_label.get_combined_minimum_size().x + TacticalUiTheme.SPACE_XL
+	var face: Font = theme.get_font("font", TacticalUiTheme.TEXT_CAPTION)
+	var face_size: int = theme.get_font_size("font_size", TacticalUiTheme.TEXT_CAPTION)
+	var line_height: float = face.get_height(face_size)
+	var needed: float = line_height
+	for hint: String in _button_hints.values():
+		needed = maxf(needed, face.get_multiline_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, width, face_size).y)
+	# The label puts its line spacing between two lines, which the font does not count.
+	var spacing: int = theme.get_constant("line_spacing", "Label")
+	_hint_label.custom_minimum_size = Vector2(width, needed + (roundi(needed / line_height) - 1) * spacing)
 
 
 func _focus_first_enabled() -> void:
@@ -344,7 +402,17 @@ func _shift_focus(step: int) -> void:
 	if idx < 0:
 		idx = 0
 	var next_idx: int = (idx + step + enabled.size()) % enabled.size()
-	var target: Button = enabled[next_idx]
+	_focus_button(enabled[next_idx])
+
+
+## In a bar with more than one line: to the command above or below, if it can be chosen.
+func _shift_line(step: int) -> void:
+	var index: int = _buttons.find(_get_focused_or_active_button()) + step * _options_box.columns
+	if index >= 0 and index < _buttons.size() and not _buttons[index].disabled:
+		_focus_button(_buttons[index])
+
+
+func _focus_button(target: Button) -> void:
 	_active_button = target
 	_update_hint_for_button(target)
 	if target.is_inside_tree() and target.focus_mode != Control.FOCUS_NONE:
@@ -368,34 +436,55 @@ func _schedule_reposition() -> void:
 		_position_panel()
 
 
+## Free area of the HUD for a docked menu; empty for a popup or without a HUD.
+func _dock_rect() -> Rect2:
+	var place: String = TacticalUiTheme.layout("action_menu")
+	if place in ["dock_left", "bar"]:
+		var hud: BattleHud = null
+		if is_inside_tree():
+			hud = get_tree().get_first_node_in_group(BattleHud.GROUP) as BattleHud
+		if hud != null and hud.is_visible_in_tree():
+			return hud.get_action_menu_dock(place == "bar")
+		var view: Vector2 = _view_size()
+		var margin: float = float(TacticalUiTheme.screen_margin())
+		return Rect2(margin, margin, view.x - 2.0 * margin, view.y - 2.0 * margin)
+	return Rect2()
+
+
+func _view_size() -> Vector2:
+	if size.x > 1.0 and size.y > 1.0:
+		return size
+	return get_viewport_rect().size if is_inside_tree() else Vector2(1280.0, 720.0)
+
+
 func _position_panel() -> void:
 	if _panel == null:
 		return
-	var vp_size: Vector2 = size
-	if vp_size.x <= 1.0 or vp_size.y <= 1.0:
-		vp_size = get_viewport_rect().size if is_inside_tree() else Vector2(1280.0, 720.0)
-
+	var view: Vector2 = _view_size()
+	var dock: Rect2 = _dock_rect()
+	if _is_bar():
+		_set_columns()
 	var panel_size: Vector2 = _panel.get_combined_minimum_size()
-	panel_size.x = maxf(panel_size.x, MENU_MIN_WIDTH)
-	_panel.size = panel_size
-
-	var target_pos: Vector2
-	if _screen_anchor.x < 0.0 or _screen_anchor.y < 0.0:
-		target_pos = (vp_size - panel_size) * 0.5
+	var target_pos: Vector2 = Vector2.ZERO
+	if _is_bar():
+		target_pos = Vector2(dock.get_center().x - panel_size.x * 0.5, dock.end.y - panel_size.y)
+	elif dock.has_area():
+		target_pos = Vector2(dock.position.x, dock.end.y - panel_size.y)
+	elif _screen_anchor.x < 0.0 or _screen_anchor.y < 0.0:
+		target_pos = (view - panel_size) * 0.5
 	else:
 		target_pos = _screen_anchor + ANCHOR_OFFSET
-		if target_pos.x + panel_size.x > vp_size.x - VIEWPORT_MARGIN:
+		if target_pos.x + panel_size.x > view.x - VIEWPORT_MARGIN:
 			target_pos.x = _screen_anchor.x - panel_size.x - ANCHOR_OFFSET.x
 
-	var max_x: float = maxf(VIEWPORT_MARGIN, vp_size.x - panel_size.x - VIEWPORT_MARGIN)
-	var max_y: float = maxf(VIEWPORT_MARGIN, vp_size.y - panel_size.y - VIEWPORT_MARGIN)
-	target_pos.x = clampf(target_pos.x, VIEWPORT_MARGIN, max_x)
-	target_pos.y = clampf(target_pos.y, VIEWPORT_MARGIN, max_y)
-	_panel_target_pos = target_pos
-	_panel.position = target_pos
+	target_pos.x = clampf(target_pos.x, VIEWPORT_MARGIN, maxf(VIEWPORT_MARGIN, view.x - panel_size.x - VIEWPORT_MARGIN))
+	target_pos.y = clampf(target_pos.y, VIEWPORT_MARGIN, maxf(VIEWPORT_MARGIN, view.y - panel_size.y - VIEWPORT_MARGIN))
+	var unit: float = 2.0 if TacticalUiTheme.is_pixel_skin() else 1.0
+	_panel_target_pos = target_pos.snapped(Vector2(unit, unit))
+	_panel.position = _panel_target_pos
+	_panel.size = panel_size.snapped(Vector2(unit, unit))
 	UiScreen.center_pivot(_panel)
-	if _motion_root != null:
-		_motion_root.pivot_offset = target_pos + panel_size * 0.5
+	_motion_root.pivot_offset = _panel_target_pos + panel_size * 0.5
 	_update_marker(true)
 
 
@@ -458,18 +547,15 @@ func _on_marker_motion_finished(tween: Tween) -> void:
 		_marker.scale = Vector2.ONE
 
 
+## In front of the command's text, or on the lower edge of a command in a bar.
 func _get_marker_target(btn: Button) -> Vector2:
-	var holder: Control = _marker_row_holders.get(btn, null) as Control
-	var marker_size: Vector2 = _marker.size if _marker != null else Vector2(18.0, 18.0)
-	if holder != null and is_inside_tree() and holder.is_inside_tree() and _motion_root != null and _motion_root.is_inside_tree():
-		var holder_center_global: Vector2 = holder.get_global_transform() * (holder.size * 0.5)
-		var local_center: Vector2 = _motion_root.get_global_transform().affine_inverse() * holder_center_global
-		return local_center - marker_size * 0.5
-	# Headless / not-in-tree fallback: keep marker inside the panel bounds.
-	var index: float = float(maxi(0, _buttons.find(btn)))
-	var row_step: float = 42.0
-	var fallback_center: Vector2 = _panel.position + Vector2(16.0, 46.0 + index * row_step + 18.0)
-	return fallback_center - marker_size * 0.5
+	var row: Rect2 = Rect2(_panel.position, Vector2(MENU_MIN_WIDTH, OPTION_HEIGHT))
+	if is_inside_tree() and btn.is_inside_tree():
+		var from_btn: Transform2D = _motion_root.get_global_transform().affine_inverse() * btn.get_global_transform()
+		row = Rect2(from_btn * Vector2.ZERO, btn.size)
+	if _is_bar():
+		return Vector2(row.get_center().x - _marker.size.x * 0.5, row.end.y - _marker.size.y * 0.5).round()
+	return Vector2(row.position.x + _row_padding().x, row.get_center().y - _marker.size.y * 0.5).round()
 
 
 func _play_open_animation() -> void:
@@ -541,21 +627,13 @@ func _update_hint_for_button(btn: Button) -> void:
 	var hint: String = String(_button_hints.get(btn, ""))
 	if hint == "":
 		hint = "Unavailable" if btn.disabled else "Confirm to execute"
-	_update_hint_text(hint, btn.disabled)
+	_hint_label.text = hint
 
 
 func _refresh_footer_hint() -> void:
 	if _footer_hint_label == null:
 		return
 	_footer_hint_label.text = get_undo_move_hint_text()
-
-
-func _update_hint_text(text: String, muted: bool = false) -> void:
-	if _hint_label == null:
-		return
-	_hint_label.text = text
-	var col: Color = TacticalUiTheme.COLOR_TEXT_MUTED if muted else TacticalUiTheme.COLOR_TEXT_IVORY
-	_hint_label.add_theme_color_override("font_color", col)
 
 
 func _on_resized() -> void:
