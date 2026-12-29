@@ -99,6 +99,7 @@ func _ready() -> void:
 
 	_settings = GameSettings.new()
 	_settings.load_from_disk()
+	_apply_ui_skin()
 
 	_progress = ProgressManager.new()
 	_progress.load_from_disk()
@@ -177,6 +178,25 @@ func _ready() -> void:
 	_open_title_screen()
 
 
+## Tells the camera which part of the board the HUD panels cover; their width depends on the theme.
+func _update_camera_insets() -> void:
+	if _state == null or _hud == null or not _hud.is_visible_in_tree():
+		return
+	var view: Vector2 = _hud.get_viewport_rect().size
+	var free_area: Rect2 = _hud.get_visible_board_rect()
+	_board.get_camera().set_view_insets(
+		free_area.position.x, free_area.position.y, view.x - free_area.end.x, view.y - free_area.end.y
+	)
+
+
+## Shows the UI theme from the settings, or the default one while its pack is not loaded.
+func _apply_ui_skin() -> void:
+	var skin: Dictionary = _registry.get_ui_skin(_settings.ui_skin_id)
+	if skin.is_empty():
+		skin = _registry.get_ui_skin(GameSettings.DEFAULT_UI_SKIN_ID)
+	TacticalUiTheme.apply_skin(skin)
+
+
 func _parse_cli_args() -> Dictionary:
 	var result: Dictionary = {}
 	var args: PackedStringArray = OS.get_cmdline_user_args()
@@ -245,6 +265,7 @@ func _connect_hud_signals() -> void:
 	_hud.return_to_title_clicked.connect(_return_to_title)
 	_hud.restart_battle_clicked.connect(func() -> void: _start_battle(_current_map_id))
 	_hud.minimap_tile_clicked.connect(_on_minimap_tile_clicked)
+	_hud.resized.connect(_update_camera_insets)
 	if _hud.has_signal("rotate_left_clicked"):
 		_hud.connect("rotate_left_clicked", _on_action_triggered.bind("camera_rot_left"))
 	if _hud.has_signal("rotate_right_clicked"):
@@ -393,6 +414,7 @@ func _resume_from_suspend(loaded: Dictionary) -> void:
 	_start_ambience_for_map(_current_map_id)
 	_play_music_track(_battle_music_track_for_map(_current_map_id))
 	_refresh_all_hud()
+	_update_camera_insets()
 	if _state.battle_over:
 		_handle_battle_over()
 		return
@@ -679,6 +701,7 @@ func _start_replay(replay_path: String) -> void:
 	if _hud.has_method("set_replay_banner"):
 		_hud.set_replay_banner(true, "REPLAY — Step 0/%d  •  Esc: Exit" % total_steps)
 	_refresh_all_hud()
+	_update_camera_insets()
 
 	for idx: int in range(total_steps):
 		if session != _battle_session_id or not _replay_active:
@@ -789,12 +812,12 @@ func _start_battle(map_id: String, instant_camera: bool = false) -> void:
 		_cursor_tile = Vector2i(_state.grid.width / 2, _state.grid.height / 2)
 
 	_board.set_cursor_tile(_cursor_tile)
-	_board.get_camera().set_view_insets(335.0, 0.0, 249.0, 56.0)
 	_board.get_camera().focus_tile(_cursor_tile, instant_camera)
 
 	_start_ambience_for_map(map_id)
 	_play_music_track(_battle_music_track_for_map(map_id))
 	_refresh_all_hud()
+	_update_camera_insets()
 	if _state.battle_over:
 		_handle_battle_over()
 		return
@@ -888,10 +911,24 @@ func _launch_intro_cutscene(map_def: MapDef, session: int) -> void:
 		"backdrop_id": map_def.backdrop_id,
 		"title": map_def.name,
 		"sfx": _sfx,
+		"speaker_factions": _speaker_factions(map_def),
 	})
 	screen.finished.connect(_on_intro_cutscene_finished.bind(screen, session), CONNECT_ONE_SHOT)
 	_ui_stack.push_screen(screen)
 	screen.play()
+
+
+## Name -> faction of everyone on the map or still to arrive, for the name bands in cutscenes.
+func _speaker_factions(map_def: MapDef) -> Dictionary:
+	var sides: Dictionary = {}
+	for wave: Dictionary in map_def.reinforcements:
+		for spawn: Variant in wave.get("spawns", []):
+			if spawn is Dictionary:
+				var arriving: UnitInstance = UnitInstance.create_from_spawn(spawn as Dictionary, _registry)
+				sides[arriving.display_name] = arriving.faction
+	for unit: UnitInstance in _state.get_all_units(false):
+		sides[unit.display_name] = unit.faction
+	return sides
 
 
 func _on_intro_cutscene_finished(_skipped: bool, screen: StoryCutsceneScreen, session: int) -> void:
@@ -2706,7 +2743,9 @@ func _open_pause_menu(in_battle: bool = true) -> void:
 		_active_pause_menu.set_music_volume(_settings.music_volume)
 		_active_pause_menu.set_sfx_volume(_settings.sfx_volume)
 		_active_pause_menu.set_fullscreen_enabled(_settings.fullscreen)
+		_active_pause_menu.set_ui_skins(_registry, _settings.ui_skin_id)
 	_active_pause_menu.combat_animations_toggled.connect(_on_combat_animations_toggled)
+	_active_pause_menu.ui_skin_changed.connect(_on_ui_skin_changed)
 	_active_pause_menu.sfx_muted_toggled.connect(_on_sfx_muted_toggled)
 	_active_pause_menu.difficulty_changed.connect(_on_difficulty_changed)
 	_active_pause_menu.cutscene_enabled_toggled.connect(_on_cutscene_enabled_toggled)
@@ -2740,6 +2779,15 @@ func _on_combat_animations_toggled(enabled: bool) -> void:
 	_sfx.play("confirm")
 	if _hud != null and _hud.visible:
 		_hud.show_status_toast("Combat Animations: %s" % ("ON" if enabled else "OFF"))
+
+
+## The menu has already put the skin on the interface; here it is only remembered.
+func _on_ui_skin_changed(skin_id: String) -> void:
+	if _settings != null:
+		_settings.ui_skin_id = skin_id
+		_settings.save_to_disk()
+	_update_camera_insets()
+	_sfx.play("confirm")
 
 
 func _on_sfx_muted_toggled(muted: bool) -> void:
@@ -3153,6 +3201,7 @@ func _handle_battle_over() -> void:
 			"backdrop_id": map_def.backdrop_id,
 			"title": map_def.name,
 			"sfx": _sfx,
+			"speaker_factions": _speaker_factions(map_def),
 		})
 		screen.finished.connect(
 			_on_outro_cutscene_finished.bind(screen, session, player_won, summary),

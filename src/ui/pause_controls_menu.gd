@@ -1,7 +1,8 @@
 class_name PauseControlsMenu
 extends UiScreen
-## Stack-managed Pause & Controls Remapping screen styled with TacticalUiTheme.
+## Pause menu during a battle and settings screen on the title: actions, settings, key bindings.
 ## Emits high-level intent signals only; interacts with InputRouter for control remapping.
+## The UI theme is the one setting shown at once here; saving it is up to the listener.
 
 signal resume_requested()
 signal end_phase_requested()
@@ -20,10 +21,27 @@ signal master_volume_changed(volume: float)
 signal music_volume_changed(volume: float)
 signal sfx_volume_changed(volume: float)
 signal fullscreen_toggled(enabled: bool)
+signal ui_skin_changed(skin_id: String)
 
-const PANEL_MIN_SIZE: Vector2 = Vector2(780.0, 600.0)
-const LIST_MIN_HEIGHT: float = 240.0
-const SETTINGS_BUTTON_MIN_WIDTH: float = 200.0
+const PANEL_SIZE: Vector2 = Vector2(1180.0, 672.0)
+## Panel edge to content, the same in every skin, so that the theme picker stays under the
+## mouse while it changes the skin. At least the largest frame of the shipped skins.
+const INSET_X: int = 60
+const INSET_TOP: int = 48
+const INSET_BOTTOM: int = 36
+## Strip at the right of the settings for the scroll bar, outside the content.
+const SCROLL_GUTTER: int = 20
+const CONTENT_WIDTH: float = PANEL_SIZE.x - 2.0 * INSET_X
+## Everything stands in two halves; the actions split them once more.
+const COLUMN_GAP: int = TacticalUiTheme.SPACE_M
+const HALF_WIDTH: float = (CONTENT_WIDTH - COLUMN_GAP) * 0.5
+const TITLE_HEIGHT: float = 40.0
+const STATUS_HEIGHT: float = 24.0
+const SECTION_HEIGHT: float = 32.0
+## Right column of every row: the value, or what the row does.
+const VALUE_WIDTH: float = 112.0
+const GAUGE_WIDTH: float = 104.0
+const ARROW_WIDTH: float = 40.0
 const DIFFICULTY_IDS: PackedStringArray = ["story", "normal", "trial"]
 const DIFFICULTY_DISPLAY_NAMES: Dictionary = {
 	"story": "Story",
@@ -34,15 +52,7 @@ const DIFFICULTY_DISPLAY_NAMES: Dictionary = {
 # cutscene/UI settings tests that assert this exact cycle.
 const ANIMATION_SPEED_STEPS: Array[float] = [0.5, 1.0, 1.5, 2.0]
 const VOLUME_STEPS: Array[float] = [1.0, 0.8, 0.6, 0.4, 0.2, 0.0]
-const AV_SETTINGS_BUTTONS_PER_ROW: int = 4
-const SETTINGS_BUTTONS_PER_ROW: int = 3
 const DEFAULT_DIFFICULTY_ID: String = "normal"
-const COLOR_TOGGLE_ON_BG: Color = Color("#122b20")
-const COLOR_TOGGLE_ON_BORDER: Color = Color("#2ecc71")
-const COLOR_TOGGLE_ON_TEXT: Color = Color("#6ee7b7")
-const COLOR_TOGGLE_OFF_BG: Color = Color("#161c28")
-const COLOR_TOGGLE_OFF_BORDER: Color = Color("#475569")
-const COLOR_TOGGLE_OFF_TEXT: Color = Color("#94a3b8")
 
 var _ui_built: bool = false
 var _input_router: InputRouter = null
@@ -59,15 +69,25 @@ var _master_volume: float = 1.0
 var _music_volume: float = 1.0
 var _sfx_volume: float = 1.0
 var _fullscreen_enabled: bool = false
+var _registry: DataRegistry = null
+var _skin_ids: PackedStringArray = PackedStringArray()
+var _skin_index: int = 0
+var _status_text: String = ""
+var _status_highlight: bool = false
 
 var _panel: PanelContainer = null
 var _title_label: Label = null
 var _status_label: Label = null
 var _battle_actions_row: HBoxContainer = null
 var _system_actions_row: HBoxContainer = null
-var _settings_panel: PanelContainer = null
-var _settings_flow: HFlowContainer = null
-var _av_settings_flow: HFlowContainer = null
+var _settings_rows: VBoxContainer = null
+var _skin_box: VBoxContainer = null
+var _skin_btn: Button = null
+var _skin_prev_btn: Button = null
+var _skin_next_btn: Button = null
+var _skin_name_label: Label = null
+var _skin_count_label: Label = null
+var _skin_description_label: Label = null
 var _combat_anim_btn: Button = null
 var _sfx_mute_btn: Button = null
 var _difficulty_btn: Button = null
@@ -94,7 +114,13 @@ var _bindings_vbox: VBoxContainer = null
 
 ## action -> Label displaying formatted bindings
 var _binding_labels: Dictionary = {}
-## action -> Button triggering capture
+## action -> Label at the right end of its row
+var _rebind_labels: Dictionary = {}
+## settings row -> Label with its value
+var _value_labels: Dictionary = {}
+## volume row -> ProgressBar
+var _volume_gauges: Dictionary = {}
+## action -> row that starts the capture
 var _rebind_buttons: Dictionary = {}
 ## Ordered focusable controls for keyboard/gamepad navigation
 var _focus_ring: Array[Control] = []
@@ -142,6 +168,23 @@ func configure(input_router: InputRouter, in_battle: bool = true) -> void:
 	_refresh_all_bindings()
 	_set_status_text("Select an action or click [Rebind] to customize controls.", false)
 	_focus_default()
+
+
+## Fills the UI theme picker with the skins of all loaded packs. An id without a skin shows
+## the default one; the saved choice stays as it is until the player picks another.
+func set_ui_skins(registry: DataRegistry, current_id: String) -> void:
+	_registry = registry
+	_skin_ids = registry.get_ui_skin_ids() if registry != null else PackedStringArray()
+	_skin_index = _skin_ids.find(current_id)
+	if _skin_index < 0:
+		_skin_index = maxi(0, _skin_ids.find(GameSettings.DEFAULT_UI_SKIN_ID))
+	if _ui_built:
+		_refresh_skin_picker()
+		_rebuild_focus_ring()
+
+
+func get_ui_skin_id() -> String:
+	return _skin_ids[_skin_index] if _skin_index < _skin_ids.size() else ""
 
 
 func _connect_router_capture_signals() -> void:
@@ -358,13 +401,46 @@ func _ensure_ui_built() -> void:
 	if _ui_built:
 		return
 	_ui_built = true
-
 	theme = TacticalUiTheme.build_theme()
+	_build_ui()
 
-	# Translucent backdrop scrim
+
+## Everything the menu shows is held in variables, so it can be built again at any time.
+func on_skin_changed() -> void:
+	if not _ui_built:
+		return
+	var place: int = _focus_ring.find(_last_focused)
+	var old_bar: VScrollBar = _scroll.get_v_scroll_bar()
+	_build_ui()
+	_apply_mode_visibility()
+	_refresh_all_bindings()
+	_set_status_text(_status_text, _status_highlight)
+	if place >= 0 and place < _focus_ring.size():
+		_last_focused = _focus_ring[place]
+	# The new list has no height before its first layout, and would drop the position.
+	var bar: VScrollBar = _scroll.get_v_scroll_bar()
+	bar.max_value = old_bar.max_value
+	bar.page = old_bar.page
+	bar.value = old_bar.value
+	# Rows of another skin may stand a few pixels lower.
+	if is_inside_tree() and not get_tree().process_frame.is_connected(_keep_focus_in_view):
+		get_tree().process_frame.connect(_keep_focus_in_view, CONNECT_ONE_SHOT)
+
+
+func _keep_focus_in_view() -> void:
+	var focused: Control = _get_current_focus()
+	if focused != null and focused.has_focus() and _scroll.is_ancestor_of(focused):
+		_scroll.ensure_control_visible(focused)
+
+
+func _build_ui() -> void:
+	UiScreen.remove_children(self)
+	_value_labels.clear()
+	_volume_gauges.clear()
+
 	var scrim: ColorRect = ColorRect.new()
 	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	scrim.color = Color(0.03, 0.05, 0.09, 0.74)
+	scrim.color = TacticalUiTheme.SCRIM
 	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(scrim)
 
@@ -373,408 +449,305 @@ func _ensure_ui_built() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 
-	_panel = PanelContainer.new()
-	_panel.custom_minimum_size = PANEL_MIN_SIZE
-	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.add_theme_stylebox_override("panel", TacticalUiTheme.make_panel_style(false))
+	_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_DIALOG)
+	_panel.custom_minimum_size = PANEL_SIZE
 	center.add_child(_panel)
 
-	var outer_margin: MarginContainer = MarginContainer.new()
-	outer_margin.add_theme_constant_override("margin_left", 14)
-	outer_margin.add_theme_constant_override("margin_right", 14)
-	outer_margin.add_theme_constant_override("margin_top", 10)
-	outer_margin.add_theme_constant_override("margin_bottom", 10)
-	_panel.add_child(outer_margin)
+	var frame: Vector4 = TacticalUiTheme.box_padding("dialog")
+	var inset: MarginContainer = TacticalUiTheme.padding(
+		maxi(0, INSET_X - int(frame.x)),
+		maxi(0, INSET_TOP - int(frame.y)),
+		maxi(0, INSET_X - SCROLL_GUTTER - int(frame.z)),
+		maxi(0, INSET_BOTTOM - int(frame.w))
+	)
+	_panel.add_child(inset)
+	var content: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
+	inset.add_child(content)
 
-	var main_vbox: VBoxContainer = VBoxContainer.new()
-	main_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	main_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	main_vbox.add_theme_constant_override("separation", 10)
-	outer_margin.add_child(main_vbox)
+	var head_inset: MarginContainer = TacticalUiTheme.padding(0, 0, SCROLL_GUTTER, 0)
+	content.add_child(head_inset)
+	var head: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
+	head_inset.add_child(head)
+	_title_label = TacticalUiTheme.label("Pause & controls", TacticalUiTheme.TEXT_TITLE)
+	_title_label.custom_minimum_size.y = TITLE_HEIGHT
+	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	head.add_child(_title_label)
+	_build_actions(head)
+	head.add_child(TacticalUiTheme.rule())
 
-	# Header
-	_title_label = Label.new()
-	_title_label.text = "PAUSE & CONTROLS"
-	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title_label.add_theme_font_size_override("font_size", 22)
-	_title_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	main_vbox.add_child(_title_label)
-
-	# Top action buttons (Battle Actions row + System Actions row)
-	var actions_vbox: VBoxContainer = VBoxContainer.new()
-	actions_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	actions_vbox.add_theme_constant_override("separation", 8)
-	main_vbox.add_child(actions_vbox)
-
-	_battle_actions_row = HBoxContainer.new()
-	_battle_actions_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_battle_actions_row.add_theme_constant_override("separation", 10)
-	actions_vbox.add_child(_battle_actions_row)
-
-	_system_actions_row = HBoxContainer.new()
-	_system_actions_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_system_actions_row.add_theme_constant_override("separation", 10)
-	actions_vbox.add_child(_system_actions_row)
-
-	_resume_btn = _make_top_button(_battle_actions_row, "Resume", _on_resume_pressed)
-	_end_turn_btn = _make_top_button(_battle_actions_row, "End Turn", _on_end_phase_pressed)
-	_rollback_btn = _make_top_button(_battle_actions_row, "Rollback / Undo", _on_rollback_pressed)
-	_suspend_save_btn = _make_top_button(_battle_actions_row, "Save & Suspend", _on_suspend_save_pressed)
-	_suspend_save_btn.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	_suspend_save_btn.add_theme_color_override("font_hover_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	_suspend_save_btn.add_theme_color_override("font_focus_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-
-	_reset_controls_btn = _make_top_button(_system_actions_row, "Reset Controls to Defaults", _on_reset_controls_pressed)
-	_return_title_btn = _make_top_button(_system_actions_row, "Return to Title", _on_return_to_title_pressed)
-	_quit_btn = _make_top_button(_system_actions_row, "Quit", _on_quit_pressed)
-
-	# Gameplay Settings strip (visible in both Title Screen and Pause Menu)
-	_settings_panel = PanelContainer.new()
-	_settings_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var settings_style: StyleBoxFlat = StyleBoxFlat.new()
-	settings_style.bg_color = Color(0.08, 0.11, 0.17, 0.90)
-	settings_style.border_color = Color(0.79, 0.64, 0.29, 0.40)
-	settings_style.set_border_width_all(1)
-	settings_style.set_corner_radius_all(4)
-	settings_style.content_margin_left = 12.0
-	settings_style.content_margin_right = 12.0
-	settings_style.content_margin_top = 7.0
-	settings_style.content_margin_bottom = 7.0
-	_settings_panel.add_theme_stylebox_override("panel", settings_style)
-	main_vbox.add_child(_settings_panel)
-
-	var settings_vbox: VBoxContainer = VBoxContainer.new()
-	settings_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	settings_vbox.add_theme_constant_override("separation", 6)
-	_settings_panel.add_child(settings_vbox)
-
-	var settings_heading_row: HBoxContainer = HBoxContainer.new()
-	settings_heading_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	settings_vbox.add_child(settings_heading_row)
-
-	var settings_heading: Label = Label.new()
-	settings_heading.text = "GAMEPLAY SETTINGS"
-	settings_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	settings_heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	settings_heading.add_theme_font_size_override("font_size", 13)
-	settings_heading.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	settings_heading_row.add_child(settings_heading)
-
-	var settings_auto_label: Label = Label.new()
-	settings_auto_label.text = "Auto-saved"
-	settings_auto_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	settings_auto_label.add_theme_font_size_override("font_size", 11)
-	settings_auto_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	settings_heading_row.add_child(settings_auto_label)
-
-	_settings_flow = HFlowContainer.new()
-	_settings_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_settings_flow.add_theme_constant_override("h_separation", 8)
-	_settings_flow.add_theme_constant_override("v_separation", 6)
-	settings_vbox.add_child(_settings_flow)
-
-	_combat_anim_btn = _make_toggle_button("Combat Animations: ON", _on_combat_anim_pressed)
-	_sfx_mute_btn = _make_toggle_button("Sound FX: ON", _on_sfx_mute_pressed)
-	_difficulty_btn = _make_toggle_button("Difficulty: Normal", _on_difficulty_pressed)
-	_cutscenes_btn = _make_toggle_button("Cutscenes: ON", _on_cutscenes_pressed)
-	_music_btn = _make_toggle_button("Music: ON", _on_music_pressed)
-	_anim_speed_btn = _make_toggle_button("Animation Speed: 1.0x", _on_animation_speed_pressed)
-	_skip_seen_btn = _make_compact_setting_button("Skip Seen: OFF", _on_skip_seen_cutscenes_pressed)
-	_skip_seen_btn.custom_minimum_size = Vector2(150.0, 34.0)
-	_cutscenes_row = HBoxContainer.new()
-	_cutscenes_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_cutscenes_row.add_theme_constant_override("separation", 8)
-	_cutscenes_row.add_child(_cutscenes_btn)
-	_cutscenes_row.add_child(_skip_seen_btn)
-	for settings_btn: Button in [
-		_combat_anim_btn,
-		_sfx_mute_btn,
-		_difficulty_btn,
-	]:
-		_settings_flow.add_child(settings_btn)
-	_settings_flow.add_child(_cutscenes_row)
-	for settings_btn: Button in [
-		_music_btn,
-		_anim_speed_btn,
-	]:
-		_settings_flow.add_child(settings_btn)
-
-	# Compact Audio & Display strip (kept in its own flow so existing layout stays intact)
-	_av_settings_flow = HFlowContainer.new()
-	_av_settings_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_av_settings_flow.add_theme_constant_override("h_separation", 8)
-	_av_settings_flow.add_theme_constant_override("v_separation", 6)
-	settings_vbox.add_child(_av_settings_flow)
-
-	_master_vol_btn = _make_compact_setting_button("Master: 100%", _on_master_volume_pressed)
-	_music_vol_btn = _make_compact_setting_button("Music Vol: 100%", _on_music_volume_pressed)
-	_sfx_vol_btn = _make_compact_setting_button("SFX Vol: 100%", _on_sfx_volume_pressed)
-	_fullscreen_btn = _make_compact_setting_button("Display: Windowed", _on_fullscreen_pressed)
-	for av_btn: Button in [_master_vol_btn, _music_vol_btn, _sfx_vol_btn, _fullscreen_btn]:
-		_av_settings_flow.add_child(av_btn)
-
-	main_vbox.add_child(HSeparator.new())
-
-	# Controls remapping section header
-	var controls_header_row: HBoxContainer = HBoxContainer.new()
-	controls_header_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	main_vbox.add_child(controls_header_row)
-
-	var controls_heading: Label = Label.new()
-	controls_heading.text = "CONTROLS REMAPPING"
-	controls_heading.add_theme_font_size_override("font_size", 14)
-	controls_heading.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	controls_header_row.add_child(controls_heading)
-
-	var header_spacer: Control = Control.new()
-	header_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	controls_header_row.add_child(header_spacer)
-
-	var controls_sub: Label = Label.new()
-	controls_sub.text = "Keyboard  •  Mouse  •  Gamepad  (Auto-saved)"
-	controls_sub.add_theme_font_size_override("font_size", 12)
-	controls_sub.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	controls_header_row.add_child(controls_sub)
-
-	# Status prompt bar
-	_status_label = Label.new()
-	_status_label.text = "Select an action or click [Rebind] to customize controls."
-	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status_label.add_theme_font_size_override("font_size", 13)
-	_status_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	main_vbox.add_child(_status_label)
-
-	# Scrollable bindings list
 	_scroll = ScrollContainer.new()
-	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_scroll.custom_minimum_size = Vector2(0.0, LIST_MIN_HEIGHT)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 	_scroll.follow_focus = true
-	main_vbox.add_child(_scroll)
+	content.add_child(_scroll)
+	var bar_width: int = int(_scroll.get_v_scroll_bar().get_combined_minimum_size().x)
+	var scroll_inset: MarginContainer = TacticalUiTheme.padding(0, 0, maxi(0, SCROLL_GUTTER - bar_width), 0)
+	scroll_inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(scroll_inset)
+	var sections: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
+	scroll_inset.add_child(sections)
+	_build_settings(sections)
+	_build_binding_rows(sections)
 
-	_bindings_vbox = VBoxContainer.new()
-	_bindings_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bindings_vbox.add_theme_constant_override("separation", 5)
-	_scroll.add_child(_bindings_vbox)
+	_status_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_FACT_NAME)
+	_status_label.custom_minimum_size.y = STATUS_HEIGHT
+	_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_status_label.clip_text = true
+	_status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	content.add_child(_status_label)
 
-	_build_binding_rows()
 	_refresh_settings_buttons()
+	_refresh_skin_picker()
 
 
-func _make_toggle_button(label_text: String, handler: Callable) -> Button:
-	var btn: Button = Button.new()
-	btn.text = label_text
-	btn.custom_minimum_size = Vector2(SETTINGS_BUTTON_MIN_WIDTH, 34.0)
-	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn.focus_mode = Control.FOCUS_ALL
-	btn.add_theme_font_size_override("font_size", 13)
+func _build_actions(parent: Container) -> void:
+	_battle_actions_row = _halves()
+	parent.add_child(_battle_actions_row)
+	var turn_half: HBoxContainer = _half(_battle_actions_row)
+	var battle_half: HBoxContainer = _half(_battle_actions_row)
+	_resume_btn = _make_action_button(turn_half, "Resume", _on_resume_pressed)
+	_end_turn_btn = _make_action_button(turn_half, "End turn", _on_end_phase_pressed)
+	_rollback_btn = _make_action_button(battle_half, "Rollback / undo", _on_rollback_pressed)
+	_suspend_save_btn = _make_action_button(battle_half, "Save & suspend", _on_suspend_save_pressed)
+
+	_system_actions_row = _halves()
+	parent.add_child(_system_actions_row)
+	var controls_half: HBoxContainer = _half(_system_actions_row)
+	var leave_half: HBoxContainer = _half(_system_actions_row)
+	_reset_controls_btn = _make_action_button(controls_half, "Reset controls to defaults", _on_reset_controls_pressed)
+	_return_title_btn = _make_action_button(leave_half, "Return to title", _on_return_to_title_pressed)
+	_quit_btn = _make_action_button(leave_half, "Quit", _on_quit_pressed)
+
+
+func _halves() -> HBoxContainer:
+	return TacticalUiTheme.row(COLUMN_GAP)
+
+
+func _half(parent: Container) -> HBoxContainer:
+	var half: HBoxContainer = TacticalUiTheme.row(COLUMN_GAP)
+	half.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(half)
+	return half
+
+
+func _make_action_button(parent: Container, label_text: String, handler: Callable) -> Button:
+	var btn: Button = TacticalUiTheme.button(label_text)
+	# Equal columns whatever the texts; a text that does not fit ends in an ellipsis.
+	btn.clip_text = true
 	btn.pressed.connect(handler)
 	btn.focus_entered.connect(_on_control_focused.bind(btn))
+	parent.add_child(btn)
 	return btn
 
 
-func _make_compact_setting_button(label_text: String, handler: Callable) -> Button:
-	var btn: Button = Button.new()
-	btn.text = label_text
-	btn.custom_minimum_size = Vector2(166.0, 30.0)
-	btn.focus_mode = Control.FOCUS_ALL
-	btn.add_theme_font_size_override("font_size", 12)
-	btn.pressed.connect(handler)
-	btn.focus_entered.connect(_on_control_focused.bind(btn))
-	return btn
+## Heading on the left edge of the row texts, with an optional note at the right one.
+func _add_section(parent: Container, heading: String, note: String = "") -> VBoxContainer:
+	var section: VBoxContainer = TacticalUiTheme.column(0)
+	parent.add_child(section)
+	var pad: Vector4 = TacticalUiTheme.box_padding("row")
+	var head_inset: MarginContainer = TacticalUiTheme.padding(int(pad.x), 0, int(pad.z), 0)
+	head_inset.custom_minimum_size.y = SECTION_HEIGHT
+	section.add_child(head_inset)
+	var head: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	head_inset.add_child(head)
+	var title: Label = TacticalUiTheme.label(heading, TacticalUiTheme.TEXT_SUBHEADING)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(TacticalUiTheme.label(note, TacticalUiTheme.TEXT_CAPTION))
+	section.add_child(TacticalUiTheme.rule())
+	return section
+
+
+func _build_settings(parent: Container) -> void:
+	_settings_rows = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
+	parent.add_child(_settings_rows)
+
+	var display: VBoxContainer = _add_section(_settings_rows, "Display and sound", "Saved automatically")
+	_build_skin_picker(display)
+	var display_row: HBoxContainer = _add_pair(display)
+	_fullscreen_btn = _make_setting_row(display_row, "Display", _on_fullscreen_pressed)
+	_master_vol_btn = _make_setting_row(display_row, "Master volume", _on_master_volume_pressed, true)
+	var music_row: HBoxContainer = _add_pair(display)
+	_music_btn = _make_setting_row(music_row, "Music", _on_music_pressed)
+	_music_vol_btn = _make_setting_row(music_row, "Music volume", _on_music_volume_pressed, true)
+	var sfx_row: HBoxContainer = _add_pair(display)
+	_sfx_mute_btn = _make_setting_row(sfx_row, "Sound FX", _on_sfx_mute_pressed)
+	_sfx_vol_btn = _make_setting_row(sfx_row, "Sound FX volume", _on_sfx_volume_pressed, true)
+
+	var gameplay: VBoxContainer = _add_section(_settings_rows, "Gameplay")
+	var difficulty_row: HBoxContainer = _add_pair(gameplay)
+	_difficulty_btn = _make_setting_row(difficulty_row, "Difficulty", _on_difficulty_pressed)
+	var pad: Vector4 = TacticalUiTheme.box_padding("row")
+	var note_inset: MarginContainer = TacticalUiTheme.padding(int(pad.x), 0, int(pad.z), 0)
+	note_inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	difficulty_row.add_child(note_inset)
+	note_inset.add_child(TacticalUiTheme.label("Applies to new battles", TacticalUiTheme.TEXT_CAPTION))
+	var combat_row: HBoxContainer = _add_pair(gameplay)
+	_combat_anim_btn = _make_setting_row(combat_row, "Combat animations", _on_combat_anim_pressed)
+	_anim_speed_btn = _make_setting_row(combat_row, "Animation speed", _on_animation_speed_pressed)
+	_cutscenes_row = _add_pair(gameplay)
+	_cutscenes_btn = _make_setting_row(_cutscenes_row, "Cutscenes", _on_cutscenes_pressed)
+	_skip_seen_btn = _make_setting_row(_cutscenes_row, "Skip seen cutscenes", _on_skip_seen_cutscenes_pressed)
+
+
+func _add_pair(parent: Container) -> HBoxContainer:
+	var pair: HBoxContainer = _halves()
+	parent.add_child(pair)
+	return pair
+
+
+## A setting: name, for volumes a gauge, and the value in the right column.
+func _make_setting_row(
+	parent: Container, setting_name: String, handler: Callable, with_gauge: bool = false
+) -> Button:
+	var setting: TacticalUiTheme.ListRow = _make_row(parent, handler)
+	setting.add_cell(setting_name)
+	var value: Label = setting.add_cell("", VALUE_WIDTH, TacticalUiTheme.TEXT_NUMERIC_STRONG, HORIZONTAL_ALIGNMENT_RIGHT)
+	_value_labels[setting] = value
+	if with_gauge:
+		var gauge: ProgressBar = TacticalUiTheme.gauge(TacticalUiTheme.SPACE_S, TacticalUiTheme.XP)
+		gauge.custom_minimum_size.x = GAUGE_WIDTH
+		gauge.size_flags_horizontal = Control.SIZE_FILL
+		gauge.max_value = 1.0
+		gauge.step = 0.0
+		value.get_parent().add_child(gauge)
+		value.get_parent().move_child(gauge, value.get_index())
+		_volume_gauges[setting] = gauge
+	return setting
+
+
+func _make_row(parent: Container, handler: Callable) -> TacticalUiTheme.ListRow:
+	var made: TacticalUiTheme.ListRow = TacticalUiTheme.list_row()
+	made.pressed.connect(handler)
+	made.focus_entered.connect(_on_control_focused.bind(made))
+	parent.add_child(made)
+	return made
+
+
+## One row over both halves: name | left arrow, skin, right arrow | "3 of 8". The row itself
+## takes focus, the arrows only the mouse.
+func _build_skin_picker(parent: Container) -> void:
+	_skin_box = TacticalUiTheme.column(0)
+	parent.add_child(_skin_box)
+	var picker: TacticalUiTheme.ListRow = _make_row(_skin_box, _step_ui_skin.bind(1))
+	_skin_btn = picker
+	var name_cell: Label = picker.add_cell("UI theme", HALF_WIDTH)
+	var cells: Node = name_cell.get_parent()
+	_skin_prev_btn = _make_arrow("arrow_left", "◀", -1)
+	cells.add_child(_skin_prev_btn)
+	_skin_name_label = picker.add_cell("", 0.0, TacticalUiTheme.TEXT_STRONG, HORIZONTAL_ALIGNMENT_CENTER)
+	_skin_next_btn = _make_arrow("arrow_right", "▶", 1)
+	cells.add_child(_skin_next_btn)
+	_skin_count_label = picker.add_cell(
+		"", VALUE_WIDTH - ARROW_WIDTH, TacticalUiTheme.TEXT_NUMERIC, HORIZONTAL_ALIGNMENT_RIGHT
+	)
+	picker.draw.connect(_paint_skin_arrows)
+
+	var pad: Vector4 = TacticalUiTheme.box_padding("row")
+	var note_inset: MarginContainer = TacticalUiTheme.padding(
+		int(pad.x), TacticalUiTheme.SPACE_XS, int(pad.z), TacticalUiTheme.SPACE_XS
+	)
+	_skin_box.add_child(note_inset)
+	_skin_description_label = TacticalUiTheme.paragraph("", TacticalUiTheme.TEXT_CAPTION)
+	note_inset.add_child(_skin_description_label)
+
+
+func _make_arrow(picture_key: String, glyph: String, step: int) -> Button:
+	var arrow: Button = Button.new()
+	TacticalUiTheme.style_button(arrow, TacticalUiTheme.BUTTON_BARE)
+	arrow.custom_minimum_size = Vector2(ARROW_WIDTH, TacticalUiTheme.BUTTON_HEIGHT)
+	arrow.focus_mode = Control.FOCUS_NONE
+	arrow.icon = TacticalUiTheme.picture(picture_key)
+	arrow.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if arrow.icon == null:
+		arrow.text = glyph
+	# White, because _paint_skin_arrows() tints the whole button like the texts beside it.
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		arrow.add_theme_color_override(state, Color.WHITE)
+	arrow.pressed.connect(_step_ui_skin.bind(step))
+	return arrow
+
+
+func _paint_skin_arrows() -> void:
+	var tint: Color = TacticalUiTheme.ON_BONE if _skin_btn.has_focus(true) else TacticalUiTheme.BONE
+	for arrow: Button in [_skin_prev_btn, _skin_next_btn] as Array[Button]:
+		if arrow.modulate != tint:
+			arrow.modulate = tint
+
+
+func _refresh_skin_picker() -> void:
+	_skin_box.visible = not _skin_ids.is_empty()
+	if _skin_ids.is_empty():
+		return
+	var skin: Dictionary = _registry.get_ui_skin(get_ui_skin_id())
+	_skin_name_label.text = String(skin.get("name", get_ui_skin_id()))
+	_skin_count_label.text = "%d of %d" % [_skin_index + 1, _skin_ids.size()]
+	_skin_description_label.text = String(skin.get("description", ""))
+
+
+## Shows the next or previous skin at once on the whole interface, this menu included.
+func _step_ui_skin(step: int) -> void:
+	if _skin_ids.is_empty():
+		return
+	_focus_control(_skin_btn)
+	_skin_index = posmod(_skin_index + step, _skin_ids.size())
+	var skin: Dictionary = _registry.get_ui_skin(get_ui_skin_id())
+	_status_text = "UI theme set to %s." % String(skin.get("name", get_ui_skin_id()))
+	_status_highlight = true
+	TacticalUiTheme.apply_skin(skin)
+	ui_skin_changed.emit(get_ui_skin_id())
 
 
 func _refresh_settings_buttons() -> void:
-	if _combat_anim_btn != null:
-		_combat_anim_btn.text = "Combat Animations: ON" if _combat_animations_enabled else "Combat Animations: OFF"
-		_apply_toggle_button_style(_combat_anim_btn, _combat_animations_enabled)
-	if _sfx_mute_btn != null:
-		var sfx_on: bool = not _sfx_muted
-		_sfx_mute_btn.text = "Sound FX: ON" if sfx_on else "Sound FX: MUTED"
-		_apply_toggle_button_style(_sfx_mute_btn, sfx_on)
-	if _difficulty_btn != null:
-		_difficulty_btn.text = "Difficulty: %s" % _difficulty_display_name(_difficulty_id)
-		_apply_choice_button_style(_difficulty_btn)
-	if _cutscenes_btn != null:
-		_cutscenes_btn.text = "Cutscenes: ON" if _cutscenes_enabled else "Cutscenes: OFF"
-		_apply_toggle_button_style(_cutscenes_btn, _cutscenes_enabled)
-	if _skip_seen_btn != null:
-		_skip_seen_btn.text = "Skip Seen: ON" if _skip_seen_cutscenes else "Skip Seen: OFF"
-		_apply_toggle_button_style(_skip_seen_btn, _skip_seen_cutscenes)
-	if _music_btn != null:
-		_music_btn.text = "Music: ON" if _music_enabled else "Music: OFF"
-		_apply_toggle_button_style(_music_btn, _music_enabled)
-	if _anim_speed_btn != null:
-		_anim_speed_btn.text = "Animation Speed: %s" % _format_animation_speed(_animation_speed)
-		_apply_choice_button_style(_anim_speed_btn)
-	if _master_vol_btn != null:
-		_master_vol_btn.text = "Master: %s" % _format_volume_percent(_master_volume)
-		_apply_choice_button_style(_master_vol_btn)
-	if _music_vol_btn != null:
-		_music_vol_btn.text = "Music Vol: %s" % _format_volume_percent(_music_volume)
-		_apply_choice_button_style(_music_vol_btn)
-	if _sfx_vol_btn != null:
-		_sfx_vol_btn.text = "SFX Vol: %s" % _format_volume_percent(_sfx_volume)
-		_apply_choice_button_style(_sfx_vol_btn)
-	if _fullscreen_btn != null:
-		_fullscreen_btn.text = "Display: Fullscreen" if _fullscreen_enabled else "Display: Windowed"
-		_apply_toggle_button_style(_fullscreen_btn, _fullscreen_enabled)
+	_show_value(_combat_anim_btn, "On" if _combat_animations_enabled else "Off")
+	_show_value(_sfx_mute_btn, "Muted" if _sfx_muted else "On")
+	_show_value(_difficulty_btn, _difficulty_display_name(_difficulty_id))
+	_show_value(_cutscenes_btn, "On" if _cutscenes_enabled else "Off")
+	_show_value(_skip_seen_btn, "On" if _skip_seen_cutscenes else "Off")
+	_show_value(_music_btn, "On" if _music_enabled else "Off")
+	_show_value(_anim_speed_btn, _format_animation_speed(_animation_speed))
+	_show_volume(_master_vol_btn, _master_volume)
+	_show_volume(_music_vol_btn, _music_volume)
+	_show_volume(_sfx_vol_btn, _sfx_volume)
+	_show_value(_fullscreen_btn, "Fullscreen" if _fullscreen_enabled else "Windowed")
 
 
-func _apply_choice_button_style(btn: Button) -> void:
-	var normal_box: StyleBoxFlat = StyleBoxFlat.new()
-	normal_box.bg_color = Color("#162033")
-	normal_box.border_color = TacticalUiTheme.COLOR_BORDER_BRONZE
-	normal_box.set_border_width_all(1)
-	normal_box.set_corner_radius_all(3)
-	normal_box.content_margin_left = 12.0
-	normal_box.content_margin_right = 12.0
-	normal_box.content_margin_top = 5.0
-	normal_box.content_margin_bottom = 5.0
-
-	var hover_box: StyleBoxFlat = normal_box.duplicate() as StyleBoxFlat
-	hover_box.bg_color = Color("#223150")
-	hover_box.border_color = TacticalUiTheme.COLOR_ACCENT_GOLD
-
-	var pressed_box: StyleBoxFlat = normal_box.duplicate() as StyleBoxFlat
-	pressed_box.bg_color = Color("#101827")
-	pressed_box.border_color = TacticalUiTheme.COLOR_ACCENT_GOLD
-
-	btn.add_theme_stylebox_override("normal", normal_box)
-	btn.add_theme_stylebox_override("hover", hover_box)
-	btn.add_theme_stylebox_override("pressed", pressed_box)
-	btn.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	btn.add_theme_color_override("font_hover_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	btn.add_theme_color_override("font_focus_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	btn.add_theme_color_override("font_pressed_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
+func _show_value(setting: Button, value: String) -> void:
+	(_value_labels[setting] as Label).text = value
 
 
-func _apply_toggle_button_style(btn: Button, is_on: bool) -> void:
-	var bg_col: Color = COLOR_TOGGLE_ON_BG if is_on else COLOR_TOGGLE_OFF_BG
-	var border_col: Color = COLOR_TOGGLE_ON_BORDER if is_on else COLOR_TOGGLE_OFF_BORDER
-	var text_col: Color = COLOR_TOGGLE_ON_TEXT if is_on else COLOR_TOGGLE_OFF_TEXT
-
-	var normal_box: StyleBoxFlat = StyleBoxFlat.new()
-	normal_box.bg_color = bg_col
-	normal_box.border_color = border_col
-	normal_box.set_border_width_all(1)
-	normal_box.set_corner_radius_all(3)
-	normal_box.content_margin_left = 12.0
-	normal_box.content_margin_right = 12.0
-	normal_box.content_margin_top = 5.0
-	normal_box.content_margin_bottom = 5.0
-
-	var hover_box: StyleBoxFlat = normal_box.duplicate() as StyleBoxFlat
-	hover_box.bg_color = bg_col.lightened(0.10)
-	hover_box.border_color = TacticalUiTheme.COLOR_ACCENT_GOLD
-
-	var pressed_box: StyleBoxFlat = normal_box.duplicate() as StyleBoxFlat
-	pressed_box.bg_color = bg_col.darkened(0.12)
-	pressed_box.border_color = TacticalUiTheme.COLOR_ACCENT_GOLD
-
-	btn.add_theme_stylebox_override("normal", normal_box)
-	btn.add_theme_stylebox_override("hover", hover_box)
-	btn.add_theme_stylebox_override("pressed", pressed_box)
-	btn.add_theme_color_override("font_color", text_col)
-	btn.add_theme_color_override("font_hover_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	btn.add_theme_color_override("font_focus_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
+func _show_volume(setting: Button, volume: float) -> void:
+	_show_value(setting, _format_volume_percent(volume))
+	(_volume_gauges[setting] as ProgressBar).value = volume
 
 
-func _make_top_button(row: HBoxContainer, label_text: String, handler: Callable) -> Button:
-	var btn: Button = Button.new()
-	btn.text = label_text
-	btn.custom_minimum_size = Vector2(150.0, 38.0)
-	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn.focus_mode = Control.FOCUS_ALL
-	btn.add_theme_font_size_override("font_size", 14)
-	btn.pressed.connect(handler)
-	btn.focus_entered.connect(_on_control_focused.bind(btn))
-	row.add_child(btn)
-	return btn
-
-
-func _build_binding_rows() -> void:
+## Name in the left half, keys from the start of the right one, "Rebind" in the value column.
+func _build_binding_rows(parent: Container) -> void:
 	_binding_labels.clear()
+	_rebind_labels.clear()
 	_rebind_buttons.clear()
-
-	for idx: int in range(InputConfig.ALL_ACTIONS.size()):
-		var action: String = InputConfig.ALL_ACTIONS[idx]
-
-		var row_panel: PanelContainer = PanelContainer.new()
-		row_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var row_style: StyleBoxFlat = StyleBoxFlat.new()
-		row_style.bg_color = Color(0.11, 0.14, 0.21, 0.82) if (idx % 2 == 0) else Color(0.08, 0.11, 0.17, 0.72)
-		row_style.border_color = Color(0.79, 0.64, 0.29, 0.22)
-		row_style.set_border_width_all(1)
-		row_style.set_corner_radius_all(3)
-		row_style.content_margin_left = 12.0
-		row_style.content_margin_right = 10.0
-		row_style.content_margin_top = 5.0
-		row_style.content_margin_bottom = 5.0
-		row_panel.add_theme_stylebox_override("panel", row_style)
-		_bindings_vbox.add_child(row_panel)
-
-		var row_hbox: HBoxContainer = HBoxContainer.new()
-		row_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row_hbox.add_theme_constant_override("separation", 10)
-		row_panel.add_child(row_hbox)
-
-		var action_label: Label = Label.new()
-		action_label.text = _get_action_display_label(action)
-		action_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		action_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		action_label.add_theme_font_size_override("font_size", 14)
-		action_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-		row_hbox.add_child(action_label)
-
-		# Current binding badge
-		var badge_panel: PanelContainer = PanelContainer.new()
-		badge_panel.custom_minimum_size = Vector2(270.0, 28.0)
-		badge_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var badge_style: StyleBoxFlat = StyleBoxFlat.new()
-		badge_style.bg_color = Color(0.05, 0.07, 0.12, 0.92)
-		badge_style.border_color = Color(0.79, 0.64, 0.29, 0.5)
-		badge_style.set_border_width_all(1)
-		badge_style.set_corner_radius_all(3)
-		badge_style.content_margin_left = 10.0
-		badge_style.content_margin_right = 10.0
-		badge_style.content_margin_top = 3.0
-		badge_style.content_margin_bottom = 3.0
-		badge_panel.add_theme_stylebox_override("panel", badge_style)
-		row_hbox.add_child(badge_panel)
-
-		var binding_label: Label = Label.new()
-		binding_label.text = "..."
-		binding_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		binding_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		binding_label.clip_text = true
-		binding_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		binding_label.add_theme_font_size_override("font_size", 13)
-		binding_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-		badge_panel.add_child(binding_label)
-
-		var rebind_btn: Button = Button.new()
-		rebind_btn.text = "Rebind"
-		rebind_btn.custom_minimum_size = Vector2(106.0, 30.0)
-		rebind_btn.focus_mode = Control.FOCUS_ALL
-		rebind_btn.add_theme_font_size_override("font_size", 13)
-		rebind_btn.pressed.connect(_on_rebind_pressed.bind(action))
-		rebind_btn.focus_entered.connect(_on_control_focused.bind(rebind_btn))
-		row_hbox.add_child(rebind_btn)
-
-		_binding_labels[action] = binding_label
-		_rebind_buttons[action] = rebind_btn
+	_bindings_vbox = _add_section(parent, "Controls", "Keyboard, mouse and gamepad")
+	for action: String in InputConfig.ALL_ACTIONS:
+		var binding_row: TacticalUiTheme.ListRow = _make_row(_bindings_vbox, _on_rebind_pressed.bind(action))
+		binding_row.add_cell(_get_action_display_label(action), HALF_WIDTH)
+		_binding_labels[action] = binding_row.add_cell("")
+		_rebind_labels[action] = binding_row.add_cell(
+			"Rebind", VALUE_WIDTH, TacticalUiTheme.TEXT_CAPTION, HORIZONTAL_ALIGNMENT_RIGHT
+		)
+		_rebind_buttons[action] = binding_row
 
 
 func _apply_mode_visibility() -> void:
 	if not _ui_built:
 		return
 
-	_title_label.text = "PAUSE & CONTROLS" if _in_battle else "CONTROLS & BINDINGS"
+	_title_label.text = "Pause & controls" if _in_battle else "Settings & controls"
 	_resume_btn.text = "Resume" if _in_battle else "Back"
 
 	_end_turn_btn.visible = _in_battle
+	# Without them, Back takes the whole row.
+	(_rollback_btn.get_parent() as Control).visible = _in_battle
 	_rollback_btn.visible = _in_battle
 	_suspend_save_btn.visible = _in_battle
 	_return_title_btn.visible = _in_battle
@@ -789,7 +762,7 @@ func _apply_mode_visibility() -> void:
 
 func _rebuild_focus_ring() -> void:
 	_focus_ring.clear()
-	var top_candidates: Array[Button] = [
+	var candidates: Array[Button] = [
 		_resume_btn,
 		_end_turn_btn,
 		_rollback_btn,
@@ -797,19 +770,13 @@ func _rebuild_focus_ring() -> void:
 		_reset_controls_btn,
 		_return_title_btn,
 		_quit_btn,
-		_combat_anim_btn,
-		_sfx_mute_btn,
-		_difficulty_btn,
-		_cutscenes_btn,
-		_skip_seen_btn,
-		_music_btn,
-		_anim_speed_btn,
-		_master_vol_btn,
-		_music_vol_btn,
-		_sfx_vol_btn,
-		_fullscreen_btn,
 	]
-	for btn: Button in top_candidates:
+	if not _skin_ids.is_empty():
+		candidates.append(_skin_btn)
+	for pair: Array in _setting_pairs():
+		for setting: Button in pair:
+			candidates.append(setting)
+	for btn: Button in candidates:
 		if btn != null and btn.visible:
 			_focus_ring.append(btn)
 
@@ -828,24 +795,33 @@ func _rebuild_focus_ring() -> void:
 		ctrl.focus_neighbor_bottom = ctrl.get_path_to(next_ctrl)
 
 
+## The settings as they stand below the UI theme, for moving the focus.
+func _setting_pairs() -> Array[Array]:
+	return [
+		[_fullscreen_btn, _master_vol_btn],
+		[_music_btn, _music_vol_btn],
+		[_sfx_mute_btn, _sfx_vol_btn],
+		[_difficulty_btn],
+		[_combat_anim_btn, _anim_speed_btn],
+		[_cutscenes_btn, _skip_seen_btn],
+	]
+
+
 func _refresh_all_bindings() -> void:
 	if not _ui_built:
 		return
 	var config: InputConfig = _get_config()
 	for action: String in InputConfig.ALL_ACTIONS:
 		var lbl: Label = _binding_labels.get(action, null) as Label
-		var rbtn: Button = _rebind_buttons.get(action, null) as Button
-		if lbl == null or rbtn == null:
+		var state_lbl: Label = _rebind_labels.get(action, null) as Label
+		if lbl == null or state_lbl == null:
 			continue
-
 		if _capturing_action == action:
 			lbl.text = "Press any key / button..."
-			lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-			rbtn.text = "Listening..."
+			state_lbl.text = "Listening..."
 		else:
 			lbl.text = _format_action_bindings(config, action)
-			lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-			rbtn.text = "Rebind"
+			state_lbl.text = "Rebind"
 
 
 func _format_action_bindings(config: InputConfig, action: String) -> String:
@@ -889,11 +865,14 @@ func is_capturing_input() -> bool:
 
 
 func _set_status_text(text: String, highlight: bool) -> void:
+	_status_text = text
+	_status_highlight = highlight
 	if _status_label == null:
 		return
 	_status_label.text = text
-	var col: Color = TacticalUiTheme.COLOR_ACCENT_GOLD if highlight else TacticalUiTheme.COLOR_TEXT_MUTED
-	_status_label.add_theme_color_override("font_color", col)
+	_status_label.theme_type_variation = (
+		TacticalUiTheme.TEXT_BODY if highlight else TacticalUiTheme.TEXT_FACT_NAME
+	)
 
 
 func _focus_default() -> void:
@@ -935,33 +914,12 @@ func _build_navigation_rows() -> Array:
 	if not system_row.is_empty():
 		rows.append(system_row)
 
-	var settings_row_defs: Array = [
-		[_combat_anim_btn, _sfx_mute_btn, _difficulty_btn],
-		[_cutscenes_btn, _music_btn, _anim_speed_btn, _skip_seen_btn],
-	]
-	for row_def: Array in settings_row_defs:
-		var settings_row: Array = []
-		for btn_var: Variant in row_def:
-			if btn_var is Button and _is_nav_focusable(btn_var as Button):
-				settings_row.append(btn_var)
+	if not _skin_ids.is_empty() and _is_nav_focusable(_skin_btn):
+		rows.append([_skin_btn])
+	for pair: Array in _setting_pairs():
+		var settings_row: Array = pair.filter(_is_nav_focusable)
 		if not settings_row.is_empty():
 			rows.append(settings_row)
-
-	var av_buttons: Array[Button] = [
-		_master_vol_btn,
-		_music_vol_btn,
-		_sfx_vol_btn,
-		_fullscreen_btn,
-	]
-	var av_row: Array = []
-	for btn: Button in av_buttons:
-		if _is_nav_focusable(btn):
-			av_row.append(btn)
-			if av_row.size() >= AV_SETTINGS_BUTTONS_PER_ROW:
-				rows.append(av_row)
-				av_row = []
-	if not av_row.is_empty():
-		rows.append(av_row)
 
 	for action: String in InputConfig.ALL_ACTIONS:
 		if _rebind_buttons.has(action):
@@ -986,6 +944,9 @@ func _move_focus_horizontal(step: int) -> void:
 	if rows.is_empty():
 		return
 	var current: Control = _get_current_focus()
+	if current == _skin_btn:
+		_step_ui_skin(step)
+		return
 	var loc: Vector2i = _find_control_in_rows(rows, current)
 	if loc.y < 0:
 		_focus_control(rows[0][0] as Control)
