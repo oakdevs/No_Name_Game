@@ -28,10 +28,45 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("weapon_comparison_leaves_the_unit_alone", func() -> void: _test_comparison(t))
 	t.run_case("packs_know_what_they_add", func() -> void: _test_pack_content(t))
 	t.run_case("a_new_speaker_fades_in_over_the_old_one", func() -> void: _test_speaker_change(t))
+	t.run_case("no_bare_backdrop_between_two_beats", func() -> void: _test_no_bare_beat(t))
+	t.run_case("action_menu_keeps_off_the_panels", func() -> void: _test_menu_place(t))
 	for view_size: Vector2i in VIEW_SIZES:
 		tree.root.size = view_size
 		await _check_openings(t, tree, view_size)
 	tree.root.size = root_size
+
+
+## Wherever there is room beside the unit, the action menu covers no panel of the HUD.
+func _test_menu_place(t: TestContext) -> void:
+	var view: Vector2 = Vector2(1280.0, 720.0)
+	var menu_size: Vector2 = Vector2(260.0, 300.0)
+	var panels: Array[Rect2] = [
+		Rect2(16.0, 16.0, 336.0, 127.0), Rect2(16.0, 566.0, 336.0, 138.0),
+		Rect2(1048.0, 16.0, 216.0, 176.0), Rect2(1048.0, 579.0, 216.0, 125.0),
+	]
+	var is_free: Callable = func(place: Vector2) -> bool:
+		return not panels.any(func(panel: Rect2) -> bool: return panel.intersects(Rect2(place, menu_size)))
+	var menu: ActionMenu = ActionMenu.new()
+	menu.set_unit_points(PackedVector2Array(), panels)
+	var covering: Array[String] = []
+	for x: int in range(40, 1260, 40):
+		for y: int in range(80, 700, 20):
+			var anchor: Vector2 = Vector2(x, y)
+			var has_room: bool = false
+			for side: float in [ActionMenu.ANCHOR_OFFSET.x, -menu_size.x - ActionMenu.ANCHOR_OFFSET.x - ActionMenu.UNIT_WIDTH]:
+				var left: float = anchor.x + side
+				if left < ActionMenu.VIEWPORT_MARGIN or left + menu_size.x > view.x - ActionMenu.VIEWPORT_MARGIN:
+					continue
+				for top: int in range(y - int(menu_size.y) + 28, y - 24, 4):
+					var place: Vector2 = Vector2(left, top)
+					var is_inside: bool = place == ActionMenu._keep_in_view(place, view, menu_size)
+					# With the gap that the menu keeps from a panel.
+					has_room = has_room or (is_inside and is_free.call(place) and is_free.call(place - Vector2(0.0, 4.0)) and is_free.call(place + Vector2(0.0, 4.0)))
+			menu._screen_anchor = anchor
+			if has_room and not is_free.call(menu._find_popup_place(view, menu_size)):
+				covering.append(str(anchor))
+	t.assert_eq(covering.size(), 0, "The menu covers a panel although there is room, unit at " + ", ".join(covering.slice(0, 6)))
+	menu.free()
 
 
 # ------------------------------------------------------------------------------
@@ -178,7 +213,7 @@ func _test_speaker_change(t: TestContext) -> void:
 	screen._process(2.0)
 	for index: int in [1, 2]:
 		var old: Control = screen._portrait_frame
-		screen._apply_beat(index, false)
+		screen.advance()
 		t.assert_eq(screen._dialogue_root.modulate.a, 1.0, "The box stays at the change to beat %d" % index)
 		t.assert_true(old.visible and old.modulate.a == 1.0, "The old picture is still there")
 		t.assert_ne(screen._portrait_frame, old, "The new one gets a frame of its own")
@@ -187,6 +222,40 @@ func _test_speaker_change(t: TestContext) -> void:
 		screen._process(1.0)
 		t.assert_false(old.visible, "Then the old one is gone")
 		t.assert_eq(screen._portrait_frame.modulate.a, 1.0, "And the new one is whole")
+	screen.free()
+
+
+## Played as the player plays it: at no moment between two beats is the backdrop almost bare.
+func _test_no_bare_beat(t: TestContext) -> void:
+	var beats: Array[Dictionary] = [
+		{ "kind": "title_card", "title": "Border Crossing" },
+		{ "kind": "narration", "text": "Dusk" },
+		{ "kind": "dialogue", "speaker": "Rowan", "portrait_id": "portrait_rowan", "side": "left", "text": "One" },
+		{ "kind": "dialogue", "speaker": "Lyra", "portrait_id": "portrait_lyra", "side": "right", "text": "Two" },
+		{ "kind": "narration", "text": "Night" },
+		{ "kind": "narration", "text": "Dawn" },
+	]
+	var screen: StoryCutsceneScreen = StoryCutsceneScreen.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(screen)
+	screen.configure(beats)
+	screen.play()
+	screen._process(2.0)
+	var roots: Array[Control] = [screen._dialogue_root, screen._narration_root, screen._title_card_root]
+	for index: int in range(1, beats.size()):
+		screen.advance()
+		t.assert_eq(screen._current_index, index, "One step at a time")
+		var barest: float = 0.0
+		for frame: int in range(20):
+			var bare: float = 1.0
+			for root: Control in roots:
+				if root.visible:
+					bare *= 1.0 - root.modulate.a
+			barest = maxf(barest, bare)
+			screen._process(1.0 / 60.0)
+		t.assert_true(barest < 0.2, "Beat %d comes in over the last one, bare share %.2f" % [index, barest])
+		var shown: int = roots.filter(func(root: Control) -> bool: return root.visible).size()
+		t.assert_eq(shown, 1, "Then only the new one is left")
+		screen._process(2.0)
 	screen.free()
 
 

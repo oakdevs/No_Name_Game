@@ -822,30 +822,27 @@ func _test_animation_prep_rigs_and_appearance(t: TestContext) -> void:
 	t.assert_false(screen._left_sprite.visible, "Legacy left sprite hidden while rig active")
 	t.assert_false(screen._right_sprite.visible, "Legacy right sprite hidden while rig active")
 
-	# Portrait medallions + class color trim in HUD cards.
-	t.assert_not_null(screen._left_portrait_medallion, "Left portrait medallion should exist")
-	t.assert_not_null(screen._right_portrait_medallion, "Right portrait medallion should exist")
-	t.assert_true(screen._left_portrait_medallion.visible, "Left portrait medallion should be visible")
-	t.assert_true(screen._right_portrait_medallion.visible, "Right portrait medallion should be visible")
+	# Portraits in the unit cards.
+	t.assert_not_null(screen._left_card.portrait_frame, "Left portrait medallion should exist")
+	t.assert_not_null(screen._right_card.portrait_frame, "Right portrait medallion should exist")
+	t.assert_true(screen._left_card.portrait_frame.visible, "Left portrait medallion should be visible")
+	t.assert_true(screen._right_card.portrait_frame.visible, "Right portrait medallion should be visible")
 	var rowan_portrait: Texture2D = CombatAnimationScreen._resolve_portrait_texture(p1.portrait_id)
 	if rowan_portrait != null:
-		t.assert_not_null(screen._left_portrait_texture.texture, "Left portrait medallion texture should populate")
-		t.assert_true(screen._left_portrait_texture.visible, "Left portrait texture should be visible when resolved")
-		t.assert_false(screen._left_portrait_fallback.visible, "Left monogram fallback hidden when portrait art exists")
+		t.assert_not_null(screen._left_card.portrait_rect.texture, "Left portrait medallion texture should populate")
+		t.assert_true(screen._left_card.portrait_rect.visible, "Left portrait texture should be visible when resolved")
+		t.assert_false(screen._left_card.monogram.visible, "Left monogram fallback hidden when portrait art exists")
 	else:
-		t.assert_true(screen._left_portrait_fallback.visible, "Portrait fallback monogram shows when portrait art missing")
-		t.assert_gt(float(screen._left_portrait_fallback.text.length()), 0.0, "Portrait fallback monogram should show initial")
-	t.assert_not_null(screen._left_class_swatch, "Left class color swatch should exist")
-	t.assert_eq(screen._left_class_swatch.color, left_rig.class_color, "HUD class swatch should use rig class color")
-	t.assert_eq(screen._right_class_swatch.color, right_rig.class_color, "Right HUD class swatch should use rig class color")
+		t.assert_true(screen._left_card.monogram.visible, "Portrait fallback monogram shows when portrait art missing")
+		t.assert_gt(float(screen._left_card.monogram.text.length()), 0.0, "Portrait fallback monogram should show initial")
 
-	# Missing portrait asset falls back to class-tinted monogram safely.
+	# Missing portrait asset falls back to the monogram.
 	var no_portrait_unit: UnitInstance = _spawn_unit(reg, "u_noportrait", "rowan", "player", "", "definitely_missing_portrait_asset")
 	if no_portrait_unit != null:
-		screen._populate_portrait_medallion(true, no_portrait_unit, left_rig.class_color)
-		t.assert_true(screen._left_portrait_fallback.visible, "Missing portrait should fall back to monogram")
-		t.assert_false(screen._left_portrait_texture.visible, "Missing portrait texture rect should hide")
-		t.assert_gt(float(screen._left_portrait_fallback.text.length()), 0.0, "Monogram fallback should show initial")
+		screen._populate_unit_card(true, no_portrait_unit, "", 0, false, {}, reg)
+		t.assert_true(screen._left_card.monogram.visible, "Missing portrait should fall back to monogram")
+		t.assert_false(screen._left_card.portrait_rect.visible, "Missing portrait texture rect should hide")
+		t.assert_gt(float(screen._left_card.monogram.text.length()), 0.0, "Monogram fallback should show initial")
 
 	# Different class matchup updates both rigs (archer vs mage/caster etc).
 	var p2_id: String = ""

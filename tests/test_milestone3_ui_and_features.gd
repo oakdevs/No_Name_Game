@@ -492,46 +492,22 @@ func _test_combat_animation_screen_readonly_and_skip(t: TestContext) -> void:
 		"CombatAnimationScreen._prepare_duel_stage() should succeed read-only"
 	)
 
-	# Verify CombatAnimationScreen HP bars NEVER use blue (COLOR_PLAYER_BLUE)
-	t.assert_not_null(anim_screen._left_hp_fill, "Left fighter HP bar fill style should exist")
-	t.assert_not_null(anim_screen._right_hp_fill, "Right fighter HP bar fill style should exist")
+	# HP bars NEVER use the player's blue: they are coloured by health, as everywhere else.
 	t.assert_ne(
-		anim_screen._left_hp_fill.bg_color,
+		TacticalUiTheme.gauge_color(anim_screen._left_card.hp_bar),
 		TacticalUiTheme.COLOR_PLAYER_BLUE,
 		"Left HP bar must NOT use COLOR_PLAYER_BLUE"
 	)
 	t.assert_ne(
-		anim_screen._right_hp_fill.bg_color,
+		TacticalUiTheme.gauge_color(anim_screen._right_card.hp_bar),
 		TacticalUiTheme.COLOR_PLAYER_BLUE,
 		"Right HP bar must NOT use COLOR_PLAYER_BLUE"
 	)
 	t.assert_eq(
-		anim_screen._left_hp_fill.bg_color,
-		CombatAnimationScreen.COLOR_HP_EMERALD,
-		"Full-HP left fighter HP bar should be emerald green"
+		TacticalUiTheme.gauge_color(anim_screen._left_card.hp_bar),
+		TacticalUiTheme.HEALTH_HIGH,
+		"A healthy fighter's HP bar should have the colour of good health"
 	)
-	t.assert_eq(
-		CombatAnimationScreen._get_hp_bar_color(1.0),
-		CombatAnimationScreen.COLOR_HP_EMERALD,
-		"High HP ratio color should be emerald"
-	)
-	t.assert_eq(
-		CombatAnimationScreen._get_hp_bar_color(0.5),
-		CombatAnimationScreen.COLOR_HP_AMBER,
-		"Mid HP ratio color should be amber"
-	)
-	t.assert_eq(
-		CombatAnimationScreen._get_hp_bar_color(0.2),
-		CombatAnimationScreen.COLOR_HP_CRIMSON,
-		"Low HP ratio color should be crimson"
-	)
-	for ratio: float in [1.0, 0.75, 0.5, 0.3, 0.1]:
-		t.assert_ne(
-			CombatAnimationScreen._get_hp_bar_color(ratio),
-			TacticalUiTheme.COLOR_PLAYER_BLUE,
-			"CombatAnimationScreen HP bar color at ratio %.2f must never be COLOR_PLAYER_BLUE" % ratio
-		)
-
 	# Drive every skipped event handler synchronously to verify skip fast-paths & zero state mutation
 	anim_screen._play_combat_strike(strike_ev, main._state, main._sfx)
 	anim_screen._play_skill_triggered(skill_ev, main._state, main._sfx)
@@ -543,7 +519,7 @@ func _test_combat_animation_screen_readonly_and_skip(t: TestContext) -> void:
 	t.assert_true(anim_screen._xp_panel.visible, "Post-duel XP strip should be visible after skipped XP event")
 	t.assert_true(anim_screen._level_up_row.visible, "Level-up row should be visible after skipped level-up event")
 	t.assert_ne(
-		anim_screen._right_hp_fill.bg_color,
+		TacticalUiTheme.gauge_color(anim_screen._right_card.hp_bar),
 		TacticalUiTheme.COLOR_PLAYER_BLUE,
 		"Right HP bar after strike must still NOT use COLOR_PLAYER_BLUE"
 	)

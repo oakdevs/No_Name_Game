@@ -103,6 +103,8 @@ var _text_label: Label = null
 var _beat_counter_label: Label = null
 
 var _narration_root: Control = null
+## The box of the last beat, while it makes room for one of another kind.
+var _leaving_root: Control = null
 var _narration_row: HBoxContainer = null
 var _narration_panel: PanelContainer = null
 var _narration_label: Label = null
@@ -237,9 +239,8 @@ func advance() -> void:
 		return
 	var next_idx: int = _current_index + 1
 	if next_idx < _beats.size():
-		_current_index = next_idx
 		_beat_time = 0.0
-		_apply_beat(_current_index, true)
+		_apply_beat(next_idx, true)
 	else:
 		_playing = false
 		_finish(false)
@@ -428,11 +429,12 @@ func _apply_accent(accent: Color) -> void:
 func _apply_beat(index: int, announce_sfx: bool) -> void:
 	if index < 0 or index >= _beats.size() or not _ui_built:
 		return
-	# From one speaker to the next the box and the old picture stay, so no empty frame shows.
-	var goes_on: bool = (
-		index == _current_index + 1 and _current_kind == "dialogue" and _dialogue_root.visible
-	)
-	var shown_alpha: float = _dialogue_root.modulate.a
+	# From one beat to the next something always stays on the picture: the same box, or the old
+	# one until the new one has come in over it.
+	var old_root: Control = _beat_root() if index == _current_index + 1 else null
+	if old_root != null and not old_root.visible:
+		old_root = null
+	var shown_alpha: float = old_root.modulate.a if old_root != null else 0.0
 	_current_index = index
 	var beat: Dictionary = _beats[index]
 	_current_kind = _normalize_kind(String(beat.get("kind", "dialogue")))
@@ -455,12 +457,28 @@ func _apply_beat(index: int, announce_sfx: bool) -> void:
 		_apply_narration_beat(beat)
 	else:
 		_apply_dialogue_beat(beat)
-		if goes_on:
-			_dialogue_root.modulate.a = shown_alpha
-		else:
+		if old_root != _dialogue_root:
 			_end_portrait_fade()
+	var new_root: Control = _beat_root()
+	_leaving_root = old_root if old_root != new_root else null
+	if old_root == new_root:
+		new_root.modulate.a = shown_alpha
+	elif old_root != null:
+		old_root.visible = true
+		old_root.modulate.a = shown_alpha
+		move_child(new_root, maxi(new_root.get_index(), old_root.get_index()))
 	if announce_sfx:
 		_play_beat_sfx(beat)
+
+
+## What the kind of beat on the screen is shown in.
+func _beat_root() -> Control:
+	match _current_kind:
+		"title_card":
+			return _title_card_root
+		"narration":
+			return _narration_root
+	return _dialogue_root
 
 
 func _normalize_kind(raw_kind: String) -> String:
@@ -815,14 +833,18 @@ func _update_backdrop_motion() -> void:
 
 
 func _update_fades(delta: float) -> void:
-	var step: float = delta * 7.0
-	if _dialogue_root != null and _dialogue_root.visible:
-		_dialogue_root.modulate.a = minf(1.0, _dialogue_root.modulate.a + step)
+	var root: Control = _beat_root()
+	if root == null or not root.visible:
+		return
+	root.modulate.a = minf(1.0, root.modulate.a + delta * 7.0)
+	if root == _dialogue_root:
 		_update_portrait_fade(delta)
-	if _narration_root != null and _narration_root.visible:
-		_narration_root.modulate.a = minf(1.0, _narration_root.modulate.a + step)
-	if _title_card_root != null and _title_card_root.visible:
-		_title_card_root.modulate.a = minf(1.0, _title_card_root.modulate.a + step)
+	if _leaving_root != null:
+		# Goes only when the new one is half there, so the backdrop never shows through both.
+		_leaving_root.modulate.a = minf(_leaving_root.modulate.a, 2.0 * (1.0 - root.modulate.a))
+		if root.modulate.a >= 1.0:
+			_leaving_root.visible = false
+			_leaving_root = null
 
 
 func _update_next_indicator() -> void:

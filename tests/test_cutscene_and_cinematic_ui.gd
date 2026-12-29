@@ -179,6 +179,7 @@ func _test_cutscene_flow(t: TestContext) -> void:
 	screen.advance()
 	t.assert_eq(screen.get_current_beat_index(), 1, "Second advance should move to narration beat")
 	t.assert_true(screen._narration_root.visible, "Narration beat should show narration root")
+	screen._process(0.2)
 	t.assert_false(screen._dialogue_root.visible, "Narration beat must hide dialogue root")
 	t.assert_false(screen._title_card_root.visible, "Narration beat must hide title card root")
 	t.assert_eq(screen._beat_counter_label.text, "2 / 3", "Dialogue beat counter should update on narration beat")
@@ -191,6 +192,7 @@ func _test_cutscene_flow(t: TestContext) -> void:
 	# Title card beat.
 	t.assert_eq(screen.get_current_beat_index(), 2, "Advance should move to title card beat")
 	t.assert_true(screen._title_card_root.visible, "Title card beat should show title card root")
+	screen._process(0.2)
 	t.assert_false(screen._dialogue_root.visible, "Title card beat must hide dialogue root")
 	t.assert_false(screen._narration_root.visible, "Title card beat must hide narration root")
 	t.assert_eq(screen._title_heading_label.text, "Chapter One", "Title card heading should use beat.title")

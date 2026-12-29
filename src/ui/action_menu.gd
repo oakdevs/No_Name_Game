@@ -11,6 +11,7 @@ const MENU_MIN_WIDTH: float = 224.0
 const OPTION_HEIGHT: float = 36.0
 const ICON_WIDTH: int = 24
 const PLACE_STEPS: int = 8
+const PANEL_GAP: float = 4.0
 const VIEWPORT_MARGIN: float = 16.0
 const ANCHOR_OFFSET: Vector2 = Vector2(28.0, -24.0)
 ## Room for the unit itself when the menu opens to its left; the anchor is right of it.
@@ -512,26 +513,36 @@ func _position_panel() -> void:
 
 
 ## Beside the unit: right or left, level with it, higher or lower, wherever the menu hides
-## the fewest units, and then the least of the HUD. The first place wins a tie.
+## the fewest units, and then the least of the HUD; half a menu over a panel counts like two of
+## the three points of a unit. The first place wins a tie.
 func _find_popup_place(view: Vector2, panel_size: Vector2) -> Vector2:
 	var right: float = _screen_anchor.x + ANCHOR_OFFSET.x
 	var left: float = _screen_anchor.x - panel_size.x - ANCHOR_OFFSET.x - UNIT_WIDTH
 	var best: Vector2 = Vector2(right, _screen_anchor.y + ANCHOR_OFFSET.y)
 	var fewest: float = -1.0
+	# From below the unit's middle to wholly above it, and between these right above or below a panel.
+	var lowest: float = _screen_anchor.y + ANCHOR_OFFSET.y
+	var highest: float = _screen_anchor.y - panel_size.y - ANCHOR_OFFSET.y
+	var heights: PackedFloat32Array = PackedFloat32Array()
+	for step: int in range(PLACE_STEPS + 1):
+		heights.append(lerpf(lowest, highest, float(step) / PLACE_STEPS))
+	for hud_panel: Rect2 in _hud_panels:
+		for y: float in [hud_panel.position.y - panel_size.y - PANEL_GAP, hud_panel.end.y + PANEL_GAP]:
+			if y > highest and y < lowest:
+				heights.append(y)
 	for x: float in [right, left]:
 		if x < VIEWPORT_MARGIN or x + panel_size.x > view.x - VIEWPORT_MARGIN:
 			continue
-		# From below the unit's middle to wholly above it.
-		for step: int in range(PLACE_STEPS + 1):
-			var y: float = lerpf(ANCHOR_OFFSET.y, -panel_size.y - ANCHOR_OFFSET.y, float(step) / PLACE_STEPS)
-			var place: Vector2 = _keep_in_view(Vector2(x, _screen_anchor.y + y), view, panel_size)
+		for y: float in heights:
+			var place: Vector2 = _keep_in_view(Vector2(x, y), view, panel_size)
 			var covered: Rect2 = Rect2(place, panel_size)
 			var hidden: float = 0.0
 			for point: Vector2 in _unit_points:
 				hidden += 1.0 if covered.has_point(point) else 0.0
 			for hud_panel: Rect2 in _hud_panels:
-				hidden += 0.9 * covered.intersection(hud_panel).get_area() / covered.get_area()
-			if fewest < 0.0 or hidden < fewest - 0.01:
+				if covered.intersects(hud_panel):
+					hidden += 0.01 + 4.0 * covered.intersection(hud_panel).get_area() / covered.get_area()
+			if fewest < 0.0 or hidden < fewest - 0.001:
 				fewest = hidden
 				best = place
 	return best
