@@ -15,6 +15,7 @@ A fighter is one short script of descriptions. `cedric.py` (human, plate, cowl, 
 | `parts_hood.py` | raised hood with a golden border |
 | `parts_staff.py` | shaft, ferrule, crystal head, closed book |
 | `parts_bow.py`, `arrows.py` | bow with a string that can be drawn, quiver, arrows; `arrows.py` writes `arrow_<key>.glb` |
+| `parts_orc.py` | `Orc` (a `Fighter`): orc head with tusks, bare trunk and arms, big fists, big boots, fur shawl, sash, skull buckle, slabs, spikes, leg rings; `mark` paints a sharp sign on any part |
 | `face.py` | paints the picture with the four faces: eyes, brows, mouth, stubble, scars, war paint, wrinkles |
 | `hair_paint.py` | `columns(...)`: the picture on the locks, one colour set per column |
 | `surfaces.py` | materials (`metal`, `matte`, `painted`, `GOLD`), borders, one lock, one fist |

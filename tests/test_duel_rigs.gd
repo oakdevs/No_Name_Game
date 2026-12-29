@@ -39,6 +39,11 @@ const DUELS: Array[Array] = [
 	# A long robe hangs around the legs and must not hold up the body when it falls.
 	["oswin", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "block", false, false], [false, "hit", false, true]]],
 	["brigand_1", "oswin", [[true, "hit", true, true]]],
+	["rowan", "armory_reaver", [[true, "block", false, false], [false, "hit", true, false], [true, "miss", false, false]]],
+	["armory_reaver", "rowan", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["rowan", "brug_chieftain", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
+	["rowan", "brug_chieftain", [[true, "block", false, false], [false, "hit", true, false], [true, "miss", false, false]]],
+	["brug_chieftain", "rowan", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
 ]
 
 
@@ -176,7 +181,7 @@ class _Play:
 		theatre.size = PICTURE
 		var fighters: Array[Dictionary] = []
 		for i: int in range(2):
-			fighters.append({"model": model_of(duel[i]), "faction": "enemy" if model_of(duel[i]) == "brigand_1" else "player", "style": style_of(duel[i]), "terrain": "road"})
+			fighters.append({"model": model_of(duel[i]), "faction": "enemy" if model_of(duel[i]) in ["brigand_1", "armory_reaver", "brug_chieftain"] else "player", "style": style_of(duel[i]), "terrain": "road"})
 		theatre.set_up(fighters, DuelCasting.PLAIN_MOOD, 1.0)
 		for actor: DuelActor in theatre._actors:
 			blade_width.append(actor.rig.blade_width)
@@ -325,8 +330,8 @@ func _test_rigs(t: TestContext) -> void:
 
 
 func _test_reach(t: TestContext) -> void:
-	for pair: Array in [["rowan", "brigand_1"], ["brigand_1", "rowan"], ["cedric", "brigand_1"], ["brigand_1", "cedric"], ["thrain", "brigand_1"], ["brigand_1", "thrain"]]:
-		var left: bool = pair[1] == "brigand_1"
+	for pair: Array in [["rowan", "brigand_1"], ["brigand_1", "rowan"], ["cedric", "brigand_1"], ["brigand_1", "cedric"], ["thrain", "brigand_1"], ["brigand_1", "thrain"], ["rowan", "armory_reaver"], ["armory_reaver", "rowan"], ["rowan", "brug_chieftain"], ["brug_chieftain", "rowan"]]:
+		var left: bool = pair[0] in ["rowan", "cedric", "thrain"]
 		for crit: bool in [true, false]:
 			var a: DuelActor = _actor(pair[0], _Play.style_of(pair[0]), left)
 			var b: DuelActor = _actor(pair[1], _Play.style_of(pair[1]), not left)
@@ -621,7 +626,7 @@ func _test_block_spot(t: TestContext) -> void:
 
 ## On a shield the weapon really arrives: high or low, on the near side or the far one, on tall and on short fighters.
 func _test_shields(t: TestContext) -> void:
-	for pair: Array in [["brigand_1", "rowan"], ["cedric", "rowan"], ["thrain", "rowan"], ["brigand_1", "thrain"], ["rowan", "thrain"], ["cedric", "thrain"], ["knight_boss:pike", "rowan"], ["rhaska:halberd", "thrain"]]:
+	for pair: Array in [["armory_reaver", "rowan"], ["brug_chieftain", "rowan"], ["brigand_1", "rowan"], ["cedric", "rowan"], ["thrain", "rowan"], ["brigand_1", "thrain"], ["rowan", "thrain"], ["cedric", "thrain"], ["knight_boss:pike", "rowan"], ["rhaska:halberd", "thrain"]]:
 		if not DuelRig.has_model(_Play.model_of(pair[0])):
 			continue
 		for left: bool in [true, false]:
@@ -712,7 +717,7 @@ func _test_styles(t: TestContext) -> void:
 ## Every style against every other from both sides: the blow arrives on the body or is stopped by the guard, a weapon
 ## held in both hands stays in both, and nothing goes through a body that it should not touch.
 func _test_pairings(t: TestContext) -> void:
-	var cast: Array[String] = ["rowan", "cedric", "thrain", "brigand_1:greataxe", "brigand:axe", "vargan:dragoon", "knight_boss:pike", "rhaska:halberd", "boneguard:spear", "draven:lantern"]
+	var cast: Array[String] = ["rowan", "cedric", "thrain", "brigand_1:greataxe", "armory_reaver:greataxe", "brug_chieftain:greataxe", "brigand:axe", "vargan:dragoon", "knight_boss:pike", "rhaska:halberd", "boneguard:spear", "draven:lantern"]
 	for one: String in cast:
 		for other: String in cast:
 			if one == other or not DuelRig.has_model(_Play.model_of(one)) or not DuelRig.has_model(_Play.model_of(other)):
