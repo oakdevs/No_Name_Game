@@ -7,11 +7,13 @@ extends Node3D
 ## Where on the shaft a blow is stopped: clearly above the fist, below the head of the axe.
 const GUARD_ABOVE_FIST: float = 0.20
 
-## Seconds between two blinks.
 ## How far a blow is tipped at most to reach the height it is meant for, in degrees.
 const MAX_TILT: float = 30.0
+## Someone whose feet are closer to their places than this may already strike.
 const NEARLY_HOME: float = 0.15
+## How far a thrust is turned sideways at most, in degrees.
 const MAX_SWERVE: float = 16.0
+## Seconds between two blinks.
 const BLINK_EVERY: float = 2.9
 
 var rig: DuelRig = null
@@ -19,6 +21,10 @@ var style: String = DuelClips.SWORD
 var speed: float = 1.0
 var dying: bool = false
 var fallen: bool = false
+
+## Ordinary blows struck so far, and whether the coming one is the other ordinary attack of the style.
+var blows: int = 0
+var other_way: bool = false
 
 var _time: float = 0.0
 var _approach: float = 0.0
@@ -122,7 +128,7 @@ func blade_at(back: float) -> PackedVector3Array:
 ## A weapon that swings `through` into the ground bites there and is pulled out of the same spot again.
 ## Long weapons are also aimed at the height of `stop`, others only if they would be further off than `leeway`.
 func fitted_attack(crit: bool, stop: Vector3, point_first: bool = false, through: bool = true, leeway: float = INF) -> DuelClip:
-	var clip: DuelClip = DuelClips.attack(style, crit, 0.0)
+	var clip: DuelClip = DuelClips.attack(style, crit, 0.0, 0.0, other_way)
 	var side: float = facing().x
 	var rise: float = 0.0
 	var tilt: float = 0.0
@@ -146,7 +152,7 @@ func fitted_attack(crit: bool, stop: Vector3, point_first: bool = false, through
 			var off: float = edge.y - stop.y
 			off -= clampf(off, -leeway, leeway)
 			tilt = clampf(tilt + rad_to_deg(off / maxf(edge.distance_to(bone("uarm_" + rig.weapon_side)), 0.3)), -MAX_TILT, MAX_TILT)
-		clip = DuelClips.attack(style, crit, _approach, rise)
+		clip = DuelClips.attack(style, crit, _approach, rise, other_way)
 		clip.tilt = tilt
 		clip.swerve = swerve
 		if rise == 0.0 and tilt == 0.0:

@@ -118,7 +118,7 @@ func sample(time: float, start: DuelPose, guard: DuelPose, out: DuelPose) -> voi
 				value = DuelPose.mix(prev_value, target, way)
 				if k.size() > 3:
 					# Up before it moves on and down only when it has arrived: a foot never skims the ground.
-					value = DuelPose.mix(prev_value, target, ease_value(clampf(raw / 0.93, 0.0, 1.0), int(k[2])))
+					value = DuelPose.mix(prev_value, target, ease_value(clampf((raw - 0.03) / 0.90, 0.0, 1.0), int(k[2])))
 					value = (value as Vector3) + Vector3.UP * float(k[3]) * sqrt(maxf(0.0, 4.0 * way * (1.0 - way)))
 				done = true
 				break

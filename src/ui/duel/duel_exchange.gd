@@ -22,6 +22,10 @@ const DODGED_LONG_ENOUGH: float = 0.40
 const TOUCH: float = 0.03
 ## The struck one is shown already recoiling while time stands still at the blow, this many seconds after it.
 const HELD: float = 0.022
+const BEFORE_THE_SHAFT: float = 0.24
+## Whoever is thrown back by a critical has both feet on the ground again.
+const LANDED: float = 0.30
+const WAIT_WITH_THE_SHAFT: float = 0.12
 const GIVES_WAY: float = 0.06
 ## About how far away the camera stands during a blow.
 const EYE: float = 4.6
@@ -97,12 +101,20 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 			if crit and (DuelStyles.is_pole(attacker.style) or DuelStyles.is_pole(target.style)):
 				# A long weapon is slow to go: whoever got out of its way comes back when it does.
 				brace.pause(DuelClips.DODGED, attack.time_of(&"free") - contact - DODGED_LONG_ENOUGH)
+			elif DuelStyles.is_pole(target.style) and not DuelStyles.is_pole(attacker.style):
+				brace.pause(DuelClips.DODGED, WAIT_WITH_THE_SHAFT)
 		_:
 			brace_at = contact - DuelClips.caught_lead(target.style)
 			if lethal:
 				reaction = DuelClips.death(crit, target.style)
 			else:
 				reaction = DuelClips.heavy_hit(target.style) if crit else DuelClips.flinch(target.style)
+	if DuelStyles.is_pole(target.style) and not DuelStyles.is_pole(attacker.style) and not lethal:
+		# A long weapon would sweep whoever stands close: it comes back when the other one is away.
+		if outcome == "block":
+			brace.pause(DuelClips.BLOCK_LEAD + BEFORE_THE_SHAFT, WAIT_WITH_THE_SHAFT)
+		elif reaction != null:
+			reaction.pause(LANDED if crit else BEFORE_THE_SHAFT, WAIT_WITH_THE_SHAFT)
 	_target_line.add(brace_at, brace)
 	_target_line.add(contact, reaction)
 	if outcome == "hit":

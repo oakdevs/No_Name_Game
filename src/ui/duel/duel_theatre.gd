@@ -431,6 +431,9 @@ func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damag
 		return
 	_furnish()
 	_mind_the_cards()
+	# Every second ordinary blow looks different, by number and not by chance, so that a replay stays the same.
+	attacker.other_way = not crit and attacker.blows % 2 == 1
+	attacker.blows += 0 if crit else 1
 	var plan: DuelExchange = DuelExchange.new(attacker, target, outcome, crit, lethal)
 	_exchange = plan
 	attacker.play(plan.attack)
@@ -519,25 +522,26 @@ func _land_blow(plan: DuelExchange, damage: int) -> void:
 	for m: StandardMaterial3D in target.rig.materials:
 		cloth.append(m.albedo_color)
 	if plan.crit:
-		_freeze = 0.15
-		_slow = 0.10
+		_freeze = 0.22 if plan.lethal else 0.15
+		_slow = 0.16 if plan.lethal else 0.10
 		_fx.sparks(spot, forward + Vector3.UP * 0.35, 34, 1.5)
 		_fx.chips(spot, forward, cloth, 12, 1.25)
 		_fx.dust(target.position, forward * 0.6, 14, 0.032, DuelStage.dust_color(_terrains[_actors.find(target)]))
 		_fx.flash_light(spot + Vector3(0.0, 0.12, 0.42) - forward * 0.1, Color(1.0, 0.86, 0.62), 0.8, 1.5, 0.14)
 		_camera.shake(0.045)
-		_camera.glide_to({"azimuth": -14.0 * side, "distance": 2.85, "target": Vector3(0.40 * side, 0.52, 0.0)}, _live(), 11.0)
+		_camera.glide_to({"azimuth": -14.0 * side, "distance": 2.6 if plan.lethal else 2.85, "target": Vector3(0.40 * side, 0.52, 0.0)}, _live(), 11.0)
 		_camera.include(_above_the_head(plan))
 		_exchange.look_from(plan.contact)
 		_number(target, str(damage), Color(1.0, 0.84, 0.30), 84, "Critical")
 		_sound(["crit_impact", "crit"])
 	else:
-		_freeze = 0.085
+		_freeze = 0.17 if plan.lethal else 0.085
+		_slow = 0.10 if plan.lethal else 0.0
 		_fx.sparks(spot, forward + Vector3.UP * 0.25, 16, 1.0)
 		_fx.chips(spot, forward, cloth, 6, 0.9)
 		_fx.flash_light(spot + Vector3(0.0, 0.12, 0.42) - forward * 0.1, Color(1.0, 0.88, 0.70), 0.22, 1.0, 0.10)
-		_camera.shake(0.022 if DuelStyles.is_heavy(attacker.style) else 0.014)
-		_camera.glide_to({"distance": 3.25, "target": Vector3(0.16 * side, 0.49, 0.0)}, _live(), 8.0)
+		_camera.shake(0.022 if DuelStyles.is_heavy(attacker.style) or plan.lethal else 0.014)
+		_camera.glide_to({"distance": 2.85 if plan.lethal else 3.25, "target": Vector3(0.16 * side, 0.49, 0.0)}, _live(), 8.0)
 		_exchange.look_from(plan.contact)
 		_number(target, str(damage), Color(1.0, 0.97, 0.92), 60)
 		_sound(["hit"])

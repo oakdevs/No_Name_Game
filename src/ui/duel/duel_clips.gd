@@ -83,14 +83,15 @@ static func guard(style: String, time: float, p: DuelPose) -> void:
 # ---------------------------------------------------------------------------
 
 ## `rise`: how much steeper a long weapon has to point to meet this opponent.
-static func attack(style: String, crit: bool, a: float, rise: float = 0.0) -> DuelClip:
+## `other`: the second ordinary attack of the style, for whoever strikes again.
+static func attack(style: String, crit: bool, a: float, rise: float = 0.0, other: bool = false) -> DuelClip:
 	var c: DuelClip = null
 	if DuelStyles.is_pole(style):
-		c = DuelPoleClips.attack(style, crit, a, rise)
+		c = DuelPoleClips.attack(style, crit, a, rise, other)
 	elif style == GREATAXE or style == AXE:
-		c = _axe_crit(style, a) if crit else _axe_chop(style, a)
+		c = _axe_crit(style, a) if crit else (_axe_rise(style, a) if other else _axe_chop(style, a))
 	else:
-		c = _sword_crit(a) if crit else _sword_slash(a)
+		c = _sword_crit(a) if crit else (_sword_lunge(a) if other else _sword_slash(a))
 	c.catches_up = true
 	return c
 
@@ -135,18 +136,66 @@ static func _sword_slash(a: float) -> DuelClip:
 	return c
 
 
-## Spring back to the starting spot in two light steps and settle into guard.
+## One leap back to the starting spot: down into the knees, both boots clearly off the ground, and down again with the
+## weight on them. `stagger`: seconds between the two feet; light fighters hop, heavy ones all but step. `turn`: which
+## way the hips stay turned.
+static func spring_back(c: DuelClip, t: float, a: float, height: float, stagger: float, turn: float = 0.0) -> void:
+	# The hips wait for the foot that leaves last, or its leg would be too short.
+	c.key(t + 0.06 + stagger, {&"hips": _v(0, -0.12, a * 0.95 - 0.04), &"hips_rot": _v(10, turn, 0), &"stretch": 0.94}, DuelClip.SMOOTH)
+	c.step(&"foot_r", t + 0.07, t + 0.29, null, height)
+	c.step(&"foot_l", t + 0.07 + stagger, t + 0.29 + stagger, null, height * 0.9)
+	c.key(t + 0.08, {&"foot_r_rot": &"stay"}, DuelClip.HOLD)
+	c.key(t + 0.08 + stagger, {&"foot_l_rot": &"stay"}, DuelClip.HOLD)
+	c.key(t + 0.14, {&"foot_r_rot": _v(30, -20, 0)}, DuelClip.OUT)
+	c.key(t + 0.14 + stagger, {&"foot_l_rot": _v(30, 0, 0)}, DuelClip.OUT)
+	c.key(t + 0.18 + stagger * 0.6, {&"hips": _v(0, height * 0.55, a * 0.45), &"hips_rot": _v(-4, turn, 0), &"stretch": 1.04}, DuelClip.SMOOTH)
+	c.key(t + 0.24, {&"foot_r_rot": null}, DuelClip.SMOOTH)
+	c.key(t + 0.24 + stagger, {&"foot_l_rot": null}, DuelClip.SMOOTH)
+	c.key(t + 0.29 + stagger * 0.5, {&"hips": _v(0, -0.02, 0.0)}, DuelClip.IN)
+	c.key(t + 0.36 + stagger, {&"hips": _v(0, -0.105, -0.03), &"hips_rot": null, &"stretch": 0.94}, DuelClip.OUT)
+
+
+## The other ordinary attack: hidden behind the shield, then one long low lunge with the point first.
+static func _sword_lunge(a: float) -> DuelClip:
+	var c: DuelClip = DuelClip.new()
+	c.thrust = true
+	c.face(&"effort").face(&"normal", 0.62)
+	c.key(0.18, {&"hips": _v(-0.02, -0.11, -0.09), &"hips_rot": _v(6, -48, 0)}, DuelClip.OUT)
+	c.key(0.20, {&"chest": _v(4, -30, 4), &"head": _v(2, 28, 0), &"stretch": 0.94}, DuelClip.OUT)
+	c.key(0.21, {
+		&"hand_r": _v(-0.62, -0.18, -0.52), &"weapon": _aim(-0.06, 0.10, 1.0, 0.0, 1.0, -0.1),
+		&"hand_l": _v(-0.02, -0.14, 0.98), &"shield": DuelPose.face(_v(0.1, 0.05, 1)),
+	}, DuelClip.OUT)
+	c.step(&"foot_l", 0.20, 0.35, _v(0.03, 0.0, a + 0.20), 0.08, DuelClip.SMOOTH)
+	c.step(&"foot_r", 0.28, 0.44, _v(-0.05, 0.0, a - 0.22), 0.06, DuelClip.OUT)
+	c.key(0.20, {&"foot_l_rot": &"stay"}, DuelClip.HOLD)
+	c.key(0.31, {&"foot_l_rot": _v(-18, 0, 0)}, DuelClip.OUT)
+	c.key(0.365, {&"foot_l_rot": _v(0, 4, 0)}, DuelClip.IN)
+	c.key(0.27, {&"foot_r_rot": _v(40, -44, 0)}, DuelClip.IN)
+	c.key(0.44, {&"foot_r_rot": _v(32, -38, 0)}, DuelClip.OUT)
+	c.key(0.28, {&"hips": _v(0, -0.05, a * 0.46), &"hips_rot": _v(12, -26, 0), &"stretch": 1.04}, DuelClip.IN)
+	c.key(0.38, {&"hips": _v(0, -0.13, a + 0.01), &"hips_rot": _v(18, 16, 0), &"stretch": 1.0}, DuelClip.LINEAR)
+	c.key(0.31, {&"chest": _v(6, -26, 3)}, DuelClip.LINEAR)
+	c.key(0.385, {&"chest": _v(14, 22, -5), &"head": _v(-8, -22, 0)}, DuelClip.IN)
+	c.key(0.31, {&"hand_r": _v(-0.56, -0.16, -0.30), &"weapon": _aim(-0.04, 0.06, 1.0, 0.0, 1.0, -0.06)}, DuelClip.IN)
+	c.key(0.38, {&"hand_r": _v(-0.22, 0.10, 1.10), &"weapon": _aim(0.02, 0.03, 1.0, 0.0, 1.0, -0.03)}, DuelClip.LINEAR)
+	# The shield flies back and gives the arm its reach.
+	c.key(0.40, {&"hand_l": _v(0.72, -0.34, 0.10), &"shield": DuelPose.face(_v(0.95, 0.05, 0.3))}, DuelClip.SMOOTH)
+	c.key(0.43, {&"hips": _v(0, -0.14, a + 0.04), &"chest": _v(16, 24, -5)}, DuelClip.OUT)
+	c.key(0.52, {&"hand_r": _v(-0.22, 0.08, 1.08), &"weapon": _aim(0.02, 0.02, 1.0, 0.0, 1.0, -0.02)}, DuelClip.SMOOTH)
+	c.key(0.62, {&"hips": _v(0, -0.13, a + 0.02), &"chest": _v(12, 4, 0), &"hand_r": _v(-0.50, -0.30, 0.30), &"weapon": _aim(-0.10, 0.20, 0.97, 0.0, 0.97, -0.2), &"stretch": 1.0}, DuelClip.SMOOTH)
+	_hop_home(c, 0.60, a)
+	c.at(&"push", 0.20).at(&"swing", 0.31).at(&"land", 0.35).at(&"contact", 0.38).at(&"free", 0.80)
+	return c
+
+
+## Spring back to the starting spot in one light hop and settle into guard.
 static func _hop_home(c: DuelClip, t: float, a: float) -> void:
-	c.key(t + 0.09, {&"hips": _v(0, -0.06, a * 0.92), &"hips_rot": _v(4, 0, 0)}, DuelClip.IN)
-	c.step(&"foot_l", t + 0.03, t + 0.21, null, 0.08)
-	c.step(&"foot_r", t + 0.08, t + 0.27, null, 0.07)
-	c.key(t + 0.12, {&"foot_l_rot": _v(28, 0, 0)}, DuelClip.OUT)
-	c.key(t + 0.25, {&"foot_l_rot": null, &"foot_r_rot": null}, DuelClip.SMOOTH)
-	c.key(t + 0.18, {&"hips": _v(0, 0.02, a * 0.36), &"stretch": 1.03}, DuelClip.LINEAR)
-	c.key(t + 0.30, {&"hips": _v(0, -0.055, -0.03), &"hips_rot": null, &"chest": _v(12, -8, 0), &"stretch": 0.97}, DuelClip.OUT)
-	c.key(t + 0.30, {&"hand_r": null, &"hand_l": null, &"shield": null, &"slide": null, &"head": null}, DuelClip.SMOOTH)
-	c.key(t + 0.34, {&"weapon": null}, DuelClip.SMOOTH)
-	c.key(t + 0.46, {&"hips": null, &"chest": null, &"stretch": null}, DuelClip.SMOOTH)
+	spring_back(c, t, a, 0.16, 0.02)
+	c.key(t + 0.32, {&"chest": _v(12, -8, 0)}, DuelClip.OUT)
+	c.key(t + 0.32, {&"hand_r": null, &"hand_l": null, &"shield": null, &"slide": null, &"head": null}, DuelClip.SMOOTH)
+	c.key(t + 0.36, {&"weapon": null}, DuelClip.SMOOTH)
+	c.key(t + 0.54, {&"hips": null, &"chest": null, &"stretch": null}, DuelClip.SMOOTH)
 
 
 ## Gathers low, then a leaping full turn that lands with the whole body behind an overhead cut.
@@ -232,18 +281,50 @@ static func _axe_chop(style: String, a: float) -> DuelClip:
 	return c
 
 
-## Heavier return: wrench the weapon free, then two solid steps back.
+## The other ordinary attack: the axe hangs back low on the near side, then a step and one cut upwards through the
+## opponent that ends high over the far shoulder.
+static func _axe_rise(style: String, a: float) -> DuelClip:
+	var both: float = 1.0 if style == GREATAXE else 0.0
+	var c: DuelClip = DuelClip.new()
+	c.face(&"effort").face(&"normal", 0.78)
+	c.key(0.16, {&"hips": _v(-0.02, -0.10, -0.06), &"hips_rot": _v(10, -44, 0), &"stretch": 0.95, &"slide": 0.10}, DuelClip.OUT)
+	c.key(0.27, {&"hips": _v(-0.02, -0.13, -0.09), &"hips_rot": _v(12, -56, 0)}, DuelClip.SMOOTH)
+	c.key(0.28, {&"chest": _v(14, -34, 6), &"head": _v(-4, 40, 0)}, DuelClip.SMOOTH)
+	c.key(0.15, {&"hand_r": _v(-0.62, -0.50, 0.30), &"weapon": _aim(-0.62, 0.46, 0.30, 0.6, 0.0, 0.8), &"two_hand": 0.0}, DuelClip.SMOOTH)
+	c.key(0.29, {&"hand_r": _v(-0.70, -0.48, -0.46), &"weapon": _aim(-0.50, -0.06, -0.86, 0.0, -1.0, 0.1)}, DuelClip.OUT)
+	c.step(&"foot_l", 0.25, 0.425, _v(0.05, 0.0, a + 0.16), 0.12, DuelClip.SMOOTH)
+	c.step(&"foot_r", 0.32, 0.50, _v(-0.07, 0.0, a - 0.17), 0.09, DuelClip.OUT)
+	c.key(0.25, {&"foot_l_rot": &"stay"}, DuelClip.HOLD)
+	c.key(0.31, {&"foot_r_rot": _v(46, -40, 0)}, DuelClip.IN)
+	c.key(0.38, {&"foot_l_rot": _v(-20, 0, 0)}, DuelClip.OUT)
+	c.key(0.43, {&"foot_l_rot": _v(0, 6, 0)}, DuelClip.IN)
+	c.key(0.50, {&"foot_r_rot": _v(30, -34, 0)}, DuelClip.OUT)
+	c.key(0.37, {&"hips": _v(0, -0.03, a * 0.60), &"hips_rot": _v(12, -34, 0)}, DuelClip.IN)
+	c.key(0.445, {&"hips": _v(0, -0.09, a), &"hips_rot": _v(8, 6, 0), &"stretch": 0.98}, DuelClip.LINEAR)
+	c.key(0.39, {&"chest": _v(14, -26, 4)}, DuelClip.LINEAR)
+	c.key(0.45, {&"chest": _v(4, 14, -4), &"head": _v(0, -14, 0)}, DuelClip.IN)
+	c.key(0.385, {&"hand_r": _v(-0.62, -0.56, 0.20), &"weapon": _aim(-0.62, -0.18, -0.10, 0.0, -0.2, 1.0)}, DuelClip.IN)
+	c.key(0.445, {&"hand_r": _v(-0.10, -0.10, 1.02), &"weapon": _aim(-0.16, 0.20, 0.96, 0.4, 0.88, -0.1)}, DuelClip.LINEAR)
+	c.key(0.50, {&"hand_r": _v(0.10, 0.66, 0.86), &"weapon": _aim(0.24, 0.86, 0.44, 0.3, 0.3, -0.9)}, DuelClip.LINEAR)
+	c.key(0.58, {
+		&"hand_r": _v(0.10, 1.02, 0.36), &"weapon": _aim(0.42, 0.86, -0.28, 0.2, -0.3, -0.9),
+		&"chest": _v(-12, 24, -4), &"hips": _v(0, -0.02, a + 0.03), &"hips_rot": _v(-2, 12, 0), &"stretch": 1.05,
+	}, DuelClip.OUT_HARD)
+	c.key(0.68, {&"hips": _v(0, -0.04, a + 0.03), &"chest": _v(-8, 20, -2), &"hand_r": _v(0.08, 0.98, 0.38), &"weapon": _aim(0.38, 0.88, -0.22, 0.2, -0.3, -0.9), &"two_hand": both}, DuelClip.SMOOTH)
+	_trudge_home(c, 0.68, a)
+	c.at(&"push", 0.27).at(&"swing", 0.37).at(&"land", 0.425).at(&"contact", 0.445).at(&"free", 0.90)
+	return c
+
+
+## Heavier return: wrench the weapon free, then a leap that lands one foot after the other.
 static func _trudge_home(c: DuelClip, t: float, a: float) -> void:
-	c.key(t + 0.10, {&"hips": _v(0, -0.07, a * 0.90), &"hips_rot": _v(8, -6, 0), &"chest": _v(18, 0, 0)}, DuelClip.IN)
+	# Only when the blade is out of the ground.
+	spring_back(c, t + 0.05, a, 0.14, 0.05)
+	c.key(t + 0.10, {&"chest": _v(18, 0, 0)}, DuelClip.IN)
 	c.key(t + 0.14, {&"hand_r": _v(0.0, -0.40, 0.80), &"weapon": _aim(-0.10, 0.35, 0.92, 0.0, -0.9, 0.35)}, DuelClip.SMOOTH)
-	c.step(&"foot_l", t + 0.03, t + 0.23, null, 0.08)
-	c.step(&"foot_r", t + 0.10, t + 0.32, null, 0.07)
-	c.key(t + 0.14, {&"foot_l_rot": _v(24, 0, 0)}, DuelClip.OUT)
-	c.key(t + 0.30, {&"foot_l_rot": null, &"foot_r_rot": null}, DuelClip.SMOOTH)
-	c.key(t + 0.22, {&"hips": _v(0, 0.01, a * 0.34)}, DuelClip.LINEAR)
-	c.key(t + 0.34, {&"hips": _v(0, -0.075, -0.03), &"hips_rot": null, &"stretch": 0.96, &"chest": _v(14, -6, 0)}, DuelClip.OUT)
-	c.key(t + 0.38, {&"hand_r": null, &"hand_l": null, &"weapon": null, &"shield": null, &"head": null, &"slide": null, &"two_hand": null}, DuelClip.SMOOTH)
-	c.key(t + 0.52, {&"hips": null, &"chest": null, &"stretch": null}, DuelClip.SMOOTH)
+	c.key(t + 0.38, {&"chest": _v(16, -6, 0)}, DuelClip.OUT)
+	c.key(t + 0.40, {&"hand_r": null, &"hand_l": null, &"weapon": null, &"shield": null, &"head": null, &"slide": null, &"two_hand": null}, DuelClip.SMOOTH)
+	c.key(t + 0.60, {&"hips": null, &"chest": null, &"stretch": null}, DuelClip.SMOOTH)
 
 
 ## Turns once on the spot with the axe tucked against the shoulder to build speed, then brings it down in a leap.
@@ -322,6 +403,8 @@ const BLOCK_LEAD: float = 0.14
 const DODGE_LEAD: float = 0.21
 ## When someone who dodged stands safely and could come back.
 const DODGED: float = 0.45
+## How much further than the shortest fall a killing blow throws somebody: an ordinary one and a critical one.
+const DEATH_FAR: Vector2 = Vector2(0.10, 0.24)
 
 
 ## How long before the contact someone who is about to be hit starts to move.
@@ -452,21 +535,22 @@ static func dodge(more: float = 0.0, style: String = SWORD) -> DuelClip:
 	return c
 
 
-## The recoil never recovers: thrown back, the rear knee gives, the seat hits the ground, then the shoulders,
+## The blow lifts the body off its feet and turns it. It lands, the rear knee gives, the seat hits the ground, then the shoulders,
 ## and the weapon last. Heights are only wishes: DuelRig lets the body rest on the ground, whatever its size.
 static func death(hard: bool, style: String = SWORD) -> DuelClip:
 	if DuelStyles.is_pole(style):
 		return DuelPoleClips.death(hard, style)
 	var c: DuelClip = DuelClip.new()
 	c.face(&"hurt").face(&"closed", 0.62)
-	var far: float = 0.16 if hard else 0.0
-	c.key(0.06, {&"hips": _v(0.0, -0.01, -0.12), &"hips_rot": _v(-15, 2, 0), &"chest": _v(-28, 20, -10), &"head": _v(-26, -24, -10), &"two_hand": 0.0, &"stretch": 1.02}, DuelClip.OUT)
+	var far: float = DEATH_FAR.y if hard else DEATH_FAR.x
+	c.key(0.06, {&"hips": _v(0.0, 0.03, -0.14), &"hips_rot": _v(-18, 2, 0), &"chest": _v(-32, 22, -12), &"head": _v(-28, -26, -10), &"two_hand": 0.0, &"stretch": 1.04}, DuelClip.OUT)
 	# The arms fly open. The weapon goes out and back, on the near side, and from here on only sinks to the ground.
-	c.key(0.12, {&"hand_r": _v(-0.94, -0.30, -0.18), &"weapon": _aim(-0.55, -0.06, -0.84, 0.3, 0.8, 0.0), &"slide": 0.22 if style == GREATAXE else 0.0, &"hand_l": _v(0.88, -0.45, -0.10), &"shield": DuelPose.face(_v(0.95, 0.20, 0.0))}, DuelClip.OUT)
-	c.step(&"foot_r", 0.02, 0.17, _v(-0.06, 0.0, -0.42 - far), 0.07, DuelClip.OUT)
+	c.key(0.12, {&"hand_r": _v(-0.94, -0.30, -0.18), &"weapon": _aim(-0.86, -0.44, -0.20, 0.3, 0.8, 0.0), &"slide": 0.22 if style == GREATAXE else 0.0, &"hand_l": _v(0.88, -0.45, -0.10), &"shield": DuelPose.face(_v(0.95, 0.20, 0.0))}, DuelClip.OUT)
+	c.step(&"foot_r", 0.02, 0.22, _v(-0.06, 0.0, -0.42 - far), 0.24, DuelClip.SMOOTH)
+	c.key(0.13, {&"hips": _v(0.0, 0.19, -0.26 - far * 0.6), &"hips_rot": _v(-32, 0, 4), &"chest": _v(-14, 18, -8), &"stretch": 1.03}, DuelClip.OUT)
 	# The rear knee gives way under the weight: down first, only then back. The chest never straightens up again.
-	c.key(0.21, {&"hips": _v(-0.01, -0.12, -0.32 - far), &"hips_rot": _v(-16, -8, 3), &"chest": _v(-12, 12, -4), &"head": _v(2, -10, -6), &"stretch": 0.97}, DuelClip.LINEAR)
-	c.key(0.40, {&"hips": _v(-0.02, -0.36, -0.52 - far), &"hips_rot": _v(-34, -8, 2), &"chest": _v(2, 6, -3), &"head": _v(20, 4, -4), &"stretch": 0.95}, DuelClip.IN)
+	c.key(0.25, {&"hips": _v(-0.01, -0.12, -0.34 - far), &"hips_rot": _v(-36, -6, 3), &"chest": _v(-2, 12, -4), &"head": _v(2, -10, -6), &"stretch": 0.97}, DuelClip.LINEAR)
+	c.key(0.40, {&"hips": _v(-0.02, -0.36, -0.52 - far), &"hips_rot": _v(-46, -8, 2), &"chest": _v(6, 6, -3), &"head": _v(20, 4, -4), &"stretch": 0.95}, DuelClip.IN)
 	c.key(0.34, {&"foot_r_rot": _v(34, -36, 0), &"foot_l_rot": _v(-14, 10, 0)}, DuelClip.SMOOTH)
 	c.key(0.26, {&"hand_r": _v(-0.90, -0.56, -0.06), &"hand_l": _v(0.82, -0.35, 0.10), &"weapon": _aim(-0.60, -0.46, -0.65, 0.3, 0.8, 0.0)}, DuelClip.SMOOTH)
 	c.key(0.40, {&"hand_r": _v(-0.90, -0.50, 0.0), &"weapon": _aim(-0.62, -0.32, -0.71, 0.5, 0.5, -0.4)}, DuelClip.SMOOTH)
@@ -475,7 +559,8 @@ static func death(hard: bool, style: String = SWORD) -> DuelClip:
 	c.key(0.60, {&"hips": _v(-0.02, -0.46, -0.58 - far), &"hips_rot": _v(-80, -6, 0), &"chest": _v(-6, 2, 0), &"gaze": 0.0}, DuelClip.IN)
 	c.key(0.62, {&"head": _v(-14, 8, 0)}, DuelClip.IN)
 	c.key(0.53, {&"hand_r": _v(-0.96, -0.06, 0.0), &"hand_l": _v(0.90, 0.05, 0.05), &"weapon": _aim(-0.72, -0.06, -0.69, 0.7, 0.0, -0.7), &"limp": 0.45}, DuelClip.SMOOTH)
-	c.step(&"foot_l", 0.10, 0.68, _v(0.09, 0.0, 0.02 - far), 0.05, DuelClip.SMOOTH)
+	c.step(&"foot_l", 0.03, 0.20, _v(0.04, 0.0, -0.06 - far), 0.26, DuelClip.SMOOTH)
+	c.step(&"foot_l", 0.22, 0.68, _v(0.09, 0.0, 0.02 - far), 0.05, DuelClip.SMOOTH)
 	c.step(&"foot_r", 0.44, 0.66, _v(-0.08, 0.0, -0.20 - far), 0.04, DuelClip.SMOOTH)
 	c.key(0.64, {&"foot_l_rot": _v(-58, 20, 0), &"foot_r_rot": _v(-10, -30, 0)}, DuelClip.IN)
 	c.key(0.67, {&"hips": _v(-0.02, -0.44, -0.60 - far), &"hips_rot": _v(-84, -6, 0), &"chest": _v(0, 2, 0)}, DuelClip.OUT)

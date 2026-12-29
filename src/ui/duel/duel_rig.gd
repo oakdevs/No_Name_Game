@@ -574,7 +574,9 @@ func _place_weapon(held: Quaternion, slide: float) -> void:
 	var wx: Transform3D = Transform3D(Basis(held), _xf[_parent[wi]].origin)
 	wx.origin += wx.basis.y * slide
 	_xf[wi] = wx
-	for tag: String in ["weapon_tip", "weapon_base"]:
+	for tag: String in ["weapon_tip", "weapon_base", "weapon_string"]:
+		if not _id.has(tag):
+			continue
 		var ti: int = _id[tag]
 		_xf[ti] = wx * (_rest[wi].affine_inverse() * _rest[ti])
 
