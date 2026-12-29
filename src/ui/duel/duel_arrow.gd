@@ -79,6 +79,9 @@ func advance(delta: float) -> bool:
 		transform.origin = middle - transform.basis.y * DuelExchange.ARROW * 0.5
 		var low: float = minf(transform.origin.y, point().y)
 		if low < 0.012 and _speed.y < 0.0:
+			if _spin.length_squared() > 0.0001:
+				# It stops at the ground, however far below it this frame would have taken it.
+				transform.origin.y += 0.012 - low
 			_come_to_rest()
 		elif absf(transform.origin.x) > FAR_AWAY:
 			_left = 0.0

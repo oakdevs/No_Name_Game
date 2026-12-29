@@ -14,6 +14,9 @@ const ABOUT: float = -180.0
 const SPEED: Vector2 = Vector2(3.4, 4.6)
 const SPEED_HOME: Vector2 = Vector2(5.2, 6.8)
 const WHEEL: float = 0.25
+## Up to this way home the horse trots, a canter would have no room.
+const TROT: float = 1.10
+const SPEED_TROT: float = 2.9
 ## Part of the stride in which the lance arrives: stretched out over the leading foreleg; and in which it is back home.
 const PHASE: float = 0.60
 const HOMECOMING: float = 0.60
@@ -26,6 +29,8 @@ const BESIDE: Vector2 = Vector2(0.50, 0.64)
 const CAUGHT_LEAD: float = 0.20
 ## How far the horse shifts to the far side, so that a blow at the rider does not end in its shoulder.
 const ASIDE: float = 0.08
+## How far the horse bends neck and poll to duck under a sword.
+const DUCK: Vector2 = Vector2(48.0, 6.0)
 const LEGS: Array[String] = DuelMount.LEGS
 const PLACE: Dictionary = {"fl": Vector3(0.089, 0, 0.345), "fr": Vector3(-0.089, 0, 0.345), "hl": Vector3(0.097, 0, -0.242), "hr": Vector3(-0.097, 0, -0.242)}
 
@@ -230,8 +235,8 @@ static func _couch(c: DuelClip, from: float, down: float, tc: float, rise: float
 	c.key(from, {&"weapon": &"stay", &"hand_r": &"stay"}, DuelClip.HOLD)
 	c.key(down, {&"weapon": _aim(0.04, slope + 0.05, 1.0), &"hand_r": _v(-0.42, -0.52, 0.14)}, DuelClip.SMOOTH)
 	c.key(down, {&"hips": _v(0, 0.022, 0.03), &"hips_rot": _v(13, 0, 0), &"chest": _v(12, 8, 0), &"head": _v(-10, -8, 0), &"hand_l": _v(0.12, -0.56, 0.66), &"shield": DuelPose.face(_v(0.62, 0.0, 0.78))}, DuelClip.SMOOTH)
-	c.key(tc - 0.09, {&"weapon": _aim(0.10, slope, 1.0), &"hand_r": _v(-0.42, -0.52, -0.10), &"chest": _v(12, 0, 0), &"hips_rot": _v(12, 0, 0)}, DuelClip.SMOOTH)
-	c.key(tc, {&"weapon": _aim(0.14, slope, 1.0), &"hand_r": _v(-0.34, -0.44, 0.62), &"chest": _v(17, 20, 0), &"hips_rot": _v(15, 5, 0), &"head": _v(-12, -18, 0)}, DuelClip.IN_HARD)
+	c.key(tc - 0.08, {&"weapon": _aim(0.14, slope, 1.0), &"hand_r": _v(-0.44, -0.52, -0.34), &"chest": _v(12, 0, 0), &"hips_rot": _v(12, 0, 0)}, DuelClip.SMOOTH)
+	c.key(tc, {&"weapon": _aim(0.22, slope, 1.0), &"hand_r": _v(-0.34, -0.44, 0.62), &"chest": _v(17, 20, 0), &"hips_rot": _v(15, 5, 0), &"head": _v(-12, -18, 0)}, DuelClip.IN_HARD)
 	c.key(tc, {&"hips": _v(0, 0.030, 0.045)}, DuelClip.SMOOTH)
 	c.at(&"swing", tc - 0.14).at(&"contact", tc)
 
@@ -297,16 +302,26 @@ static func _home(c: DuelClip, t: float, z: float, about: float = ABOUT) -> floa
 	var go: float = turned - 0.05
 	var way: float = maxf(back, 0.05)
 	var arrive: float = go + 0.12 + way / _speed(SPEED_HOME, way)
+	var trots: bool = way < TROT
+	if trots:
+		go = turned
+		arrive = go + 0.10 + way / SPEED_TROT
 	var first: float = (3.0 + HOMECOMING) * STRIDE - way
 	c.key(go, {&"run": first, &"gait": 0.0}, DuelClip.HOLD)
 	c.key(arrive, {&"run": first + way}, DuelClip.SMOOTH)
 	c.key(go, {&"ride": _v(0.0, 0.0, back)}, DuelClip.SMOOTH)
 	c.key(arrive, {&"ride": Vector3.ZERO}, DuelClip.SMOOTH)
 	c.key(arrive - 0.02, {&"ride_rot": _v(0, about, 0)}, DuelClip.LINEAR)
-	if way > 0.45:
+	if trots:
+		# Three beats, the hooves in pairs across.
+		for beat: Array in [["hl", "fr", 0.0, 0.40, 0.45], ["hr", "fl", 0.30, 0.74, 0.0], ["hl", "fr", 0.62, 1.0, 0.0]]:
+			for leg: String in [beat[0], beat[1]]:
+				_step(c, leg, lerpf(go, arrive, beat[2]), lerpf(go, arrive, beat[3]) - 0.021, _hoof(leg, about, _v(0, 0, back * float(beat[4]))), 0.09)
+		c.key(arrive - 0.02, {&"hoof_fl": &"stay", &"hoof_fr": &"stay"}, DuelClip.HOLD)
+	else:
 		c.key(go + 0.16, {&"gait": 1.0}, DuelClip.LINEAR)
 		c.key(arrive - 0.15, {&"gait": 1.0}, DuelClip.LINEAR)
-	c.key(arrive - 0.14, _all_hooves(about), DuelClip.HOLD)
+		c.key(arrive - 0.14, _all_hooves(about), DuelClip.HOLD)
 	c.key(arrive + 0.02, {&"gait": 0.0}, DuelClip.LINEAR)
 	var there: float = arrive + WHEEL
 	_wheel(c, arrive - 0.02, there, about, YAW, Vector3.ZERO, 0.0)
@@ -350,7 +365,7 @@ static func _wheel(c: DuelClip, t: float, end: float, from: float, to: float, pi
 		for leg: String in ["fl", "fr"]:
 			var late: float = clampf(u * 1.12 - (0.12 if (leg == "fr") == (to > from) else 0.0), 0.0, 1.0)
 			late = late * late * (3.0 - 2.0 * late)
-			c.key(time, {StringName("hoof_" + leg): _hoof(leg, lerpf(from, to, late), at.call(late), _v(0, 0.26 * sin(PI * late), 0.05 * sin(PI * late)))}, DuelClip.LINEAR)
+			c.key(time, {StringName("hoof_" + leg): _hoof(leg, lerpf(from, to, late), at.call(late), _v(0, 0.26 * pow(sin(PI * late), 0.6), 0.05 * sin(PI * late)))}, DuelClip.LINEAR)
 	# Two steps with each hind hoof, the outer one first.
 	var order: Array[String] = ["hr", "hl"]
 	if to < from:
@@ -410,6 +425,17 @@ static func other_side(c: DuelClip) -> void:
 				k[1] = _v(v.x, (2.0 * YAW if channel == &"ride_rot" else 0.0) - v.y, -v.z)
 
 
+## The horse drops its head: the blade that comes over its neck at the rider stays in sight and well clear of it.
+static func duck(c: DuelClip) -> void:
+	for k: Array in c.tracks.get(&"neck", []):
+		if k[1] is Vector3:
+			var v: Vector3 = k[1]
+			k[1] = _v(maxf(v.x, 0.0) * 0.4 + DUCK.x, v.y * 0.6, v.z)
+	for k: Array in c.tracks.get(&"poll", []):
+		if k[1] is Vector3:
+			k[1] = _v(DUCK.y, (k[1] as Vector3).y, 0.0)
+
+
 ## Too late: the horse shies with the forehand to the far side, which opens the rider's near side.
 static func caught(_style: String) -> DuelClip:
 	var c: DuelClip = DuelClip.new()
@@ -453,7 +479,7 @@ static func flinch(_style: String) -> DuelClip:
 static func heavy_hit(_style: String) -> DuelClip:
 	var c: DuelClip = DuelClip.new()
 	c.face(&"hurt").face(&"effort", 0.52).face(&"normal", 0.80)
-	c.key(0.09, {&"hips": _v(0, 0.01, -0.05), &"hips_rot": _v(-10, -16, 2), &"chest": _v(-26, -22, -8), &"head": _v(-24, -10, -6), &"hand_r": _v(-0.90, -0.10, -0.16), &"weapon": _aim(-0.70, 0.66, -0.28), &"hand_l": _v(0.60, -0.30, 0.40), &"shield": DuelPose.face(_v(0.9, 0.3, 0.2)), &"foot_r": _v(-0.04, 0.03, 0.06)}, DuelClip.OUT)
+	c.key(0.09, {&"hips": _v(0, 0.01, -0.05), &"hips_rot": _v(-10, -16, 2), &"chest": _v(-26, -22, -8), &"head": _v(-24, -10, -6), &"hand_r": _v(-0.90, -0.06, -0.14), &"weapon": _aim(-0.62, 0.74, -0.22), &"hand_l": _v(0.60, -0.30, 0.40), &"shield": DuelPose.face(_v(0.9, 0.3, 0.2)), &"foot_r": _v(-0.04, 0.03, 0.05)}, DuelClip.OUT)
 	c.key(0.34, {&"hips": _v(0, 0.01, 0.0), &"hips_rot": _v(14, -12, 0), &"chest": _v(18, -8, 0), &"head": _v(12, 4, 0), &"hand_l": _v(0.06, -0.52, 0.70), &"foot_r": null}, DuelClip.SMOOTH)
 	c.key(0.34, {&"hand_r": _v(-0.78, -0.40, 0.10), &"weapon": _aim(-0.34, 0.90, 0.10)}, DuelClip.SMOOTH)
 	c.key(0.17, {&"ride": _v(ASIDE, -0.055, -0.20), &"ride_rot": _v(-33, 30, 3), &"loin": 16.0, &"neck": _v(-20, 14, 0), &"poll": _v(-24, 0, 0), &"ears": 1.0, &"jaw": 20.0, &"tail": _v(-20, 14, 0)}, DuelClip.OUT)
@@ -509,13 +535,21 @@ static func dodge(_style: String, more: float = 0.0) -> DuelClip:
 	_step(c, "hl", 0.045, lead + 0.03, _hoof("hl", 38.0, back), 0.09)
 	c.key(lead, {&"hips": _v(0, 0.02, 0.02), &"hips_rot": _v(6, -16, 0), &"chest": _v(-8, -16, 6), &"head": _v(-4, -2, 0), &"hand_r": _v(-0.74, -0.40, 0.06), &"weapon": _aim(-0.40, 0.88, 0.0), &"hand_l": _v(0.10, -0.56, 0.60), &"shield": DuelPose.face(_v(0.62, 0.0, 0.78))}, DuelClip.OUT)
 	c.key(lead + 0.14, {&"hips": Vector3.ZERO, &"chest": _v(6, -14, 0)}, DuelClip.SMOOTH)
-	# Home again in two bounds of the same kind.
+	# Home again in two bounds of the same kind, three if it had to go far.
 	var t: float = lead + 0.32
-	for leg: String in ["hr", "fl", "hl", "fr"]:
-		var late: float = 0.0 if leg in ["hr", "fl"] else 0.16
-		_step(c, leg, t + late, t + late + 0.17, _hoof(leg, 25.0, back * 0.42), 0.08)
-		_step(c, leg, t + late + 0.30, t + late + 0.47, _hoof(leg, YAW), 0.07)
-	c.key(t + 0.32, {&"ride": back * 0.45, &"ride_rot": _v(1, 26, 0), &"neck": _v(6, 2, 0)}, DuelClip.LINEAR)
+	var left: Array[float] = [0.42, 0.0]
+	var beat: float = 0.30
+	if back.z < -0.95:
+		left = [0.66, 0.30, 0.0]
+		beat = 0.24
+	for i: int in range(left.size()):
+		var from: float = t + beat * float(i)
+		for leg: String in ["hr", "fl", "hl", "fr"]:
+			var late: float = 0.0 if leg in ["hr", "fl"] else beat * 0.53
+			_step(c, leg, from + late, from + late + beat * 0.57, _hoof(leg, lerpf(YAW, 40.0, left[i]), back * left[i]), 0.08)
+		if left[i] > 0.0:
+			c.key(from + beat + 0.02, {&"ride": back * (left[i] + 0.03), &"ride_rot": _v(1, lerpf(YAW, 40.0, left[i]), 0), &"neck": _v(6, 2, 0)}, DuelClip.LINEAR)
+	t += beat * float(left.size() - 2)
 	c.key(t + 0.66, {&"ride": null, &"ride_rot": null, &"loin": null, &"neck": null, &"poll": null, &"ears": null, &"jaw": null, &"tail": null}, DuelClip.OUT)
 	c.key(t + 0.40, {&"hips": null, &"hips_rot": null, &"chest": null, &"head": null, &"hand_r": null, &"hand_l": null, &"weapon": null, &"shield": null}, DuelClip.SMOOTH)
 	return c
@@ -539,9 +573,9 @@ static func death(hard: bool, _style: String) -> DuelClip:
 	c.key(0.84, {&"hips": _v(x, -0.50, z - 0.02), &"hips_rot": _v(-86, -6, 0), &"chest": _v(-2, 2, 0), &"head": _v(4, 14, 0)}, DuelClip.OUT)
 	# The far leg follows over the croup.
 	c.key(0.12, {&"foot_l": Vector3.ZERO, &"foot_r": Vector3.ZERO}, DuelClip.LINEAR)
-	c.key(0.30, {&"foot_l": _v(-0.10, 0.84, 0.10), &"foot_r": _v(-0.42, 0.44, 0.16)}, DuelClip.LINEAR)
-	c.key(0.46, {&"foot_l": _v(x + 0.18, 0.62, 0.20), &"foot_r": _v(x - 0.06, 0.16, 0.12)}, DuelClip.LINEAR)
-	c.key(0.62, {&"foot_l": _v(x + 0.09, 0.10, 0.24), &"foot_r": _v(x - 0.08, 0.0, 0.10)}, DuelClip.IN)
+	c.key(0.30, {&"foot_l": _v(-0.10, 0.84, -0.06), &"foot_r": _v(-0.42, 0.44, 0.16)}, DuelClip.LINEAR)
+	c.key(0.46, {&"foot_l": _v(x + 0.18, 0.62, 0.04), &"foot_r": _v(x - 0.06, 0.16, 0.12)}, DuelClip.LINEAR)
+	c.key(0.62, {&"foot_l": _v(x + 0.09, 0.10, 0.20), &"foot_r": _v(x - 0.08, 0.0, 0.10)}, DuelClip.IN)
 	c.key(0.72, {&"foot_l": _v(x + 0.09, 0.0, 0.22)}, DuelClip.IN)
 	c.key(0.46, {&"foot_l_rot": _v(-30, 10, 0), &"foot_r_rot": _v(-20, -20, 0)}, DuelClip.SMOOTH)
 	c.key(0.70, {&"foot_l_rot": _v(-58, 20, 0), &"foot_r_rot": _v(-10, -30, 0)}, DuelClip.IN)

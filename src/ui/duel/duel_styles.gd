@@ -20,10 +20,19 @@ const PIKE: String = "pike"
 const HALBERD: String = "halberd"
 ## Two-handed spear of someone who fights from the air.
 const DRAGOON: String = "dragoon"
+const CROSSBOW: String = "crossbow"
 ## Bow of someone who takes the time to aim: tall, the arrow comes out of the quiver, the critical is shot kneeling.
 const BOW: String = "bow"
 ## Bow of a skirmisher: low, an arrow always on the string, the critical is shot in the middle of a leap.
 const SHORTBOW: String = "shortbow"
+## Magic: from an open hand, with a book or nothing in the other one.
+const TOME: String = "tome"
+## Magic with the free hand, over a book that lies open on the palm of the other one.
+const GRIMOIRE: String = "grimoire"
+## Magic through a long staff in both hands.
+const STAFF: String = "staff"
+## Magic through something shorter, or with the other hand full.
+const ROD: String = "rod"
 ## Lance on horseback, see DuelMountClips. The models that have a mount always use it.
 const RIDER: String = "rider"
 ## The same with a sword: rides past on the far side and cuts down at the near one.
@@ -44,11 +53,18 @@ const TABLE: Dictionary = {
 	PIKE: {"category": "lance", "two_hands": true, "pole": true, "heavy": false, "trail": Color(0.72, 0.86, 1.0), "paired": SPEAR},
 	HALBERD: {"category": "lance", "two_hands": true, "pole": true, "heavy": true, "trail": Color(1.0, 0.84, 0.62), "paired": SPEAR},
 	DRAGOON: {"category": "lance", "two_hands": true, "pole": true, "heavy": false, "trail": Color(1.0, 0.78, 0.66), "paired": SPEAR},
+	CROSSBOW: {"category": "bow", "two_hands": true, "pole": false, "heavy": true, "trail": Color(1.0, 0.72, 0.34), "far": true},
 	BOW: {"category": "bow", "two_hands": true, "pole": false, "heavy": false, "trail": Color(1.0, 0.94, 0.76), "far": true},
 	SHORTBOW: {"category": "bow", "two_hands": true, "pole": false, "heavy": false, "trail": Color(0.88, 1.0, 0.78), "far": true},
+	TOME: {"category": "tome", "two_hands": false, "pole": false, "heavy": false, "trail": Color(0.90, 0.84, 1.0), "far": true, "magic": true},
+	GRIMOIRE: {"category": "tome", "two_hands": false, "pole": false, "heavy": false, "trail": Color(0.90, 0.84, 1.0), "far": true, "magic": true},
+	STAFF: {"category": "tome", "two_hands": true, "pole": false, "heavy": false, "trail": Color(0.90, 0.84, 1.0), "far": true, "magic": true},
+	ROD: {"category": "tome", "two_hands": false, "pole": false, "heavy": false, "trail": Color(0.90, 0.84, 1.0), "far": true, "magic": true},
 }
 ## The usual style of a weapon category. Categories that are not listed have no moves yet.
-const USUAL: Dictionary = {"sword": SWORD, "axe": AXE, "lance": PIKE, "bow": BOW}
+const USUAL: Dictionary = {"sword": SWORD, "axe": AXE, "lance": PIKE, "bow": BOW, "tome": TOME, "staff": STAFF}
+## A weapon that is wider than this, in metres, and not long is an open book.
+const BOOK: float = 0.16
 
 
 ## The style for a weapon category; `wish` is a style's name and counts if it belongs to that category.
@@ -60,9 +76,16 @@ static func named(category: String, wish: String = "") -> String:
 
 
 ## The style that suits what the model holds: `length` is the length of the weapon as a share of its owner's height,
-## `other_hand` that something is in the hand without the weapon, `string` that the weapon has a string to draw.
-static func fitting(style: String, length: float, other_hand: bool, string: bool = false) -> String:
+## `other_hand` that something is in the hand without the weapon, `string` that the weapon has a string to draw,
+## `broad` how wide the weapon is, in metres.
+static func fitting(style: String, length: float, other_hand: bool, string: bool = false, broad: float = 0.0) -> String:
 	var out: String = style if TABLE.has(style) else SWORD
+	if is_magic(out):
+		if length > 0.60 and not other_hand:
+			return STAFF
+		if length > 0.30:
+			return ROD
+		return GRIMOIRE if broad > BOOK else TOME
 	if string:
 		return out if is_bow(out) else BOW
 	if is_bow(out):
@@ -89,6 +112,10 @@ static func is_far(style: String) -> bool:
 
 static func is_bow(style: String) -> bool:
 	return TABLE.has(style) and String(TABLE[style]["category"]) == "bow"
+
+
+static func is_magic(style: String) -> bool:
+	return TABLE.has(style) and bool(TABLE[style].get("magic", false))
 
 
 static func is_heavy(style: String) -> bool:

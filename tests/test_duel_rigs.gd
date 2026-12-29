@@ -72,9 +72,9 @@ const DUELS: Array[Array] = [
 	["brigand_1", "glacier_castellan:pike", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
 	["krex:spear", "brigand_1", [[true, "hit", false, false], [false, "block", false, false], [true, "hit", true, false]]],
 	["brigand_1", "krex:spear", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
-	["rattlebones", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, false]]],
-	["brigand_1", "rattlebones", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
-	["rattlebones", "rowan", [[true, "miss", false, false], [false, "block", false, false], [false, "hit", true, true]]],
+	["rattlebones:sword", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, false]]],
+	["brigand_1", "rattlebones:sword", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["rattlebones:sword", "rowan", [[true, "miss", false, false], [false, "block", false, false], [false, "hit", true, true]]],
 	["boneguard:spear", "brigand_1", [[true, "hit", false, false], [false, "block", false, false], [true, "hit", true, false]]],
 	["brigand_1", "boneguard:spear", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
 	["bram", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
@@ -89,6 +89,8 @@ const DUELS: Array[Array] = [
 	["trial_sentinel:sword", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
 	["trial_sentinel:sword", "brigand_1", [[true, "block", false, false], [false, "hit", true, false], [true, "miss", false, false]]],
 	["brigand_1", "trial_sentinel:sword", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["brigand_1", "eira:pike", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["brigand_1", "sigrun:pike", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
 	["rowan", "orc_warlord", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
 	# Archers across the stage (the last number is the distance in fields), first without an answer.
 	["lyra:bow", "brigand_1", [[true, "hit", false, false], [true, "hit", false, false], [true, "hit", true, false], [true, "miss", false, false]], 2],
@@ -106,8 +108,28 @@ const DUELS: Array[Array] = [
 	["seren:bow", "brigand_1", [[true, "hit", false, false], [true, "hit", false, false], [true, "hit", true, false], [true, "miss", false, false]], 2],
 	["rowan", "seren:bow", [[false, "hit", false, false], [false, "block", false, false], [false, "hit", true, false], [false, "miss", false, false]], 3],
 	["brigand_1", "seren:bow", [[true, "miss", false, false], [true, "hit", true, false], [true, "hit", true, true]]],
+	["samira:sword", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
+	["samira:sword", "brigand_1", [[true, "block", false, false], [false, "hit", true, false], [true, "miss", false, false]]],
+	["brigand_1", "samira:sword", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["sigrun:pike", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
+	["sigrun:pike", "brigand_1", [[true, "block", false, false], [false, "hit", true, false], [true, "miss", false, false]]],
+	["brigand_1", "sigrun:pike", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["eira:pike", "brigand_1", [[true, "hit", false, false], [false, "hit", false, false], [true, "hit", true, false]]],
+	["brigand_1", "eira:pike", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["rhaska:halberd", "brigand_1", [[true, "hit", false, false], [false, "hit", false, false], [true, "hit", true, false]]],
+	["brigand_1", "rhaska:halberd", [[true, "block", false, false], [false, "miss", false, false], [true, "hit", false, true]]],
+	["corvin:sword", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, false]]],
+	["brigand_1", "corvin:sword", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["ice_king:sword", "brigand_1", [[true, "hit", false, false], [false, "block", false, false], [true, "hit", true, false]]],
+	["brigand_1", "ice_king:sword", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
 	["knight_boss:pike", "archer_1:bow", [[true, "hit", false, false], [true, "miss", false, false], [true, "block", false, false], [true, "hit", true, true]]],
 	["thrain", "goblin_raider:bow", [[true, "block", false, false], [true, "hit", true, false], [true, "hit", false, true]]],
+	["highland_scaleblade:pike", "brigand_1", [[true, "hit", false, false], [false, "block", false, false], [true, "hit", true, false]]],
+	["brigand_1", "highland_scaleblade:pike", [[true, "block", false, false], [false, "hit", false, false], [false, "miss", false, false], [true, "hit", false, true]]],
+	["faye:bow", "brigand_1", [[true, "hit", false, false], [true, "block", false, false], [true, "hit", true, false], [true, "miss", false, false]], 2],
+	["rowan", "faye:bow", [[true, "hit", false, false], [true, "block", false, false], [true, "hit", false, true]]],
+	["silvan:bow", "brigand_1", [[true, "hit", false, false], [true, "block", false, false], [true, "hit", true, false], [true, "miss", false, false]], 2],
+	["rowan", "silvan:bow", [[true, "hit", false, false], [true, "block", false, false], [true, "hit", false, true]]],
 ]
 
 
@@ -212,7 +234,8 @@ class _Cape:
 					moved[b] = rig._xf[b] * rig._rest[b].affine_inverse()
 		var inverse: Dictionary = {}
 		for solid: DuelRig._Solid in rig._solids:
-			if not solid.is_arm:
+			# What lies beneath a rider is not a part of the body.
+			if not solid.is_arm and not solid.beneath:
 				inverse[solid] = rig._xf[solid.bone].affine_inverse()
 		for i: int in range(corners.size()):
 			var at: Vector3 = Vector3.ZERO
@@ -421,6 +444,7 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("duel_weapons_stay_in_the_picture", func() -> void: _test_framing(t))
 	t.run_case("duel_first_touch_is_the_blow", func() -> void: _test_first_touch(t))
 	t.run_case("duel_arrows_fly_from_the_string_to_the_target", func() -> void: _test_shots(t))
+	t.run_case("duel_legs_do_not_wring", func() -> void: _test_legs(t))
 	t.run_case("duel_arrows_vanish_into_what_holds_them", func() -> void: _test_spent_arrows(t))
 	t.run_case("duel_miss_shows_daylight", func() -> void: _test_daylight(t))
 	t.run_case("duel_nothing_goes_under_the_ground", func() -> void: _test_ground(t))
@@ -575,6 +599,46 @@ func _test_first_touch(t: TestContext) -> void:
 			t.assert_eq(met, what != "miss", "Duel %d blow %d (%s): the weapon meets the target only if it does not miss" % [d, b, what])
 
 
+## How far a thigh is turned about its own length against the hips, in degrees.
+static func _wring(rig: DuelRig, side: String) -> float:
+	var thigh: int = rig._id["thigh_" + side]
+	var by: Basis = rig._xf[rig._id["hips"]].basis.orthonormalized().inverse() * rig._xf[thigh].basis.orthonormalized()
+	var along: Vector3 = (rig._rest[rig._id["shin_" + side]].origin - rig._rest[thigh].origin).normalized()
+	var left: Quaternion = (Basis(Quaternion(along, (by * along).normalized())).inverse() * by).get_rotation_quaternion()
+	return rad_to_deg(wrapf(2.0 * atan2(Vector3(left.x, left.y, left.z).dot(along), left.w), -PI, PI))
+
+
+## Skirts and trousers hang on the thighs: in every style and movement, a spin as well, those stay with the hips.
+func _test_legs(t: TestContext) -> void:
+	for style: String in DuelStyles.TABLE:
+		var who: String = {DuelStyles.RIDER: "aldric", DuelStyles.RIDER_SWORD: "aldric_sword", DuelStyles.GREATAXE: "brigand_1", DuelStyles.AXE: "brigand", DuelStyles.LANTERN: "draven", DuelStyles.CROSSBOW: "dolgrim", DuelStyles.BOW: "lyra", DuelStyles.SHORTBOW: "talia", DuelStyles.SWORD: "rowan"}.get(style, "knight_boss")
+		if not DuelRig.has_model(who):
+			continue
+		var actor: DuelActor = _actor(who, style, true)
+		var clips: Dictionary[String, DuelClip] = {
+			"attack": DuelClips.attack(actor.style, false, 0.4), "other attack": DuelClips.attack(actor.style, false, 0.4, 0.0, true),
+			"critical": DuelClips.attack(actor.style, true, 0.4), "rebound": DuelClips.rebound(actor.style, 0.4),
+			"flinch": DuelClips.flinch(actor.style), "heavy hit": DuelClips.heavy_hit(actor.style),
+			"block": DuelClips.block(actor.rig.has_shield, actor.style), "dodge": DuelClips.dodge(0.4, actor.style),
+			"duck": DuelClips.duck(actor.style), "death": DuelClips.death(true, actor.style), "victory": DuelClips.victory(actor.style),
+		}
+		for what: String in clips:
+			var most: float = 0.0
+			var jump: float = 0.0
+			for side: String in ["l", "r"]:
+				var before: float = INF
+				for k: int in range(int(minf(clips[what].length, 2.0) / FRAME) + 1):
+					actor.solve_clip(clips[what], float(k) * FRAME)
+					var now: float = _wring(actor.rig, side)
+					most = maxf(most, absf(now))
+					if before != INF:
+						jump = maxf(jump, absf(now - before))
+					before = now
+			t.assert_true(most < 60.0, "%s, %s: the thighs stay with the hips (%.0f degrees)" % [style, what, most])
+			t.assert_true(jump < 25.0, "%s, %s: no leg flips over (%.0f degrees in a frame)" % [style, what, jump])
+		actor.free()
+
+
 func _test_spent_arrows(t: TestContext) -> void:
 	for d: int in range(_duels().size()):
 		var least: float = INF
@@ -607,6 +671,16 @@ func _test_spent_arrows(t: TestContext) -> void:
 		if not stuck:
 			t.assert_true(absf(way.x) > 0.9, "It lies with its long side to the camera")
 		arrow.free()
+	# From any height, at any speed.
+	for high: float in [0.6, 0.9, 1.3, 2.0, 3.0]:
+		var falling: DuelArrow = DuelArrow.of("lyra")
+		falling.transform = Transform3D(Basis(DuelPose.aim(Vector3(1.0, 0.1, 0.0).normalized(), Vector3.UP)), Vector3(0.0, high, 0.0))
+		falling.let_loose(Vector3(-1.6, 1.3, 0.7), Vector3(0.0, 2.0, 17.0), 2.0)
+		var deepest: float = INF
+		while not falling.advance(FRAME):
+			deepest = minf(deepest, minf(falling.point().y, falling.transform.origin.y))
+		t.assert_true(deepest > 0.0, "An arrow that falls from %.1f m stops at the ground (%.3f m)" % [high, deepest])
+		falling.free()
 	host.free()
 
 

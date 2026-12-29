@@ -1150,6 +1150,8 @@ func _prepare_theatre(
 		return false
 	fighters[0]["strikes"] = _reaches(left_def)
 	fighters[1]["strikes"] = _reaches(right_def)
+	fighters[0]["spell"] = DuelSpells.of(left_def)
+	fighters[1]["spell"] = DuelSpells.of(right_def)
 	return _theatre.prepare(fighters, DuelCasting.mood_of(get_viewport()), _speed_scale, _combat_distance)
 
 

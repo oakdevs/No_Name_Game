@@ -8,6 +8,9 @@ extends RefCounted
 
 enum { LINEAR, IN, IN_HARD, OUT, OUT_HARD, SMOOTH, OVERSHOOT, HOLD }
 
+## How long a weapon that glances off a rider takes until it is on its way back.
+const OUT_AGAIN: float = 0.28
+
 var length: float = 0.0
 var tracks: Dictionary = {}
 var moments: Dictionary = {}
@@ -23,6 +26,12 @@ var catches_up: bool = false
 var tilt: float = 0.0
 ## Degrees the point of a thrust is turned sideways around the contact, so that it goes in and not past.
 var swerve: float = 0.0
+## Metres the whole fighter jumps into the blow, to reach somebody on a horse.
+var leap: float = 0.0
+## Seconds this lasts after the contact.
+var stay_up: float = 0.0
+## How far this attack goes to meet its target.
+var approach: float = 0.0
 
 
 func key(time: float, values: Dictionary, easing: int = SMOOTH) -> DuelClip:
@@ -67,6 +76,47 @@ func pause(from: float, by: float) -> DuelClip:
 		if float(f[0]) > from:
 			f[0] = float(f[0]) + by
 	length += by
+	return self
+
+
+## Leads the way to a place `by` metres beside the straight line at a distance of `a`: hips and feet go there and come back
+## along the same slant, so that feet on the ground still hold their place.
+func beside(by: float, a: float) -> DuelClip:
+	if by == 0.0:
+		return self
+	for channel: StringName in [&"hips", &"foot_l", &"foot_r"]:
+		for k: Array in tracks.get(channel, []):
+			if k[1] is Vector3:
+				var v: Vector3 = k[1]
+				k[1] = v + Vector3(by * clampf(v.z / maxf(a, 0.2), 0.0, 1.1), 0.0, 0.0)
+	return self
+
+
+## A blow that lands on a rider does not go on down through the horse: `hit`, the pose at the contact, is where the weapon
+## leaves its way, and it comes out level on the near side.
+func glance_off(hit: DuelPose) -> DuelClip:
+	var from: float = time_of(&"contact")
+	for channel: StringName in [&"hand_r", &"weapon"]:
+		var kept: Array = []
+		var before: int = 0
+		for k: Array in tracks.get(channel, []):
+			if float(k[0]) < from or float(k[0]) > from + OUT_AGAIN:
+				kept.append(k)
+				before += int(float(k[0]) < from)
+		kept.insert(before, [from, hit.get(channel), LINEAR])
+		tracks[channel] = kept
+	var hand: Vector3 = hit.hand_r
+	var clear: Array[Dictionary] = [
+		{&"hand_r": Vector3(-0.62, maxf(hand.y, 0.12), 0.78), &"weapon": DuelPose.aim(Vector3(-0.62, 0.30, 0.72), Vector3(-0.72, 0.0, -0.62))},
+		{&"hand_r": Vector3(-0.90, 0.0, 0.30), &"weapon": DuelPose.aim(Vector3(-0.86, 0.42, 0.10), Vector3(-0.10, 0.0, -1.0))}]
+	for i: int in range(2):
+		for channel: StringName in clear[i]:
+			var keys: Array = tracks[channel]
+			var after: int = 0
+			while after < keys.size() and float(keys[after][0]) <= from + 0.06 + 0.09 * i:
+				after += 1
+			keys.insert(after, [from + 0.06 + 0.09 * i, clear[i][channel], LINEAR if i == 0 else OUT])
+	moments.erase(&"lift")
 	return self
 
 
@@ -128,9 +178,15 @@ func sample(time: float, start: DuelPose, guard: DuelPose, out: DuelPose) -> voi
 	if catches_up and time < time_of(&"contact"):
 		var behind: float = (start.foot_l.z - guard.foot_l.z + start.foot_r.z - guard.foot_r.z) * 0.5
 		out.hips.z += behind * smoothstep(0.0, 0.15, time) * (1.0 - smoothstep(time_of(&"push"), time_of(&"contact"), time))
+	if leap != 0.0:
+		var top: float = time_of(&"contact")
+		var up: float = leap * smoothstep(top - 0.24, top - 0.03, time) * (1.0 - smoothstep(top + stay_up, top + stay_up + 0.20, time))
+		out.hips.y += up
+		out.foot_l.y += up
+		out.foot_r.y += up
 	if swerve != 0.0:
 		var hit: float = time_of(&"contact")
-		var on: float = swerve * smoothstep(hit - 0.12, hit, time) * (1.0 - smoothstep(hit + 0.08, hit + 0.25, time))
+		var on: float = swerve * smoothstep(hit - 0.12, hit, time) * (1.0 - smoothstep(hit + 0.08 - stay_up, hit + 0.25 - stay_up * 2.0, time))
 		out.weapon = Quaternion(Vector3.UP, deg_to_rad(on)) * out.weapon
 		# The shoulders turn with it, or the other hand would lose the shaft.
 		out.chest.y += on

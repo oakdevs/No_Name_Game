@@ -10,6 +10,10 @@ const HOME: float = 0.80
 ## How far from the middle the fighters stand when they are two fields apart, and three or more.
 const APART: Array[float] = [1.30, 1.55]
 const WIDE: Dictionary = {"azimuth": 10.0, "elevation": 7.0, "distance": 3.85, "target": Vector3(0.0, 0.50, 0.0), "fov": 28.0}
+## When the camera goes back to that after a blow, in seconds of the fight, and how fast.
+const WIDE_AFTER: float = 0.18
+const WIDE_AFTER_CRITICAL: float = 0.24
+const WIDE_TIGHTNESS: float = 6.0
 ## Low angles over the attacker's shoulder for a critical, for an attacker on the left (mirrored on the right).
 const CRITICAL: Dictionary = {"azimuth": -34.0, "elevation": 3.0, "distance": 2.95, "target": Vector3(-0.30, 0.52, 0.0), "fov": 34.0}
 ## How far ahead of the action the camera makes room.
@@ -44,6 +48,8 @@ var _home: float = HOME
 ## The arrow in each fighter's hand (null for whoever has no bow), and those that have been shot.
 var _held: Array[DuelArrow] = []
 var _spent: Array[DuelArrow] = []
+## The magic of each fighter, null for whoever has none.
+var _magic: Array[DuelMagic] = []
 ## The arrow that is in the air.
 var _flying: DuelArrow = null
 var _terrains: Array[String] = ["plains", "plains"]
@@ -100,7 +106,7 @@ func _init() -> void:
 
 
 ## fighters: left then right, each {"model": String, "faction": String, "style": String, "terrain": String}, and
-## "strikes": true if this one attacks or answers. `distance`: fields between the two on the board. Whoever strikes from
+## "strikes": true if this one attacks or answers, "spell": what it casts, a name in DuelSpells. `distance`: fields between the two on the board. Whoever strikes from
 ## afar needs a style that can.
 func prepare(fighters: Array[Dictionary], mood: Dictionary, speed: float, distance: int = 1) -> bool:
 	_active = false
@@ -133,6 +139,7 @@ func set_up(fighters: Array[Dictionary], mood: Dictionary, speed: float, distanc
 	_actors.clear()
 	_held.clear()
 	_spent.clear()
+	_magic.clear()
 	_home = HOME if distance <= 1 else APART[mini(distance, 3) - 2]
 	for i: int in range(2):
 		var f: Dictionary = fighters[i]
@@ -155,6 +162,12 @@ func set_up(fighters: Array[Dictionary], mood: Dictionary, speed: float, distanc
 		_held.append(arrow)
 		if arrow != null:
 			_world.add_child(arrow)
+		var magic: DuelMagic = DuelMagic.new() if DuelStyles.is_magic(actor.style) else null
+		_magic.append(magic)
+		if magic != null:
+			actor.spell = String(f.get("spell", DuelSpells.USUAL))
+			_world.add_child(magic)
+			magic.begin(actor, actor.spell)
 		_stage.add_ring(SIDE_COLOR.get(String(f["faction"]), Color.WHITE))
 	_fx = DuelFx.new()
 	_world.add_child(_fx)
@@ -375,6 +388,7 @@ func close() -> void:
 	_actors.clear()
 	_held.clear()
 	_spent.clear()
+	_magic.clear()
 	_flying = null
 	_rest_board(false)
 	ticked.emit()
@@ -453,6 +467,9 @@ func _process(delta: float) -> void:
 		if _clock >= _trail_until:
 			_trailing = null
 	_fx.advance(dt if dt > 0.0 else real * 0.12, real * 0.5)
+	for magic: DuelMagic in _magic:
+		if magic != null:
+			magic.advance(maxf(dt, real * 0.5))
 	if _exchange != null:
 		_camera.include(_exchange.coming(_exchange.time() + LOOK_AHEAD))
 	_camera.advance(real if _freeze <= 0.0 else real * 0.5, _live())
@@ -505,6 +522,12 @@ func _on_moment(actor: DuelActor, name: StringName) -> void:
 		&"land":
 			_fx.dust(actor.bone("foot_l") * Vector3(1, 0, 1), actor.facing() * 0.5, 12, 0.026, other_ground)
 			_sound(["move_step"])
+		&"charge":
+			if _magic[i] != null and _exchange != null:
+				_magic[i].gather(_exchange)
+		&"release" when _magic[i] != null:
+			_magic[i].release()
+			_sound(["spell_cast", "attack_magic"])
 		&"release":
 			_loose_arrow(actor)
 			_sound(["bow_release", "attack_ranged"])
@@ -570,6 +593,9 @@ func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damag
 	var side: float = 1.0 if left_attacks else -1.0
 	# Someone who is still stepping back finishes that first.
 	await _until(func() -> bool: return attacker.is_idle() or attacker.clip_time() > 0.30 and attacker.nearly_home() and not DuelStyles.is_far(attacker.style) and not _is_attacking(attacker))
+	if crit:
+		# The camera cuts to this one, so the other has to be back from a blow of his own as well.
+		await _until(func() -> bool: return not _is_attacking(target) or target.nearly_home())
 	if _skipped:
 		on_contact.call()
 		return
@@ -609,6 +635,8 @@ func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damag
 	await _until(func() -> bool: return attacker.clip_time() >= plan.brace_at)
 	if not _skipped:
 		target.play(plan.brace)
+		if outcome == "block" and _magic[_actors.find(target)] != null:
+			_magic[_actors.find(target)].defend(plan)
 		target.advance(attacker.clip_time() - plan.brace_at)
 		if outcome == "miss":
 			_sound(["dodge_whoosh", "miss"])
@@ -618,8 +646,8 @@ func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damag
 		on_contact.call()
 	if _skipped:
 		return
-	await _until(func() -> bool: return plan.time() >= plan.contact + (0.24 if crit else 0.18))
-	_wide_shot(6.0)
+	await _until(func() -> bool: return plan.time() >= plan.contact + (WIDE_AFTER_CRITICAL if crit else WIDE_AFTER))
+	_wide_shot(WIDE_TIGHTNESS)
 	var free: float = plan.contact + plan.rebound.time_of(&"free") if plan.rebound != null else plan.attack.time_of(&"free")
 	await _until(func() -> bool: return plan.time() >= free)
 
@@ -629,7 +657,7 @@ func _follow_arrow(plan: DuelExchange, side: float) -> void:
 	await _until(func() -> bool: return plan.time() >= plan.release)
 	if _skipped or _exchange != plan or plan.wide:
 		return
-	plan.look_from(plan.contact - DuelExchange.FIRST_LOOK)
+	plan.look_from(plan.first_look())
 	_camera.glide_to(_arrival_shot(side), PackedVector3Array(), 15.0)
 
 
@@ -654,11 +682,14 @@ func _land_blow(plan: DuelExchange, damage: int) -> void:
 	# On the target's surface, where the blade is.
 	var blade: Vector3 = attacker.bone("weapon_tip").lerp(attacker.bone("weapon_base"), 0.3)
 	if plan.shot:
-		blade = plan.arrow_at(plan.contact) * Vector3(0.0, DuelExchange.ARROW, 0.0)
+		blade = plan.arrow_at(plan.contact) * Vector3(0.0, plan.long, 0.0) if plan.spell.is_empty() else plan.struck
 		_end_flight(plan)
+	var magic: DuelMagic = _magic[_actors.find(attacker)] if plan.shot else null
 	var spot: Vector3 = Vector3(target.bone("chest").x - forward.x * target.rig.body_radius * 0.8, blade.y, maxf(blade.z, 0.0) + 0.06)
 	# In front of the figures, where it can be seen.
 	spot += (_camera.position - spot).normalized() * 0.12
+	if magic != null:
+		magic.land(plan, spot)
 	if plan.outcome == "miss":
 		_number(target, "Miss", Color(0.86, 0.90, 0.96), 44)
 		return
@@ -672,8 +703,9 @@ func _land_blow(plan: DuelExchange, damage: int) -> void:
 		_exchange.look_from(plan.contact)
 		_freeze = 0.07
 		face += (_camera.position - face).normalized() * 0.16
-		_fx.sparks(face, (-forward + Vector3.UP * 0.6), 20, 1.0)
-		_fx.flash_light(face - forward * 0.15, Color(1.0, 0.85, 0.6), 0.6, 1.0, 0.10)
+		if magic == null:
+			_fx.sparks(face, (-forward + Vector3.UP * 0.6), 20, 1.0)
+			_fx.flash_light(face - forward * 0.15, Color(1.0, 0.85, 0.6), 0.6, 1.0, 0.10)
 		_camera.shake(0.010)
 		_number(target, "0" if damage <= 0 else str(damage), Color(0.80, 0.86, 0.94), 50)
 		_sound(["guard_block", "armor_clang"])
@@ -691,27 +723,29 @@ func _land_blow(plan: DuelExchange, damage: int) -> void:
 	if plan.crit:
 		_freeze = 0.22 if plan.lethal else 0.15
 		_slow = 0.16 if plan.lethal else 0.10
-		_fx.sparks(spot, forward + Vector3.UP * 0.35, 34, 1.5)
+		if magic == null:
+			_fx.sparks(spot, forward + Vector3.UP * 0.35, 34, 1.5)
+			_fx.flash_light(spot + Vector3(0.0, 0.12, 0.42) - forward * 0.1, Color(1.0, 0.86, 0.62), 0.8, 1.5, 0.14)
 		_fx.chips(spot, forward, cloth, 12, 1.25)
 		_fx.dust(target.position, forward * 0.6, 14, 0.032, DuelStage.dust_color(_terrains[_actors.find(target)]))
-		_fx.flash_light(spot + Vector3(0.0, 0.12, 0.42) - forward * 0.1, Color(1.0, 0.86, 0.62), 0.8, 1.5, 0.14)
 		_camera.shake(0.045)
 		_camera.glide_to({"azimuth": -14.0 * side, "distance": 2.6 if plan.lethal else 2.85, "target": Vector3(0.40 * side, 0.52, 0.0) + _further(side)}, _live(), 11.0)
 		_camera.include(_above_the_head(plan))
 		_exchange.look_from(plan.contact)
 		_number(target, str(damage), Color(1.0, 0.84, 0.30), 84, "Critical")
-		_sound(["crit_impact", "crit"])
+		_sound(["crit_impact", "crit"] if magic == null else ["spell_impact", "crit_impact"])
 	else:
 		_freeze = 0.17 if plan.lethal else 0.085
 		_slow = 0.10 if plan.lethal else 0.0
-		_fx.sparks(spot, forward + Vector3.UP * 0.25, 16, 1.0)
+		if magic == null:
+			_fx.sparks(spot, forward + Vector3.UP * 0.25, 16, 1.0)
+			_fx.flash_light(spot + Vector3(0.0, 0.12, 0.42) - forward * 0.1, Color(1.0, 0.88, 0.70), 0.22, 1.0, 0.10)
 		_fx.chips(spot, forward, cloth, 6, 0.9)
-		_fx.flash_light(spot + Vector3(0.0, 0.12, 0.42) - forward * 0.1, Color(1.0, 0.88, 0.70), 0.22, 1.0, 0.10)
-		_camera.shake(0.022 if DuelStyles.is_heavy(attacker.style) or plan.lethal else 0.014)
+		_camera.shake(maxf(0.022 if DuelStyles.is_heavy(attacker.style) or plan.lethal else 0.014, float(plan.spell.get("shake", 0.0))))
 		_camera.glide_to({"distance": 2.85 if plan.lethal else 3.25, "target": Vector3(0.16 * side, 0.49, 0.0) + _further(side) * 1.3}, _live(), 8.0)
 		_exchange.look_from(plan.contact)
 		_number(target, str(damage), Color(1.0, 0.97, 0.92), 60)
-		_sound(["hit"])
+		_sound(["hit"] if magic == null else ["spell_impact", "hit"])
 
 
 ## Waits for the body to come to rest, then gives the winner a moment.
@@ -723,7 +757,7 @@ func finish(loser_is_left: bool) -> void:
 	await _until(func() -> bool: return winner.is_idle())
 	if _skipped:
 		return
-	var pose: DuelClip = DuelClips.victory(winner.style)
+	var pose: DuelClip = DuelClips.victory(winner.style) if not DuelStyles.is_magic(winner.style) else DuelMagicClips.victory(winner.style, side)
 	var room: PackedVector3Array = _live()
 	for i: int in range(1, 13):
 		winner.solve_clip(pose, float(i) * 0.04)
@@ -808,59 +842,92 @@ func _above_the_head(plan: DuelExchange) -> PackedVector3Array:
 ## A place near the target's head where no weapon and no head passes while the number can be read. If there is none, the
 ## one where least of it is covered: the still picture of the impact counts most, the moment of fading least.
 func _clear_spot(target: DuelActor, box: Vector2, starts: float) -> Vector3:
-	var shapes: Array[PackedVector2Array] = []
-	# For each of them: the number as large as it starts, the camera at the end of its way, and how much it matters.
-	var frame_of: Array[int] = []
-	var weight: Array[float] = []
-	# From where: now, at the end of the camera's way, and after a critical on its way back.
-	var views: Array[Dictionary] = [_camera.view(), _camera.view(true)]
-	if _exchange.crit and not _exchange.lethal:
-		views.append(_camera.halfway_to(WIDE, _reach + _live()))
-	# As long as the number hangs there: someone who has ducked comes up again, a long shaft swings back.
-	for i: int in range(12):
-		# The first one is the picture that stands still at the impact. Whoever is struck stays that far ahead.
-		_exchange.solve(_exchange.contact + float(i) * 0.06 + (INTO_IMPACT if _exchange.outcome == "hit" else 0.0))
+	# What the coming moments will look like: weapons and heads in the picture, the camera, and the size of the number.
+	var shapes: Array[Array] = []
+	var views: Array[Dictionary] = []
+	var scales: PackedFloat32Array = PackedFloat32Array()
+	var weight: PackedFloat32Array = PackedFloat32Array()
+	var before: Dictionary = _camera.remember()
+	var ahead: float = INTO_IMPACT if _exchange.outcome == "hit" else 0.0
+	var after: float = 0.0
+	var freeze: float = _freeze
+	var slow: float = _slow
+	var looked: float = _exchange.looked_to()
+	var was_wide: bool = _exchange.wide
+	var gliding: bool = false
+	var age: float = 0.0
+	while age < NUMBER_LIFE:
+		_exchange.solve(_exchange.contact + after + ahead)
+		var view: Dictionary = _camera.view()
+		var seen: Array[PackedVector2Array] = []
 		for actor: DuelActor in _actors:
 			for part: String in ["weapon", "head"]:
-				var hull: PackedVector3Array = actor.outline([part])
-				for view: int in range(views.size()):
-					# The camera goes on while the picture of the impact stands still, and is there long before the end.
-					if view == 0 and i > 4 or view == 2 and i < 6:
-						continue
-					var flat: PackedVector2Array = PackedVector2Array()
-					for q: Vector3 in hull:
-						flat.append(_camera.picture_from(views[view], q) * size)
-					shapes.append(Geometry2D.convex_hull(flat))
-					frame_of.append(views.size() if i == 0 and view == 0 else view)
-					weight.append(6.0 if i == 0 else 2.0)
+				var flat: PackedVector2Array = PackedVector2Array()
+				for q: Vector3 in actor.outline([part]):
+					flat.append(_camera.picture_from(view, q) * size)
+				seen.append(Geometry2D.convex_hull(flat))
+		shapes.append(seen)
+		views.append(view)
+		scales.append(_number_scale(age, starts))
+		weight.append(2.0 if age < NUMBER_HOLD else 1.0)
+		# The same clock as in _process().
+		for _frame: int in range(2):
+			var real: float = 1.0 / 60.0
+			_camera.include(_exchange.coming(_exchange.contact + after + LOOK_AHEAD))
+			_camera.advance(real if freeze <= 0.0 else real * 0.5)
+			if freeze > 0.0:
+				freeze -= real
+			elif slow > 0.0:
+				slow -= real
+				after += real * 0.35
+			else:
+				after += real
+			age += real
+		if not gliding and after >= (WIDE_AFTER_CRITICAL if _exchange.crit else WIDE_AFTER):
+			gliding = true
+			_exchange.solve(_exchange.contact + after + ahead)
+			_camera.glide_to(WIDE, _reach + _actors[0].outline(DuelRig.OUTLINE) + _actors[1].outline(DuelRig.OUTLINE), WIDE_TIGHTNESS)
+			_exchange.wide = true
+			_exchange.look_from(_exchange.contact + after)
+	_camera.recall(before)
+	_exchange.wide = was_wide
+	_exchange.look_from(looked)
 	for actor: DuelActor in _actors:
 		actor.restore()
 	# Above the head and a little behind it is best; further back, then further up, if something is there, then in front.
 	var head: Vector3 = target.bone("head")
 	var best: Vector3 = Vector3.INF
 	var least: float = INF
-	for up: float in [0.46, 0.60, 0.76, 0.30]:
-		for back: float in [0.12, 0.24, 0.0, 0.36, 0.50, -0.14, 0.64, -0.30, 0.80, -0.46]:
+	for up: float in [0.46, 0.60, 0.76, 0.30, 0.95]:
+		for back: float in [0.12, 0.24, 0.0, 0.36, 0.50, -0.14, 0.64, -0.30, 0.80, -0.46, 1.0, 1.2, 1.4]:
 			var at: Vector3 = head + Vector3.UP * up - target.facing() * back
-			# Each with some room around it, and then as it is.
-			var frames: Array[PackedVector2Array] = []
-			for room: float in [NUMBER_ROOM, 0.006]:
-				for k: int in range(views.size() + 1):
-					# The last one is the first picture, with the number as large as it starts.
-					var from: Dictionary = views[k % views.size()]
-					var spot: Rect2 = ink(_number_rect(_camera.picture_from(from, at), box * (starts if k == views.size() else 1.0)), size.y).grow(size.y * room)
-					frames.append(PackedVector2Array([spot.position, Vector2(spot.end.x, spot.position.y), spot.end, Vector2(spot.position.x, spot.end.y)]))
 			var covered: float = 0.0
 			for i: int in range(shapes.size()):
-				var which: int = frame_of[i]
-				if not Geometry2D.intersect_polygons(frames[which], shapes[i]).is_empty():
-					covered += weight[i] * (0.25 if Geometry2D.intersect_polygons(frames[which + views.size() + 1], shapes[i]).is_empty() else 1.0)
+				var spot: Rect2 = ink(_number_rect(_camera.picture_from(views[i], at), box * scales[i]), size.y)
+				# With some room around it, and then as it is.
+				var roomy: PackedVector2Array = _corners(spot.grow(size.y * NUMBER_ROOM))
+				var tight: PackedVector2Array = _corners(spot.grow(size.y * 0.006))
+				for shape: PackedVector2Array in shapes[i]:
+					if not Geometry2D.intersect_polygons(roomy, shape).is_empty():
+						covered += weight[i] * (0.08 if Geometry2D.intersect_polygons(tight, shape).is_empty() else 1.0)
+				if covered >= least:
+					break
 			if covered == 0.0:
 				return at
 			if covered < least:
 				least = covered
 				best = at
 	return best
+
+
+static func _corners(box: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
+
+
+## It jumps out large and settles.
+static func _number_scale(age: float, starts: float) -> float:
+	var u: float = clampf(age / NUMBER_RISE, 0.0, 1.0) - 1.0
+	return lerpf(starts, 1.0, 1.0 + 2.7 * u * u * u + 1.7 * u * u)
 
 
 ## What is really drawn of a number: a line of text has empty room above and below its figures. `high`: of the picture.
@@ -889,8 +956,7 @@ func _place_numbers() -> void:
 			box.queue_free()
 			_shown.remove_at(i)
 			continue
-		var u: float = clampf(age / NUMBER_RISE, 0.0, 1.0) - 1.0
-		box.scale = Vector2.ONE * lerpf(float(n["from"]), 1.0, 1.0 + 2.7 * u * u * u + 1.7 * u * u)
+		box.scale = Vector2.ONE * _number_scale(age, float(n["from"]))
 		var gone: float = clampf((age - NUMBER_HOLD) / (NUMBER_LIFE - NUMBER_HOLD), 0.0, 1.0)
 		var drawn: Rect2 = _number_rect(_camera.picture_position(n["at"]), box.size * box.scale, 26.0 * gone * gone)
 		box.position = drawn.get_center() - box.pivot_offset

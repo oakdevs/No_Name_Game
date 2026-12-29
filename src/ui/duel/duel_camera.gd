@@ -97,23 +97,29 @@ func picture_position(point: Vector3, settled: bool = false) -> Vector2:
 
 ## The view of this moment, or the one at the end of the present way.
 func view(settled: bool = false) -> Dictionary:
-	return {"shot": _shot, "eye": _fitted_eye()} if settled else {"shot": _now, "eye": _eye}
+	return {"shot": _shot, "eye": _fitted_eye()} if settled else {"shot": _now.duplicate(), "eye": _eye}
 
 
-## The view halfway from the end of the present way to another shot, for picture_from(). Changes nothing.
-func halfway_to(shot: Dictionary, points: PackedVector3Array) -> Dictionary:
-	var before: Dictionary = _shot.duplicate()
-	var room: PackedFloat32Array = _room.duplicate()
-	var eye: Vector3 = _fitted_eye()
-	_shot.merge(shot, true)
-	_room = _empty_room()
-	include(points)
-	var between: Dictionary = {"eye": eye.lerp(_fitted_eye(), 0.5), "shot": {}}
-	for k: String in ["azimuth", "elevation", "fov"]:
-		between["shot"][k] = lerpf(float(before[k]), float(_shot[k]), 0.5)
-	_shot = before
-	_room = room
-	return between
+## Everything that moves the camera, to try out what is coming and then go back with recall().
+func remember() -> Dictionary:
+	return {
+		"shot": _shot.duplicate(), "now": _now.duplicate(), "vel": _vel.duplicate(), "eye": _eye, "eye_vel": _eye_vel, "room": _room.duplicate(),
+		"tightness": _tightness, "clock": _clock, "shake": _shake, "shake_time": _shake_time,
+	}
+
+
+func recall(state: Dictionary) -> void:
+	_shot = state["shot"]
+	_now = state["now"]
+	_vel = state["vel"]
+	_eye = state["eye"]
+	_eye_vel = state["eye_vel"]
+	_room = state["room"]
+	_tightness = state["tightness"]
+	_clock = state["clock"]
+	_shake = state["shake"]
+	_shake_time = state["shake_time"]
+	_place()
 
 
 ## Where a point is in the picture of a view: {"shot", "eye"}.

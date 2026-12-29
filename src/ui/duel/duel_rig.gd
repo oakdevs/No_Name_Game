@@ -28,6 +28,8 @@ const CLOTH_ROOM: float = 0.06
 const FULL_DRAW: float = 0.33
 ## Where an arrow lies on the bow: beside the grip on the near side, above the fist.
 const ARROW_REST: Vector3 = Vector3(-0.018, 0.05, 0.0)
+## How far the nock is from the middle of the fist at most.
+const IN_FINGERS: float = 0.10
 const OUTLINE: Array[String] = ["weapon", "weapon_l", "shield", "head", "chest", "hand_l", "hand_r", "foot_l", "foot_r", "mount"]
 ## How far a head on the ground can be pushed towards the chest, in radians.
 const MAX_NOD: float = 0.6
@@ -65,6 +67,8 @@ var weapon_grounded: bool = false
 var materials: Array[StandardMaterial3D] = []
 ## The animal below, if this is a rider. It turns every pose into one on its back.
 var mount: DuelMount = null
+## 0 to 1: how much a draught from the ground lifts hair and cloth.
+var updraft: float = 0.0
 
 var _skel: Skeleton3D = null
 var _mesh: MeshInstance3D = null
@@ -92,6 +96,7 @@ var _solids: Array[_Solid] = []
 var _probes: Array[_Probe] = []
 static var _hull_cache: Dictionary = {}
 static var _directions: PackedVector3Array = _sides()
+const UPDRAFT: Vector3 = Vector3(0.0, 9.0, 0.0)
 
 
 class _Chain:
@@ -465,8 +470,8 @@ func solve(p: DuelPose) -> void:
 		var lift: float = under
 		for _pass: int in range(3):
 			_solve_arms(p, chest, chest_b)
-			_solve_leg("l", p.foot_l, p.foot_l_rot, hips_b)
-			_solve_leg("r", p.foot_r, p.foot_r_rot, hips_b)
+			_solve_leg("l", p.foot_l, p.foot_l_rot, hips_b, p.hips_rot.y)
+			_solve_leg("r", p.foot_r, p.foot_r_rot, hips_b, p.hips_rot.y)
 			var sunk: float = 0.0
 			for part: String in ["pauldron_l", "pauldron_r", "thigh_l", "thigh_r", "shin_l", "shin_r"]:
 				if _id.has(part):
@@ -477,8 +482,8 @@ func solve(p: DuelPose) -> void:
 			_solve_trunk(p, hips_b, chest_b, lift, nod - slope)
 	_limp = p.limp
 	_solve_arms(p, chest, chest_b)
-	_solve_leg("l", p.foot_l, p.foot_l_rot, hips_b)
-	_solve_leg("r", p.foot_r, p.foot_r_rot, hips_b)
+	_solve_leg("l", p.foot_l, p.foot_l_rot, hips_b, p.hips_rot.y)
+	_solve_leg("r", p.foot_r, p.foot_r_rot, hips_b, p.hips_rot.y)
 
 
 func _solve_arms(p: DuelPose, chest: int, chest_b: Basis) -> void:
@@ -570,7 +575,8 @@ func _bend_bow(p: DuelPose) -> void:
 ## on the bow, otherwise it hangs from the fist.
 func arrow(on_string: float, length: float) -> Transform3D:
 	var hand: Transform3D = _xf[_id["hand_l" if weapon_side == "r" else "hand_r"]]
-	var nock: Vector3 = hand.origin.lerp(_xf[_id["weapon_string"]].origin, on_string)
+	# On its way to the string it stays between the fingers.
+	var nock: Vector3 = hand.origin + ((_xf[_id["weapon_string"]].origin - hand.origin) * on_string).limit_length(IN_FINGERS)
 	var rest: Vector3 = _xf[_id["weapon"]].origin + _xf[_id["weapon"]].basis.orthonormalized() * ARROW_REST
 	var hang: Vector3 = Vector3(-0.25, -0.90, -0.35).normalized()
 	var way: Vector3 = hang.slerp((rest - nock).normalized(), smoothstep(0.0, 1.0, on_string))
@@ -692,7 +698,8 @@ func _solve_arm(side: String, target_rel: Vector3, chest: int, chest_b: Basis, s
 	_xf[pi] = Transform3D(Basis(follow), shoulder)
 
 
-func _solve_leg(side: String, offset: Vector3, rot: Vector3, hips_b: Basis) -> void:
+## `hips_yaw`: how far the hips themselves are turned, counted like the turn of the foot.
+func _solve_leg(side: String, offset: Vector3, rot: Vector3, hips_b: Basis, hips_yaw: float) -> void:
 	var ti: int = _id["thigh_" + side]
 	var si: int = _id["shin_" + side]
 	var fi: int = _id["foot_" + side]
@@ -704,13 +711,20 @@ func _solve_leg(side: String, offset: Vector3, rot: Vector3, hips_b: Basis) -> v
 	var rest_s: Vector3 = _rest[fi].origin - _rest[si].origin
 	var forward: Vector3 = (foot.basis.z + hips_b.z * 0.6 + Vector3(0.0, 0.15, 0.0)).normalized()
 	var j: Array[Vector3] = _bend(hip, foot.origin, rest_t.length(), rest_s.length(), forward, 1.14)
-	var turn: Quaternion = Quaternion(Vector3.UP, deg_to_rad(rot.y) * 0.5) if rot.x > -45.0 else Quaternion.IDENTITY
-	var base: Basis = hips_b * Basis(turn)
+	var base: Basis = hips_b * Basis(Vector3.UP, deg_to_rad(knee_turn(rot, hips_yaw)))
 	_xf[ti] = Transform3D(Basis(_arc(base * rest_t, j[0] - hip)) * base, hip)
 	_xf[si] = Transform3D(Basis(_arc(base * rest_s, j[1] - j[0])) * base, j[0])
 	_xf[fi] = Transform3D(foot.basis, j[1])
 	# A leg that cannot reach its mark must not push the foot into the ground instead.
 	_xf[fi].origin.y += maxf(0.0, _under(fi, _xf[fi]) - _under(fi, _rest[fi]))
+
+
+## How far thigh and shin turn against the hips: half of what the foot does, so that the knee stays between the two.
+## Whole turns of the body do not count. A foot that points the other way pulls to neither side, and lifted toes pull
+## less, so there is no angle at which the leg would flip over.
+static func knee_turn(foot: Vector3, hips_yaw: float) -> float:
+	var apart: float = wrapf(foot.y - hips_yaw, -180.0, 180.0)
+	return signf(apart) * minf(absf(apart), 180.0 - absf(apart)) * 0.5 * smoothstep(-60.0, -30.0, foot.x)
 
 
 ## A foot turns on its ball, a lifted heel pivots around it as well and lifted toes around the heel, so that whatever
@@ -1042,7 +1056,7 @@ func _swing_chain(c: _Chain, dt: float) -> void:
 		var hang: Vector3 = upright * (_rest[c.bones[i]].origin - _rest[c.bones[0]].origin)
 		# The free end answers a little later, which makes the cloth roll instead of turning like a board.
 		var hold: float = c.stiffness * lerpf(1.25, 0.8, float(i) / float(n - 1))
-		var pull: Vector3 = (c.points[0] + hang - here) * hold + Vector3.DOWN * c.weight * float(i) / float(n)
+		var pull: Vector3 = (c.points[0] + hang - here) * hold + (Vector3.DOWN * c.weight + UPDRAFT * updraft) * float(i) / float(n)
 		c.last[i] = here
 		c.points[i] = here + vel.limit_length(0.04) + pull * dt * dt
 		var out: Vector3 = c.points[i] - c.points[0]

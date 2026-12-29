@@ -13,6 +13,21 @@ const MAX_TILT: float = 30.0
 const NEARLY_HOME: float = 0.15
 ## How far a thrust is turned sideways at most, in degrees.
 const MAX_SWERVE: float = 16.0
+## Slope of a long weapon that is aimed higher or lower, and up to a rider.
+const MAX_RISE: float = 0.45
+const STEEP: float = 0.95
+## The same for a blade that comes past a horse.
+const MAX_ASIDE: float = 45.0
+## A blade that meets a rider points up by so many degrees at least, and is tipped by so many at most for that.
+const LEVEL: float = 5.0
+## The same for a thrust.
+const UPWARD: float = 25.0
+const MAX_LEVEL: float = 60.0
+## How high somebody on foot jumps at most to reach a rider, and how long that lasts after the blow; see DuelClip.leap.
+const MAX_LEAP: float = 0.40
+const STAY_UP: float = 0.06
+## From the wrist to the light in front of an open hand.
+const PALM: float = 0.13
 ## Seconds between two blinks.
 const BLINK_EVERY: float = 2.9
 
@@ -25,8 +40,14 @@ var fallen: bool = false
 ## Ordinary blows struck so far, and whether the coming one is the other ordinary attack of the style.
 var blows: int = 0
 var other_way: bool = false
+## How far beside the straight line this one runs in to strike; see DuelExchange.PAST_THE_HORSE.
+var beside: float = 0.0
+## Strikes from the ground at somebody on a horse.
+var upward: bool = false
 ## An arrow is in the hand that draws or on the string.
 var has_arrow: bool = false
+## What this one casts, a name in DuelSpells.
+var spell: String = DuelSpells.USUAL
 
 var _time: float = 0.0
 var _approach: float = 0.0
@@ -42,11 +63,13 @@ signal moment(actor: DuelActor, name: StringName)
 
 
 func setup(key: String, faction: String, weapon_style: String, on_left: bool, x: float) -> bool:
-	rig = DuelRig.new()
+	rig = DuelCrossbowClips.StockRig.new() if weapon_style == DuelStyles.CROSSBOW else DuelRig.new()
 	add_child(rig)
 	if not rig.setup(key, faction):
 		return false
-	style = DuelStyles.fitting(weapon_style, (rig.reach + rig.butt) / rig.height, rig.other_hand_full, rig.has_string)
+	style = DuelStyles.fitting(weapon_style, (rig.reach + rig.butt) / rig.height, rig.other_hand_full, rig.has_string, rig.blade_width)
+	if weapon_style == DuelStyles.CROSSBOW:
+		style = weapon_style
 	if DuelMount.beast_of(key) != "":
 		rig.mount = DuelMount.new()
 		rig.add_child(rig.mount)
@@ -60,6 +83,10 @@ func setup(key: String, faction: String, weapon_style: String, on_left: bool, x:
 	elif DuelStyles.is_pole(style):
 		rig.long_shaft = true
 		rig.grip = DuelPoleClips.BUTT - rig.butt
+	elif DuelStyles.is_magic(style):
+		rig.long_shaft = style == DuelStyles.STAFF
+		# A book is no shield.
+		rig.has_shield = false
 	# Both face each other along the stage's X axis; mirroring swaps left and right hands.
 	if on_left:
 		transform = Transform3D(Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(1, 0, 0)), Vector3(-x, 0, 0))
@@ -67,7 +94,7 @@ func setup(key: String, faction: String, weapon_style: String, on_left: bool, x:
 	else:
 		transform = Transform3D(Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(-1, 0, 0)), Vector3(x, 0, 0))
 		_time = 1.3
-	has_arrow = DuelBowClips.carries_arrow(style)
+	has_arrow = (style == DuelStyles.CROSSBOW or DuelBowClips.carries_arrow(style))
 	DuelClips.guard(style, _time, _guard)
 	_pose.copy_from(_guard)
 	rig.settle(_pose)
@@ -84,7 +111,7 @@ func play(clip: DuelClip) -> void:
 	_clip_time = 0.0
 	dying = dying or clip.moments.has(&"fall")
 	# Whoever is struck while reaching for the next arrow has it all the same.
-	has_arrow = DuelBowClips.carries_arrow(style) and not dying
+	has_arrow = (style == DuelStyles.CROSSBOW or DuelBowClips.carries_arrow(style)) and not dying
 	_fired.clear()
 
 
@@ -145,13 +172,14 @@ func blade_at(back: float) -> PackedVector3Array:
 ## A weapon that swings `through` into the ground bites there and is pulled out of the same spot again.
 ## Long weapons are also aimed at the height of `stop`, others only if they would be further off than `leeway`.
 func fitted_attack(crit: bool, stop: Vector3, point_first: bool = false, through: bool = true, leeway: float = INF) -> DuelClip:
-	var clip: DuelClip = DuelClips.attack(style, crit, 0.0, 0.0, other_way)
+	_approach = 0.0
+	var clip: DuelClip = _attack(crit, 0.0)
 	var side: float = facing().x
 	var rise: float = 0.0
 	var tilt: float = 0.0
 	var swerve: float = 0.0
-	_approach = 0.0
-	for _pass: int in range(4):
+	var leap: float = 0.0
+	for _pass: int in range(4 if beside == 0.0 else 6):
 		solve_clip(clip, clip.time_of(&"contact"))
 		var tip: Vector3 = bone("weapon_tip")
 		var edge: Vector3 = strike_mark(clip)
@@ -163,21 +191,48 @@ func fitted_attack(crit: bool, stop: Vector3, point_first: bool = false, through
 		_approach += short
 		if DuelStyles.is_pole(style):
 			var fist: Vector3 = bone("hand_" + rig.weapon_side)
-			rise = clampf(rise + (stop.y - tip.y) / maxf(absf(tip.x - fist.x), 0.3), -0.45, 0.45)
-			if clip.thrust and not DuelStyles.is_mounted(style):
-				swerve = clampf(swerve + rad_to_deg((transform.basis.inverse() * (stop - tip)).x / maxf(absf(tip.x - fist.x), 0.3)), -MAX_SWERVE, MAX_SWERVE)
+			rise = clampf(rise + (stop.y - tip.y) / maxf(absf(tip.x - fist.x), 0.3), -MAX_RISE, STEEP if upward else MAX_RISE)
+			if beside != 0.0:
+				leap = clampf(leap + (stop.y - tip.y) * 0.5, 0.0, MAX_LEAP)
+			if (clip.thrust or beside != 0.0) and not DuelStyles.is_mounted(style):
+				var most: float = MAX_SWERVE if beside == 0.0 else MAX_ASIDE
+				swerve = clampf(swerve + rad_to_deg((transform.basis.inverse() * (stop - tip)).x / maxf(absf(tip.x - fist.x), 0.3)), -most, most)
 		else:
-			var off: float = edge.y - stop.y
-			off -= clampf(off, -leeway, leeway)
-			tilt = clampf(tilt + rad_to_deg(off / maxf(edge.distance_to(bone("uarm_" + rig.weapon_side)), 0.3)), -MAX_TILT, MAX_TILT)
-		clip = DuelClips.attack(style, crit, _approach, rise, other_way)
+			var reach: float = maxf(edge.distance_to(bone("uarm_" + rig.weapon_side)), 0.3)
+			if beside == 0.0:
+				var off: float = edge.y - stop.y
+				off -= clampf(off, -leeway, leeway)
+				tilt = clampf(tilt + rad_to_deg(off / reach), -MAX_TILT, MAX_TILT)
+			else:
+				# Up to the rider, across to him, and level: else the point would be in the horse's back.
+				leap = clampf(leap + stop.y - edge.y, 0.0, MAX_LEAP)
+				var blade: Vector3 = tip - bone("weapon_base")
+				tilt = clampf(tilt - maxf(0.0, (UPWARD if clip.thrust else LEVEL) - rad_to_deg(asin(blade.y / maxf(blade.length(), 0.01)))), -MAX_LEVEL, 0.0)
+				var wide: Vector3 = transform.basis.inverse() * (stop - edge)
+				swerve = clampf(swerve + rad_to_deg(wide.x / maxf((transform.basis.inverse() * (edge - bone("chest"))).z, 0.3)), -MAX_ASIDE, MAX_ASIDE)
+		clip = _attack(crit, rise)
 		clip.tilt = tilt
 		clip.swerve = swerve
+		clip.leap = leap
+		clip.stay_up = STAY_UP
 		# A longer ride also changes the line of the blade, so that needs another look.
-		if rise == 0.0 and tilt == 0.0 and (rig.mount == null or absf(short) < 0.005):
+		if rise == 0.0 and tilt == 0.0 and swerve == 0.0 and (rig.mount == null or absf(short) < 0.005):
 			break
 	if through and clip.moments.has(&"lift"):
 		_plant_blade(clip)
+	return clip
+
+
+## The attack as it stands so far. Against a rider it leads past the horse.
+func _attack(crit: bool, rise: float) -> DuelClip:
+	var clip: DuelClip = DuelClips.attack(style, crit, _approach, rise, other_way)
+	clip.approach = _approach
+	if beside == 0.0:
+		return clip
+	clip.beside(beside, _approach)
+	if not DuelStyles.is_pole(style) or not clip.thrust:
+		clip.sample(clip.time_of(&"contact"), _pose, _guard, _probe)
+		clip.glance_off(_probe)
 	return clip
 
 
@@ -238,9 +293,18 @@ func arrow_at(pose: DuelPose, length: float) -> Transform3D:
 	return transform * rig.arrow(pose.two_hand, length)
 
 
-## What the attacker does when the blow is stopped.
-func rebound() -> DuelClip:
-	return DuelClips.rebound(style, _approach)
+## Where magic gathers and leaves from, on the stage, in the last solved pose: the head of a staff, above an open palm.
+func focus() -> Vector3:
+	if style != DuelStyles.GRIMOIRE:
+		return bone("weapon_tip")
+	var other: String = "l" if rig.weapon_side == "r" else "r"
+	var hand: Vector3 = bone("hand_" + other)
+	return hand + (hand - bone("farm_" + other)).normalized() * PALM
+
+
+## What the attacker does when this blow is stopped.
+func rebound(from: DuelClip) -> DuelClip:
+	return DuelClips.rebound(style, from.approach).beside(beside, from.approach)
 
 
 ## Outermost points of the named parts (all solid parts if none are named), in stage space.
@@ -252,6 +316,10 @@ func outline(parts: Array[String] = []) -> PackedVector3Array:
 func guard_mark() -> Vector3:
 	if rig.has_shield:
 		return bone("shield_face")
+	if DuelStyles.is_magic(style):
+		# Before the hand that holds the ward up, and in front of the whole body.
+		var ahead: float = maxf((focus().x - bone("chest").x) * facing().x + 0.06, rig.body_radius + 0.16)
+		return Vector3(bone("chest").x + facing().x * ahead, bone("chest").y, 0.0)
 	var fist: Vector3 = bone("hand_" + rig.weapon_side)
 	return fist + (bone("weapon_tip") - bone("weapon_base")).normalized() * GUARD_ABOVE_FIST
 

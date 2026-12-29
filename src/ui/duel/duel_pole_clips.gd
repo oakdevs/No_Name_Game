@@ -486,7 +486,8 @@ static func death(hard: bool, style: String) -> DuelClip:
 	c.key(0.67, {&"chest": _v(0, 2, 0)}, DuelClip.OUT)
 	c.key(0.75, {&"chest": _v(-2, 2, 0)}, DuelClip.IN)
 	c.key(0.12, {&"weapon": _aim(-0.90, -0.16, -0.24, 0.0, 1.0, 0.2)}, DuelClip.OUT)
-	c.key(0.30, {&"weapon": _aim(-0.78, 0.26, -0.48, 0.0, 1.0, 0.3)}, DuelClip.SMOOTH)
+	# Level: pointing up here, the shaft would swing over head and chest once more, on narrow shoulders most of all.
+	c.key(0.30, {&"weapon": _aim(-0.78, 0.0, -0.48, 0.0, 1.0, 0.3)}, DuelClip.SMOOTH)
 	c.key(0.54, {&"weapon": _aim(-0.62, 0.22, -0.72, 0.3, 0.8, 0.0)}, DuelClip.IN)
 	c.key(0.62, {&"weapon": _aim(-0.34, 0.0, -0.94, 0.94, 0.0, -0.34)}, DuelClip.IN)
 	c.key(0.67, {&"weapon": _aim(-0.32, 0.05, -0.94, 0.94, 0.0, -0.32)}, DuelClip.OUT)

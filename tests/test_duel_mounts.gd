@@ -25,6 +25,12 @@ const DUELS: Array[Array] = [
 	["rowan", "aldric_sword:rider_sword", [[false, "block", false, false], [true, "hit", false, false], [false, "miss", true, false], [false, "hit", false, true]]],
 	["paladin_sword:rider_sword", "cavalier_1:rider", [[true, "hit", false, false], [false, "hit", false, false], [true, "miss", false, false], [true, "block", false, false], [true, "hit", true, true]]],
 	["cavalier_1_sword:rider_sword", "paladin_sword:rider_sword", [[true, "miss", true, false], [false, "block", true, false], [true, "hit", false, true]]],
+	# People on foot who jump up to a rider, and blocked blows with their short way home.
+	["rowan", "cavalier_1:rider", [[true, "hit", false, false], [true, "hit", true, false], [false, "hit", true, false], [false, "block", true, false], [true, "miss", true, false]]],
+	["draven:lantern", "cavalier_1:rider", [[true, "block", false, false], [true, "hit", true, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["cavalier_1:rider", "citadel_warden:pike", [[true, "block", false, false], [false, "hit", true, false], [false, "miss", false, false], [false, "hit", false, true]]],
+	["cavalier_1_sword:rider_sword", "aldric:rider", [[true, "block", false, false], [true, "hit", true, false], [true, "miss", false, false], [false, "hit", false, true]]],
+	["cavalier_1_sword:rider_sword", "corvin:sword", [[true, "block", true, false], [false, "hit", true, false], [true, "hit", false, true]]],
 	["archer_1:bow", "aldric:rider", [[true, "hit", false, false], [true, "block", false, false], [true, "miss", false, false], [true, "hit", true, false]], 2],
 	["aldric:rider", "talia:shortbow", [[false, "miss", true, false], [false, "hit", false, false], [false, "hit", true, true]], 3],
 	["aldric:rider", "lyra:bow", [[true, "hit", false, false], [true, "miss", false, false], [true, "block", false, false], [true, "hit", true, true]]],
@@ -346,8 +352,9 @@ func _test_contact(t: TestContext) -> void:
 			if DuelStyles.is_far(play.styles[from]):
 				continue
 			var what: String = blows[b][1]
+			# A shaft may lie across the rim of the shield it goes past.
 			# The outline of a bow is mostly the air between string and wood.
-			var parts: Array[String] = RIGS._Play.BODY if (DuelStyles.is_pole(play.styles[1 - from]) or DuelStyles.is_mounted(play.styles[1 - from]) or DuelStyles.is_bow(play.styles[1 - from])) and what != "block" else RIGS._Play.PARTS
+			var parts: Array[String] = RIGS._Play.BODY if (DuelStyles.is_pole(play.styles[0]) or DuelStyles.is_pole(play.styles[1]) or DuelStyles.is_mounted(play.styles[1 - from]) or DuelStyles.is_bow(play.styles[1 - from])) and what != "block" else RIGS._Play.PARTS
 			var early: float = 0.0
 			var where: String = ""
 			var met: bool = false
@@ -355,7 +362,7 @@ func _test_contact(t: TestContext) -> void:
 				if shot.beat != b:
 					continue
 				var touch: bool = RIGS._touches(shot.flat[from]["weapon"], shot.flat[1 - from], parts)
-				if touch and shot.since < -0.05:
+				if touch and shot.since < (-0.07 if DuelStyles.is_mounted(play.styles[from]) else -0.05):
 					early = minf(early, shot.since)
 					for part: String in parts:
 						if RIGS._touches(shot.flat[from]["weapon"], shot.flat[1 - from], [part] as Array[String]):

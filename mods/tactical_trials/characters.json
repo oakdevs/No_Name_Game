@@ -87,6 +87,7 @@
     "name": "Dolgrim",
     "faction": "enemy",
     "starting_class_id": "siege_engineer",
+    "duel_style": "crossbow",
     "stat_mods": { "def": 1 },
     "personal_skills": [],
     "starting_equipment": { "weapon": "siege_crossbow" },
