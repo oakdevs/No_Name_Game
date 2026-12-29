@@ -29,6 +29,9 @@ func _initialize() -> void:
 	var total_assertions: int = 0
 	var total_failures: int = 0
 
+	var script_errors: TestContext.ScriptErrorCounter = TestContext.ScriptErrorCounter.new()
+	OS.add_logger(script_errors)
+
 	for path: String in suite_paths:
 		var script_res: Resource = load(path)
 		if script_res == null or not (script_res is GDScript):
@@ -45,6 +48,7 @@ func _initialize() -> void:
 			continue
 
 		var ctx: TestContext = TestContext.new()
+		ctx.script_errors = script_errors
 		ctx.suite_name = path.get_file().get_basename()
 		total_suites += 1
 		print("=== Suite: %s ===" % ctx.suite_name)
@@ -59,6 +63,7 @@ func _initialize() -> void:
 		else:
 			print("Suite %s: PASS (%d cases, %d assertions)" % [ctx.suite_name, ctx.cases_run, ctx.passed_assertions])
 
+	OS.remove_logger(script_errors)
 	print("----------------------------------------")
 	print("Summary: %d suites (%d failed), %d cases, %d assertions, %d failures" % [
 		total_suites, failed_suites, total_cases, total_assertions, total_failures

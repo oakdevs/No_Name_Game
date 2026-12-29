@@ -20,3 +20,6 @@ Thumbs.db
 *.swp
 .vscode/
 .idea/
+
+# Local review images
+preview/
