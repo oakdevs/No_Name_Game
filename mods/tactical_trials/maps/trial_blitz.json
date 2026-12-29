@@ -1,0 +1,317 @@
+{
+  "id": "trial_blitz",
+  "name": "Trial I - Blitz at the Crossing",
+  "width": 14,
+  "height": 12,
+  "default_terrain": "plains",
+  "backdrop_id": "border_crossing",
+  "factions": [
+    "player",
+    "enemy"
+  ],
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "terrain": "mountain"
+    },
+    {
+      "x": 13,
+      "y": 0,
+      "terrain": "mountain"
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "terrain": "forest"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "terrain": "forest"
+    },
+    {
+      "x": 7,
+      "y": 4,
+      "terrain": "forest"
+    },
+    {
+      "x": 10,
+      "y": 4,
+      "terrain": "forest"
+    },
+    {
+      "x": 4,
+      "y": 5,
+      "terrain": "fort"
+    },
+    {
+      "x": 10,
+      "y": 5,
+      "terrain": "road"
+    },
+    {
+      "x": 2,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 3,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 4,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 5,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 6,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 7,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 8,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 9,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 10,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 12,
+      "y": 6,
+      "terrain": "forest"
+    },
+    {
+      "x": 4,
+      "y": 7,
+      "terrain": "fort"
+    },
+    {
+      "x": 10,
+      "y": 7,
+      "terrain": "road"
+    },
+    {
+      "x": 7,
+      "y": 8,
+      "terrain": "forest"
+    },
+    {
+      "x": 5,
+      "y": 9,
+      "terrain": "forest"
+    },
+    {
+      "x": 8,
+      "y": 9,
+      "terrain": "forest"
+    },
+    {
+      "x": 0,
+      "y": 11,
+      "terrain": "mountain"
+    },
+    {
+      "x": 13,
+      "y": 11,
+      "terrain": "mountain"
+    }
+  ],
+  "spawns": [
+    {
+      "unit_id": "blitz_sentinel",
+      "character_id": "trial_sentinel",
+      "faction": "player",
+      "x": 2,
+      "y": 6,
+      "display_name": "Sentinel Kael"
+    },
+    {
+      "unit_id": "blitz_lyra",
+      "character_id": "lyra",
+      "faction": "player",
+      "x": 1,
+      "y": 5,
+      "display_name": "Lyra"
+    },
+    {
+      "unit_id": "blitz_maren",
+      "character_id": "maren",
+      "faction": "player",
+      "x": 1,
+      "y": 7,
+      "display_name": "Maren"
+    },
+    {
+      "unit_id": "blitz_boss",
+      "character_id": "trial_commander",
+      "faction": "enemy",
+      "x": 11,
+      "y": 5,
+      "display_name": "Commander Thorne"
+    },
+    {
+      "unit_id": "blitz_reaver_1",
+      "character_id": "trial_reaver",
+      "faction": "enemy",
+      "x": 9,
+      "y": 6,
+      "display_name": "Vanguard Reaver"
+    },
+    {
+      "unit_id": "blitz_archer_1",
+      "character_id": "archer_1",
+      "faction": "enemy",
+      "x": 10,
+      "y": 4,
+      "display_name": "Watch Archer"
+    },
+    {
+      "unit_id": "blitz_cav_1",
+      "character_id": "cavalier_1",
+      "faction": "enemy",
+      "x": 10,
+      "y": 8,
+      "display_name": "Outrider"
+    }
+  ],
+  "objective": {
+    "type": "defeat_boss",
+    "boss_id": "blitz_boss",
+    "label": "Defeat Commander Thorne"
+  },
+  "reinforcements": [
+    {
+      "turn": 2,
+      "phase": "enemy",
+      "faction": "enemy",
+      "spawns": [
+        {
+          "unit_id": "blitz_flank_1",
+          "character_id": "cavalier_1",
+          "faction": "enemy",
+          "x": 12,
+          "y": 10,
+          "display_name": "Dusk Outrider"
+        }
+      ]
+    }
+  ],
+  "intro_cutscene": [
+    {
+      "kind": "title_card",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "",
+      "title": "Trial I: Blitz at the Crossing",
+      "subtitle": "Defeat Commander Thorne",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "Dusk raiders have seized the old border crossing. Commander Thorne plants his banner behind a thin escort line. Cut him down before his flanking riders arrive on turn 2.",
+      "title": "",
+      "subtitle": "",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Sentinel Kael",
+      "portrait_id": "portrait_rowan",
+      "side": "left",
+      "text": "Thorne's plate will turn a plain edge. Maren, burn through him; I will bring the armorslayer. Lyra, keep the escorts off our backs.",
+      "title": "",
+      "subtitle": "",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Commander Thorne",
+      "portrait_id": "portrait_knight_boss",
+      "side": "right",
+      "text": "Three sellswords against my shield wall? Come and break yourselves on it.",
+      "title": "",
+      "subtitle": "",
+      "background": "border_crossing"
+    }
+  ],
+  "outro_victory": [
+    {
+      "kind": "dialogue",
+      "speaker": "Lyra",
+      "portrait_id": "portrait_lyra",
+      "side": "left",
+      "text": "Thorne is down! The flank riders are already breaking for the hills.",
+      "title": "",
+      "subtitle": "",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Maren",
+      "portrait_id": "portrait_maren",
+      "side": "right",
+      "text": "Good. Let us be gone before they find their nerve again.",
+      "title": "",
+      "subtitle": "",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "The crossing falls in a single hammer blow, and the road to the vale opens.",
+      "title": "",
+      "subtitle": "",
+      "background": "border_crossing",
+      "sfx": "victory"
+    }
+  ],
+  "outro_defeat": [
+    {
+      "kind": "dialogue",
+      "speaker": "Commander Thorne",
+      "portrait_id": "portrait_knight_boss",
+      "side": "right",
+      "text": "That is how a shield wall ends a charge. Bury them by the road.",
+      "title": "",
+      "subtitle": "",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "The trial sinks into the mud of the crossing. Next time, clear the escort first and focus every strike on Thorne.",
+      "title": "",
+      "subtitle": "",
+      "background": "border_crossing",
+      "sfx": "defeat"
+    }
+  ]
+}

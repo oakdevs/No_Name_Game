@@ -1,0 +1,471 @@
+{
+  "id": "trial_iron_gauntlet",
+  "name": "Trial IV - Iron Gauntlet",
+  "width": 20,
+  "height": 16,
+  "default_terrain": "plains",
+  "backdrop_id": "border_citadel",
+  "factions": [
+    "player",
+    "enemy"
+  ],
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "terrain": "mountain"
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 19,
+      "y": 0,
+      "terrain": "mountain"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "terrain": "mountain"
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 9,
+      "y": 2,
+      "terrain": "burning_forest"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "terrain": "forest"
+    },
+    {
+      "x": 8,
+      "y": 4,
+      "terrain": "fort"
+    },
+    {
+      "x": 15,
+      "y": 4,
+      "terrain": "forest"
+    },
+    {
+      "x": 6,
+      "y": 5,
+      "terrain": "forest"
+    },
+    {
+      "x": 9,
+      "y": 6,
+      "terrain": "forest"
+    },
+    {
+      "x": 17,
+      "y": 6,
+      "terrain": "forest"
+    },
+    {
+      "x": 4,
+      "y": 7,
+      "terrain": "fort"
+    },
+    {
+      "x": 7,
+      "y": 7,
+      "terrain": "barricade"
+    },
+    {
+      "x": 12,
+      "y": 7,
+      "terrain": "rubble"
+    },
+    {
+      "x": 16,
+      "y": 7,
+      "terrain": "forest"
+    },
+    {
+      "x": 3,
+      "y": 8,
+      "terrain": "road"
+    },
+    {
+      "x": 4,
+      "y": 8,
+      "terrain": "road"
+    },
+    {
+      "x": 5,
+      "y": 8,
+      "terrain": "road"
+    },
+    {
+      "x": 6,
+      "y": 8,
+      "terrain": "road"
+    },
+    {
+      "x": 7,
+      "y": 8,
+      "terrain": "road"
+    },
+    {
+      "x": 8,
+      "y": 8,
+      "terrain": "road"
+    },
+    {
+      "x": 9,
+      "y": 8,
+      "terrain": "road"
+    },
+    {
+      "x": 10,
+      "y": 8,
+      "terrain": "rubble"
+    },
+    {
+      "x": 12,
+      "y": 8,
+      "terrain": "fort"
+    },
+    {
+      "x": 14,
+      "y": 8,
+      "terrain": "rubble"
+    },
+    {
+      "x": 16,
+      "y": 8,
+      "terrain": "burning_forest"
+    },
+    {
+      "x": 4,
+      "y": 9,
+      "terrain": "fort"
+    },
+    {
+      "x": 7,
+      "y": 9,
+      "terrain": "barricade"
+    },
+    {
+      "x": 12,
+      "y": 9,
+      "terrain": "rubble"
+    },
+    {
+      "x": 16,
+      "y": 9,
+      "terrain": "forest"
+    },
+    {
+      "x": 9,
+      "y": 10,
+      "terrain": "forest"
+    },
+    {
+      "x": 17,
+      "y": 10,
+      "terrain": "forest"
+    },
+    {
+      "x": 6,
+      "y": 11,
+      "terrain": "forest"
+    },
+    {
+      "x": 8,
+      "y": 11,
+      "terrain": "fort"
+    },
+    {
+      "x": 15,
+      "y": 12,
+      "terrain": "forest"
+    },
+    {
+      "x": 7,
+      "y": 13,
+      "terrain": "forest"
+    },
+    {
+      "x": 9,
+      "y": 13,
+      "terrain": "burning_forest"
+    },
+    {
+      "x": 0,
+      "y": 14,
+      "terrain": "mountain"
+    },
+    {
+      "x": 10,
+      "y": 14,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 0,
+      "y": 15,
+      "terrain": "mountain"
+    },
+    {
+      "x": 10,
+      "y": 15,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 19,
+      "y": 15,
+      "terrain": "mountain"
+    }
+  ],
+  "spawns": [
+    {
+      "unit_id": "gauntlet_rowan",
+      "character_id": "rowan",
+      "faction": "player",
+      "x": 2,
+      "y": 8,
+      "display_name": "Rowan"
+    },
+    {
+      "unit_id": "gauntlet_sentinel",
+      "character_id": "trial_sentinel",
+      "faction": "player",
+      "x": 2,
+      "y": 7,
+      "display_name": "Sentinel Kael"
+    },
+    {
+      "unit_id": "gauntlet_lyra",
+      "character_id": "lyra",
+      "faction": "player",
+      "x": 1,
+      "y": 7,
+      "display_name": "Lyra"
+    },
+    {
+      "unit_id": "gauntlet_maren",
+      "character_id": "maren",
+      "faction": "player",
+      "x": 1,
+      "y": 9,
+      "display_name": "Maren"
+    },
+    {
+      "unit_id": "gauntlet_aldric",
+      "character_id": "cavalier_1",
+      "faction": "player",
+      "x": 2,
+      "y": 9,
+      "display_name": "Aldric"
+    },
+    {
+      "unit_id": "gauntlet_champion",
+      "character_id": "trial_commander",
+      "faction": "enemy",
+      "x": 13,
+      "y": 8,
+      "display_name": "Gauntlet Champion"
+    },
+    {
+      "unit_id": "gauntlet_reaver",
+      "character_id": "trial_reaver",
+      "faction": "enemy",
+      "x": 11,
+      "y": 7,
+      "display_name": "Pit Reaver"
+    },
+    {
+      "unit_id": "gauntlet_cav_1",
+      "character_id": "cavalier_1",
+      "faction": "enemy",
+      "x": 12,
+      "y": 6,
+      "display_name": "Pit Lancer"
+    },
+    {
+      "unit_id": "gauntlet_cav_2",
+      "character_id": "cavalier_1",
+      "faction": "enemy",
+      "x": 12,
+      "y": 10,
+      "display_name": "Pit Outrider"
+    },
+    {
+      "unit_id": "gauntlet_archer_1",
+      "character_id": "archer_1",
+      "faction": "enemy",
+      "x": 14,
+      "y": 6,
+      "display_name": "Pit Marksman"
+    },
+    {
+      "unit_id": "gauntlet_archer_2",
+      "character_id": "archer_1",
+      "faction": "enemy",
+      "x": 14,
+      "y": 10,
+      "display_name": "Pit Sniper"
+    },
+    {
+      "unit_id": "gauntlet_hexer",
+      "character_id": "maren",
+      "faction": "enemy",
+      "x": 13,
+      "y": 9,
+      "display_name": "Pit Hexer",
+      "portrait_id": "portrait_maren",
+      "sprite_id": "unit_maren"
+    }
+  ],
+  "objective": {
+    "type": "rout",
+    "label": "Rout the Iron Gauntlet"
+  },
+  "reinforcements": [
+    {
+      "turn": 2,
+      "phase": "enemy",
+      "faction": "enemy",
+      "spawns": [
+        {
+          "unit_id": "gauntlet_reinf_cav",
+          "character_id": "cavalier_1",
+          "faction": "enemy",
+          "x": 18,
+          "y": 1,
+          "display_name": "Pit Rider"
+        },
+        {
+          "unit_id": "gauntlet_reinf_reaver",
+          "character_id": "trial_reaver",
+          "faction": "enemy",
+          "x": 18,
+          "y": 14,
+          "display_name": "Pit Executioner"
+        }
+      ]
+    },
+    {
+      "turn": 3,
+      "phase": "enemy",
+      "faction": "enemy",
+      "spawns": [
+        {
+          "unit_id": "gauntlet_reinf_archer",
+          "character_id": "archer_1",
+          "faction": "enemy",
+          "x": 19,
+          "y": 4,
+          "display_name": "Pit Sharpshooter"
+        }
+      ]
+    }
+  ],
+  "intro_cutscene": [
+    {
+      "kind": "title_card",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "",
+      "title": "Trial IV: Iron Gauntlet",
+      "subtitle": "Rout the pit's elite garrison",
+      "background": "border_citadel"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "The pit champions of the border citadel drill behind a narrow road of barricades and ruins. Every defender here is a veteran, and fresh fighters are already marching to their drum.",
+      "title": "",
+      "subtitle": "",
+      "background": "border_citadel"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Rowan",
+      "portrait_id": "portrait_rowan",
+      "side": "left",
+      "text": "Axes, lances, bows and fire, all dug into good ground. Break their line before the reinforcements pile in.",
+      "title": "",
+      "subtitle": "",
+      "background": "border_citadel"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Gauntlet Champion",
+      "portrait_id": "portrait_knight_boss",
+      "side": "right",
+      "text": "No hedges, no tricks. Just iron. Show me what your little company can break.",
+      "title": "",
+      "subtitle": "",
+      "background": "border_citadel"
+    }
+  ],
+  "outro_victory": [
+    {
+      "kind": "dialogue",
+      "speaker": "Aldric",
+      "portrait_id": "portrait_cavalier",
+      "side": "left",
+      "text": "That is the last of them! Even the pit champions are down.",
+      "title": "",
+      "subtitle": "",
+      "background": "border_citadel"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Lyra",
+      "portrait_id": "portrait_lyra",
+      "side": "right",
+      "text": "Do not linger. There are still drums in the hills.",
+      "title": "",
+      "subtitle": "",
+      "background": "border_citadel"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "The iron gauntlet lies shattered across the road.",
+      "title": "",
+      "subtitle": "",
+      "background": "border_citadel",
+      "sfx": "victory"
+    }
+  ],
+  "outro_defeat": [
+    {
+      "kind": "dialogue",
+      "speaker": "Gauntlet Champion",
+      "portrait_id": "portrait_knight_boss",
+      "side": "right",
+      "text": "The pit is hungry today. Feed it another company.",
+      "title": "",
+      "subtitle": "",
+      "background": "border_citadel"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "The road runs red with broken banners. Return stronger, and split their archers from their lances.",
+      "title": "",
+      "subtitle": "",
+      "background": "border_citadel",
+      "sfx": "defeat"
+    }
+  ]
+}

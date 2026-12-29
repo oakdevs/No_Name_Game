@@ -1,0 +1,1013 @@
+{
+  "id": "shadow_citadel",
+  "name": "Shadow Citadel",
+  "width": 20,
+  "height": 16,
+  "default_terrain": "plains",
+  "backdrop_id": "shadow_citadel",
+  "fog_of_war": true,
+  "factions": [
+    "player",
+    "enemy"
+  ],
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "terrain": "mountain"
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "terrain": "mountain"
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "terrain": "mountain"
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "terrain": "water"
+    },
+    {
+      "x": 13,
+      "y": 0,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 19,
+      "y": 0,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "terrain": "mountain"
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "terrain": "water"
+    },
+    {
+      "x": 11,
+      "y": 1,
+      "terrain": "forest"
+    },
+    {
+      "x": 12,
+      "y": 1,
+      "terrain": "burning_forest"
+    },
+    {
+      "x": 13,
+      "y": 1,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 14,
+      "y": 1,
+      "terrain": "fort"
+    },
+    {
+      "x": 15,
+      "y": 1,
+      "terrain": "road"
+    },
+    {
+      "x": 16,
+      "y": 1,
+      "terrain": "road"
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "terrain": "forest"
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "terrain": "forest"
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "terrain": "water"
+    },
+    {
+      "x": 9,
+      "y": 2,
+      "terrain": "forest"
+    },
+    {
+      "x": 12,
+      "y": 2,
+      "terrain": "rubble"
+    },
+    {
+      "x": 13,
+      "y": 2,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 15,
+      "y": 2,
+      "terrain": "road"
+    },
+    {
+      "x": 16,
+      "y": 2,
+      "terrain": "road"
+    },
+    {
+      "x": 17,
+      "y": 2,
+      "terrain": "road"
+    },
+    {
+      "x": 18,
+      "y": 2,
+      "terrain": "fort"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "terrain": "forest"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "terrain": "water"
+    },
+    {
+      "x": 10,
+      "y": 3,
+      "terrain": "forest"
+    },
+    {
+      "x": 13,
+      "y": 3,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 14,
+      "y": 3,
+      "terrain": "road"
+    },
+    {
+      "x": 15,
+      "y": 3,
+      "terrain": "road"
+    },
+    {
+      "x": 16,
+      "y": 3,
+      "terrain": "road"
+    },
+    {
+      "x": 17,
+      "y": 3,
+      "terrain": "road"
+    },
+    {
+      "x": 18,
+      "y": 3,
+      "terrain": "road"
+    },
+    {
+      "x": 4,
+      "y": 4,
+      "terrain": "road"
+    },
+    {
+      "x": 5,
+      "y": 4,
+      "terrain": "road"
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "terrain": "road"
+    },
+    {
+      "x": 7,
+      "y": 4,
+      "terrain": "bridge"
+    },
+    {
+      "x": 8,
+      "y": 4,
+      "terrain": "road"
+    },
+    {
+      "x": 9,
+      "y": 4,
+      "terrain": "road"
+    },
+    {
+      "x": 10,
+      "y": 4,
+      "terrain": "road"
+    },
+    {
+      "x": 11,
+      "y": 4,
+      "terrain": "road"
+    },
+    {
+      "x": 12,
+      "y": 4,
+      "terrain": "road"
+    },
+    {
+      "x": 13,
+      "y": 4,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 14,
+      "y": 4,
+      "terrain": "road"
+    },
+    {
+      "x": 15,
+      "y": 4,
+      "terrain": "road"
+    },
+    {
+      "x": 16,
+      "y": 4,
+      "terrain": "road"
+    },
+    {
+      "x": 17,
+      "y": 4,
+      "terrain": "road"
+    },
+    {
+      "x": 18,
+      "y": 4,
+      "terrain": "scorched_earth"
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "terrain": "fort"
+    },
+    {
+      "x": 4,
+      "y": 5,
+      "terrain": "road"
+    },
+    {
+      "x": 6,
+      "y": 5,
+      "terrain": "rubble"
+    },
+    {
+      "x": 7,
+      "y": 5,
+      "terrain": "water"
+    },
+    {
+      "x": 10,
+      "y": 5,
+      "terrain": "fort"
+    },
+    {
+      "x": 12,
+      "y": 5,
+      "terrain": "road"
+    },
+    {
+      "x": 13,
+      "y": 5,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 14,
+      "y": 5,
+      "terrain": "scorched_earth"
+    },
+    {
+      "x": 15,
+      "y": 5,
+      "terrain": "road"
+    },
+    {
+      "x": 17,
+      "y": 5,
+      "terrain": "rubble"
+    },
+    {
+      "x": 19,
+      "y": 5,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 1,
+      "y": 6,
+      "terrain": "forest"
+    },
+    {
+      "x": 3,
+      "y": 6,
+      "terrain": "scorched_earth"
+    },
+    {
+      "x": 4,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 7,
+      "y": 6,
+      "terrain": "water"
+    },
+    {
+      "x": 9,
+      "y": 6,
+      "terrain": "forest"
+    },
+    {
+      "x": 10,
+      "y": 6,
+      "terrain": "rubble"
+    },
+    {
+      "x": 12,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 13,
+      "y": 6,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 14,
+      "y": 6,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 15,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 16,
+      "y": 6,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 17,
+      "y": 6,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 18,
+      "y": 6,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 19,
+      "y": 6,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 0,
+      "y": 7,
+      "terrain": "rubble"
+    },
+    {
+      "x": 2,
+      "y": 7,
+      "terrain": "forest"
+    },
+    {
+      "x": 4,
+      "y": 7,
+      "terrain": "road"
+    },
+    {
+      "x": 7,
+      "y": 7,
+      "terrain": "water"
+    },
+    {
+      "x": 12,
+      "y": 7,
+      "terrain": "road"
+    },
+    {
+      "x": 13,
+      "y": 7,
+      "terrain": "road"
+    },
+    {
+      "x": 14,
+      "y": 7,
+      "terrain": "road"
+    },
+    {
+      "x": 15,
+      "y": 7,
+      "terrain": "road"
+    },
+    {
+      "x": 4,
+      "y": 8,
+      "terrain": "road"
+    },
+    {
+      "x": 5,
+      "y": 8,
+      "terrain": "forest"
+    },
+    {
+      "x": 6,
+      "y": 8,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 7,
+      "y": 8,
+      "terrain": "water"
+    },
+    {
+      "x": 8,
+      "y": 8,
+      "terrain": "forest"
+    },
+    {
+      "x": 10,
+      "y": 8,
+      "terrain": "forest"
+    },
+    {
+      "x": 11,
+      "y": 8,
+      "terrain": "rubble"
+    },
+    {
+      "x": 12,
+      "y": 8,
+      "terrain": "road"
+    },
+    {
+      "x": 17,
+      "y": 8,
+      "terrain": "forest"
+    },
+    {
+      "x": 1,
+      "y": 9,
+      "terrain": "rubble"
+    },
+    {
+      "x": 3,
+      "y": 9,
+      "terrain": "forest"
+    },
+    {
+      "x": 4,
+      "y": 9,
+      "terrain": "road"
+    },
+    {
+      "x": 7,
+      "y": 9,
+      "terrain": "water"
+    },
+    {
+      "x": 8,
+      "y": 9,
+      "terrain": "rubble"
+    },
+    {
+      "x": 9,
+      "y": 9,
+      "terrain": "forest"
+    },
+    {
+      "x": 11,
+      "y": 9,
+      "terrain": "barricade"
+    },
+    {
+      "x": 12,
+      "y": 9,
+      "terrain": "road"
+    },
+    {
+      "x": 15,
+      "y": 9,
+      "terrain": "rubble"
+    },
+    {
+      "x": 4,
+      "y": 10,
+      "terrain": "road"
+    },
+    {
+      "x": 7,
+      "y": 10,
+      "terrain": "water"
+    },
+    {
+      "x": 9,
+      "y": 10,
+      "terrain": "barricade"
+    },
+    {
+      "x": 11,
+      "y": 10,
+      "terrain": "barricade"
+    },
+    {
+      "x": 12,
+      "y": 10,
+      "terrain": "road"
+    },
+    {
+      "x": 17,
+      "y": 10,
+      "terrain": "rubble"
+    },
+    {
+      "x": 18,
+      "y": 10,
+      "terrain": "forest"
+    },
+    {
+      "x": 1,
+      "y": 11,
+      "terrain": "road"
+    },
+    {
+      "x": 2,
+      "y": 11,
+      "terrain": "road"
+    },
+    {
+      "x": 3,
+      "y": 11,
+      "terrain": "road"
+    },
+    {
+      "x": 4,
+      "y": 11,
+      "terrain": "road"
+    },
+    {
+      "x": 5,
+      "y": 11,
+      "terrain": "road"
+    },
+    {
+      "x": 6,
+      "y": 11,
+      "terrain": "road"
+    },
+    {
+      "x": 7,
+      "y": 11,
+      "terrain": "bridge"
+    },
+    {
+      "x": 8,
+      "y": 11,
+      "terrain": "road"
+    },
+    {
+      "x": 9,
+      "y": 11,
+      "terrain": "road"
+    },
+    {
+      "x": 10,
+      "y": 11,
+      "terrain": "road"
+    },
+    {
+      "x": 11,
+      "y": 11,
+      "terrain": "road"
+    },
+    {
+      "x": 12,
+      "y": 11,
+      "terrain": "road"
+    },
+    {
+      "x": 13,
+      "y": 11,
+      "terrain": "rubble"
+    },
+    {
+      "x": 7,
+      "y": 12,
+      "terrain": "water"
+    },
+    {
+      "x": 10,
+      "y": 12,
+      "terrain": "forest"
+    },
+    {
+      "x": 13,
+      "y": 12,
+      "terrain": "forest"
+    },
+    {
+      "x": 15,
+      "y": 12,
+      "terrain": "burning_forest"
+    },
+    {
+      "x": 17,
+      "y": 12,
+      "terrain": "forest"
+    },
+    {
+      "x": 18,
+      "y": 12,
+      "terrain": "barricade"
+    },
+    {
+      "x": 19,
+      "y": 12,
+      "terrain": "barricade"
+    },
+    {
+      "x": 1,
+      "y": 13,
+      "terrain": "burning_forest"
+    },
+    {
+      "x": 2,
+      "y": 13,
+      "terrain": "rubble"
+    },
+    {
+      "x": 3,
+      "y": 13,
+      "terrain": "forest"
+    },
+    {
+      "x": 5,
+      "y": 13,
+      "terrain": "rubble"
+    },
+    {
+      "x": 7,
+      "y": 13,
+      "terrain": "water"
+    },
+    {
+      "x": 8,
+      "y": 13,
+      "terrain": "forest"
+    },
+    {
+      "x": 10,
+      "y": 13,
+      "terrain": "rubble"
+    },
+    {
+      "x": 13,
+      "y": 13,
+      "terrain": "scorched_earth"
+    },
+    {
+      "x": 14,
+      "y": 13,
+      "terrain": "forest"
+    },
+    {
+      "x": 16,
+      "y": 13,
+      "terrain": "scorched_earth"
+    },
+    {
+      "x": 5,
+      "y": 14,
+      "terrain": "forest"
+    },
+    {
+      "x": 6,
+      "y": 14,
+      "terrain": "barricade"
+    },
+    {
+      "x": 7,
+      "y": 14,
+      "terrain": "water"
+    },
+    {
+      "x": 9,
+      "y": 14,
+      "terrain": "forest"
+    },
+    {
+      "x": 15,
+      "y": 14,
+      "terrain": "rubble"
+    },
+    {
+      "x": 18,
+      "y": 14,
+      "terrain": "scorched_earth"
+    },
+    {
+      "x": 0,
+      "y": 15,
+      "terrain": "mountain"
+    },
+    {
+      "x": 7,
+      "y": 15,
+      "terrain": "water"
+    },
+    {
+      "x": 10,
+      "y": 15,
+      "terrain": "scorched_earth"
+    },
+    {
+      "x": 18,
+      "y": 15,
+      "terrain": "rubble"
+    },
+    {
+      "x": 19,
+      "y": 15,
+      "terrain": "scorched_earth"
+    }
+  ],
+  "spawns": [
+    {
+      "unit_id": "citadel_seren",
+      "character_id": "seren",
+      "faction": "player",
+      "x": 2,
+      "y": 11,
+      "display_name": "Seren"
+    },
+    {
+      "unit_id": "citadel_draven",
+      "character_id": "draven",
+      "faction": "player",
+      "x": 3,
+      "y": 11,
+      "display_name": "Draven"
+    },
+    {
+      "unit_id": "citadel_rowan",
+      "character_id": "rowan",
+      "faction": "player",
+      "x": 4,
+      "y": 12,
+      "display_name": "Rowan"
+    },
+    {
+      "unit_id": "citadel_maren",
+      "character_id": "maren",
+      "faction": "player",
+      "x": 2,
+      "y": 13,
+      "display_name": "Maren"
+    },
+    {
+      "unit_id": "citadel_veil_queen",
+      "character_id": "veil_queen",
+      "faction": "enemy",
+      "x": 16,
+      "y": 3,
+      "display_name": "Veil Queen"
+    },
+    {
+      "unit_id": "citadel_warden",
+      "character_id": "knight_boss",
+      "faction": "enemy",
+      "x": 14,
+      "y": 7,
+      "display_name": "Citadel Warden"
+    },
+    {
+      "unit_id": "citadel_archer_1",
+      "character_id": "archer_1",
+      "faction": "enemy",
+      "x": 16,
+      "y": 1,
+      "display_name": "Throne Marksman"
+    },
+    {
+      "unit_id": "citadel_archer_2",
+      "character_id": "archer_1",
+      "faction": "enemy",
+      "x": 10,
+      "y": 4,
+      "display_name": "Bridge Watch"
+    },
+    {
+      "unit_id": "citadel_cavalier",
+      "character_id": "cavalier_1",
+      "faction": "enemy",
+      "x": 9,
+      "y": 11,
+      "display_name": "Hall Outrider"
+    },
+    {
+      "unit_id": "citadel_brigand_1",
+      "character_id": "brigand_1",
+      "faction": "enemy",
+      "x": 10,
+      "y": 10,
+      "display_name": "Gate Bruiser"
+    },
+    {
+      "unit_id": "citadel_brigand_2",
+      "character_id": "brigand_1",
+      "faction": "enemy",
+      "x": 12,
+      "y": 5,
+      "display_name": "Stair Sentinel"
+    }
+  ],
+  "objective": {
+    "type": "defeat_boss",
+    "boss_id": "citadel_veil_queen",
+    "label": "Defeat the Veil Queen"
+  },
+  "reinforcements": [
+    {
+      "turn": 2,
+      "phase": "enemy",
+      "faction": "enemy",
+      "spawns": [
+        {
+          "unit_id": "citadel_reinf_cavalier",
+          "character_id": "cavalier_1",
+          "faction": "enemy",
+          "x": 1,
+          "y": 14,
+          "display_name": "Courtyard Outrider"
+        },
+        {
+          "unit_id": "citadel_reinf_brigand",
+          "character_id": "brigand_1",
+          "faction": "enemy",
+          "x": 9,
+          "y": 1,
+          "display_name": "North Wall Reaver"
+        }
+      ]
+    },
+    {
+      "turn": 3,
+      "phase": "enemy",
+      "faction": "enemy",
+      "spawns": [
+        {
+          "unit_id": "citadel_reinf_archer",
+          "character_id": "archer_1",
+          "faction": "enemy",
+          "x": 18,
+          "y": 8,
+          "display_name": "Rampart Archer"
+        }
+      ]
+    }
+  ],
+  "intro_cutscene": [
+    {
+      "kind": "title_card",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "",
+      "title": "Shadow Citadel",
+      "subtitle": "Nightwatch Campaign - Chapter II",
+      "background": "shadow_citadel"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "The black spire rises beyond the moat. Its gates stand open, and violet lanterns burn along the throne-room walls.",
+      "title": "",
+      "subtitle": "",
+      "background": "shadow_citadel"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Seren",
+      "portrait_id": "portrait_seren",
+      "side": "left",
+      "text": "The Veil Queen is close. I can feel the Dusk Tome pulling at every shadow in this hall.",
+      "title": "",
+      "subtitle": "",
+      "background": "shadow_citadel"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Veil Queen",
+      "portrait_id": "portrait_veil_queen",
+      "side": "right",
+      "text": "Little lantern-bearers, you walk into my veil and call it victory? Come, let the dark drink your light.",
+      "title": "",
+      "subtitle": "",
+      "background": "shadow_citadel"
+    }
+  ],
+  "outro_victory": [
+    {
+      "kind": "dialogue",
+      "speaker": "Veil Queen",
+      "portrait_id": "portrait_veil_queen",
+      "side": "right",
+      "text": "The veil... fades...? No lantern of yours can hold back the dusk forever...",
+      "title": "",
+      "subtitle": "",
+      "background": "shadow_citadel"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Draven",
+      "portrait_id": "portrait_draven",
+      "side": "left",
+      "text": "It does not have to. It only has to burn until morning.",
+      "title": "",
+      "subtitle": "",
+      "background": "shadow_citadel"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Maren",
+      "portrait_id": "portrait_maren",
+      "side": "left",
+      "text": "The Dusk Tome is silent. Every shadow in the citadel just... let go.",
+      "title": "",
+      "subtitle": "",
+      "background": "shadow_citadel"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "Dawn breaks over the Shadow Citadel, and the Nightwatch's lanterns answer across the valley.",
+      "title": "",
+      "subtitle": "",
+      "background": "shadow_citadel",
+      "sfx": "victory"
+    }
+  ],
+  "outro_defeat": [
+    {
+      "kind": "dialogue",
+      "speaker": "Veil Queen",
+      "portrait_id": "portrait_veil_queen",
+      "side": "right",
+      "text": "Your lanterns gutter and die. The citadel keeps its queen, and the marsh keeps your names.",
+      "title": "",
+      "subtitle": "",
+      "background": "shadow_citadel"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Seren",
+      "portrait_id": "portrait_seren",
+      "side": "left",
+      "text": "Draven... take the others and fall back. I will cover the gate.",
+      "title": "",
+      "subtitle": "",
+      "background": "shadow_citadel"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Draven",
+      "portrait_id": "portrait_draven",
+      "side": "right",
+      "text": "Nightwatch never leaves its own behind. We regroup, and we return with a brighter flame.",
+      "title": "",
+      "subtitle": "",
+      "background": "shadow_citadel"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "The throne-room doors slam shut, sealing the citadel in shadow until the Nightwatch can try again.",
+      "title": "",
+      "subtitle": "",
+      "background": "shadow_citadel",
+      "sfx": "defeat"
+    }
+  ]
+}

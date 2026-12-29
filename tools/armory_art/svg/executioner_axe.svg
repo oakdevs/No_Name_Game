@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs></defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+
+<g transform="rotate(45 32 32)">
+  <rect x="29.5" y="10" width="5.5" height="50" rx="2.5" fill="#5e4632" stroke="#1c1724" stroke-width="2.6"/>
+  <rect x="28.5" y="45" width="7.5" height="4" rx="2" fill="#b83a35" stroke="#1c1724" stroke-width="2"/>
+  <rect x="28.5" y="51" width="7.5" height="4" rx="2" fill="#b83a35" stroke="#1c1724" stroke-width="2"/>
+  
+  <path d="M29,12 Q12,14 8,28 Q15,27 20,31 Q12,32 8,37 Q12,43 29,44 Z" fill="#8f9cad" stroke="#1c1724" stroke-width="2.8"/>
+  <path d="M35,12 Q52,14 56,28 Q49,27 44,31 Q52,32 56,37 Q52,43 35,44 Z" fill="#8f9cad" stroke="#1c1724" stroke-width="2.8"/>
+  <path d="M27,16 Q16,19 12,27" fill="none" stroke="#f0f6fc" stroke-width="1.8"/>
+
+</g>
+
+</g>
+</svg>

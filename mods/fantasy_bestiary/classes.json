@@ -1,0 +1,174 @@
+{
+  "wyvern_rider": {
+    "id": "wyvern_rider",
+    "name": "Wyvern Rider",
+    "movement_type": "flier",
+    "weapon_categories": ["axe", "lance"],
+    "tags": ["flier", "dragon"],
+    "base_stats": {
+      "hp": 25,
+      "str": 10,
+      "mag": 1,
+      "dex": 7,
+      "spd": 8,
+      "lck": 4,
+      "def": 8,
+      "res": 2,
+      "mov": 7,
+      "con": 10
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "sky_hunter", "unlock_job_xp": 0 }
+    ],
+    "sprite_id": "class_wyvern_rider"
+  },
+  "paladin": {
+    "id": "paladin",
+    "name": "Paladin",
+    "movement_type": "cavalry",
+    "weapon_categories": ["sword", "lance"],
+    "tags": ["cavalry"],
+    "base_stats": {
+      "hp": 26,
+      "str": 9,
+      "mag": 4,
+      "dex": 8,
+      "spd": 8,
+      "lck": 6,
+      "def": 8,
+      "res": 6,
+      "mov": 7,
+      "con": 10
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "arcane_ward", "unlock_job_xp": 0 },
+      { "skill_id": "vanguard_stance", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "class_paladin"
+  },
+  "dark_mage": {
+    "id": "dark_mage",
+    "name": "Dark Mage",
+    "movement_type": "infantry",
+    "weapon_categories": ["tome"],
+    "tags": ["infantry", "magic"],
+    "base_stats": {
+      "hp": 20,
+      "str": 2,
+      "mag": 10,
+      "dex": 7,
+      "spd": 6,
+      "lck": 4,
+      "def": 4,
+      "res": 8,
+      "mov": 5,
+      "con": 6
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "arcane_ward", "unlock_job_xp": 0 },
+      { "skill_id": "arcane_surge", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "class_dark_mage"
+  },
+  "berserker": {
+    "id": "berserker",
+    "name": "Berserker",
+    "movement_type": "infantry",
+    "weapon_categories": ["axe"],
+    "tags": ["infantry", "orc"],
+    "base_stats": {
+      "hp": 29,
+      "str": 11,
+      "mag": 0,
+      "dex": 6,
+      "spd": 7,
+      "lck": 4,
+      "def": 5,
+      "res": 1,
+      "mov": 5,
+      "con": 12
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "bloodlust", "unlock_job_xp": 0 },
+      { "skill_id": "resolve", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "class_berserker"
+  },
+  "skeleton_warrior": {
+    "id": "skeleton_warrior",
+    "name": "Skeleton Warrior",
+    "movement_type": "infantry",
+    "weapon_categories": ["sword", "lance"],
+    "tags": ["infantry", "undead"],
+    "base_stats": {
+      "hp": 20,
+      "str": 7,
+      "mag": 0,
+      "dex": 7,
+      "spd": 6,
+      "lck": 2,
+      "def": 7,
+      "res": 3,
+      "mov": 5,
+      "con": 7
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "undead_resilience", "unlock_job_xp": 0 }
+    ],
+    "sprite_id": "class_skeleton_warrior"
+  },
+  "goblin_shaman": {
+    "id": "goblin_shaman",
+    "name": "Goblin Shaman",
+    "movement_type": "infantry",
+    "weapon_categories": ["tome"],
+    "tags": ["infantry", "goblin"],
+    "base_stats": {
+      "hp": 17,
+      "str": 2,
+      "mag": 8,
+      "dex": 7,
+      "spd": 8,
+      "lck": 6,
+      "def": 3,
+      "res": 6,
+      "mov": 5,
+      "con": 4
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "arcane_surge", "unlock_job_xp": 0 }
+    ],
+    "sprite_id": "class_goblin_shaman"
+  },
+  "ironbreaker": {
+    "id": "ironbreaker",
+    "name": "Ironbreaker",
+    "movement_type": "armored",
+    "weapon_categories": ["axe", "lance"],
+    "tags": ["armored", "dwarf"],
+    "base_stats": {
+      "hp": 30,
+      "str": 10,
+      "mag": 1,
+      "dex": 6,
+      "spd": 4,
+      "lck": 5,
+      "def": 12,
+      "res": 5,
+      "mov": 4,
+      "con": 13
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "stonewall", "unlock_job_xp": 0 },
+      { "skill_id": "stalwart_guard", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "class_ironbreaker"
+  }
+}

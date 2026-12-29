@@ -1,0 +1,94 @@
+{
+  "vanguard_stance": {
+    "id": "vanguard_stance",
+    "name": "Vanguard Stance",
+    "description": "+2 Def when defending.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" }
+    ],
+    "effects": [
+      { "stat": "def", "op": "add", "value": 2 }
+    ]
+  },
+  "resolve": {
+    "id": "resolve",
+    "name": "Resolve",
+    "description": "+15 Crit and +10 Hit when HP <= 50%.",
+    "trigger": "on_forecast",
+    "conditions": [
+      { "type": "hp_pct_lte", "value": 0.5 }
+    ],
+    "effects": [
+      { "stat": "crit", "op": "add", "value": 15 },
+      { "stat": "hit", "op": "add", "value": 10 }
+    ]
+  },
+  "duelist_focus": {
+    "id": "duelist_focus",
+    "name": "Duelist Focus",
+    "description": "+10 Hit and +10 Avoid when initiating with a sword.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "weapon_category_is", "value": "sword" }
+    ],
+    "effects": [
+      { "stat": "hit", "op": "add", "value": 10 },
+      { "stat": "avoid", "op": "add", "value": 10 }
+    ]
+  },
+  "deadeye": {
+    "id": "deadeye",
+    "name": "Deadeye",
+    "description": "+15 Hit and +10 Crit when initiating with a bow.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "weapon_category_is", "value": "bow" }
+    ],
+    "effects": [
+      { "stat": "hit", "op": "add", "value": 15 },
+      { "stat": "crit", "op": "add", "value": 10 }
+    ]
+  },
+  "arcane_surge": {
+    "id": "arcane_surge",
+    "name": "Arcane Surge",
+    "description": "+3 Atk when initiating with a tome.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "weapon_category_is", "value": "tome" }
+    ],
+    "effects": [
+      { "stat": "atk", "op": "add", "value": 3 }
+    ]
+  },
+  "stalwart_guard": {
+    "id": "stalwart_guard",
+    "name": "Stalwart Guard",
+    "description": "-2 incoming damage when defending at >= 50% HP.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" },
+      { "type": "hp_pct_gte", "value": 0.5 }
+    ],
+    "effects": [
+      { "stat": "damage_in", "op": "add", "value": -2 }
+    ]
+  },
+  "pack_tactics": {
+    "id": "pack_tactics",
+    "name": "Pack Tactics",
+    "description": "+2 Atk and +10 Hit when adjacent to at least 1 ally.",
+    "trigger": "on_forecast",
+    "conditions": [
+      { "type": "adjacent_ally_count_gte", "value": 1 }
+    ],
+    "effects": [
+      { "stat": "atk", "op": "add", "value": 2 },
+      { "stat": "hit", "op": "add", "value": 10 }
+    ]
+  }
+}

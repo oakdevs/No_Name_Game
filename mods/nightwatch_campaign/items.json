@@ -1,0 +1,99 @@
+{
+  "moonlit_bow": {
+    "id": "moonlit_bow",
+    "name": "Moonlit Bow",
+    "item_type": "weapon",
+    "weapon_category": "bow",
+    "damage_type": "physical",
+    "might": 7,
+    "hit": 90,
+    "crit": 15,
+    "weight": 5,
+    "min_range": 1,
+    "max_range": 2,
+    "max_uses": 30,
+    "effective_against": [],
+    "stat_bonuses": {},
+    "granted_skills": ["night_stalker"]
+  },
+  "lantern_spear": {
+    "id": "lantern_spear",
+    "name": "Lantern Spear",
+    "item_type": "weapon",
+    "weapon_category": "lance",
+    "damage_type": "physical",
+    "might": 8,
+    "hit": 85,
+    "crit": 5,
+    "weight": 7,
+    "min_range": 1,
+    "max_range": 1,
+    "max_uses": 30,
+    "effective_against": [],
+    "stat_bonuses": {},
+    "granted_skills": []
+  },
+  "dusk_tome": {
+    "id": "dusk_tome",
+    "name": "Dusk Tome",
+    "item_type": "weapon",
+    "weapon_category": "tome",
+    "damage_type": "magical",
+    "might": 9,
+    "hit": 80,
+    "crit": 5,
+    "weight": 7,
+    "min_range": 1,
+    "max_range": 2,
+    "max_uses": -1,
+    "effective_against": [],
+    "stat_bonuses": {},
+    "granted_skills": ["veil_curse"],
+    "terrain_tags": ["dark"],
+    "inflicts_status": {
+      "id": "slow",
+      "turns": 2,
+      "potency": 2
+    }
+  },
+  "starlight_tome": {
+    "id": "starlight_tome",
+    "name": "Starlight Tome",
+    "item_type": "weapon",
+    "weapon_category": "tome",
+    "damage_type": "magical",
+    "might": 7,
+    "hit": 95,
+    "crit": 5,
+    "weight": 4,
+    "min_range": 1,
+    "max_range": 2,
+    "max_uses": 25,
+    "effective_against": ["undead"],
+    "stat_bonuses": {},
+    "granted_skills": []
+  },
+  "shadow_cloak": {
+    "id": "shadow_cloak",
+    "name": "Shadow Cloak",
+    "item_type": "accessory",
+    "weight": 1,
+    "max_uses": -1,
+    "stat_bonuses": {
+      "def": 1,
+      "spd": 1
+    },
+    "granted_skills": ["shadow_step"]
+  },
+  "moon_herb": {
+    "id": "moon_herb",
+    "name": "Moon Herb",
+    "item_type": "consumable",
+    "weight": 1,
+    "max_uses": 3,
+    "effect": {
+      "type": "heal_hp",
+      "amount": 14
+    }
+  }
+}

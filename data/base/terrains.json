@@ -1,0 +1,256 @@
+{
+  "plains": {
+    "id": "plains",
+    "name": "Plains",
+    "avoid": 0,
+    "def": 0,
+    "res": 0,
+    "heal_pct": 0,
+    "move_cost": {
+      "infantry": 1,
+      "cavalry": 1,
+      "armored": 1,
+      "flier": 1
+    },
+    "color": "#6b8e4e",
+    "default_elevation": 0.0
+  },
+  "forest": {
+    "id": "forest",
+    "name": "Forest",
+    "avoid": 20,
+    "def": 1,
+    "res": 0,
+    "heal_pct": 0,
+    "move_cost": {
+      "infantry": 2,
+      "cavalry": 3,
+      "armored": 2,
+      "flier": 1
+    },
+    "color": "#3d6b35",
+    "default_elevation": 0.15,
+    "max_hp": 15,
+    "destroyed_terrain": "plains",
+    "terrain_transitions": {
+      "fire": {
+        "target_terrain": "burning_forest",
+        "instant": true,
+        "damage_mult": 1.0
+      },
+      "axe": {
+        "target_terrain": "plains",
+        "instant": false,
+        "damage_mult": 1.5
+      }
+    }
+  },
+  "fort": {
+    "id": "fort",
+    "name": "Fort",
+    "avoid": 20,
+    "def": 2,
+    "res": 1,
+    "heal_pct": 15,
+    "move_cost": {
+      "infantry": 2,
+      "cavalry": 2,
+      "armored": 2,
+      "flier": 1
+    },
+    "color": "#8d8476",
+    "default_elevation": 0.3,
+    "max_hp": 25,
+    "destroyed_terrain": "rubble",
+    "terrain_transitions": {
+      "siege": {
+        "target_terrain": "rubble",
+        "instant": false,
+        "damage_mult": 1.5
+      }
+    }
+  },
+  "mountain": {
+    "id": "mountain",
+    "name": "Mountain",
+    "avoid": 30,
+    "def": 2,
+    "res": 0,
+    "heal_pct": 0,
+    "move_cost": {
+      "infantry": 4,
+      "cavalry": -1,
+      "armored": -1,
+      "flier": 1
+    },
+    "color": "#6e5f52",
+    "default_elevation": 0.85
+  },
+  "water": {
+    "id": "water",
+    "name": "Water",
+    "avoid": 0,
+    "def": 0,
+    "res": 0,
+    "heal_pct": 0,
+    "move_cost": {
+      "infantry": -1,
+      "cavalry": -1,
+      "armored": -1,
+      "flier": 1
+    },
+    "color": "#2f6ea5",
+    "default_elevation": -0.25
+  },
+  "bridge": {
+    "id": "bridge",
+    "name": "Bridge",
+    "avoid": 0,
+    "def": 0,
+    "res": 0,
+    "heal_pct": 0,
+    "move_cost": {
+      "infantry": 1,
+      "cavalry": 1,
+      "armored": 1,
+      "flier": 1
+    },
+    "color": "#9c7448",
+    "default_elevation": 0.05,
+    "max_hp": 20,
+    "destroyed_terrain": "water",
+    "terrain_transitions": {
+      "siege": {
+        "target_terrain": "water",
+        "instant": false,
+        "damage_mult": 1.5
+      },
+      "fire": {
+        "target_terrain": "water",
+        "instant": false,
+        "damage_mult": 1.25
+      }
+    }
+  },
+  "road": {
+    "id": "road",
+    "name": "Road",
+    "avoid": 0,
+    "def": 0,
+    "res": 0,
+    "heal_pct": 0,
+    "move_cost": {
+      "infantry": 1,
+      "cavalry": 1,
+      "armored": 1,
+      "flier": 1
+    },
+    "color": "#c2b28f",
+    "default_elevation": 0.02
+  },
+  "cracked_wall": {
+    "id": "cracked_wall",
+    "name": "Cracked Wall",
+    "avoid": 0,
+    "def": 0,
+    "res": 0,
+    "heal_pct": 0,
+    "move_cost": {
+      "infantry": -1,
+      "cavalry": -1,
+      "armored": -1,
+      "flier": 1
+    },
+    "color": "#7b7469",
+    "default_elevation": 0.5,
+    "max_hp": 15,
+    "destroyed_terrain": "rubble",
+    "terrain_transitions": {
+      "siege": {
+        "target_terrain": "rubble",
+        "instant": false,
+        "damage_mult": 1.5
+      }
+    }
+  },
+  "barricade": {
+    "id": "barricade",
+    "name": "Barricade",
+    "avoid": 0,
+    "def": 0,
+    "res": 0,
+    "heal_pct": 0,
+    "move_cost": {
+      "infantry": -1,
+      "cavalry": -1,
+      "armored": -1,
+      "flier": 1
+    },
+    "color": "#8a6239",
+    "default_elevation": 0.25,
+    "max_hp": 12,
+    "destroyed_terrain": "plains",
+    "terrain_transitions": {
+      "fire": {
+        "target_terrain": "scorched_earth",
+        "instant": true,
+        "damage_mult": 1.5
+      },
+      "axe": {
+        "target_terrain": "plains",
+        "instant": false,
+        "damage_mult": 1.5
+      }
+    }
+  },
+  "rubble": {
+    "id": "rubble",
+    "name": "Rubble",
+    "avoid": 10,
+    "def": 1,
+    "res": 0,
+    "heal_pct": 0,
+    "move_cost": {
+      "infantry": 2,
+      "cavalry": 3,
+      "armored": 2,
+      "flier": 1
+    },
+    "color": "#7c756c",
+    "default_elevation": 0.12
+  },
+  "burning_forest": {
+    "id": "burning_forest",
+    "name": "Burning Forest",
+    "avoid": 10,
+    "def": 0,
+    "res": 0,
+    "heal_pct": -15,
+    "move_cost": {
+      "infantry": 2,
+      "cavalry": 3,
+      "armored": 2,
+      "flier": 1
+    },
+    "color": "#c95324",
+    "default_elevation": 0.15,
+    "max_hp": 10,
+    "destroyed_terrain": "scorched_earth"
+  },
+  "scorched_earth": {
+    "id": "scorched_earth",
+    "name": "Scorched Earth",
+    "avoid": 0,
+    "def": 0,
+    "res": 0,
+    "heal_pct": 0,
+    "move_cost": {
+      "infantry": 1,
+      "cavalry": 1,
+      "armored": 1,
+      "flier": 1
+    },
+    "color": "#4b433e",
+    "default_elevation": 0.04
+  }
+}

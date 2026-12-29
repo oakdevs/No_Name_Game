@@ -1,0 +1,64 @@
+{
+  "doubling_speed_threshold": 4,
+  "crit_multiplier": 3.0,
+  "weapon_triangle": {
+    "sword": {
+      "strong_against": ["axe"],
+      "hit_bonus": 15,
+      "might_bonus": 1
+    },
+    "axe": {
+      "strong_against": ["lance"],
+      "hit_bonus": 15,
+      "might_bonus": 1
+    },
+    "lance": {
+      "strong_against": ["sword"],
+      "hit_bonus": 15,
+      "might_bonus": 1
+    }
+  },
+  "effectiveness_multiplier": 2.0,
+  "defeat_mode": "casual",
+  "bag_capacity": 6,
+  "fog_sight_default": 5,
+  "elevation_threshold": 0.5,
+  "elevation_hit_bonus": 10,
+  "elevation_dmg_bonus": 1,
+  "difficulty_presets": {
+    "story": {
+      "name": "Story",
+      "description": "Relaxed enemy stats for learning the tactics loop.",
+      "enemy_stat_mult": 0.85
+    },
+    "normal": {
+      "name": "Normal",
+      "description": "Intended baseline experience.",
+      "enemy_stat_mult": 1.0
+    },
+    "trial": {
+      "name": "Trial",
+      "description": "Hardened enemies for veterans.",
+      "enemy_stat_mult": 1.15
+    }
+  },
+  "carry_capacity_base": 4,
+  "carry_capacity_per_con": 2,
+  "bag_weight_factor": 0.5,
+  "encumbrance_mov_penalty": 1,
+  "equipment_slots": ["weapon", "accessory"],
+  "slot_rules": {
+    "weapon": {
+      "allowed_item_types": ["weapon"],
+      "equip_ends_turn": false,
+      "unequip_ends_turn": false,
+      "auto_replace_on_break": true
+    },
+    "accessory": {
+      "allowed_item_types": ["accessory"],
+      "equip_ends_turn": false,
+      "unequip_ends_turn": true,
+      "auto_replace_on_break": false
+    }
+  }
+}

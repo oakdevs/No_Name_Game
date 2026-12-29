@@ -1,0 +1,77 @@
+{
+  "night_ranger": {
+    "id": "night_ranger",
+    "name": "Night Ranger",
+    "movement_type": "infantry",
+    "weapon_categories": ["bow", "sword"],
+    "tags": ["infantry", "scout"],
+    "base_stats": {
+      "hp": 22,
+      "str": 7,
+      "mag": 2,
+      "dex": 11,
+      "spd": 11,
+      "lck": 8,
+      "def": 5,
+      "res": 4,
+      "mov": 6,
+      "con": 7
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "night_stalker", "unlock_job_xp": 0 },
+      { "skill_id": "shadow_step", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "class_night_ranger"
+  },
+  "lantern_warden": {
+    "id": "lantern_warden",
+    "name": "Lantern Warden",
+    "movement_type": "infantry",
+    "weapon_categories": ["lance", "tome"],
+    "tags": ["infantry", "guard"],
+    "base_stats": {
+      "hp": 26,
+      "str": 8,
+      "mag": 6,
+      "dex": 8,
+      "spd": 7,
+      "lck": 6,
+      "def": 7,
+      "res": 6,
+      "mov": 5,
+      "con": 9
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "lantern_ward", "unlock_job_xp": 0 },
+      { "skill_id": "vanguard_stance", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "class_lantern_warden"
+  },
+  "veil_queen": {
+    "id": "veil_queen",
+    "name": "Veil Queen",
+    "movement_type": "infantry",
+    "weapon_categories": ["tome", "sword"],
+    "tags": ["infantry", "boss", "magic"],
+    "base_stats": {
+      "hp": 30,
+      "str": 8,
+      "mag": 12,
+      "dex": 11,
+      "spd": 8,
+      "lck": 6,
+      "def": 8,
+      "res": 12,
+      "mov": 5,
+      "con": 8
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "veil_curse", "unlock_job_xp": 0 },
+      { "skill_id": "resolve", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "class_veil_queen"
+  }
+}

@@ -1,0 +1,813 @@
+{
+  "id": "armory_trials",
+  "name": "Armory Trials",
+  "width": 20,
+  "height": 16,
+  "default_terrain": "plains",
+  "backdrop_id": "border_crossing",
+  "factions": [
+    "player",
+    "enemy"
+  ],
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 1.2
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 1.1
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 15,
+      "y": 0,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 18,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 1.2
+    },
+    {
+      "x": 19,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 1.15
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 1.1
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 12,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 0.9
+    },
+    {
+      "x": 13,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 15,
+      "y": 1,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 19,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 1.1
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 9,
+      "y": 2,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 10,
+      "y": 2,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 12,
+      "y": 2,
+      "terrain": "cracked_wall",
+      "elevation": 0.5
+    },
+    {
+      "x": 15,
+      "y": 2,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 17,
+      "y": 2,
+      "terrain": "cracked_wall",
+      "elevation": 0.5
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 9,
+      "y": 3,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 10,
+      "y": 3,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 12,
+      "y": 3,
+      "terrain": "barricade",
+      "elevation": 0.25
+    },
+    {
+      "x": 14,
+      "y": 3,
+      "terrain": "fort",
+      "elevation": 0.3
+    },
+    {
+      "x": 15,
+      "y": 3,
+      "terrain": "fort",
+      "elevation": 0.3
+    },
+    {
+      "x": 16,
+      "y": 3,
+      "terrain": "barricade",
+      "elevation": 0.25
+    },
+    {
+      "x": 1,
+      "y": 4,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 2,
+      "y": 4,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 7,
+      "y": 4,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 9,
+      "y": 4,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 10,
+      "y": 4,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 13,
+      "y": 4,
+      "terrain": "rubble",
+      "elevation": 0.12
+    },
+    {
+      "x": 15,
+      "y": 4,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 16,
+      "y": 4,
+      "terrain": "rubble",
+      "elevation": 0.12
+    },
+    {
+      "x": 1,
+      "y": 5,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 4,
+      "y": 5,
+      "terrain": "fort",
+      "elevation": 0.3
+    },
+    {
+      "x": 6,
+      "y": 5,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 9,
+      "y": 5,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 10,
+      "y": 5,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 12,
+      "y": 5,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 13,
+      "y": 5,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 15,
+      "y": 5,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 9,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 10,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 12,
+      "y": 6,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 15,
+      "y": 6,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 9,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 10,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 15,
+      "y": 7,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 0,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 1,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 2,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 3,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 4,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 5,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 6,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 7,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 8,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 9,
+      "y": 8,
+      "terrain": "bridge",
+      "elevation": 0.05
+    },
+    {
+      "x": 10,
+      "y": 8,
+      "terrain": "bridge",
+      "elevation": 0.05
+    },
+    {
+      "x": 11,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 12,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 13,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 14,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 15,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 16,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 17,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 18,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 19,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 4,
+      "y": 9,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 9,
+      "y": 9,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 10,
+      "y": 9,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 4,
+      "y": 10,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 5,
+      "y": 10,
+      "terrain": "fort",
+      "elevation": 0.3
+    },
+    {
+      "x": 9,
+      "y": 10,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 10,
+      "y": 10,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 4,
+      "y": 11,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 7,
+      "y": 11,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 8,
+      "y": 11,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 9,
+      "y": 11,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 10,
+      "y": 11,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 16,
+      "y": 11,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 17,
+      "y": 11,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 4,
+      "y": 12,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 9,
+      "y": 12,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 10,
+      "y": 12,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 16,
+      "y": 12,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 17,
+      "y": 12,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 4,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 4,
+      "y": 14,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 4,
+      "y": 15,
+      "terrain": "road",
+      "elevation": 0.02
+    }
+  ],
+  "spawns": [
+    {
+      "unit_id": "player_1",
+      "character_id": "wren",
+      "faction": "player",
+      "x": 4,
+      "y": 13
+    },
+    {
+      "unit_id": "player_2",
+      "character_id": "cedric",
+      "faction": "player",
+      "x": 5,
+      "y": 13
+    },
+    {
+      "unit_id": "player_3",
+      "character_id": "faye",
+      "faction": "player",
+      "x": 3,
+      "y": 13
+    },
+    {
+      "unit_id": "player_4",
+      "character_id": "rowan",
+      "faction": "player",
+      "x": 4,
+      "y": 14
+    },
+    {
+      "unit_id": "enemy_boss",
+      "character_id": "knight_boss",
+      "faction": "enemy",
+      "x": 14,
+      "y": 4,
+      "display_name": "Captain Vael"
+    },
+    {
+      "unit_id": "enemy_1",
+      "character_id": "armory_reaver",
+      "faction": "enemy",
+      "x": 6,
+      "y": 5,
+      "display_name": "Armory Pillager"
+    },
+    {
+      "unit_id": "enemy_2",
+      "character_id": "cavalier_1",
+      "faction": "enemy",
+      "x": 12,
+      "y": 7,
+      "display_name": "Vault Outrider"
+    },
+    {
+      "unit_id": "enemy_3",
+      "character_id": "archer_1",
+      "faction": "enemy",
+      "x": 15,
+      "y": 5,
+      "display_name": "Wall Marksman"
+    },
+    {
+      "unit_id": "enemy_4",
+      "character_id": "brigand_1",
+      "faction": "enemy",
+      "x": 7,
+      "y": 3,
+      "display_name": "Gate Crasher"
+    },
+    {
+      "unit_id": "enemy_5",
+      "character_id": "cavalier_1",
+      "faction": "enemy",
+      "x": 13,
+      "y": 8,
+      "display_name": "Bridge Lancer"
+    },
+    {
+      "unit_id": "enemy_6",
+      "character_id": "armory_acolyte",
+      "faction": "enemy",
+      "x": 11,
+      "y": 2,
+      "display_name": "Vault Acolyte"
+    }
+  ],
+  "objective": {
+    "type": "defeat_boss",
+    "boss_id": "enemy_boss",
+    "label": "Defeat Captain Vael to break the armory garrison"
+  },
+  "reinforcements": [
+    {
+      "turn": 2,
+      "phase": "enemy",
+      "faction": "enemy",
+      "spawns": [
+        {
+          "unit_id": "armory_reinf_1",
+          "character_id": "cavalier_1",
+          "faction": "enemy",
+          "x": 2,
+          "y": 9,
+          "display_name": "West Road Rider"
+        },
+        {
+          "unit_id": "armory_reinf_2",
+          "character_id": "brigand_1",
+          "faction": "enemy",
+          "x": 17,
+          "y": 7,
+          "display_name": "East Gate Raider"
+        }
+      ]
+    },
+    {
+      "turn": 3,
+      "phase": "enemy",
+      "faction": "enemy",
+      "spawns": [
+        {
+          "unit_id": "armory_reinf_3",
+          "character_id": "archer_1",
+          "faction": "enemy",
+          "x": 16,
+          "y": 2,
+          "display_name": "Ridge Sharpshooter"
+        },
+        {
+          "unit_id": "armory_reinf_4",
+          "character_id": "cavalier_1",
+          "faction": "enemy",
+          "x": 1,
+          "y": 10,
+          "display_name": "Rearguard Outrider"
+        }
+      ]
+    }
+  ],
+  "intro_cutscene": [
+    {
+      "kind": "title_card",
+      "title": "Armory Trials",
+      "subtitle": "Grand Armory Showcase — Border Crossing",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "narration",
+      "text": "The border crossing's old storehouse has been thrown open. New steel gleams on the racks, and Captain Vael's garrison has dug in around the inner keep to test the company's newest recruits.",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Wren",
+      "portrait_id": "portrait_wren",
+      "side": "left",
+      "text": "The river bends around their flank, and the bridge is wide open. Give me a clear line and my gale tomes will knock their archers off the walls.",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Cedric",
+      "portrait_id": "portrait_cedric",
+      "side": "left",
+      "text": "I'll hold the bridge with the guardian lance. Oathkeeper is sharp enough for whatever Vael sends down the road.",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Faye",
+      "portrait_id": "portrait_faye",
+      "side": "right",
+      "text": "The longbow reaches the back fort from the road. If their riders commit, I'll pin them before they cross.",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Captain Vael",
+      "portrait_id": "portrait_knight_boss",
+      "side": "right",
+      "text": "So the armory sends its new blood. Let's see whether those fancy relics hold up when the garrison surrounds you.",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "narration",
+      "text": "Defeat Captain Vael before the northern fort to break the garrison. Watch the roads — reinforcements are on the way.",
+      "background": "border_crossing"
+    }
+  ],
+  "outro_victory": [
+    {
+      "kind": "dialogue",
+      "speaker": "Cedric",
+      "portrait_id": "portrait_cedric",
+      "side": "left",
+      "text": "Vael's down. The garrison is pulling back from the storehouse — the armory trials are ours.",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Wren",
+      "portrait_id": "portrait_wren",
+      "side": "right",
+      "text": "And the new tomes held together beautifully. I think we've found our edge for the road ahead.",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "narration",
+      "text": "With the border crossing secured, the company packs the pick of the Grand Armory and turns east toward the next campaign.",
+      "background": "border_crossing",
+      "sfx": "victory"
+    }
+  ],
+  "outro_defeat": [
+    {
+      "kind": "dialogue",
+      "speaker": "Captain Vael",
+      "portrait_id": "portrait_knight_boss",
+      "side": "right",
+      "text": "The armory stays sealed. Let the valley remember what happens to recruits who overreach.",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "narration",
+      "text": "The trial ends in defeat at the crossing, and Vael's garrison locks the storehouse gates once more.",
+      "background": "border_crossing",
+      "sfx": "defeat"
+    }
+  ]
+}

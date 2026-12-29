@@ -1,0 +1,61 @@
+{
+  "trial_sentinel": {
+    "id": "trial_sentinel",
+    "name": "Sentinel Kael",
+    "faction": "player",
+    "starting_class_id": "vanguard",
+    "stat_mods": {
+      "hp": 4,
+      "str": 1,
+      "def": 1
+    },
+    "personal_skills": ["duelist_focus"],
+    "starting_equipment": {
+      "weapon": "armorslayer",
+      "accessory": "trial_ward_charm"
+    },
+    "starting_bag": ["steel_sword", "trial_field_tonic"],
+    "portrait_id": "portrait_rowan",
+    "sprite_id": "unit_trial_sentinel",
+    "ai_profile": "aggressive"
+  },
+  "trial_reaver": {
+    "id": "trial_reaver",
+    "name": "Pit Reaver",
+    "faction": "enemy",
+    "starting_class_id": "brigand",
+    "stat_mods": {
+      "hp": 4,
+      "str": 2,
+      "spd": 1
+    },
+    "personal_skills": ["resolve"],
+    "starting_equipment": {
+      "weapon": "iron_axe"
+    },
+    "starting_bag": ["hand_axe"],
+    "portrait_id": "portrait_brigand",
+    "sprite_id": "unit_trial_reaver",
+    "ai_profile": "aggressive"
+  },
+  "trial_commander": {
+    "id": "trial_commander",
+    "name": "Commander Thorne",
+    "faction": "enemy",
+    "starting_class_id": "knight",
+    "stat_mods": {
+      "hp": 4,
+      "str": 1,
+      "res": 2
+    },
+    "personal_skills": ["vanguard_stance"],
+    "starting_equipment": {
+      "weapon": "iron_lance",
+      "accessory": "iron_ring"
+    },
+    "starting_bag": ["javelin"],
+    "portrait_id": "portrait_knight_boss",
+    "sprite_id": "unit_trial_commander",
+    "ai_profile": "guard"
+  }
+}

@@ -1,0 +1,22 @@
+# Godot 4+ specific ignores
+.godot/
+*.uid
+*.translation
+export_presets.cfg
+
+# Build / export outputs
+build/
+dist/
+exports/
+
+# Local temporary screenshots or test logs
+*.log
+/tmp/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*~
+*.swp
+.vscode/
+.idea/

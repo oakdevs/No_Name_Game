@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs></defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+
+<defs>
+  <linearGradient id="cloakFill" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#4a3f78"/>
+    <stop offset="1" stop-color="#1c1733"/>
+  </linearGradient>
+</defs>
+<path d="M20,10 Q32,5 44,10 L56,25 Q50,36 55,56 L9,56 Q14,36 8,25 Z"
+      fill="url(#cloakFill)" stroke="#13111d" stroke-width="3"/>
+<path d="M22,13 Q32,27 42,13 Q36,21 32,22 Q28,21 22,13 Z" fill="#8f7fd6" opacity="0.55"/>
+<path d="M20,14 L13,27 Q16,38 12,52 L19,52 Q20,36 23,19 Z" fill="#6e62b0" opacity="0.55"/>
+<path d="M32,17 Q41,25 44,38 Q45,49 32,55 Q19,49 20,38 Q23,25 32,17 Z"
+      fill="#151226" stroke="#13111d" stroke-width="2.4"/>
+<path d="M32,23 Q37,28 39,37 Q39,45 32,49 Q25,45 25,37 Q27,28 32,23 Z" fill="#5b4c96" opacity="0.7"/>
+<path d="M27,33 L30,35 L27,38 L24,35 Z" fill="#bfe9ff"/>
+<path d="M37,33 L40,35 L37,38 L34,35 Z" fill="#bfe9ff"/>
+<path d="M32,14 L36,19 L32,23 L28,19 Z" fill="#9fc7ef" stroke="#13111d" stroke-width="1.8"/>
+<path d="M9,43 Q4,48 9,54 M55,43 Q60,48 55,54" fill="none" stroke="#9fd8d0" stroke-width="2.2" opacity="0.8"/>
+<circle cx="12" cy="22" r="1.6" fill="#cfe6ff"/>
+<circle cx="52" cy="23" r="1.4" fill="#cfe6ff"/>
+
+</g>
+</svg>

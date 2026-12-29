@@ -1,0 +1,68 @@
+{
+  "sky_hunter": {
+    "id": "sky_hunter",
+    "name": "Sky Hunter",
+    "description": "+2 Atk and +10 Hit when initiating combat.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" }
+    ],
+    "effects": [
+      { "stat": "atk", "op": "add", "value": 2 },
+      { "stat": "hit", "op": "add", "value": 10 }
+    ]
+  },
+  "undead_resilience": {
+    "id": "undead_resilience",
+    "name": "Undead Resilience",
+    "description": "+2 Def and +1 Res when defending.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" }
+    ],
+    "effects": [
+      { "stat": "def", "op": "add", "value": 2 },
+      { "stat": "res", "op": "add", "value": 1 }
+    ]
+  },
+  "bloodlust": {
+    "id": "bloodlust",
+    "name": "Bloodlust",
+    "description": "+20 Crit and +3 Atk when initiating at <= 70% HP.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "hp_pct_lte", "value": 0.7 }
+    ],
+    "effects": [
+      { "stat": "crit", "op": "add", "value": 20 },
+      { "stat": "atk", "op": "add", "value": 3 }
+    ]
+  },
+  "arcane_ward": {
+    "id": "arcane_ward",
+    "name": "Arcane Ward",
+    "description": "+3 Res when defending.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" }
+    ],
+    "effects": [
+      { "stat": "res", "op": "add", "value": 3 }
+    ]
+  },
+  "stonewall": {
+    "id": "stonewall",
+    "name": "Stonewall",
+    "description": "+3 Def and +15 Avoid when defending on a Fort.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" },
+      { "type": "terrain_is", "value": "fort" }
+    ],
+    "effects": [
+      { "stat": "def", "op": "add", "value": 3 },
+      { "stat": "avoid", "op": "add", "value": 15 }
+    ]
+  }
+}

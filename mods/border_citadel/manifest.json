@@ -1,0 +1,12 @@
+{
+  "id": "border_citadel",
+  "name": "Border Citadel 3-Faction Siege",
+  "version": "0.1.0",
+  "load_order": 30,
+  "dependencies": ["base", "fantasy_bestiary"],
+  "script_hooks": {
+    "turn_schedulers": {},
+    "combat_presenters": {},
+    "ai_profiles": {}
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "tailwind_attunement": {
+    "id": "tailwind_attunement",
+    "name": "Tailwind Attunement",
+    "description": "+10 Hit and +5 Crit when initiating combat with a tome.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "weapon_category_is", "value": "tome" }
+    ],
+    "effects": [
+      { "stat": "hit", "op": "add", "value": 10 },
+      { "stat": "crit", "op": "add", "value": 5 }
+    ]
+  },
+  "miasma_leech": {
+    "id": "miasma_leech",
+    "name": "Miasma Leech",
+    "description": "Restores 3 HP whenever the wielder lands an attack.",
+    "trigger": "on_hit",
+    "conditions": [
+      { "type": "is_attacker" }
+    ],
+    "effects": [
+      { "stat": "heal_hp", "op": "add", "value": 3 }
+    ]
+  },
+  "tempest_mastery": {
+    "id": "tempest_mastery",
+    "name": "Tempest Mastery",
+    "description": "+2 Atk and +5 Crit while at or above 70% HP when fighting with a tome.",
+    "trigger": "on_forecast",
+    "conditions": [
+      { "type": "weapon_category_is", "value": "tome" },
+      { "type": "hp_pct_gte", "value": 0.7 }
+    ],
+    "effects": [
+      { "stat": "atk", "op": "add", "value": 2 },
+      { "stat": "crit", "op": "add", "value": 5 }
+    ]
+  },
+  "oathbound_strike": {
+    "id": "oathbound_strike",
+    "name": "Oathbound Strike",
+    "description": "+2 Atk and +5 Crit when initiating combat beside at least one ally.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "adjacent_ally_count_gte", "value": 1 }
+    ],
+    "effects": [
+      { "stat": "atk", "op": "add", "value": 2 },
+      { "stat": "crit", "op": "add", "value": 5 }
+    ]
+  },
+  "bulwark_stance": {
+    "id": "bulwark_stance",
+    "name": "Bulwark Stance",
+    "description": "+2 Def and +10 Crit Avoid when defending.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" }
+    ],
+    "effects": [
+      { "stat": "def", "op": "add", "value": 2 },
+      { "stat": "crit_avoid", "op": "add", "value": 10 }
+    ]
+  },
+  "reaper_harvest": {
+    "id": "reaper_harvest",
+    "name": "Reaper Harvest",
+    "description": "Restores 5 HP and grants +5 bonus Job XP upon defeating a foe.",
+    "trigger": "on_kill",
+    "conditions": [
+      { "type": "is_attacker" }
+    ],
+    "effects": [
+      { "stat": "heal_hp", "op": "add", "value": 5 },
+      { "stat": "job_xp", "op": "add", "value": 5 }
+    ]
+  },
+  "ambush_shot": {
+    "id": "ambush_shot",
+    "name": "Ambush Shot",
+    "description": "+2 Atk and +10 Crit when initiating combat with a bow.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "weapon_category_is", "value": "bow" }
+    ],
+    "effects": [
+      { "stat": "atk", "op": "add", "value": 2 },
+      { "stat": "crit", "op": "add", "value": 10 }
+    ]
+  },
+  "phoenix_ember": {
+    "id": "phoenix_ember",
+    "name": "Phoenix Ember",
+    "description": "Restores 3 HP at the start of each friendly phase.",
+    "trigger": "on_turn_start",
+    "conditions": [],
+    "effects": [
+      { "stat": "heal_hp", "op": "add", "value": 3 }
+    ]
+  }
+}

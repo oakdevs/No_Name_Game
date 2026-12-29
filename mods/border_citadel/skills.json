@@ -1,0 +1,49 @@
+{
+  "siphon_blade": {
+    "id": "siphon_blade",
+    "name": "Siphon Blade",
+    "description": "Restores 4 HP on every landed attack.",
+    "trigger": "on_hit",
+    "conditions": [
+      { "type": "is_attacker" }
+    ],
+    "effects": [
+      { "stat": "heal_hp", "op": "add", "value": 4 }
+    ]
+  },
+  "battle_frenzy": {
+    "id": "battle_frenzy",
+    "name": "Battle Frenzy",
+    "description": "Heals 6 HP and gains +15 bonus Job XP upon defeating a foe.",
+    "trigger": "on_kill",
+    "conditions": [
+      { "type": "is_attacker" }
+    ],
+    "effects": [
+      { "stat": "heal_hp", "op": "add", "value": 6 },
+      { "stat": "job_xp", "op": "add", "value": 15 }
+    ]
+  },
+  "renewal": {
+    "id": "renewal",
+    "name": "Renewal",
+    "description": "Restores 15% Max HP at the start of each faction phase.",
+    "trigger": "on_turn_start",
+    "conditions": [],
+    "effects": [
+      { "stat": "heal_pct", "op": "add", "value": 0.15 }
+    ]
+  },
+  "fortress_vigil": {
+    "id": "fortress_vigil",
+    "name": "Fortress Vigil",
+    "description": "Restores 3 HP at phase end while holding a fort.",
+    "trigger": "on_turn_end",
+    "conditions": [
+      { "type": "terrain_is", "value": "fort" }
+    ],
+    "effects": [
+      { "stat": "heal_hp", "op": "add", "value": 3 }
+    ]
+  }
+}

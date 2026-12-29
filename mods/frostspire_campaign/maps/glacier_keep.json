@@ -1,0 +1,1977 @@
+{
+  "id": "glacier_keep",
+  "name": "Glacier Keep",
+  "width": 24,
+  "height": 18,
+  "default_terrain": "snow",
+  "backdrop_id": "glacier_keep",
+  "factions": [
+    "player",
+    "enemy"
+  ],
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 11,
+      "y": 0,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 12,
+      "y": 0,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 13,
+      "y": 0,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 14,
+      "y": 0,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 15,
+      "y": 0,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 16,
+      "y": 0,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 17,
+      "y": 0,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 18,
+      "y": 0,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 19,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 20,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 21,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 22,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 23,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 11,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 12,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 13,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 14,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 15,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 16,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 17,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 18,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 19,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 20,
+      "y": 1,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 21,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 22,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 23,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 9,
+      "y": 2,
+      "terrain": "cracked_wall",
+      "elevation": 0.5
+    },
+    {
+      "x": 10,
+      "y": 2,
+      "terrain": "cracked_wall",
+      "elevation": 0.5
+    },
+    {
+      "x": 11,
+      "y": 2,
+      "terrain": "cracked_wall",
+      "elevation": 0.5
+    },
+    {
+      "x": 12,
+      "y": 2,
+      "terrain": "fort",
+      "elevation": 0.3
+    },
+    {
+      "x": 13,
+      "y": 2,
+      "terrain": "cracked_wall",
+      "elevation": 0.5
+    },
+    {
+      "x": 14,
+      "y": 2,
+      "terrain": "cracked_wall",
+      "elevation": 0.5
+    },
+    {
+      "x": 15,
+      "y": 2,
+      "terrain": "cracked_wall",
+      "elevation": 0.5
+    },
+    {
+      "x": 16,
+      "y": 2,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 17,
+      "y": 2,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 18,
+      "y": 2,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 19,
+      "y": 2,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 20,
+      "y": 2,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 21,
+      "y": 2,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 22,
+      "y": 2,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 23,
+      "y": 2,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 9,
+      "y": 3,
+      "terrain": "cracked_wall",
+      "elevation": 0.5
+    },
+    {
+      "x": 10,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 11,
+      "y": 3,
+      "terrain": "fort",
+      "elevation": 0.3
+    },
+    {
+      "x": 12,
+      "y": 3,
+      "terrain": "fort",
+      "elevation": 0.3
+    },
+    {
+      "x": 13,
+      "y": 3,
+      "terrain": "fort",
+      "elevation": 0.3
+    },
+    {
+      "x": 14,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 15,
+      "y": 3,
+      "terrain": "cracked_wall",
+      "elevation": 0.5
+    },
+    {
+      "x": 16,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 17,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 18,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 19,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 20,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 21,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 22,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 23,
+      "y": 3,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 0,
+      "y": 4,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 1,
+      "y": 4,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 2,
+      "y": 4,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 3,
+      "y": 4,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 4,
+      "y": 4,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 5,
+      "y": 4,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 7,
+      "y": 4,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 8,
+      "y": 4,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 9,
+      "y": 4,
+      "terrain": "cracked_wall",
+      "elevation": 0.5
+    },
+    {
+      "x": 10,
+      "y": 4,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 11,
+      "y": 4,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 12,
+      "y": 4,
+      "terrain": "fort",
+      "elevation": 0.3
+    },
+    {
+      "x": 13,
+      "y": 4,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 14,
+      "y": 4,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 15,
+      "y": 4,
+      "terrain": "cracked_wall",
+      "elevation": 0.5
+    },
+    {
+      "x": 16,
+      "y": 4,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 17,
+      "y": 4,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 18,
+      "y": 4,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 19,
+      "y": 4,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 20,
+      "y": 4,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 21,
+      "y": 4,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 22,
+      "y": 4,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 23,
+      "y": 4,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 0,
+      "y": 5,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 1,
+      "y": 5,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 3,
+      "y": 5,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 4,
+      "y": 5,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 5,
+      "y": 5,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 6,
+      "y": 5,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 7,
+      "y": 5,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 8,
+      "y": 5,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 9,
+      "y": 5,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 10,
+      "y": 5,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 11,
+      "y": 5,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 12,
+      "y": 5,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 13,
+      "y": 5,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 14,
+      "y": 5,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 15,
+      "y": 5,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 16,
+      "y": 5,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 17,
+      "y": 5,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 18,
+      "y": 5,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 19,
+      "y": 5,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 20,
+      "y": 5,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 21,
+      "y": 5,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 22,
+      "y": 5,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 23,
+      "y": 5,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 0,
+      "y": 6,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 1,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 2,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 3,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 4,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 5,
+      "y": 6,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 6,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 7,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 8,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 9,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 10,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 11,
+      "y": 6,
+      "terrain": "bridge",
+      "elevation": 0.06
+    },
+    {
+      "x": 12,
+      "y": 6,
+      "terrain": "bridge",
+      "elevation": 0.06
+    },
+    {
+      "x": 13,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 14,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 15,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 16,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 17,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 18,
+      "y": 6,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 19,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 20,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 21,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 22,
+      "y": 6,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 23,
+      "y": 6,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 0,
+      "y": 7,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 1,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 2,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 3,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 4,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 5,
+      "y": 7,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 6,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 7,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 8,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 9,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 10,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 11,
+      "y": 7,
+      "terrain": "bridge",
+      "elevation": 0.06
+    },
+    {
+      "x": 12,
+      "y": 7,
+      "terrain": "bridge",
+      "elevation": 0.06
+    },
+    {
+      "x": 13,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 14,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 15,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 16,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 17,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 18,
+      "y": 7,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 19,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 20,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 21,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 22,
+      "y": 7,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 23,
+      "y": 7,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 0,
+      "y": 8,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 1,
+      "y": 8,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 2,
+      "y": 8,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 3,
+      "y": 8,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 4,
+      "y": 8,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 5,
+      "y": 8,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 6,
+      "y": 8,
+      "terrain": "snow",
+      "elevation": 0.12
+    },
+    {
+      "x": 7,
+      "y": 8,
+      "terrain": "snow",
+      "elevation": 0.13
+    },
+    {
+      "x": 8,
+      "y": 8,
+      "terrain": "snow",
+      "elevation": 0.115
+    },
+    {
+      "x": 9,
+      "y": 8,
+      "terrain": "snow",
+      "elevation": 0.125
+    },
+    {
+      "x": 10,
+      "y": 8,
+      "terrain": "snow",
+      "elevation": 0.11
+    },
+    {
+      "x": 11,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 12,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 19,
+      "y": 8,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 0,
+      "y": 9,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 2,
+      "y": 9,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 3,
+      "y": 9,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 4,
+      "y": 9,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 11,
+      "y": 9,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 12,
+      "y": 9,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 19,
+      "y": 9,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 20,
+      "y": 9,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 21,
+      "y": 9,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 23,
+      "y": 9,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 0,
+      "y": 10,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 2,
+      "y": 10,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 3,
+      "y": 10,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 4,
+      "y": 10,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 9,
+      "y": 10,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 10,
+      "y": 10,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 11,
+      "y": 10,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 12,
+      "y": 10,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 13,
+      "y": 10,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 14,
+      "y": 10,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 19,
+      "y": 10,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 20,
+      "y": 10,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 21,
+      "y": 10,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 23,
+      "y": 10,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 9,
+      "y": 11,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 10,
+      "y": 11,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 11,
+      "y": 11,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 12,
+      "y": 11,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 13,
+      "y": 11,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 14,
+      "y": 11,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 4,
+      "y": 12,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 5,
+      "y": 12,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 6,
+      "y": 12,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 7,
+      "y": 12,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 8,
+      "y": 12,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 11,
+      "y": 12,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 12,
+      "y": 12,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 15,
+      "y": 12,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 16,
+      "y": 12,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 17,
+      "y": 12,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 19,
+      "y": 12,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 20,
+      "y": 12,
+      "terrain": "ice",
+      "elevation": 0.08
+    },
+    {
+      "x": 2,
+      "y": 13,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 3,
+      "y": 13,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 6,
+      "y": 13,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 7,
+      "y": 13,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 8,
+      "y": 13,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 11,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 12,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 15,
+      "y": 13,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 16,
+      "y": 13,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 17,
+      "y": 13,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 20,
+      "y": 13,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 21,
+      "y": 13,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 2,
+      "y": 14,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 3,
+      "y": 14,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 11,
+      "y": 14,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 12,
+      "y": 14,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 20,
+      "y": 14,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 21,
+      "y": 14,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 0,
+      "y": 15,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 11,
+      "y": 15,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 12,
+      "y": 15,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 23,
+      "y": 15,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 0,
+      "y": 16,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 1,
+      "y": 16,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 2,
+      "y": 16,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 11,
+      "y": 16,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 12,
+      "y": 16,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 21,
+      "y": 16,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 22,
+      "y": 16,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 23,
+      "y": 16,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 0,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 1,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 2,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 3,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 4,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 11,
+      "y": 17,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 12,
+      "y": 17,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 19,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 20,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 21,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 22,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 0.85
+    },
+    {
+      "x": 23,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 0.85
+    }
+  ],
+  "spawns": [
+    {
+      "unit_id": "player_1",
+      "character_id": "eira",
+      "faction": "player",
+      "x": 11,
+      "y": 15
+    },
+    {
+      "unit_id": "player_2",
+      "character_id": "rowan",
+      "faction": "player",
+      "x": 12,
+      "y": 15
+    },
+    {
+      "unit_id": "player_3",
+      "character_id": "lyra",
+      "faction": "player",
+      "x": 10,
+      "y": 15
+    },
+    {
+      "unit_id": "player_4",
+      "character_id": "maren",
+      "faction": "player",
+      "x": 13,
+      "y": 15
+    },
+    {
+      "unit_id": "enemy_1",
+      "character_id": "frost_caster",
+      "faction": "enemy",
+      "x": 10,
+      "y": 4,
+      "display_name": "Glacier Acolyte"
+    },
+    {
+      "unit_id": "enemy_2",
+      "character_id": "frost_caster",
+      "faction": "enemy",
+      "x": 14,
+      "y": 4,
+      "display_name": "Rime Chanter"
+    },
+    {
+      "unit_id": "enemy_3",
+      "character_id": "knight_boss",
+      "faction": "enemy",
+      "x": 12,
+      "y": 2,
+      "display_name": "Glacier Castellan"
+    },
+    {
+      "unit_id": "enemy_4",
+      "character_id": "cavalier_1",
+      "faction": "enemy",
+      "x": 7,
+      "y": 9,
+      "display_name": "Frozen Outrider"
+    },
+    {
+      "unit_id": "enemy_5",
+      "character_id": "archer_1",
+      "faction": "enemy",
+      "x": 16,
+      "y": 9,
+      "display_name": "Keep Marksman"
+    },
+    {
+      "unit_id": "enemy_6",
+      "character_id": "brigand_1",
+      "faction": "enemy",
+      "x": 4,
+      "y": 12,
+      "display_name": "Snow Brigand"
+    },
+    {
+      "unit_id": "enemy_7",
+      "character_id": "cavalier_1",
+      "faction": "enemy",
+      "x": 20,
+      "y": 12,
+      "display_name": "Icefield Lancer"
+    }
+  ],
+  "objective": {
+    "type": "seize",
+    "tile_x": 12,
+    "tile_y": 4,
+    "label": "Seize the Glacier Keep"
+  },
+  "reinforcements": [
+    {
+      "turn": 3,
+      "phase": "enemy",
+      "faction": "enemy",
+      "spawns": [
+        {
+          "unit_id": "glacier_reinf_1",
+          "character_id": "brigand_1",
+          "faction": "enemy",
+          "x": 2,
+          "y": 11,
+          "display_name": "Frostwolf Raider"
+        },
+        {
+          "unit_id": "glacier_reinf_2",
+          "character_id": "archer_1",
+          "faction": "enemy",
+          "x": 21,
+          "y": 11,
+          "display_name": "Glacier Sniper"
+        }
+      ]
+    }
+  ],
+  "intro_cutscene": [
+    {
+      "kind": "title_card",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "",
+      "title": "Glacier Keep",
+      "subtitle": "Chapter 5 \u2014 The Frozen Citadel",
+      "background": "glacier_keep"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "The moat of Glacier Keep lies frozen beneath a pale sun. Somewhere inside, the last of the winter court guards the castle gate.",
+      "background": "glacier_keep"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Rowan",
+      "portrait_id": "portrait_rowan",
+      "side": "left",
+      "text": "Three crossings over the moat, and the keep's courtyard beyond. We take the gate and the fortress falls.",
+      "background": "glacier_keep"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Eira",
+      "portrait_id": "portrait_eira",
+      "side": "right",
+      "text": "The Castellan's casters are dug in behind the walls. Once we reach the inner gate, I'll hold it while you seize the keep.",
+      "background": "glacier_keep"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Maren",
+      "portrait_id": "portrait_maren",
+      "side": "left",
+      "text": "The ice on the moat is thin\u2014cross at the bridges or the marked ice sheets, and keep clear of the archers on the walls.",
+      "background": "glacier_keep"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Lyra",
+      "portrait_id": "portrait_lyra",
+      "side": "right",
+      "text": "I see them. Give me a clear lane across the bridge and their marksmen won't trouble us.",
+      "background": "glacier_keep"
+    }
+  ],
+  "outro_victory": [
+    {
+      "kind": "dialogue",
+      "speaker": "Eira",
+      "portrait_id": "portrait_eira",
+      "side": "left",
+      "text": "The keep is ours. The winter court's banner comes down from the walls.",
+      "background": "glacier_keep"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Rowan",
+      "portrait_id": "portrait_rowan",
+      "side": "right",
+      "text": "Glacier Keep has fallen. The whole northern road is open now.",
+      "background": "glacier_keep"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Maren",
+      "portrait_id": "portrait_maren",
+      "side": "left",
+      "text": "And the cold is retreating with its masters. Let us go home before the snow returns.",
+      "background": "glacier_keep"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "The gates of Glacier Keep stand open beneath a clear winter sky.",
+      "background": "glacier_keep",
+      "sfx": "victory"
+    }
+  ],
+  "outro_defeat": [
+    {
+      "kind": "dialogue",
+      "speaker": "Glacier Castellan",
+      "portrait_id": "portrait_knight_boss",
+      "side": "right",
+      "text": "The keep endures, as it always has. No summer army will ever pass these walls.",
+      "background": "glacier_keep"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "Snow drifts over the abandoned siege lines before the frozen moat.",
+      "background": "glacier_keep",
+      "sfx": "defeat"
+    }
+  ]
+}

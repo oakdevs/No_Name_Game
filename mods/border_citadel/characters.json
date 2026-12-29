@@ -1,0 +1,60 @@
+{
+  "garrison_captain": {
+    "id": "garrison_captain",
+    "name": "Captain Halen",
+    "faction": "ally",
+    "starting_class_id": "paladin",
+    "stat_mods": {
+      "hp": 3,
+      "str": 1,
+      "def": 1
+    },
+    "personal_skills": ["battle_frenzy"],
+    "starting_equipment": {
+      "weapon": "vampiric_blade",
+      "accessory": "citadel_crest"
+    },
+    "starting_bag": ["silver_lance", "vulnerary"],
+    "portrait_id": "portrait_garrison_captain",
+    "sprite_id": "unit_garrison_captain",
+    "ai_profile": "guard"
+  },
+  "citadel_warden": {
+    "id": "citadel_warden",
+    "name": "Warden Dori",
+    "faction": "ally",
+    "starting_class_id": "ironbreaker",
+    "stat_mods": {
+      "hp": 2,
+      "def": 2,
+      "res": 1
+    },
+    "personal_skills": ["fortress_vigil"],
+    "starting_equipment": {
+      "weapon": "iron_lance",
+      "accessory": "iron_ring"
+    },
+    "starting_bag": ["javelin", "vulnerary"],
+    "portrait_id": "portrait_citadel_warden",
+    "sprite_id": "unit_dwarf_tank",
+    "ai_profile": "guard"
+  },
+  "wall_archer": {
+    "id": "wall_archer",
+    "name": "Watchman Fenn",
+    "faction": "ally",
+    "starting_class_id": "archer",
+    "stat_mods": {
+      "dex": 2,
+      "spd": 1
+    },
+    "personal_skills": ["renewal"],
+    "starting_equipment": {
+      "weapon": "iron_bow"
+    },
+    "starting_bag": ["vulnerary"],
+    "portrait_id": "portrait_wall_archer",
+    "sprite_id": "unit_wall_archer",
+    "ai_profile": "ranged"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "desert": {
+    "id": "desert",
+    "name": "Desert",
+    "avoid": 5,
+    "def": 0,
+    "res": 0,
+    "heal_pct": 0,
+    "move_cost": {
+      "infantry": 2,
+      "cavalry": 3,
+      "armored": 2,
+      "flier": 1
+    },
+    "color": "#d4b46a",
+    "default_elevation": 0.05
+  }
+}

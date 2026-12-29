@@ -1,0 +1,60 @@
+{
+  "seren": {
+    "id": "seren",
+    "name": "Seren",
+    "faction": "player",
+    "starting_class_id": "night_ranger",
+    "stat_mods": {
+      "dex": 1,
+      "spd": 1
+    },
+    "personal_skills": ["deadeye", "shadow_step"],
+    "starting_equipment": {
+      "weapon": "moonlit_bow",
+      "accessory": "shadow_cloak"
+    },
+    "starting_bag": ["moon_herb", "steel_sword"],
+    "portrait_id": "portrait_seren",
+    "sprite_id": "unit_seren",
+    "ai_profile": "ranged"
+  },
+  "draven": {
+    "id": "draven",
+    "name": "Draven",
+    "faction": "player",
+    "starting_class_id": "lantern_warden",
+    "stat_mods": {
+      "hp": 2,
+      "def": 1
+    },
+    "personal_skills": ["lantern_ward", "pack_tactics"],
+    "starting_equipment": {
+      "weapon": "lantern_spear",
+      "accessory": "iron_ring"
+    },
+    "starting_bag": ["starlight_tome", "moon_herb"],
+    "portrait_id": "portrait_draven",
+    "sprite_id": "unit_draven",
+    "ai_profile": "aggressive"
+  },
+  "veil_queen": {
+    "id": "veil_queen",
+    "name": "Veil Queen",
+    "faction": "enemy",
+    "starting_class_id": "veil_queen",
+    "stat_mods": {
+      "hp": 4,
+      "mag": 1,
+      "def": 1,
+      "res": 1
+    },
+    "personal_skills": ["veil_curse", "resolve"],
+    "starting_equipment": {
+      "weapon": "dusk_tome"
+    },
+    "starting_bag": [],
+    "portrait_id": "portrait_veil_queen",
+    "sprite_id": "unit_veil_queen",
+    "ai_profile": "guard"
+  }
+}

@@ -1,0 +1,2153 @@
+{
+  "id": "highland_fortress",
+  "name": "Highland Fortress",
+  "width": 22,
+  "height": 18,
+  "default_terrain": "plains",
+  "backdrop_id": "highland_fortress",
+  "factions": [
+    "player",
+    "enemy"
+  ],
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 1.25
+    },
+    {
+      "x": 1,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 1.2
+    },
+    {
+      "x": 2,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 1.1
+    },
+    {
+      "x": 3,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 1.0
+    },
+    {
+      "x": 4,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 0.95
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 6,
+      "y": 0,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 7,
+      "y": 0,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 9,
+      "y": 0,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 10,
+      "y": 0,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 11,
+      "y": 0,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 12,
+      "y": 0,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 13,
+      "y": 0,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 14,
+      "y": 0,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 15,
+      "y": 0,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 16,
+      "y": 0,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 17,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 0.95
+    },
+    {
+      "x": 18,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 1.0
+    },
+    {
+      "x": 19,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 1.1
+    },
+    {
+      "x": 20,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 1.2
+    },
+    {
+      "x": 21,
+      "y": 0,
+      "terrain": "mountain",
+      "elevation": 1.25
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 1.2
+    },
+    {
+      "x": 1,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 1.1
+    },
+    {
+      "x": 2,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 1.0
+    },
+    {
+      "x": 3,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 0.95
+    },
+    {
+      "x": 4,
+      "y": 1,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 6,
+      "y": 1,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 7,
+      "y": 1,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 9,
+      "y": 1,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 10,
+      "y": 1,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 11,
+      "y": 1,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 12,
+      "y": 1,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 13,
+      "y": 1,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 14,
+      "y": 1,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 15,
+      "y": 1,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 16,
+      "y": 1,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 17,
+      "y": 1,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 18,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 0.95
+    },
+    {
+      "x": 19,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 1.0
+    },
+    {
+      "x": 20,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 1.1
+    },
+    {
+      "x": 21,
+      "y": 1,
+      "terrain": "mountain",
+      "elevation": 1.2
+    },
+    {
+      "x": 0,
+      "y": 2,
+      "terrain": "mountain",
+      "elevation": 1.15
+    },
+    {
+      "x": 1,
+      "y": 2,
+      "terrain": "mountain",
+      "elevation": 1.05
+    },
+    {
+      "x": 2,
+      "y": 2,
+      "terrain": "mountain",
+      "elevation": 0.95
+    },
+    {
+      "x": 3,
+      "y": 2,
+      "terrain": "mountain",
+      "elevation": 0.9
+    },
+    {
+      "x": 4,
+      "y": 2,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 6,
+      "y": 2,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 7,
+      "y": 2,
+      "terrain": "fort",
+      "elevation": 0.68
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 9,
+      "y": 2,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 10,
+      "y": 2,
+      "terrain": "fort",
+      "elevation": 0.72
+    },
+    {
+      "x": 11,
+      "y": 2,
+      "terrain": "fort",
+      "elevation": 0.72
+    },
+    {
+      "x": 12,
+      "y": 2,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 13,
+      "y": 2,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 14,
+      "y": 2,
+      "terrain": "fort",
+      "elevation": 0.68
+    },
+    {
+      "x": 15,
+      "y": 2,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 16,
+      "y": 2,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 17,
+      "y": 2,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 18,
+      "y": 2,
+      "terrain": "mountain",
+      "elevation": 0.9
+    },
+    {
+      "x": 19,
+      "y": 2,
+      "terrain": "mountain",
+      "elevation": 0.95
+    },
+    {
+      "x": 20,
+      "y": 2,
+      "terrain": "mountain",
+      "elevation": 1.05
+    },
+    {
+      "x": 21,
+      "y": 2,
+      "terrain": "mountain",
+      "elevation": 1.15
+    },
+    {
+      "x": 0,
+      "y": 3,
+      "terrain": "mountain",
+      "elevation": 1.1
+    },
+    {
+      "x": 1,
+      "y": 3,
+      "terrain": "mountain",
+      "elevation": 1.0
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "terrain": "mountain",
+      "elevation": 0.92
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "terrain": "rubble",
+      "elevation": 0.62
+    },
+    {
+      "x": 9,
+      "y": 3,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 10,
+      "y": 3,
+      "terrain": "road",
+      "elevation": 0.65
+    },
+    {
+      "x": 11,
+      "y": 3,
+      "terrain": "road",
+      "elevation": 0.65
+    },
+    {
+      "x": 12,
+      "y": 3,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 13,
+      "y": 3,
+      "terrain": "rubble",
+      "elevation": 0.62
+    },
+    {
+      "x": 14,
+      "y": 3,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 15,
+      "y": 3,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 16,
+      "y": 3,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 17,
+      "y": 3,
+      "terrain": "plains",
+      "elevation": 0.62
+    },
+    {
+      "x": 19,
+      "y": 3,
+      "terrain": "mountain",
+      "elevation": 0.92
+    },
+    {
+      "x": 20,
+      "y": 3,
+      "terrain": "mountain",
+      "elevation": 1.0
+    },
+    {
+      "x": 21,
+      "y": 3,
+      "terrain": "mountain",
+      "elevation": 1.1
+    },
+    {
+      "x": 0,
+      "y": 4,
+      "terrain": "mountain",
+      "elevation": 1.05
+    },
+    {
+      "x": 1,
+      "y": 4,
+      "terrain": "mountain",
+      "elevation": 0.95
+    },
+    {
+      "x": 3,
+      "y": 4,
+      "terrain": "forest",
+      "elevation": 0.56
+    },
+    {
+      "x": 4,
+      "y": 4,
+      "terrain": "road",
+      "elevation": 0.58
+    },
+    {
+      "x": 5,
+      "y": 4,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 7,
+      "y": 4,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 8,
+      "y": 4,
+      "terrain": "rubble",
+      "elevation": 0.62
+    },
+    {
+      "x": 9,
+      "y": 4,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 10,
+      "y": 4,
+      "terrain": "road",
+      "elevation": 0.62
+    },
+    {
+      "x": 11,
+      "y": 4,
+      "terrain": "road",
+      "elevation": 0.62
+    },
+    {
+      "x": 12,
+      "y": 4,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 13,
+      "y": 4,
+      "terrain": "rubble",
+      "elevation": 0.62
+    },
+    {
+      "x": 14,
+      "y": 4,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 15,
+      "y": 4,
+      "terrain": "plains",
+      "elevation": 0.65
+    },
+    {
+      "x": 16,
+      "y": 4,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 17,
+      "y": 4,
+      "terrain": "road",
+      "elevation": 0.58
+    },
+    {
+      "x": 18,
+      "y": 4,
+      "terrain": "forest",
+      "elevation": 0.56
+    },
+    {
+      "x": 20,
+      "y": 4,
+      "terrain": "mountain",
+      "elevation": 0.95
+    },
+    {
+      "x": 21,
+      "y": 4,
+      "terrain": "mountain",
+      "elevation": 1.05
+    },
+    {
+      "x": 0,
+      "y": 5,
+      "terrain": "mountain",
+      "elevation": 1.0
+    },
+    {
+      "x": 1,
+      "y": 5,
+      "terrain": "mountain",
+      "elevation": 0.9
+    },
+    {
+      "x": 3,
+      "y": 5,
+      "terrain": "forest",
+      "elevation": 0.52
+    },
+    {
+      "x": 4,
+      "y": 5,
+      "terrain": "road",
+      "elevation": 0.52
+    },
+    {
+      "x": 5,
+      "y": 5,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 6,
+      "y": 5,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 7,
+      "y": 5,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 8,
+      "y": 5,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 9,
+      "y": 5,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 10,
+      "y": 5,
+      "terrain": "road",
+      "elevation": 0.56
+    },
+    {
+      "x": 11,
+      "y": 5,
+      "terrain": "road",
+      "elevation": 0.56
+    },
+    {
+      "x": 12,
+      "y": 5,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 13,
+      "y": 5,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 14,
+      "y": 5,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 15,
+      "y": 5,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 16,
+      "y": 5,
+      "terrain": "cracked_wall",
+      "elevation": 0.75
+    },
+    {
+      "x": 17,
+      "y": 5,
+      "terrain": "road",
+      "elevation": 0.52
+    },
+    {
+      "x": 18,
+      "y": 5,
+      "terrain": "forest",
+      "elevation": 0.52
+    },
+    {
+      "x": 20,
+      "y": 5,
+      "terrain": "mountain",
+      "elevation": 0.9
+    },
+    {
+      "x": 21,
+      "y": 5,
+      "terrain": "mountain",
+      "elevation": 1.0
+    },
+    {
+      "x": 0,
+      "y": 6,
+      "terrain": "mountain",
+      "elevation": 0.95
+    },
+    {
+      "x": 1,
+      "y": 6,
+      "terrain": "mountain",
+      "elevation": 0.88
+    },
+    {
+      "x": 2,
+      "y": 6,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 3,
+      "y": 6,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 4,
+      "y": 6,
+      "terrain": "road",
+      "elevation": 0.42
+    },
+    {
+      "x": 5,
+      "y": 6,
+      "terrain": "fort",
+      "elevation": 0.48
+    },
+    {
+      "x": 6,
+      "y": 6,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 7,
+      "y": 6,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 8,
+      "y": 6,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 9,
+      "y": 6,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 10,
+      "y": 6,
+      "terrain": "road",
+      "elevation": 0.46
+    },
+    {
+      "x": 11,
+      "y": 6,
+      "terrain": "road",
+      "elevation": 0.46
+    },
+    {
+      "x": 12,
+      "y": 6,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 13,
+      "y": 6,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 14,
+      "y": 6,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 15,
+      "y": 6,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 16,
+      "y": 6,
+      "terrain": "fort",
+      "elevation": 0.48
+    },
+    {
+      "x": 17,
+      "y": 6,
+      "terrain": "road",
+      "elevation": 0.42
+    },
+    {
+      "x": 18,
+      "y": 6,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 19,
+      "y": 6,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 20,
+      "y": 6,
+      "terrain": "mountain",
+      "elevation": 0.88
+    },
+    {
+      "x": 21,
+      "y": 6,
+      "terrain": "mountain",
+      "elevation": 0.95
+    },
+    {
+      "x": 0,
+      "y": 7,
+      "terrain": "mountain",
+      "elevation": 0.95
+    },
+    {
+      "x": 2,
+      "y": 7,
+      "terrain": "forest",
+      "elevation": 0.38
+    },
+    {
+      "x": 3,
+      "y": 7,
+      "terrain": "forest",
+      "elevation": 0.38
+    },
+    {
+      "x": 4,
+      "y": 7,
+      "terrain": "road",
+      "elevation": 0.36
+    },
+    {
+      "x": 5,
+      "y": 7,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 6,
+      "y": 7,
+      "terrain": "forest",
+      "elevation": 0.38
+    },
+    {
+      "x": 7,
+      "y": 7,
+      "terrain": "forest",
+      "elevation": 0.38
+    },
+    {
+      "x": 8,
+      "y": 7,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 9,
+      "y": 7,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 10,
+      "y": 7,
+      "terrain": "road",
+      "elevation": 0.38
+    },
+    {
+      "x": 11,
+      "y": 7,
+      "terrain": "road",
+      "elevation": 0.38
+    },
+    {
+      "x": 12,
+      "y": 7,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 13,
+      "y": 7,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 14,
+      "y": 7,
+      "terrain": "forest",
+      "elevation": 0.38
+    },
+    {
+      "x": 15,
+      "y": 7,
+      "terrain": "forest",
+      "elevation": 0.38
+    },
+    {
+      "x": 16,
+      "y": 7,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 17,
+      "y": 7,
+      "terrain": "road",
+      "elevation": 0.36
+    },
+    {
+      "x": 18,
+      "y": 7,
+      "terrain": "forest",
+      "elevation": 0.38
+    },
+    {
+      "x": 19,
+      "y": 7,
+      "terrain": "forest",
+      "elevation": 0.38
+    },
+    {
+      "x": 21,
+      "y": 7,
+      "terrain": "mountain",
+      "elevation": 0.95
+    },
+    {
+      "x": 0,
+      "y": 8,
+      "terrain": "mountain",
+      "elevation": 0.9
+    },
+    {
+      "x": 2,
+      "y": 8,
+      "terrain": "forest",
+      "elevation": 0.38
+    },
+    {
+      "x": 3,
+      "y": 8,
+      "terrain": "forest",
+      "elevation": 0.38
+    },
+    {
+      "x": 4,
+      "y": 8,
+      "terrain": "barricade",
+      "elevation": 0.42
+    },
+    {
+      "x": 5,
+      "y": 8,
+      "terrain": "barricade",
+      "elevation": 0.42
+    },
+    {
+      "x": 6,
+      "y": 8,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 7,
+      "y": 8,
+      "terrain": "forest",
+      "elevation": 0.38
+    },
+    {
+      "x": 8,
+      "y": 8,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 9,
+      "y": 8,
+      "terrain": "barricade",
+      "elevation": 0.42
+    },
+    {
+      "x": 10,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.35
+    },
+    {
+      "x": 11,
+      "y": 8,
+      "terrain": "road",
+      "elevation": 0.35
+    },
+    {
+      "x": 12,
+      "y": 8,
+      "terrain": "barricade",
+      "elevation": 0.42
+    },
+    {
+      "x": 13,
+      "y": 8,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 14,
+      "y": 8,
+      "terrain": "forest",
+      "elevation": 0.38
+    },
+    {
+      "x": 15,
+      "y": 8,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 16,
+      "y": 8,
+      "terrain": "barricade",
+      "elevation": 0.42
+    },
+    {
+      "x": 17,
+      "y": 8,
+      "terrain": "barricade",
+      "elevation": 0.42
+    },
+    {
+      "x": 18,
+      "y": 8,
+      "terrain": "forest",
+      "elevation": 0.38
+    },
+    {
+      "x": 19,
+      "y": 8,
+      "terrain": "forest",
+      "elevation": 0.38
+    },
+    {
+      "x": 21,
+      "y": 8,
+      "terrain": "mountain",
+      "elevation": 0.9
+    },
+    {
+      "x": 0,
+      "y": 9,
+      "terrain": "mountain",
+      "elevation": 0.88
+    },
+    {
+      "x": 2,
+      "y": 9,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 3,
+      "y": 9,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 4,
+      "y": 9,
+      "terrain": "road",
+      "elevation": 0.32
+    },
+    {
+      "x": 5,
+      "y": 9,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 6,
+      "y": 9,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 7,
+      "y": 9,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 8,
+      "y": 9,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 9,
+      "y": 9,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 10,
+      "y": 9,
+      "terrain": "road",
+      "elevation": 0.28
+    },
+    {
+      "x": 11,
+      "y": 9,
+      "terrain": "road",
+      "elevation": 0.28
+    },
+    {
+      "x": 12,
+      "y": 9,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 13,
+      "y": 9,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 14,
+      "y": 9,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 15,
+      "y": 9,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 16,
+      "y": 9,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 17,
+      "y": 9,
+      "terrain": "road",
+      "elevation": 0.32
+    },
+    {
+      "x": 18,
+      "y": 9,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 19,
+      "y": 9,
+      "terrain": "plains",
+      "elevation": 0.35
+    },
+    {
+      "x": 21,
+      "y": 9,
+      "terrain": "mountain",
+      "elevation": 0.88
+    },
+    {
+      "x": 0,
+      "y": 10,
+      "terrain": "plains",
+      "elevation": 0.22
+    },
+    {
+      "x": 1,
+      "y": 10,
+      "terrain": "plains",
+      "elevation": 0.22
+    },
+    {
+      "x": 2,
+      "y": 10,
+      "terrain": "plains",
+      "elevation": 0.22
+    },
+    {
+      "x": 3,
+      "y": 10,
+      "terrain": "plains",
+      "elevation": 0.22
+    },
+    {
+      "x": 4,
+      "y": 10,
+      "terrain": "road",
+      "elevation": 0.2
+    },
+    {
+      "x": 5,
+      "y": 10,
+      "terrain": "plains",
+      "elevation": 0.22
+    },
+    {
+      "x": 6,
+      "y": 10,
+      "terrain": "plains",
+      "elevation": 0.22
+    },
+    {
+      "x": 7,
+      "y": 10,
+      "terrain": "plains",
+      "elevation": 0.22
+    },
+    {
+      "x": 8,
+      "y": 10,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 9,
+      "y": 10,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 10,
+      "y": 10,
+      "terrain": "bridge",
+      "elevation": 0.14
+    },
+    {
+      "x": 11,
+      "y": 10,
+      "terrain": "bridge",
+      "elevation": 0.14
+    },
+    {
+      "x": 12,
+      "y": 10,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 13,
+      "y": 10,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 14,
+      "y": 10,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 15,
+      "y": 10,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 16,
+      "y": 10,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 17,
+      "y": 10,
+      "terrain": "bridge",
+      "elevation": 0.12
+    },
+    {
+      "x": 18,
+      "y": 10,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 19,
+      "y": 10,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 20,
+      "y": 10,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 21,
+      "y": 10,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 0,
+      "y": 11,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 1,
+      "y": 11,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 2,
+      "y": 11,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 3,
+      "y": 11,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 4,
+      "y": 11,
+      "terrain": "bridge",
+      "elevation": 0.12
+    },
+    {
+      "x": 5,
+      "y": 11,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 6,
+      "y": 11,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 7,
+      "y": 11,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 8,
+      "y": 11,
+      "terrain": "water",
+      "elevation": -0.25
+    },
+    {
+      "x": 9,
+      "y": 11,
+      "terrain": "plains",
+      "elevation": 0.08
+    },
+    {
+      "x": 10,
+      "y": 11,
+      "terrain": "road",
+      "elevation": 0.1
+    },
+    {
+      "x": 11,
+      "y": 11,
+      "terrain": "road",
+      "elevation": 0.1
+    },
+    {
+      "x": 12,
+      "y": 11,
+      "terrain": "plains",
+      "elevation": 0.08
+    },
+    {
+      "x": 13,
+      "y": 11,
+      "terrain": "plains",
+      "elevation": 0.08
+    },
+    {
+      "x": 14,
+      "y": 11,
+      "terrain": "plains",
+      "elevation": 0.08
+    },
+    {
+      "x": 15,
+      "y": 11,
+      "terrain": "plains",
+      "elevation": 0.08
+    },
+    {
+      "x": 16,
+      "y": 11,
+      "terrain": "plains",
+      "elevation": 0.08
+    },
+    {
+      "x": 17,
+      "y": 11,
+      "terrain": "road",
+      "elevation": 0.1
+    },
+    {
+      "x": 18,
+      "y": 11,
+      "terrain": "plains",
+      "elevation": 0.08
+    },
+    {
+      "x": 19,
+      "y": 11,
+      "terrain": "plains",
+      "elevation": 0.08
+    },
+    {
+      "x": 20,
+      "y": 11,
+      "terrain": "plains",
+      "elevation": 0.08
+    },
+    {
+      "x": 21,
+      "y": 11,
+      "terrain": "plains",
+      "elevation": 0.08
+    },
+    {
+      "x": 2,
+      "y": 12,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 3,
+      "y": 12,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 4,
+      "y": 12,
+      "terrain": "road",
+      "elevation": 0.08
+    },
+    {
+      "x": 6,
+      "y": 12,
+      "terrain": "forest",
+      "elevation": 0.14
+    },
+    {
+      "x": 7,
+      "y": 12,
+      "terrain": "forest",
+      "elevation": 0.14
+    },
+    {
+      "x": 10,
+      "y": 12,
+      "terrain": "road",
+      "elevation": 0.08
+    },
+    {
+      "x": 11,
+      "y": 12,
+      "terrain": "road",
+      "elevation": 0.08
+    },
+    {
+      "x": 14,
+      "y": 12,
+      "terrain": "forest",
+      "elevation": 0.14
+    },
+    {
+      "x": 15,
+      "y": 12,
+      "terrain": "forest",
+      "elevation": 0.14
+    },
+    {
+      "x": 17,
+      "y": 12,
+      "terrain": "road",
+      "elevation": 0.08
+    },
+    {
+      "x": 18,
+      "y": 12,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 19,
+      "y": 12,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 0,
+      "y": 13,
+      "terrain": "mountain",
+      "elevation": 0.88
+    },
+    {
+      "x": 2,
+      "y": 13,
+      "terrain": "forest",
+      "elevation": 0.16
+    },
+    {
+      "x": 3,
+      "y": 13,
+      "terrain": "forest",
+      "elevation": 0.16
+    },
+    {
+      "x": 4,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 5,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 6,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 7,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 8,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 9,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 10,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.05
+    },
+    {
+      "x": 11,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.05
+    },
+    {
+      "x": 12,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 13,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 14,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 15,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 16,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 17,
+      "y": 13,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 18,
+      "y": 13,
+      "terrain": "forest",
+      "elevation": 0.16
+    },
+    {
+      "x": 19,
+      "y": 13,
+      "terrain": "forest",
+      "elevation": 0.16
+    },
+    {
+      "x": 21,
+      "y": 13,
+      "terrain": "mountain",
+      "elevation": 0.88
+    },
+    {
+      "x": 0,
+      "y": 14,
+      "terrain": "mountain",
+      "elevation": 0.95
+    },
+    {
+      "x": 1,
+      "y": 14,
+      "terrain": "mountain",
+      "elevation": 0.88
+    },
+    {
+      "x": 2,
+      "y": 14,
+      "terrain": "forest",
+      "elevation": 0.16
+    },
+    {
+      "x": 3,
+      "y": 14,
+      "terrain": "forest",
+      "elevation": 0.16
+    },
+    {
+      "x": 4,
+      "y": 14,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 5,
+      "y": 14,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 10,
+      "y": 14,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 11,
+      "y": 14,
+      "terrain": "road",
+      "elevation": 0.04
+    },
+    {
+      "x": 16,
+      "y": 14,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 17,
+      "y": 14,
+      "terrain": "forest",
+      "elevation": 0.16
+    },
+    {
+      "x": 18,
+      "y": 14,
+      "terrain": "forest",
+      "elevation": 0.16
+    },
+    {
+      "x": 19,
+      "y": 14,
+      "terrain": "forest",
+      "elevation": 0.16
+    },
+    {
+      "x": 20,
+      "y": 14,
+      "terrain": "mountain",
+      "elevation": 0.88
+    },
+    {
+      "x": 21,
+      "y": 14,
+      "terrain": "mountain",
+      "elevation": 0.95
+    },
+    {
+      "x": 0,
+      "y": 15,
+      "terrain": "mountain",
+      "elevation": 1.02
+    },
+    {
+      "x": 1,
+      "y": 15,
+      "terrain": "mountain",
+      "elevation": 0.92
+    },
+    {
+      "x": 5,
+      "y": 15,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 10,
+      "y": 15,
+      "terrain": "road",
+      "elevation": 0.03
+    },
+    {
+      "x": 11,
+      "y": 15,
+      "terrain": "road",
+      "elevation": 0.03
+    },
+    {
+      "x": 16,
+      "y": 15,
+      "terrain": "forest",
+      "elevation": 0.15
+    },
+    {
+      "x": 20,
+      "y": 15,
+      "terrain": "mountain",
+      "elevation": 0.92
+    },
+    {
+      "x": 21,
+      "y": 15,
+      "terrain": "mountain",
+      "elevation": 1.02
+    },
+    {
+      "x": 0,
+      "y": 16,
+      "terrain": "mountain",
+      "elevation": 1.1
+    },
+    {
+      "x": 1,
+      "y": 16,
+      "terrain": "mountain",
+      "elevation": 1.0
+    },
+    {
+      "x": 2,
+      "y": 16,
+      "terrain": "mountain",
+      "elevation": 0.9
+    },
+    {
+      "x": 10,
+      "y": 16,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 11,
+      "y": 16,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 19,
+      "y": 16,
+      "terrain": "mountain",
+      "elevation": 0.9
+    },
+    {
+      "x": 20,
+      "y": 16,
+      "terrain": "mountain",
+      "elevation": 1.0
+    },
+    {
+      "x": 21,
+      "y": 16,
+      "terrain": "mountain",
+      "elevation": 1.1
+    },
+    {
+      "x": 0,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 1.18
+    },
+    {
+      "x": 1,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 1.08
+    },
+    {
+      "x": 2,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 0.98
+    },
+    {
+      "x": 3,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 0.88
+    },
+    {
+      "x": 10,
+      "y": 17,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 11,
+      "y": 17,
+      "terrain": "road",
+      "elevation": 0.02
+    },
+    {
+      "x": 18,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 0.88
+    },
+    {
+      "x": 19,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 0.98
+    },
+    {
+      "x": 20,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 1.08
+    },
+    {
+      "x": 21,
+      "y": 17,
+      "terrain": "mountain",
+      "elevation": 1.18
+    }
+  ],
+  "spawns": [
+    {
+      "unit_id": "player_1",
+      "character_id": "rowan",
+      "faction": "player",
+      "x": 10,
+      "y": 13
+    },
+    {
+      "unit_id": "player_2",
+      "character_id": "lyra",
+      "faction": "player",
+      "x": 9,
+      "y": 14
+    },
+    {
+      "unit_id": "player_3",
+      "character_id": "maren",
+      "faction": "player",
+      "x": 11,
+      "y": 14
+    },
+    {
+      "unit_id": "player_4",
+      "character_id": "thrain",
+      "faction": "player",
+      "x": 12,
+      "y": 13
+    },
+    {
+      "unit_id": "player_5",
+      "character_id": "aldric",
+      "faction": "player",
+      "x": 8,
+      "y": 13
+    },
+    {
+      "unit_id": "player_6",
+      "character_id": "krex",
+      "faction": "player",
+      "x": 13,
+      "y": 14
+    },
+    {
+      "unit_id": "enemy_1",
+      "character_id": "crag",
+      "faction": "enemy",
+      "x": 4,
+      "y": 9,
+      "display_name": "Highland Marauder"
+    },
+    {
+      "unit_id": "enemy_2",
+      "character_id": "boneguard",
+      "faction": "enemy",
+      "x": 10,
+      "y": 8
+    },
+    {
+      "unit_id": "enemy_3",
+      "character_id": "crag",
+      "faction": "enemy",
+      "x": 17,
+      "y": 9
+    },
+    {
+      "unit_id": "enemy_4",
+      "character_id": "krex",
+      "faction": "enemy",
+      "x": 7,
+      "y": 7,
+      "display_name": "Highland Scaleblade"
+    },
+    {
+      "unit_id": "enemy_5",
+      "character_id": "krex",
+      "faction": "enemy",
+      "x": 15,
+      "y": 7,
+      "display_name": "Crag Scaleblade"
+    },
+    {
+      "unit_id": "enemy_6",
+      "character_id": "zogzog",
+      "faction": "enemy",
+      "x": 5,
+      "y": 6
+    },
+    {
+      "unit_id": "enemy_8",
+      "character_id": "vexis",
+      "faction": "enemy",
+      "x": 14,
+      "y": 2
+    },
+    {
+      "unit_id": "enemy_10",
+      "character_id": "malakor",
+      "faction": "enemy",
+      "x": 11,
+      "y": 2
+    },
+    {
+      "unit_id": "enemy_11",
+      "character_id": "brug_chieftain",
+      "faction": "enemy",
+      "x": 10,
+      "y": 2
+    }
+  ],
+  "objective": {
+    "type": "survive_turns",
+    "turns": 6,
+    "label": "Survive for 6 turns"
+  },
+  "intro_cutscene": [
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "The highland fortress gates groan under a cold wind. Beyond the walls, Malakor's horde gathers around Brug's warband and Vexis's wyverns.",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Thrain",
+      "portrait_id": "portrait_thrain",
+      "side": "left",
+      "text": "The dead have come down from the pass, lads. Hold the walls six turns and their assault breaks!",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Malakor",
+      "portrait_id": "portrait_dark_mage",
+      "side": "right",
+      "text": "Brug's horde and Vexis's wings will tear your stones apart. Your fortress is already a tomb.",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Rowan",
+      "portrait_id": "portrait_rowan",
+      "side": "left",
+      "text": "Then we make it a tomb for them. Hold the line\u2014six turns and we outlast the storm!",
+      "background": "highland_fortress"
+    }
+  ],
+  "outro_victory": [
+    {
+      "kind": "dialogue",
+      "speaker": "Rowan",
+      "portrait_id": "portrait_rowan",
+      "side": "left",
+      "text": "The horde is breaking! Vexis's wings are pulling back to the south.",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Krex",
+      "portrait_id": "portrait_krex",
+      "side": "right",
+      "text": "A fine hunt. My scales haven't rattled this much in years.",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Thrain",
+      "portrait_id": "portrait_thrain",
+      "side": "left",
+      "text": "The walls still stand. That's a victory worth drinking to.",
+      "background": "highland_fortress",
+      "sfx": "victory"
+    }
+  ],
+  "outro_defeat": [
+    {
+      "kind": "dialogue",
+      "speaker": "Malakor",
+      "portrait_id": "portrait_dark_mage",
+      "side": "right",
+      "text": "The highlands belong to the dark. Let the crows feast on what remains.",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "The fortress falls silent beneath the highland moon.",
+      "background": "highland_fortress",
+      "sfx": "defeat"
+    }
+  ]
+}

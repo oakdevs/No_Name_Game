@@ -1,0 +1,126 @@
+{
+  "wren": {
+    "id": "wren",
+    "name": "Wren",
+    "faction": "player",
+    "starting_class_id": "mage",
+    "stat_mods": {
+      "mag": 1,
+      "spd": 2
+    },
+    "personal_skills": [
+      "tailwind_attunement"
+    ],
+    "starting_equipment": {
+      "weapon": "gale_tome",
+      "accessory": "sage_circlet"
+    },
+    "starting_bag": [
+      "aether_tome",
+      "firestorm_tome",
+      "meteor_tome",
+      "radiant_tome",
+      "tempest_tome",
+      "field_tonic"
+    ],
+    "portrait_id": "portrait_wren",
+    "sprite_id": "unit_wren",
+    "ai_profile": "ranged"
+  },
+  "cedric": {
+    "id": "cedric",
+    "name": "Cedric",
+    "faction": "player",
+    "starting_class_id": "vanguard",
+    "stat_mods": {
+      "str": 1,
+      "spd": 1,
+      "def": 1
+    },
+    "personal_skills": [
+      "oathbound_strike"
+    ],
+    "starting_equipment": {
+      "weapon": "oathkeeper_blade",
+      "accessory": "bulwark_cloak"
+    },
+    "starting_bag": [
+      "fencing_sword",
+      "titan_greatsword",
+      "halberd_lance",
+      "piercing_rapier",
+      "guardian_lance",
+      "short_spear"
+    ],
+    "portrait_id": "portrait_cedric",
+    "sprite_id": "unit_cedric",
+    "ai_profile": "aggressive"
+  },
+  "faye": {
+    "id": "faye",
+    "name": "Faye",
+    "faction": "player",
+    "starting_class_id": "archer",
+    "stat_mods": {
+      "dex": 2,
+      "spd": 1
+    },
+    "personal_skills": [
+      "ambush_shot"
+    ],
+    "starting_equipment": {
+      "weapon": "stalker_bow",
+      "accessory": "hunter_talisman"
+    },
+    "starting_bag": [
+      "recurve_bow",
+      "longbow",
+      "herb_salve",
+      "phoenix_feather",
+      "windstep_boots",
+      "royal_elixir"
+    ],
+    "portrait_id": "portrait_faye",
+    "sprite_id": "unit_faye",
+    "ai_profile": "ranged"
+  },
+  "armory_reaver": {
+    "id": "armory_reaver",
+    "name": "Armory Reaver",
+    "faction": "enemy",
+    "starting_class_id": "brigand",
+    "stat_mods": {
+      "str": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "executioner_axe"
+    },
+    "starting_bag": [
+      "reaper_axe",
+      "berserker_axe"
+    ],
+    "portrait_id": "portrait_brigand",
+    "sprite_id": "unit_armory_reaver",
+    "ai_profile": "aggressive"
+  },
+  "armory_acolyte": {
+    "id": "armory_acolyte",
+    "name": "Armory Acolyte",
+    "faction": "enemy",
+    "starting_class_id": "mage",
+    "stat_mods": {
+      "mag": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "miasma_tome"
+    },
+    "starting_bag": [
+      "thunder_tome"
+    ],
+    "portrait_id": "portrait_maren",
+    "sprite_id": "unit_armory_acolyte",
+    "ai_profile": "ranged"
+  }
+}

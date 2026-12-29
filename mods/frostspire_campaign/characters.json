@@ -1,0 +1,60 @@
+{
+  "eira": {
+    "id": "eira",
+    "name": "Eira",
+    "faction": "player",
+    "starting_class_id": "frost_warden",
+    "stat_mods": {
+      "hp": 2,
+      "spd": 1,
+      "res": 2
+    },
+    "personal_skills": ["vanguard_stance"],
+    "starting_equipment": {
+      "weapon": "frost_spear",
+      "accessory": "ice_crown"
+    },
+    "starting_bag": ["vulnerary", "iron_sword"],
+    "portrait_id": "portrait_eira",
+    "sprite_id": "unit_eira",
+    "ai_profile": "aggressive"
+  },
+  "ice_king": {
+    "id": "ice_king",
+    "name": "Ice King",
+    "faction": "enemy",
+    "starting_class_id": "frost_monarch",
+    "stat_mods": {
+      "hp": 6,
+      "str": 2,
+      "def": 2,
+      "res": 2
+    },
+    "personal_skills": ["frost_oath"],
+    "starting_equipment": {
+      "weapon": "rime_greatsword"
+    },
+    "starting_bag": ["frost_tome", "vulnerary"],
+    "portrait_id": "portrait_ice_king",
+    "sprite_id": "unit_ice_king",
+    "ai_profile": "aggressive"
+  },
+  "frost_caster": {
+    "id": "frost_caster",
+    "name": "Rime Acolyte",
+    "faction": "enemy",
+    "starting_class_id": "mage",
+    "stat_mods": {
+      "mag": 2,
+      "res": 1
+    },
+    "personal_skills": ["frost_oath"],
+    "starting_equipment": {
+      "weapon": "frost_tome"
+    },
+    "starting_bag": ["vulnerary"],
+    "portrait_id": "portrait_goblin_shaman",
+    "sprite_id": "unit_frost_caster",
+    "ai_profile": "ranged"
+  }
+}

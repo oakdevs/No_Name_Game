@@ -1,0 +1,31 @@
+{
+  "vampiric_blade": {
+    "id": "vampiric_blade",
+    "name": "Vampiric Blade",
+    "item_type": "weapon",
+    "weapon_category": "sword",
+    "damage_type": "physical",
+    "might": 7,
+    "hit": 85,
+    "crit": 5,
+    "weight": 6,
+    "min_range": 1,
+    "max_range": 1,
+    "max_uses": 25,
+    "effective_against": [],
+    "stat_bonuses": {},
+    "granted_skills": ["siphon_blade"]
+  },
+  "citadel_crest": {
+    "id": "citadel_crest",
+    "name": "Citadel Crest",
+    "item_type": "accessory",
+    "weight": 3,
+    "max_uses": -1,
+    "stat_bonuses": {
+      "def": 2,
+      "res": 2
+    },
+    "granted_skills": ["renewal", "fortress_vigil"]
+  }
+}

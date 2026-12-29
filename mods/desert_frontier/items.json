@@ -1,0 +1,31 @@
+{
+  "scimitar": {
+    "id": "scimitar",
+    "name": "Scimitar",
+    "item_type": "weapon",
+    "weapon_category": "sword",
+    "damage_type": "physical",
+    "might": 6,
+    "hit": 85,
+    "crit": 15,
+    "weight": 4,
+    "min_range": 1,
+    "max_range": 1,
+    "max_uses": 25,
+    "effective_against": [],
+    "stat_bonuses": {},
+    "granted_skills": []
+  },
+  "desert_cloak": {
+    "id": "desert_cloak",
+    "name": "Desert Cloak",
+    "item_type": "accessory",
+    "weight": 2,
+    "max_uses": -1,
+    "stat_bonuses": {
+      "spd": 1,
+      "res": 2
+    },
+    "granted_skills": ["sand_stride"]
+  }
+}

@@ -1,0 +1,494 @@
+{
+  "id": "trial_last_stand",
+  "name": "Trial II - The Last Stand",
+  "width": 16,
+  "height": 12,
+  "default_terrain": "plains",
+  "backdrop_id": "highland_fortress",
+  "factions": [
+    "player",
+    "enemy"
+  ],
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "terrain": "mountain"
+    },
+    {
+      "x": 5,
+      "y": 0,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 14,
+      "y": 0,
+      "terrain": "mountain"
+    },
+    {
+      "x": 15,
+      "y": 0,
+      "terrain": "mountain"
+    },
+    {
+      "x": 0,
+      "y": 1,
+      "terrain": "mountain"
+    },
+    {
+      "x": 5,
+      "y": 1,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 5,
+      "y": 2,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "terrain": "forest"
+    },
+    {
+      "x": 12,
+      "y": 2,
+      "terrain": "forest"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "terrain": "forest"
+    },
+    {
+      "x": 3,
+      "y": 4,
+      "terrain": "fort"
+    },
+    {
+      "x": 5,
+      "y": 4,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 10,
+      "y": 4,
+      "terrain": "forest"
+    },
+    {
+      "x": 11,
+      "y": 4,
+      "terrain": "forest"
+    },
+    {
+      "x": 4,
+      "y": 5,
+      "terrain": "fort"
+    },
+    {
+      "x": 5,
+      "y": 5,
+      "terrain": "road"
+    },
+    {
+      "x": 6,
+      "y": 5,
+      "terrain": "road"
+    },
+    {
+      "x": 7,
+      "y": 5,
+      "terrain": "road"
+    },
+    {
+      "x": 8,
+      "y": 5,
+      "terrain": "road"
+    },
+    {
+      "x": 9,
+      "y": 5,
+      "terrain": "road"
+    },
+    {
+      "x": 10,
+      "y": 5,
+      "terrain": "road"
+    },
+    {
+      "x": 11,
+      "y": 5,
+      "terrain": "road"
+    },
+    {
+      "x": 12,
+      "y": 5,
+      "terrain": "road"
+    },
+    {
+      "x": 13,
+      "y": 5,
+      "terrain": "road"
+    },
+    {
+      "x": 14,
+      "y": 5,
+      "terrain": "road"
+    },
+    {
+      "x": 3,
+      "y": 6,
+      "terrain": "fort"
+    },
+    {
+      "x": 4,
+      "y": 6,
+      "terrain": "fort"
+    },
+    {
+      "x": 5,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 6,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 7,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 8,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 9,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 10,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 11,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 12,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 13,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 14,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 5,
+      "y": 7,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 5,
+      "y": 8,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 8,
+      "y": 8,
+      "terrain": "forest"
+    },
+    {
+      "x": 9,
+      "y": 8,
+      "terrain": "forest"
+    },
+    {
+      "x": 11,
+      "y": 8,
+      "terrain": "forest"
+    },
+    {
+      "x": 13,
+      "y": 8,
+      "terrain": "forest"
+    },
+    {
+      "x": 5,
+      "y": 9,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 10,
+      "y": 9,
+      "terrain": "forest"
+    },
+    {
+      "x": 12,
+      "y": 9,
+      "terrain": "forest"
+    },
+    {
+      "x": 13,
+      "y": 9,
+      "terrain": "forest"
+    },
+    {
+      "x": 0,
+      "y": 10,
+      "terrain": "mountain"
+    },
+    {
+      "x": 5,
+      "y": 10,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 0,
+      "y": 11,
+      "terrain": "mountain"
+    },
+    {
+      "x": 5,
+      "y": 11,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 14,
+      "y": 11,
+      "terrain": "mountain"
+    },
+    {
+      "x": 15,
+      "y": 11,
+      "terrain": "mountain"
+    }
+  ],
+  "spawns": [
+    {
+      "unit_id": "stand_sentinel",
+      "character_id": "trial_sentinel",
+      "faction": "player",
+      "x": 4,
+      "y": 5,
+      "display_name": "Sentinel Kael"
+    },
+    {
+      "unit_id": "stand_lyra",
+      "character_id": "lyra",
+      "faction": "player",
+      "x": 3,
+      "y": 4,
+      "display_name": "Lyra"
+    },
+    {
+      "unit_id": "stand_maren",
+      "character_id": "maren",
+      "faction": "player",
+      "x": 3,
+      "y": 6,
+      "display_name": "Maren"
+    },
+    {
+      "unit_id": "stand_brigand_1",
+      "character_id": "brigand_1",
+      "faction": "enemy",
+      "x": 9,
+      "y": 5,
+      "display_name": "Highland Raider"
+    },
+    {
+      "unit_id": "stand_archer_1",
+      "character_id": "archer_1",
+      "faction": "enemy",
+      "x": 10,
+      "y": 4,
+      "display_name": "Highland Bow"
+    }
+  ],
+  "objective": {
+    "type": "survive_turns",
+    "turns": 4,
+    "label": "Hold the Redoubt for 4 turns"
+  },
+  "reinforcements": [
+    {
+      "turn": 1,
+      "phase": "enemy",
+      "faction": "enemy",
+      "spawns": [
+        {
+          "unit_id": "stand_wave1_cav",
+          "character_id": "cavalier_1",
+          "faction": "enemy",
+          "x": 12,
+          "y": 6,
+          "display_name": "Highland Lancer"
+        }
+      ]
+    },
+    {
+      "turn": 2,
+      "phase": "enemy",
+      "faction": "enemy",
+      "spawns": [
+        {
+          "unit_id": "stand_wave2_hexer",
+          "character_id": "maren",
+          "faction": "enemy",
+          "x": 11,
+          "y": 9,
+          "display_name": "Highland Hexer",
+          "portrait_id": "portrait_maren",
+          "sprite_id": "unit_maren"
+        }
+      ]
+    },
+    {
+      "turn": 3,
+      "phase": "enemy",
+      "faction": "enemy",
+      "spawns": [
+        {
+          "unit_id": "stand_wave3_reaver",
+          "character_id": "trial_reaver",
+          "faction": "enemy",
+          "x": 13,
+          "y": 5,
+          "display_name": "Highland Executioner"
+        },
+        {
+          "unit_id": "stand_wave3_archer",
+          "character_id": "archer_1",
+          "faction": "enemy",
+          "x": 11,
+          "y": 3,
+          "display_name": "Cliff Marksman"
+        },
+        {
+          "unit_id": "stand_wave3_cav",
+          "character_id": "cavalier_1",
+          "faction": "enemy",
+          "x": 12,
+          "y": 8,
+          "display_name": "Highland Rearguard"
+        }
+      ]
+    }
+  ],
+  "intro_cutscene": [
+    {
+      "kind": "title_card",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "",
+      "title": "Trial II: The Last Stand",
+      "subtitle": "Hold the Redoubt for 4 turns",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "Highland war bands are pouring down the pass. Three defenders hold the old redoubt. Its narrow choke gate and healing forts are all that stand between the valley and the horde.",
+      "title": "",
+      "subtitle": "",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Sentinel Kael",
+      "portrait_id": "portrait_rowan",
+      "side": "left",
+      "text": "I will anchor the gate fort. Lyra, take the north fort; Maren, the south. Fall back to the spare fort if I need relief.",
+      "title": "",
+      "subtitle": "",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Highland Chieftain",
+      "portrait_id": "portrait_orc_chieftain",
+      "side": "right",
+      "text": "Burn the redoubt! Their little forts will be their tombs!",
+      "title": "",
+      "subtitle": "",
+      "background": "highland_fortress"
+    }
+  ],
+  "outro_victory": [
+    {
+      "kind": "dialogue",
+      "speaker": "Maren",
+      "portrait_id": "portrait_maren",
+      "side": "right",
+      "text": "The last wave is breaking! They are falling back down the pass.",
+      "title": "",
+      "subtitle": "",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Sentinel Kael",
+      "portrait_id": "portrait_rowan",
+      "side": "left",
+      "text": "The redoubt held. Every stone of it earned its keep today.",
+      "title": "",
+      "subtitle": "",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "Dawn finds the gate still barred and the highland host scattered across the slope.",
+      "title": "",
+      "subtitle": "",
+      "background": "highland_fortress",
+      "sfx": "victory"
+    }
+  ],
+  "outro_defeat": [
+    {
+      "kind": "dialogue",
+      "speaker": "Sentinel Kael",
+      "portrait_id": "portrait_rowan",
+      "side": "left",
+      "text": "The gate is lost... fall back to the inner hall!",
+      "title": "",
+      "subtitle": "",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "The redoubt burns behind the broken gate. Hold the choke one turn longer next time.",
+      "title": "",
+      "subtitle": "",
+      "background": "highland_fortress",
+      "sfx": "defeat"
+    }
+  ]
+}

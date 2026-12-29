@@ -1,0 +1,57 @@
+{
+  "night_stalker": {
+    "id": "night_stalker",
+    "name": "Night Stalker",
+    "description": "+10 Hit and +10 Crit when initiating combat from a forest.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "terrain_is", "value": "forest" }
+    ],
+    "effects": [
+      { "stat": "hit", "op": "add", "value": 10 },
+      { "stat": "crit", "op": "add", "value": 10 }
+    ]
+  },
+  "lantern_ward": {
+    "id": "lantern_ward",
+    "name": "Lantern Ward",
+    "description": "+2 Def and +1 Res when defending.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" }
+    ],
+    "effects": [
+      { "stat": "def", "op": "add", "value": 2 },
+      { "stat": "res", "op": "add", "value": 1 }
+    ]
+  },
+  "veil_curse": {
+    "id": "veil_curse",
+    "name": "Veil Curse",
+    "description": "+3 Atk and +10 Crit when initiating with a tome.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "weapon_category_is", "value": "tome" }
+    ],
+    "effects": [
+      { "stat": "atk", "op": "add", "value": 3 },
+      { "stat": "crit", "op": "add", "value": 10 }
+    ]
+  },
+  "shadow_step": {
+    "id": "shadow_step",
+    "name": "Shadow Step",
+    "description": "+15 Avoid and +10 Crit Avoid while at or above 50% HP.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" },
+      { "type": "hp_pct_gte", "value": 0.5 }
+    ],
+    "effects": [
+      { "stat": "avoid", "op": "add", "value": 15 },
+      { "stat": "crit_avoid", "op": "add", "value": 10 }
+    ]
+  }
+}

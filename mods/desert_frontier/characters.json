@@ -1,0 +1,59 @@
+{
+  "goblin_raider": {
+    "id": "goblin_raider",
+    "name": "Snaggletooth",
+    "faction": "enemy",
+    "starting_class_id": "archer",
+    "stat_mods": {
+      "spd": 2,
+      "lck": 2,
+      "def": -1
+    },
+    "personal_skills": ["sand_stride"],
+    "starting_equipment": {
+      "weapon": "iron_bow"
+    },
+    "starting_bag": ["vulnerary"],
+    "portrait_id": "portrait_enemy_archer",
+    "sprite_id": "unit_goblin_raider",
+    "ai_profile": "ranged"
+  },
+  "orc_warlord": {
+    "id": "orc_warlord",
+    "name": "Grommash the Confused",
+    "faction": "enemy",
+    "starting_class_id": "brigand",
+    "stat_mods": {
+      "hp": 5,
+      "str": 2,
+      "def": 2,
+      "lck": -1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "hand_axe",
+      "accessory": "desert_cloak"
+    },
+    "starting_bag": ["iron_axe", "vulnerary"],
+    "portrait_id": "portrait_brigand",
+    "sprite_id": "unit_orc_warlord",
+    "ai_profile": "guard"
+  },
+  "dune_duelist": {
+    "id": "dune_duelist",
+    "name": "Dune Duelist",
+    "faction": "enemy",
+    "starting_class_id": "vanguard",
+    "stat_mods": {
+      "spd": 1
+    },
+    "personal_skills": ["sand_stride"],
+    "starting_equipment": {
+      "weapon": "scimitar"
+    },
+    "starting_bag": ["vulnerary"],
+    "portrait_id": "portrait_cavalier",
+    "sprite_id": "unit_dune_duelist",
+    "ai_profile": "aggressive"
+  }
+}

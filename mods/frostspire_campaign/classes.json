@@ -1,0 +1,52 @@
+{
+  "frost_warden": {
+    "id": "frost_warden",
+    "name": "Frost Warden",
+    "movement_type": "infantry",
+    "weapon_categories": ["sword", "lance"],
+    "tags": ["infantry"],
+    "base_stats": {
+      "hp": 25,
+      "str": 9,
+      "mag": 4,
+      "dex": 8,
+      "spd": 8,
+      "lck": 6,
+      "def": 7,
+      "res": 5,
+      "mov": 5,
+      "con": 9
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "frost_oath", "unlock_job_xp": 0 },
+      { "skill_id": "frostbite_edge", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "class_frost_warden"
+  },
+  "frost_monarch": {
+    "id": "frost_monarch",
+    "name": "Frost Monarch",
+    "movement_type": "armored",
+    "weapon_categories": ["sword", "tome"],
+    "tags": ["armored", "boss"],
+    "base_stats": {
+      "hp": 36,
+      "str": 12,
+      "mag": 10,
+      "dex": 9,
+      "spd": 6,
+      "lck": 5,
+      "def": 12,
+      "res": 10,
+      "mov": 4,
+      "con": 14
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "glacier_aegis", "unlock_job_xp": 0 },
+      { "skill_id": "frost_oath", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "class_frost_monarch"
+  }
+}

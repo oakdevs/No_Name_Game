@@ -1,0 +1,550 @@
+{
+  "id": "trial_vanguard_seize",
+  "name": "Trial III - Vanguard Seize",
+  "width": 18,
+  "height": 14,
+  "default_terrain": "plains",
+  "backdrop_id": "ember_vale",
+  "factions": [
+    "player",
+    "enemy"
+  ],
+  "tiles": [
+    {
+      "x": 0,
+      "y": 0,
+      "terrain": "mountain"
+    },
+    {
+      "x": 8,
+      "y": 0,
+      "terrain": "water"
+    },
+    {
+      "x": 17,
+      "y": 0,
+      "terrain": "mountain"
+    },
+    {
+      "x": 8,
+      "y": 1,
+      "terrain": "water"
+    },
+    {
+      "x": 8,
+      "y": 2,
+      "terrain": "water"
+    },
+    {
+      "x": 10,
+      "y": 2,
+      "terrain": "burning_forest"
+    },
+    {
+      "x": 11,
+      "y": 2,
+      "terrain": "burning_forest"
+    },
+    {
+      "x": 12,
+      "y": 2,
+      "terrain": "burning_forest"
+    },
+    {
+      "x": 15,
+      "y": 2,
+      "terrain": "forest"
+    },
+    {
+      "x": 2,
+      "y": 3,
+      "terrain": "road"
+    },
+    {
+      "x": 3,
+      "y": 3,
+      "terrain": "road"
+    },
+    {
+      "x": 4,
+      "y": 3,
+      "terrain": "road"
+    },
+    {
+      "x": 5,
+      "y": 3,
+      "terrain": "road"
+    },
+    {
+      "x": 6,
+      "y": 3,
+      "terrain": "road"
+    },
+    {
+      "x": 7,
+      "y": 3,
+      "terrain": "road"
+    },
+    {
+      "x": 8,
+      "y": 3,
+      "terrain": "bridge"
+    },
+    {
+      "x": 9,
+      "y": 3,
+      "terrain": "road"
+    },
+    {
+      "x": 10,
+      "y": 3,
+      "terrain": "burning_forest"
+    },
+    {
+      "x": 11,
+      "y": 3,
+      "terrain": "burning_forest"
+    },
+    {
+      "x": 12,
+      "y": 3,
+      "terrain": "burning_forest"
+    },
+    {
+      "x": 2,
+      "y": 4,
+      "terrain": "road"
+    },
+    {
+      "x": 8,
+      "y": 4,
+      "terrain": "water"
+    },
+    {
+      "x": 10,
+      "y": 4,
+      "terrain": "burning_forest"
+    },
+    {
+      "x": 11,
+      "y": 4,
+      "terrain": "burning_forest"
+    },
+    {
+      "x": 12,
+      "y": 4,
+      "terrain": "burning_forest"
+    },
+    {
+      "x": 14,
+      "y": 4,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 15,
+      "y": 4,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 2,
+      "y": 5,
+      "terrain": "road"
+    },
+    {
+      "x": 3,
+      "y": 5,
+      "terrain": "forest"
+    },
+    {
+      "x": 8,
+      "y": 5,
+      "terrain": "water"
+    },
+    {
+      "x": 2,
+      "y": 6,
+      "terrain": "road"
+    },
+    {
+      "x": 5,
+      "y": 6,
+      "terrain": "forest"
+    },
+    {
+      "x": 8,
+      "y": 6,
+      "terrain": "water"
+    },
+    {
+      "x": 14,
+      "y": 6,
+      "terrain": "fort"
+    },
+    {
+      "x": 2,
+      "y": 7,
+      "terrain": "road"
+    },
+    {
+      "x": 8,
+      "y": 7,
+      "terrain": "water"
+    },
+    {
+      "x": 2,
+      "y": 8,
+      "terrain": "road"
+    },
+    {
+      "x": 8,
+      "y": 8,
+      "terrain": "water"
+    },
+    {
+      "x": 10,
+      "y": 8,
+      "terrain": "barricade"
+    },
+    {
+      "x": 14,
+      "y": 8,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 15,
+      "y": 8,
+      "terrain": "cracked_wall"
+    },
+    {
+      "x": 2,
+      "y": 9,
+      "terrain": "road"
+    },
+    {
+      "x": 3,
+      "y": 9,
+      "terrain": "road"
+    },
+    {
+      "x": 4,
+      "y": 9,
+      "terrain": "road"
+    },
+    {
+      "x": 5,
+      "y": 9,
+      "terrain": "road"
+    },
+    {
+      "x": 6,
+      "y": 9,
+      "terrain": "road"
+    },
+    {
+      "x": 7,
+      "y": 9,
+      "terrain": "road"
+    },
+    {
+      "x": 8,
+      "y": 9,
+      "terrain": "bridge"
+    },
+    {
+      "x": 9,
+      "y": 9,
+      "terrain": "road"
+    },
+    {
+      "x": 10,
+      "y": 9,
+      "terrain": "barricade"
+    },
+    {
+      "x": 8,
+      "y": 10,
+      "terrain": "water"
+    },
+    {
+      "x": 10,
+      "y": 10,
+      "terrain": "barricade"
+    },
+    {
+      "x": 13,
+      "y": 10,
+      "terrain": "forest"
+    },
+    {
+      "x": 16,
+      "y": 10,
+      "terrain": "forest"
+    },
+    {
+      "x": 8,
+      "y": 11,
+      "terrain": "water"
+    },
+    {
+      "x": 14,
+      "y": 11,
+      "terrain": "forest"
+    },
+    {
+      "x": 6,
+      "y": 12,
+      "terrain": "forest"
+    },
+    {
+      "x": 8,
+      "y": 12,
+      "terrain": "water"
+    },
+    {
+      "x": 9,
+      "y": 12,
+      "terrain": "forest"
+    },
+    {
+      "x": 16,
+      "y": 12,
+      "terrain": "forest"
+    },
+    {
+      "x": 8,
+      "y": 13,
+      "terrain": "water"
+    },
+    {
+      "x": 17,
+      "y": 13,
+      "terrain": "mountain"
+    }
+  ],
+  "spawns": [
+    {
+      "unit_id": "seize_rowan",
+      "character_id": "rowan",
+      "faction": "player",
+      "x": 2,
+      "y": 11,
+      "display_name": "Rowan"
+    },
+    {
+      "unit_id": "seize_sentinel",
+      "character_id": "trial_sentinel",
+      "faction": "player",
+      "x": 2,
+      "y": 10,
+      "display_name": "Sentinel Kael"
+    },
+    {
+      "unit_id": "seize_lyra",
+      "character_id": "lyra",
+      "faction": "player",
+      "x": 1,
+      "y": 10,
+      "display_name": "Lyra"
+    },
+    {
+      "unit_id": "seize_maren",
+      "character_id": "maren",
+      "faction": "player",
+      "x": 1,
+      "y": 11,
+      "display_name": "Maren"
+    },
+    {
+      "unit_id": "seize_boss",
+      "character_id": "trial_commander",
+      "faction": "enemy",
+      "x": 13,
+      "y": 6,
+      "display_name": "Warden-Captain Thorne"
+    },
+    {
+      "unit_id": "seize_archer_1",
+      "character_id": "archer_1",
+      "faction": "enemy",
+      "x": 15,
+      "y": 5,
+      "display_name": "Keep Marksman"
+    },
+    {
+      "unit_id": "seize_brute",
+      "character_id": "brigand_1",
+      "faction": "enemy",
+      "x": 11,
+      "y": 7,
+      "display_name": "Courtyard Brute"
+    },
+    {
+      "unit_id": "seize_cav",
+      "character_id": "cavalier_1",
+      "faction": "enemy",
+      "x": 13,
+      "y": 3,
+      "display_name": "Keep Outrider"
+    },
+    {
+      "unit_id": "seize_south_archer",
+      "character_id": "archer_1",
+      "faction": "enemy",
+      "x": 11,
+      "y": 11,
+      "display_name": "South Palisade Bow"
+    }
+  ],
+  "objective": {
+    "type": "seize",
+    "tile_x": 14,
+    "tile_y": 6,
+    "label": "Seize the Keep Gate"
+  },
+  "reinforcements": [
+    {
+      "turn": 2,
+      "phase": "enemy",
+      "faction": "enemy",
+      "spawns": [
+        {
+          "unit_id": "seize_flank_cav",
+          "character_id": "cavalier_1",
+          "faction": "enemy",
+          "x": 0,
+          "y": 1,
+          "display_name": "Ridge Outrider"
+        },
+        {
+          "unit_id": "seize_flank_raider",
+          "character_id": "brigand_1",
+          "faction": "enemy",
+          "x": 0,
+          "y": 13,
+          "display_name": "Ridge Raider"
+        }
+      ]
+    },
+    {
+      "turn": 4,
+      "phase": "enemy",
+      "faction": "enemy",
+      "spawns": [
+        {
+          "unit_id": "seize_late_reaver",
+          "character_id": "trial_reaver",
+          "faction": "enemy",
+          "x": 16,
+          "y": 9,
+          "display_name": "Keep Executioner"
+        },
+        {
+          "unit_id": "seize_late_archer",
+          "character_id": "archer_1",
+          "faction": "enemy",
+          "x": 16,
+          "y": 4,
+          "display_name": "Keep Lookout"
+        }
+      ]
+    }
+  ],
+  "intro_cutscene": [
+    {
+      "kind": "title_card",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "",
+      "title": "Trial III: Vanguard Seize",
+      "subtitle": "Take the Keep Gate before reinforcements close the noose",
+      "background": "ember_vale"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "Smoke races across the eastern bridge. Fire has gutted the north wood, while a timber palisade chokes the south bridge. Riders are already massing behind you: seize the keep gate quickly.",
+      "title": "",
+      "subtitle": "",
+      "background": "ember_vale"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Rowan",
+      "portrait_id": "portrait_rowan",
+      "side": "left",
+      "text": "Two ways across the river: run the burning forest, or storm the south bridge. Maren, burn a gap in that palisade. Lyra, watch our rear.",
+      "title": "",
+      "subtitle": "",
+      "background": "ember_vale"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Maren",
+      "portrait_id": "portrait_maren",
+      "side": "right",
+      "text": "Give me a clear shot from the bridge and the palisade goes up. After that, Thorne's knight guards the gate; crack the walls around him or slip past onto the fort.",
+      "title": "",
+      "subtitle": "",
+      "background": "ember_vale"
+    }
+  ],
+  "outro_victory": [
+    {
+      "kind": "dialogue",
+      "speaker": "Rowan",
+      "portrait_id": "portrait_rowan",
+      "side": "left",
+      "text": "The gate is ours! Now hold it before their reinforcements arrive.",
+      "title": "",
+      "subtitle": "",
+      "background": "ember_vale"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Maren",
+      "portrait_id": "portrait_maren",
+      "side": "right",
+      "text": "Palace walls or timber palisades, fire does not argue.",
+      "title": "",
+      "subtitle": "",
+      "background": "ember_vale"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "The banner over the keep gate changes hands, and the eastern road belongs to the vanguard.",
+      "title": "",
+      "subtitle": "",
+      "background": "ember_vale",
+      "sfx": "victory"
+    }
+  ],
+  "outro_defeat": [
+    {
+      "kind": "dialogue",
+      "speaker": "Maren",
+      "portrait_id": "portrait_maren",
+      "side": "right",
+      "text": "They have cut us off at the bridge. The gate is lost!",
+      "title": "",
+      "subtitle": "",
+      "background": "ember_vale"
+    },
+    {
+      "kind": "narration",
+      "speaker": "",
+      "portrait_id": "",
+      "side": "left",
+      "text": "The keep gate slams shut. Speed, a burned palisade, or a smashed wall might yet win the day.",
+      "title": "",
+      "subtitle": "",
+      "background": "ember_vale",
+      "sfx": "defeat"
+    }
+  ]
+}

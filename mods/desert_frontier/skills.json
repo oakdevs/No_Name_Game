@@ -1,0 +1,15 @@
+{
+  "sand_stride": {
+    "id": "sand_stride",
+    "name": "Sand Stride",
+    "description": "+10 Avoid and +10 Hit when fighting on Desert terrain.",
+    "trigger": "on_forecast",
+    "conditions": [
+      { "type": "terrain_is", "value": "desert" }
+    ],
+    "effects": [
+      { "stat": "avoid", "op": "add", "value": 10 },
+      { "stat": "hit", "op": "add", "value": 10 }
+    ]
+  }
+}

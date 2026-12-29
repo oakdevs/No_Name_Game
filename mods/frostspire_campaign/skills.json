@@ -1,0 +1,43 @@
+{
+  "frost_oath": {
+    "id": "frost_oath",
+    "name": "Frost Oath",
+    "description": "+15 Crit and +10 Hit when at or below 50% HP.",
+    "trigger": "on_forecast",
+    "conditions": [
+      { "type": "hp_pct_lte", "value": 0.5 }
+    ],
+    "effects": [
+      { "stat": "crit", "op": "add", "value": 15 },
+      { "stat": "hit", "op": "add", "value": 10 }
+    ]
+  },
+  "frostbite_edge": {
+    "id": "frostbite_edge",
+    "name": "Frostbite Edge",
+    "description": "+2 Atk and +10 Hit when initiating with a lance.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "weapon_category_is", "value": "lance" }
+    ],
+    "effects": [
+      { "stat": "atk", "op": "add", "value": 2 },
+      { "stat": "hit", "op": "add", "value": 10 }
+    ]
+  },
+  "glacier_aegis": {
+    "id": "glacier_aegis",
+    "name": "Glacier Aegis",
+    "description": "+2 Def and +1 Res when defending at or above 50% HP.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" },
+      { "type": "hp_pct_gte", "value": 0.5 }
+    ],
+    "effects": [
+      { "stat": "def", "op": "add", "value": 2 },
+      { "stat": "res", "op": "add", "value": 1 }
+    ]
+  }
+}

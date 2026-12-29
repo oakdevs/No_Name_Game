@@ -1,0 +1,12 @@
+{
+  "id": "frostspire_campaign",
+  "name": "Frostspire Campaign",
+  "version": "0.1.0",
+  "load_order": 20,
+  "dependencies": ["base"],
+  "script_hooks": {
+    "turn_schedulers": {},
+    "combat_presenters": {},
+    "ai_profiles": {}
+  }
+}

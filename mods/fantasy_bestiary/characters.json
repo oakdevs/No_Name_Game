@@ -1,0 +1,195 @@
+{
+  "thrain": {
+    "id": "thrain",
+    "name": "Thrain",
+    "faction": "player",
+    "starting_class_id": "ironbreaker",
+    "stat_mods": {
+      "hp": 2,
+      "def": 2,
+      "res": 1
+    },
+    "personal_skills": ["vanguard_stance"],
+    "starting_equipment": {
+      "weapon": "battle_axe",
+      "accessory": "iron_ring"
+    },
+    "starting_bag": ["hand_axe", "elixir"],
+    "portrait_id": "portrait_thrain",
+    "sprite_id": "unit_thrain",
+    "ai_profile": "guard"
+  },
+  "aldric": {
+    "id": "aldric",
+    "name": "Ser Aldric",
+    "faction": "player",
+    "starting_class_id": "paladin",
+    "stat_mods": {
+      "hp": 2,
+      "str": 1,
+      "res": 2
+    },
+    "personal_skills": ["pack_tactics"],
+    "starting_equipment": {
+      "weapon": "blessed_blade",
+      "accessory": "speed_charm"
+    },
+    "starting_bag": ["silver_lance", "javelin", "elixir"],
+    "portrait_id": "portrait_aldric",
+    "sprite_id": "unit_paladin",
+    "ai_profile": "aggressive"
+  },
+  "krex": {
+    "id": "krex",
+    "name": "Krex",
+    "faction": "player",
+    "starting_class_id": "vanguard",
+    "stat_mods": {
+      "hp": 3,
+      "str": 2,
+      "def": 2,
+      "res": -1
+    },
+    "personal_skills": ["bloodlust"],
+    "starting_equipment": {
+      "weapon": "silver_lance",
+      "accessory": "dragon_scale"
+    },
+    "starting_bag": ["javelin", "killer_edge", "vulnerary"],
+    "portrait_id": "portrait_krex",
+    "sprite_id": "unit_lizardman",
+    "ai_profile": "aggressive"
+  },
+  "rattlebones": {
+    "id": "rattlebones",
+    "name": "Rattlebones",
+    "faction": "enemy",
+    "starting_class_id": "skeleton_warrior",
+    "stat_mods": {
+      "spd": 1,
+      "dex": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "iron_sword"
+    },
+    "starting_bag": ["killer_edge"],
+    "portrait_id": "portrait_skeleton",
+    "sprite_id": "unit_skeleton",
+    "ai_profile": "aggressive"
+  },
+  "boneguard": {
+    "id": "boneguard",
+    "name": "Boneguard",
+    "faction": "enemy",
+    "starting_class_id": "skeleton_warrior",
+    "stat_mods": {
+      "hp": 2,
+      "def": 1
+    },
+    "personal_skills": ["vanguard_stance"],
+    "starting_equipment": {
+      "weapon": "iron_lance"
+    },
+    "starting_bag": ["javelin"],
+    "portrait_id": "portrait_skeleton",
+    "sprite_id": "unit_boneguard",
+    "ai_profile": "guard"
+  },
+  "zogzog": {
+    "id": "zogzog",
+    "name": "Zogzog",
+    "faction": "enemy",
+    "starting_class_id": "goblin_shaman",
+    "stat_mods": {
+      "mag": 1,
+      "spd": 2,
+      "lck": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "dark_tome"
+    },
+    "starting_bag": ["wind_tome", "vulnerary"],
+    "portrait_id": "portrait_goblin_shaman",
+    "sprite_id": "unit_goblin_shaman",
+    "ai_profile": "ranged"
+  },
+  "brug_chieftain": {
+    "id": "brug_chieftain",
+    "name": "Brug Big-Stick",
+    "faction": "enemy",
+    "starting_class_id": "berserker",
+    "stat_mods": {
+      "hp": 5,
+      "str": 2,
+      "def": 2,
+      "lck": -1
+    },
+    "personal_skills": ["stonewall"],
+    "starting_equipment": {
+      "weapon": "battle_axe",
+      "accessory": "dragon_scale"
+    },
+    "starting_bag": ["hand_axe", "elixir"],
+    "portrait_id": "portrait_orc_chieftain",
+    "sprite_id": "unit_orc_chieftain",
+    "ai_profile": "guard"
+  },
+  "vexis": {
+    "id": "vexis",
+    "name": "Vexis",
+    "faction": "enemy",
+    "starting_class_id": "wyvern_rider",
+    "stat_mods": {
+      "hp": 2,
+      "str": 1,
+      "spd": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "silver_lance"
+    },
+    "starting_bag": ["hand_axe"],
+    "portrait_id": "portrait_wyvern",
+    "sprite_id": "unit_wyvern",
+    "ai_profile": "aggressive"
+  },
+  "malakor": {
+    "id": "malakor",
+    "name": "Malakor",
+    "faction": "enemy",
+    "starting_class_id": "dark_mage",
+    "stat_mods": {
+      "hp": 2,
+      "mag": 2,
+      "res": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "dark_tome"
+    },
+    "starting_bag": ["vulnerary"],
+    "portrait_id": "portrait_dark_mage",
+    "sprite_id": "unit_dark_mage",
+    "ai_profile": "ranged"
+  },
+  "crag": {
+    "id": "crag",
+    "name": "Crag",
+    "faction": "enemy",
+    "starting_class_id": "berserker",
+    "stat_mods": {
+      "hp": 2,
+      "str": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "iron_axe"
+    },
+    "starting_bag": ["hand_axe"],
+    "portrait_id": "portrait_brigand",
+    "sprite_id": "unit_crag",
+    "ai_profile": "aggressive"
+  }
+}

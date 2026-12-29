@@ -1,0 +1,129 @@
+{
+  "rowan": {
+    "id": "rowan",
+    "name": "Rowan",
+    "faction": "player",
+    "starting_class_id": "vanguard",
+    "stat_mods": {
+      "hp": 2,
+      "spd": 1
+    },
+    "personal_skills": ["duelist_focus"],
+    "starting_equipment": {
+      "weapon": "iron_sword",
+      "accessory": "iron_ring"
+    },
+    "starting_bag": ["steel_sword", "vulnerary"],
+    "portrait_id": "portrait_rowan",
+    "sprite_id": "unit_rowan",
+    "ai_profile": "aggressive"
+  },
+  "lyra": {
+    "id": "lyra",
+    "name": "Lyra",
+    "faction": "player",
+    "starting_class_id": "archer",
+    "stat_mods": {
+      "dex": 2,
+      "spd": 1
+    },
+    "personal_skills": ["pack_tactics"],
+    "starting_equipment": {
+      "weapon": "iron_bow",
+      "accessory": "speed_charm"
+    },
+    "starting_bag": ["vulnerary"],
+    "portrait_id": "portrait_lyra",
+    "sprite_id": "unit_lyra",
+    "ai_profile": "ranged"
+  },
+  "maren": {
+    "id": "maren",
+    "name": "Maren",
+    "faction": "player",
+    "starting_class_id": "mage",
+    "stat_mods": {
+      "mag": 2,
+      "res": 1
+    },
+    "personal_skills": ["pack_tactics"],
+    "starting_equipment": {
+      "weapon": "fire_tome"
+    },
+    "starting_bag": ["vulnerary", "heal_staff", "ward_tonic"],
+    "portrait_id": "portrait_maren",
+    "sprite_id": "unit_maren",
+    "ai_profile": "ranged"
+  },
+  "brigand_1": {
+    "id": "brigand_1",
+    "name": "River Raider",
+    "faction": "enemy",
+    "starting_class_id": "brigand",
+    "stat_mods": {
+      "hp": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "iron_axe"
+    },
+    "starting_bag": ["hand_axe"],
+    "portrait_id": "portrait_brigand",
+    "sprite_id": "unit_brigand",
+    "ai_profile": "aggressive"
+  },
+  "cavalier_1": {
+    "id": "cavalier_1",
+    "name": "Outrider",
+    "faction": "enemy",
+    "starting_class_id": "cavalier",
+    "stat_mods": {
+      "str": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "iron_lance"
+    },
+    "starting_bag": ["iron_sword"],
+    "portrait_id": "portrait_cavalier",
+    "sprite_id": "unit_cavalier",
+    "ai_profile": "aggressive"
+  },
+  "archer_1": {
+    "id": "archer_1",
+    "name": "Border Marksman",
+    "faction": "enemy",
+    "starting_class_id": "archer",
+    "stat_mods": {
+      "dex": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "iron_bow"
+    },
+    "starting_bag": [],
+    "portrait_id": "portrait_enemy_archer",
+    "sprite_id": "unit_enemy_archer",
+    "ai_profile": "ranged"
+  },
+  "knight_boss": {
+    "id": "knight_boss",
+    "name": "Captain Vael",
+    "faction": "enemy",
+    "starting_class_id": "knight",
+    "stat_mods": {
+      "hp": 4,
+      "str": 2,
+      "def": 1
+    },
+    "personal_skills": ["vanguard_stance"],
+    "starting_equipment": {
+      "weapon": "iron_lance",
+      "accessory": "iron_ring"
+    },
+    "starting_bag": ["javelin"],
+    "portrait_id": "portrait_knight_boss",
+    "sprite_id": "unit_knight_boss",
+    "ai_profile": "guard"
+  }
+}

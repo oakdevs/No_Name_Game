@@ -1,0 +1,12 @@
+{
+  "id": "grand_armory",
+  "name": "Grand Armory Expansion",
+  "version": "0.1.0",
+  "load_order": 30,
+  "dependencies": ["base"],
+  "script_hooks": {
+    "turn_schedulers": {},
+    "combat_presenters": {},
+    "ai_profiles": {}
+  }
+}

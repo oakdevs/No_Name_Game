@@ -1,0 +1,12 @@
+{
+  "id": "base",
+  "name": "Base Tactical Pack",
+  "version": "0.1.0",
+  "load_order": 0,
+  "dependencies": [],
+  "script_hooks": {
+    "turn_schedulers": {},
+    "combat_presenters": {},
+    "ai_profiles": {}
+  }
+}

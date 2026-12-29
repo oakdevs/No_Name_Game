@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs></defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+
+<defs>
+  <radialGradient id="moonGlow" cx="0.35" cy="0.35" r="0.75">
+    <stop offset="0" stop-color="#f4fbff"/>
+    <stop offset="0.55" stop-color="#a8d8f0"/>
+    <stop offset="1" stop-color="#4f7fa8"/>
+  </radialGradient>
+</defs>
+<path d="M16,6 Q50,20 40,32 Q50,44 16,58" fill="none" stroke="#13111d" stroke-width="9"/>
+<path d="M16,6 Q50,20 40,32 Q50,44 16,58" fill="none" stroke="#3b4f8a" stroke-width="4.8"/>
+<path d="M16,6 Q50,20 40,32 Q50,44 16,58" fill="none" stroke="#9fc7ef" stroke-width="1.5" opacity="0.85"/>
+<path d="M16,6 L40,32 L16,58" fill="none" stroke="#d8ecff" stroke-width="1.8"/>
+<rect x="35" y="27" width="8" height="10" rx="2.5" fill="#6b4b9a" stroke="#13111d" stroke-width="2.4"/>
+<circle cx="39" cy="32" r="2.2" fill="#bfe9ff"/>
+<line x1="6" y1="32" x2="57" y2="32" stroke="#13111d" stroke-width="4.6"/>
+<line x1="6" y1="32" x2="57" y2="32" stroke="#cfe6f7" stroke-width="2"/>
+<polygon points="60,32 49,26 51,32 49,38" fill="#e8f7ff" stroke="#13111d" stroke-width="2.2"/>
+<path d="M8,32 L15,26 L13,32 L15,38 Z" fill="#7f6fd4" stroke="#13111d" stroke-width="2"/>
+<path d="M48,12 A9,9 0 1,0 57,25 A7,7 0 1,1 48,12 Z" fill="url(#moonGlow)" stroke="#13111d" stroke-width="1.8"/>
+<circle cx="20" cy="14" r="1.6" fill="#e8f7ff"/>
+<circle cx="52" cy="44" r="1.5" fill="#e8f7ff"/>
+
+</g>
+</svg>

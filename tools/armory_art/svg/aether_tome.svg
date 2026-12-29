@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#a99af0"/>
+  <stop offset="1" stop-color="#322866"/>
+</linearGradient>
+</defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+
+<rect x="12" y="7" width="42" height="50" rx="4" fill="#322866" stroke="#1c1724" stroke-width="3"/>
+<rect x="20" y="12" width="34" height="43" rx="2" fill="#f6edd6" stroke="#1c1724" stroke-width="2.5"/>
+<line x1="24" y1="47" x2="50" y2="47" stroke="#c9b48b" stroke-width="2"/>
+<line x1="24" y1="51" x2="50" y2="51" stroke="#c9b48b" stroke-width="2"/>
+<rect x="16" y="7" width="38" height="42" rx="3" fill="#5c4bb0" stroke="#1c1724" stroke-width="2.5"/>
+<rect x="20" y="11" width="30" height="34" rx="2" fill="none" stroke="#d9d0ff" stroke-width="1.8"/>
+<rect x="12" y="7" width="8" height="50" rx="3" fill="#211a47" stroke="#1c1724" stroke-width="3"/>
+<line x1="16" y1="13" x2="16" y2="51" stroke="#d9d0ff" stroke-width="1.5" opacity="0.65"/>
+<rect x="19" y="9" width="4" height="38" rx="2" fill="#a99af0" opacity="0.5"/>
+
+<polygon points="34,16 37.5,26.5 48,30 37.5,33.5 34,44 30.5,33.5 20,30 30.5,26.5"
+         fill="#e9e4ff" stroke="#1c1724" stroke-width="2.2"/>
+<polygon points="34,21 36,27.5 42,30 36,32 34,39 32,32 26,30 32,27.5" fill="#8f7ef2"/>
+<circle cx="44" cy="20" r="1.6" fill="#ffffff"/>
+<circle cx="24" cy="39" r="1.6" fill="#ffffff"/>
+
+
+</g>
+</svg>
