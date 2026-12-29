@@ -1,0 +1,648 @@
+class_name DuelTheatre
+extends Control
+## Plays a duel as a 3D scene: stage, two rigged fighters, camera, effects and floating numbers.
+## It knows nothing about the battle rules. The combat screen tells it what happened and awaits it.
+##
+## prepare() returns false when a fighter has no rigged model or nothing can be drawn (headless), and the
+## caller keeps its older presentation.
+
+const HOME: float = 0.80
+const WIDE: Dictionary = {"azimuth": 10.0, "elevation": 7.0, "distance": 3.85, "target": Vector3(0.0, 0.50, 0.0), "fov": 28.0}
+## Low angles over the attacker's shoulder for a critical, for an attacker on the left (mirrored on the right).
+const CRITICAL: Dictionary = {"azimuth": -34.0, "elevation": 3.0, "distance": 2.95, "target": Vector3(-0.30, 0.52, 0.0), "fov": 34.0}
+## How far ahead of the action the camera makes room.
+const LOOK_AHEAD: float = 0.48
+const SIDE_COLOR: Dictionary = {"player": Color(0.16, 0.44, 1.0), "enemy": Color(1.0, 0.16, 0.13), "ally": Color(0.20, 0.80, 0.32)}
+
+## The start of every frame while a duel runs, before anything moves.
+signal ticked
+
+## Called with a list of sound names, first available wins.
+var play_sound: Callable = Callable()
+## The unit cards at the bottom of the picture; fighters and weapons stay above their upper edge.
+var cards: Control = null
+
+var _viewport: SubViewport = null
+var _picture: TextureRect = null
+var _numbers: Control = null
+var _curtain: ColorRect = null
+var _world: Node3D = null
+var _stage: DuelStage = null
+var _fx: DuelFx = null
+var _camera: DuelCamera = null
+var _actors: Array[DuelActor] = []
+var _terrains: Array[String] = ["plains", "plains"]
+var _speed: float = 1.0
+var _skipped: bool = false
+var _active: bool = false
+var _freeze: float = 0.0
+var _slow: float = 0.0
+var _struck: DuelActor = null
+## The blow on its way: time stops exactly on its contact pose at any frame rate.
+var _striker: DuelActor = null
+var _strike_at: float = 0.0
+var _on_landing: Callable = Callable()
+## The blow being shown, for the camera; null between blows.
+var _exchange: DuelExchange = null
+## Everywhere the weapons go in both fighters' ordinary attacks. The wide shot always has room for it, so the
+## camera can stay calm.
+var _reach: PackedVector3Array = PackedVector3Array()
+var _trailing: DuelActor = null
+var _trail_until: float = 0.0
+var _clock: float = 0.0
+## Like _clock, but it does not stop in a hit-stop.
+var _real_clock: float = 0.0
+var _flash: float = 0.0
+## Numbers in the picture: control, place in the scene, starting time and starting size.
+var _shown: Array[Dictionary] = []
+var _board_view: Viewport = null
+
+
+func _init() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_picture = TextureRect.new()
+	_picture.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.stretch_mode = TextureRect.STRETCH_SCALE
+	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_picture)
+	_numbers = Control.new()
+	_numbers.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_numbers.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_numbers)
+	_curtain = ColorRect.new()
+	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_curtain.color = Color(0.03, 0.03, 0.05, 0.0)
+	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_curtain)
+	visible = false
+
+
+## fighters: left then right, each {"model": String, "faction": String, "style": String, "terrain": String}.
+func prepare(fighters: Array[Dictionary], mood: Dictionary, speed: float) -> bool:
+	_active = false
+	visible = false
+	if DisplayServer.get_name() == "headless" or not is_inside_tree():
+		return false
+	return set_up(fighters, mood, speed)
+
+
+## prepare() without asking for a display, so that tests can play whole duels.
+func set_up(fighters: Array[Dictionary], mood: Dictionary, speed: float) -> bool:
+	if fighters.size() != 2:
+		return false
+	for f: Dictionary in fighters:
+		if not DuelRig.has_model(String(f["model"])):
+			return false
+	if _viewport != null:
+		_viewport.queue_free()
+	_viewport = SubViewport.new()
+	_viewport.own_world_3d = true
+	_viewport.msaa_3d = Viewport.MSAA_4X
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_viewport.positional_shadow_atlas_size = 0
+	add_child(_viewport)
+	_fit_viewport()
+	_world = Node3D.new()
+	_viewport.add_child(_world)
+	_stage = DuelStage.new()
+	_world.add_child(_stage)
+	_actors.clear()
+	for i: int in range(2):
+		var f: Dictionary = fighters[i]
+		_terrains[i] = String(f["terrain"])
+		var actor: DuelActor = DuelActor.new()
+		_world.add_child(actor)
+		if not actor.setup(String(f["model"]), String(f["faction"]), String(f["style"]), i == 0, HOME):
+			_viewport.queue_free()
+			_viewport = null
+			return false
+		actor.moment.connect(_on_moment)
+		_actors.append(actor)
+		_stage.add_ring(SIDE_COLOR.get(String(f["faction"]), Color.WHITE))
+	_fx = DuelFx.new()
+	_world.add_child(_fx)
+	_camera = DuelCamera.new()
+	_world.add_child(_camera)
+	_camera.current = true
+	_reach = DuelTheatre.ordinary_reach(_actors[0], _actors[1])
+	_exchange = null
+	_mind_the_cards()
+	_stage.build(_terrains[0], _terrains[1], mood, hash(_terrains[0] + _terrains[1]), _sight_lines())
+	_camera.cut_to(WIDE, _reach)
+	_place_rings()
+	_picture.texture = _viewport.get_texture()
+	for n: Node in _numbers.get_children():
+		n.queue_free()
+	_shown.clear()
+	_speed = speed
+	_skipped = false
+	_active = true
+	_freeze = 0.0
+	_slow = 0.0
+	_flash = 0.0
+	_trailing = null
+	_striker = null
+	_struck = null
+	_curtain.color.a = 1.0
+	# Hidden and not only covered: while the screen fades in, everything shines through everything.
+	_picture.visible = false
+	modulate = Color.WHITE
+	visible = true
+	return true
+
+
+## From every place the camera looks from, to every head: [eye, head]. Nothing tall should stand behind those.
+func _sight_lines() -> Array[PackedVector3Array]:
+	var out: Array[PackedVector3Array] = []
+	_look_past_heads(out, WIDE, _reach, 0.0, 0.0)
+	for side: float in [1.0, -1.0]:
+		# In a blow one steps forward and the other is thrown back. The wide shots stand far enough back for every
+		# swing, as in intro() and strike().
+		var blow: Dictionary = WIDE.duplicate()
+		blow["azimuth"] = DuelExchange.watched_from(side)
+		_look_past_heads(out, blow, _reach, 0.0, 0.0)
+		_look_past_heads(out, blow, _reach, 0.35 * side, 0.45 * side)
+		# A critical blow: the wind-up, the moment before contact, and the fall with the camera close by.
+		var low: Dictionary = CRITICAL.duplicate()
+		low["azimuth"] = float(CRITICAL["azimuth"]) * side
+		low["target"] = CRITICAL["target"] * Vector3(side, 1, 1)
+		_look_past_heads(out, low, _live(), 0.0, 0.0)
+		low.merge({"azimuth": DuelExchange.watched_from(side, true), "distance": 3.05, "target": Vector3(0.10 * side, 0.60, 0.0)}, true)
+		_look_past_heads(out, low, _reach, 0.35 * side, 0.1 * side)
+		low.merge({"azimuth": -4.0 * side, "distance": 3.4, "target": Vector3(0.40 * side, 0.52, 0.0)}, true)
+		_look_past_heads(out, low, _live(), 0.0, 0.55 * side)
+	return out
+
+
+## Adds the lines from the camera of `shot` past the heads: at rest if nobody moves, else where the one who strikes has
+## moved `forward` and the one who is struck `back` along the stage.
+func _look_past_heads(lines: Array[PackedVector3Array], shot: Dictionary, points: PackedVector3Array, forward: float, back: float) -> void:
+	var eye: Vector3 = _camera.eye_of(shot, points)
+	for actor: DuelActor in _actors:
+		var head: Vector3 = actor.bone("head") + Vector3.UP * 0.12
+		var moved: float = forward if actor.facing().x * back > 0.0 else back
+		if moved != 0.0 or back == 0.0:
+			lines.append(PackedVector3Array([eye, head + Vector3.RIGHT * moved]))
+
+
+## Outlines of the weapons and heads during one ordinary attack from each side.
+static func ordinary_reach(left: DuelActor, right: DuelActor) -> PackedVector3Array:
+	var out: PackedVector3Array = PackedVector3Array()
+	for pair: Array in [[left, right], [right, left]]:
+		var from: DuelActor = pair[0]
+		var plan: DuelExchange = DuelExchange.new(from, pair[1], "hit", false, false)
+		for i: int in range(int(plan.attack.length / DuelExchange.SAMPLE) + 1):
+			from.solve_clip(plan.attack, float(i) * DuelExchange.SAMPLE)
+			out.append_array(from.outline(["weapon", "head"]))
+	return out
+
+
+## Everything that is in the picture at this moment.
+func _live() -> PackedVector3Array:
+	return _actors[0].outline(DuelRig.OUTLINE) + _actors[1].outline(DuelRig.OUTLINE)
+
+
+func _mind_the_cards() -> void:
+	if cards != null and cards.is_visible_in_tree() and size.y > 1.0:
+		_camera.floor_line = clampf((cards.global_position.y - global_position.y) / size.y, 0.5, 1.0)
+
+
+func _place_rings() -> void:
+	for i: int in range(2):
+		var hips: Vector3 = _actors[i].bone("hips")
+		var feet: float = minf(_actors[i].bone("foot_l").y, _actors[i].bone("foot_r").y)
+		_stage.move_ring(i, hips.lerp(_actors[i].bone("chest"), 0.5), maxf(0.0, feet - 0.13))
+
+
+func is_active() -> bool:
+	return _active
+
+
+## Takes the set down and lets the board draw again.
+func close() -> void:
+	_active = false
+	visible = false
+	if _viewport != null:
+		_picture.texture = null
+		_viewport.queue_free()
+		_viewport = null
+	_actors.clear()
+	_rest_board(false)
+	ticked.emit()
+
+
+## The board behind the picture is not drawn while the duel covers it.
+func _rest_board(resting: bool) -> void:
+	if _board_view != null and is_instance_valid(_board_view):
+		_board_view.disable_3d = resting
+	if not resting:
+		_board_view = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_EXIT_TREE or what == NOTIFICATION_PREDELETE:
+		_rest_board(false)
+	if what == NOTIFICATION_EXIT_TREE and _active:
+		# Nobody may go on waiting for a duel that is no longer on the screen.
+		_active = false
+		ticked.emit()
+
+
+func skip() -> void:
+	_skipped = true
+
+
+## The picture is drawn at screen resolution, not at the size of the UI canvas.
+func _fit_viewport() -> void:
+	if not is_inside_tree():
+		_viewport.size = Vector2i(size).max(Vector2i(320, 180))
+		return
+	var px: Vector2 = size * get_viewport().get_final_transform().get_scale()
+	var shrink: float = minf(1.0, 1440.0 / maxf(px.y, 1.0))
+	var want: Vector2i = Vector2i(px * shrink).max(Vector2i(320, 180))
+	if _viewport.size != want:
+		_viewport.size = want
+
+
+func _process(delta: float) -> void:
+	if not _active:
+		return
+	ticked.emit()
+	if not _active:
+		return
+	_fit_viewport()
+	var real: float = minf(delta, 0.05) * _speed
+	var dt: float = real
+	_real_clock += real
+	if _freeze > 0.0:
+		_freeze -= real
+		dt = 0.0
+	elif _slow > 0.0:
+		_slow -= real
+		dt = real * 0.35
+	if _striker != null and dt > 0.0:
+		dt = clampf(_strike_at - _striker.clip_time(), 0.0, dt)
+	_clock += dt
+	for a: DuelActor in _actors:
+		a.advance(dt)
+		a.rig.position = Vector3.ZERO
+	if _striker != null and _striker.clip_time() >= _strike_at - 0.0005:
+		# In the very frame the blade arrives, so sparks and recoil never lag behind it.
+		_striker = null
+		_on_landing.call()
+	if _struck != null and _freeze > 0.0:
+		# The struck figure shivers while time stands still.
+		_struck.rig.position = Vector3(0.0, 0.0, sin(_freeze * 160.0) * 0.010)
+	_flash = maxf(0.0, _flash - real * 16.0)
+	if _struck != null:
+		_struck.rig.set_flash(_flash * 0.12)
+	if _trailing != null and dt > 0.0:
+		for i: int in range(5, -1, -1):
+			var back: float = dt * float(i) / 6.0
+			_fx.add_trail_sample(_trailing.blade_at(back), back - dt)
+		if _clock >= _trail_until:
+			_trailing = null
+	_fx.advance(dt if dt > 0.0 else real * 0.12, real * 0.5)
+	if _exchange != null:
+		_camera.include(_exchange.coming(_exchange.time() + LOOK_AHEAD))
+	_camera.advance(real if _freeze <= 0.0 else real * 0.5, _live())
+	_place_rings()
+	_place_numbers()
+
+
+## Goes on as soon as `done` says so, at the start of a frame. Also ends when the duel is skipped or taken down.
+func _until(done: Callable) -> void:
+	while _active and not _skipped and not done.call():
+		await ticked
+
+
+func _wait(seconds: float) -> void:
+	var end: float = _real_clock + seconds
+	await _until(func() -> bool: return _real_clock > end)
+
+
+## How much of this control is let through by everything it belongs to.
+func _opacity() -> float:
+	var all: float = 1.0
+	var node: Node = self
+	while node is CanvasItem:
+		all *= (node as CanvasItem).modulate.a
+		node = node.get_parent()
+	return all
+
+
+func _sound(names: Array) -> void:
+	if play_sound.is_valid() and not _skipped:
+		play_sound.call(names)
+
+
+func _on_moment(actor: DuelActor, name: StringName) -> void:
+	var i: int = _actors.find(actor)
+	var ground: Color = DuelStage.dust_color(_terrains[i])
+	var other_ground: Color = DuelStage.dust_color(_terrains[1 - i])
+	match name:
+		&"push":
+			_fx.dust(actor.bone("foot_r") * Vector3(1, 0, 1), -actor.facing() * 0.9, 12, 0.026, ground)
+		&"land":
+			_fx.dust(actor.bone("foot_l") * Vector3(1, 0, 1), actor.facing() * 0.5, 12, 0.026, other_ground)
+			_sound(["move_step"])
+		&"whirl":
+			_sound(["swing_heavy", "attack_melee"])
+		&"swing":
+			_trailing = actor
+			_trail_until = _clock + 0.24
+			_fx.start_trail(Color(0.62, 0.80, 1.0) if actor.style == DuelClips.SWORD else Color(1.0, 0.80, 0.58), 1.0)
+			_sound(["swing_light", "attack_melee"] if actor.style == DuelClips.SWORD else ["swing_heavy", "attack_melee"])
+		&"bite":
+			var at: Vector3 = actor.transform * actor.rig.weapon_low_point()[0]
+			_fx.dust(at, Vector3.ZERO, 16, 0.030, other_ground)
+			_fx.chips(at, Vector3.UP, [other_ground.darkened(0.3)], 5, 0.8)
+			_camera.shake(0.016)
+			_sound(["terrain_hit"])
+		&"seat":
+			_fx.dust(actor.bone("hips") * Vector3(1, 0, 1), Vector3.ZERO, 12, 0.028, ground)
+		&"fall":
+			actor.fallen = true
+			_fx.dust(actor.bone("chest") * Vector3(1, 0, 1), Vector3.ZERO, 26, 0.036, ground)
+			_camera.shake(0.018)
+			_sound(["unit_fall", "terrain_hit"])
+
+
+# ---------------------------------------------------------------------------
+# What the combat screen calls
+# ---------------------------------------------------------------------------
+
+## Curtain up: from black to the wide shot while both fighters breathe in guard.
+func intro() -> void:
+	_curtain.color.a = 1.0
+	# The first pictures of a new scene may still show models in their resting pose and cards out of place, and
+	# the screen this belongs to may still be fading in: nothing is shown before both are over.
+	var warm: Array[int] = [0]
+	await _until(func() -> bool:
+		warm[0] += 1
+		return warm[0] > 3 and _opacity() > 0.99 or warm[0] > 30
+	)
+	_picture.visible = true
+	if _active and is_inside_tree():
+		_board_view = get_viewport()
+		_rest_board(true)
+	_mind_the_cards()
+	_camera.cut_to({"azimuth": -8.0, "distance": 4.9, "elevation": 10.0}, _reach)
+	_camera.glide_to(WIDE, _reach, 7.0)
+	var start: float = _real_clock
+	await _until(func() -> bool:
+		_curtain.color.a = 1.0 - clampf((_real_clock - start) / 0.22, 0.0, 1.0)
+		return _curtain.color.a <= 0.0
+	)
+	_curtain.color.a = 0.0
+	await _wait(0.06)
+
+
+## One blow. `outcome`: "hit", "block" or "miss". on_contact runs at the moment the blade lands.
+func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damage: int, on_contact: Callable) -> void:
+	var attacker: DuelActor = _actors[0 if left_attacks else 1]
+	var target: DuelActor = _actors[1 if left_attacks else 0]
+	var side: float = 1.0 if left_attacks else -1.0
+	# Someone who is still stepping back finishes that first.
+	await _until(func() -> bool: return attacker.is_idle() or attacker.clip_time() > 0.30 and not _is_attacking(attacker))
+	if _skipped:
+		on_contact.call()
+		return
+	_mind_the_cards()
+	var plan: DuelExchange = DuelExchange.new(attacker, target, outcome, crit, lethal)
+	_exchange = plan
+	attacker.play(plan.attack)
+	var landed: Array[bool] = [false]
+	_striker = attacker
+	_strike_at = plan.contact
+	_on_landing = func() -> void:
+		landed[0] = true
+		on_contact.call()
+		_land_blow(plan, damage)
+	if crit:
+		var low: Dictionary = CRITICAL.duplicate()
+		low["azimuth"] = float(CRITICAL["azimuth"]) * side
+		low["target"] = CRITICAL["target"] * Vector3(side, 1, 1)
+		_camera.cut_to(low, _live())
+		_camera.glide_to({"azimuth": DuelExchange.watched_from(side, true), "distance": 3.05, "target": Vector3(0.10 * side, 0.60, 0.0)}, _live(), 8.0)
+		_sound(["magic_charge", "swing_heavy"])
+	else:
+		_camera.glide_to({"azimuth": DuelExchange.watched_from(side), "elevation": 6.0, "distance": 3.5, "target": Vector3(0.05 * side, 0.49, 0.0)}, _reach, 8.0)
+	await _until(func() -> bool: return attacker.clip_time() >= plan.brace_at)
+	if not _skipped:
+		target.play(plan.brace)
+		target.advance(attacker.clip_time() - plan.brace_at)
+		if outcome == "miss":
+			_sound(["dodge_whoosh", "miss"])
+	await _until(func() -> bool: return landed[0])
+	if not landed[0]:
+		_striker = null
+		on_contact.call()
+	if _skipped:
+		return
+	await _until(func() -> bool: return plan.time() >= plan.contact + (0.24 if crit else 0.18))
+	_wide_shot(6.0)
+	var free: float = plan.contact + plan.rebound.time_of(&"free") if plan.rebound != null else plan.attack.time_of(&"free")
+	await _until(func() -> bool: return plan.time() >= free)
+
+
+## Back to the shot that shows everything, with room for what is still to come of the running blow.
+func _wide_shot(tightness: float) -> void:
+	_camera.glide_to(WIDE, _reach + _live(), tightness)
+	if _exchange != null:
+		_exchange.look_from(_exchange.time())
+
+
+func _is_attacking(actor: DuelActor) -> bool:
+	return actor._clip != null and actor._clip.moments.has(&"contact")
+
+
+func _land_blow(plan: DuelExchange, damage: int) -> void:
+	var attacker: DuelActor = plan.attacker
+	var target: DuelActor = plan.target
+	var forward: Vector3 = attacker.facing()
+	var side: float = signf(forward.x)
+	# On the target's surface, where the blade is.
+	var blade: Vector3 = attacker.bone("weapon_tip").lerp(attacker.bone("weapon_base"), 0.3)
+	var spot: Vector3 = Vector3(target.bone("chest").x - forward.x * target.rig.body_radius * 0.8, blade.y, maxf(blade.z, 0.0) + 0.06)
+	# In front of the figures, where it can be seen.
+	spot += (_camera.position - spot).normalized() * 0.12
+	if plan.outcome == "miss":
+		_number(target, "MISS", Color(0.86, 0.90, 0.96), 44)
+		return
+	_struck = target
+	if plan.outcome == "block":
+		var face: Vector3 = target.guard_mark().lerp(blade, 0.5)
+		_fx.cut_trail()
+		_trailing = null
+		attacker.play(plan.rebound)
+		_exchange.look_from(plan.contact)
+		_freeze = 0.07
+		face += (_camera.position - face).normalized() * 0.16
+		_fx.sparks(face, (-forward + Vector3.UP * 0.6), 20, 1.0)
+		_fx.flash_light(face - forward * 0.15, Color(1.0, 0.85, 0.6), 0.6, 1.0, 0.10)
+		_camera.shake(0.010)
+		_number(target, "0" if damage <= 0 else str(damage), Color(0.80, 0.86, 0.94), 50)
+		_sound(["guard_block", "armor_clang"])
+		return
+	_flash = 1.0
+	target.play(plan.reaction)
+	# Already bending when time stops, so the held picture shows the impact.
+	target.advance(0.022)
+	var cloth: Array[Color] = []
+	for m: StandardMaterial3D in target.rig.materials:
+		cloth.append(m.albedo_color)
+	if plan.crit:
+		_freeze = 0.15
+		_slow = 0.10
+		_fx.sparks(spot, forward + Vector3.UP * 0.35, 34, 1.5)
+		_fx.chips(spot, forward, cloth, 12, 1.25)
+		_fx.dust(target.position, forward * 0.6, 14, 0.032, DuelStage.dust_color(_terrains[_actors.find(target)]))
+		_fx.flash_light(spot + Vector3(0.0, 0.12, 0.42) - forward * 0.1, Color(1.0, 0.86, 0.62), 0.8, 1.5, 0.14)
+		_camera.shake(0.045)
+		_camera.glide_to({"azimuth": -14.0 * side, "distance": 2.85, "target": Vector3(0.40 * side, 0.52, 0.0)}, _live(), 11.0)
+		_exchange.look_from(plan.contact)
+		_number(target, str(damage), Color(1.0, 0.84, 0.30), 84, "CRITICAL")
+		_sound(["crit_impact", "crit"])
+	else:
+		_freeze = 0.085
+		_fx.sparks(spot, forward + Vector3.UP * 0.25, 16, 1.0)
+		_fx.chips(spot, forward, cloth, 6, 0.9)
+		_fx.flash_light(spot + Vector3(0.0, 0.12, 0.42) - forward * 0.1, Color(1.0, 0.88, 0.70), 0.22, 1.0, 0.10)
+		_camera.shake(0.014 if attacker.style == DuelClips.SWORD else 0.022)
+		_camera.glide_to({"distance": 3.25, "target": Vector3(0.16 * side, 0.49, 0.0)}, _live(), 8.0)
+		_exchange.look_from(plan.contact)
+		_number(target, str(damage), Color(1.0, 0.97, 0.92), 60)
+		_sound(["hit"])
+
+
+## Waits for the body to come to rest, then gives the winner a moment.
+func finish(loser_is_left: bool) -> void:
+	var loser: DuelActor = _actors[0 if loser_is_left else 1]
+	var winner: DuelActor = _actors[1 if loser_is_left else 0]
+	var side: float = -1.0 if loser_is_left else 1.0
+	await _until(func() -> bool: return loser.fallen or loser.is_idle())
+	await _until(func() -> bool: return winner.is_idle())
+	if _skipped:
+		return
+	var pose: DuelClip = DuelClips.victory(winner.style)
+	var room: PackedVector3Array = _live()
+	for i: int in range(1, 13):
+		winner.solve_clip(pose, float(i) * 0.04)
+		room.append_array(winner.outline(DuelRig.OUTLINE))
+	winner.play(pose)
+	_exchange = null
+	_camera.glide_to({"azimuth": -12.0 * side, "elevation": 6.0, "distance": 3.7, "target": Vector3(0.18 * side, 0.56, 0.0)}, room, 5.0)
+	await _wait(0.55)
+
+
+## Someone fell: waits until the body lies still. Also lets a fighter fall who was not felled by a blow.
+func collapse(is_left: bool) -> void:
+	var actor: DuelActor = _actors[0 if is_left else 1]
+	if not actor.dying:
+		actor.play(DuelClips.death(false, actor.style))
+	await _until(func() -> bool: return actor.fallen)
+	await _wait(0.06)
+
+
+## Fades back to the board, together with `along` (the unit cards).
+func outro(along: CanvasItem) -> void:
+	_rest_board(false)
+	var start: float = _real_clock
+	await _until(func() -> bool:
+		modulate.a = 1.0 - clampf((_real_clock - start) / 0.18, 0.0, 1.0)
+		along.modulate.a = modulate.a
+		return modulate.a <= 0.0
+	)
+
+
+func rest(seconds: float) -> void:
+	await _wait(seconds)
+
+
+# ---------------------------------------------------------------------------
+# Numbers. They hang in the scene, so that they stay beside their fighter while the camera moves.
+# ---------------------------------------------------------------------------
+
+const NUMBER_RISE: float = 0.13
+const NUMBER_HOLD: float = 0.47
+const NUMBER_LIFE: float = 0.73
+
+
+func _number(target: DuelActor, text: String, color: Color, font_size: int, caption: String = "") -> void:
+	var box: VBoxContainer = VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", -14)
+	_numbers.add_child(box)
+	for line: Array in ([[caption, 30]] if caption != "" else []) + [[text, font_size]]:
+		var l: Label = Label.new()
+		l.text = line[0]
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", int(float(line[1]) * size.y / 720.0))
+		l.add_theme_color_override("font_color", color)
+		l.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.05, 0.95))
+		l.add_theme_constant_override("outline_size", 12)
+		box.add_child(l)
+	box.size = box.get_combined_minimum_size()
+	box.pivot_offset = box.size * 0.5
+	_shown.append({"box": box, "at": _clear_spot(target, box.size), "since": _real_clock, "from": 1.7 if caption != "" else 1.4})
+	_place_numbers()
+
+
+## A place near the target's head where no weapon and no head passes while the number can be read.
+func _clear_spot(target: DuelActor, box: Vector2) -> Vector3:
+	var taken: Array[PackedVector2Array] = []
+	for i: int in range(9):
+		_exchange.solve(_exchange.contact + 0.02 + float(i) * 0.06)
+		for actor: DuelActor in _actors:
+			for part: String in ["weapon", "head"]:
+				var flat: PackedVector2Array = PackedVector2Array()
+				for q: Vector3 in actor.outline([part]):
+					flat.append(_camera.picture_position(q) * size)
+				taken.append(Geometry2D.convex_hull(flat))
+	for actor: DuelActor in _actors:
+		actor.restore()
+	# Above the head and a little behind it is best; further back, then further up, if something is there.
+	var head: Vector3 = target.bone("head")
+	var first: Vector3 = Vector3.INF
+	var best: Vector3 = Vector3.INF
+	var least: float = INF
+	for up: float in [0.46, 0.60, 0.76, 0.30]:
+		for back: float in [0.12, 0.24, 0.0, 0.36, 0.50, -0.14, 0.64]:
+			var at: Vector3 = head + Vector3.UP * up - target.facing() * back
+			var spot: Rect2 = _number_rect(at, box).grow(6.0)
+			var frame: PackedVector2Array = PackedVector2Array([spot.position, Vector2(spot.end.x, spot.position.y), spot.end, Vector2(spot.position.x, spot.end.y)])
+			var covered: float = 0.0
+			for shape: PackedVector2Array in taken:
+				if not Geometry2D.intersect_polygons(frame, shape).is_empty():
+					covered += 1.0
+			if covered == 0.0:
+				return at
+			if covered < least:
+				least = covered
+				best = at
+	return best
+
+
+func _number_rect(at: Vector3, box: Vector2) -> Rect2:
+	var home: Vector2 = _camera.picture_position(at) * size - box * 0.5
+	return Rect2(home.clamp(Vector2.ONE * 12.0, size - box - Vector2.ONE * 12.0), box)
+
+
+func _place_numbers() -> void:
+	for i: int in range(_shown.size() - 1, -1, -1):
+		var n: Dictionary = _shown[i]
+		var box: Control = n["box"]
+		var age: float = _real_clock - float(n["since"])
+		if age >= NUMBER_LIFE:
+			box.queue_free()
+			_shown.remove_at(i)
+			continue
+		var u: float = clampf(age / NUMBER_RISE, 0.0, 1.0) - 1.0
+		box.scale = Vector2.ONE * lerpf(float(n["from"]), 1.0, 1.0 + 2.7 * u * u * u + 1.7 * u * u)
+		var gone: float = clampf((age - NUMBER_HOLD) / (NUMBER_LIFE - NUMBER_HOLD), 0.0, 1.0)
+		box.position = _number_rect(n["at"], box.size).position + Vector2.UP * 26.0 * gone * gone
+		box.modulate.a = 1.0 - gone

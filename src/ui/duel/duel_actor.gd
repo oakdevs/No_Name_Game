@@ -1,0 +1,179 @@
+class_name DuelActor
+extends Node3D
+## One fighter on the duel stage: plays clips on a DuelRig and reports where the blade is.
+## Its own origin never moves; steps, leaps and falls are part of the clips. The right-hand fighter is mirrored
+## so that both weapon arms face the camera.
+
+var rig: DuelRig = null
+var style: String = DuelClips.SWORD
+var speed: float = 1.0
+var dying: bool = false
+var fallen: bool = false
+
+var _time: float = 0.0
+var _approach: float = 0.0
+var _clip: DuelClip = null
+var _clip_time: float = 0.0
+var _fired: Dictionary = {}
+var _start: DuelPose = DuelPose.new()
+var _guard: DuelPose = DuelPose.new()
+var _pose: DuelPose = DuelPose.new()
+var _probe: DuelPose = DuelPose.new()
+
+signal moment(actor: DuelActor, name: StringName)
+
+
+func setup(key: String, faction: String, weapon_style: String, on_left: bool, x: float) -> bool:
+	rig = DuelRig.new()
+	add_child(rig)
+	if not rig.setup(key, faction):
+		return false
+	style = weapon_style
+	if style == DuelClips.AXE and not rig.has_shield:
+		style = DuelClips.GREATAXE
+	# Both face each other along the stage's X axis; mirroring swaps left and right hands.
+	if on_left:
+		transform = Transform3D(Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(1, 0, 0)), Vector3(-x, 0, 0))
+		_time = 0.0
+	else:
+		transform = Transform3D(Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(-1, 0, 0)), Vector3(x, 0, 0))
+		_time = 1.3
+	DuelClips.guard(style, _time, _guard)
+	_pose.copy_from(_guard)
+	rig.settle(_pose)
+	return true
+
+
+func play(clip: DuelClip) -> void:
+	_start.copy_from(_pose)
+	# A full turn is the same as none.
+	for turned: StringName in [&"hips_rot", &"foot_l_rot", &"foot_r_rot"]:
+		var r: Vector3 = _start.get(turned)
+		_start.set(turned, Vector3(r.x, wrapf(r.y, -180.0, 180.0), r.z))
+	_clip = clip
+	_clip_time = 0.0
+	dying = dying or clip.moments.has(&"fall")
+	_fired.clear()
+
+
+func is_idle() -> bool:
+	return _clip == null
+
+
+func is_playing(clip: DuelClip) -> bool:
+	return _clip == clip and clip != null
+
+
+func clip_time() -> float:
+	return _clip_time if _clip != null else INF
+
+
+func advance(delta: float) -> void:
+	_time += delta * (0.0 if fallen else 1.0)
+	DuelClips.guard(style, _time, _guard)
+	if _clip != null:
+		_clip_time += delta
+		_clip.sample(_clip_time, _start, _guard, _pose)
+		for m: StringName in _clip.moments:
+			if not _fired.has(m) and _clip_time >= float(_clip.moments[m]):
+				_fired[m] = true
+				moment.emit(self, m)
+		if _clip != null and _clip_time >= _clip.length:
+			_clip = null
+	else:
+		_pose.copy_from(_guard)
+	rig.apply(_pose, delta)
+
+
+## Blade marks in stage space at a moment slightly before now, for smooth trails.
+func blade_at(back: float) -> PackedVector3Array:
+	if _clip != null:
+		_clip.sample(maxf(0.0, _clip_time - back), _start, _guard, _probe)
+	else:
+		_probe.copy_from(_pose)
+	rig.solve(_probe)
+	return PackedVector3Array([transform * rig.bone_position("weapon_base"), transform * rig.bone_position("weapon_tip")])
+
+
+## The attack clip for this fighter, with the approach fitted so that the blade arrives at `stop` on the stage's
+## X axis: with its point when `point_first` (against a shield), otherwise with the part that cuts.
+## A weapon that swings `through` into the ground bites there and is pulled out of the same spot again.
+func fitted_attack(crit: bool, stop: float, point_first: bool = false, through: bool = true) -> DuelClip:
+	var clip: DuelClip = DuelClips.attack(style, crit, 0.0)
+	solve_clip(clip, clip.time_of(&"contact"))
+	var side: float = facing().x
+	var mark: float = bone("weapon_tip").lerp(bone("weapon_base"), 0.22).x * side
+	if point_first:
+		for q: Vector3 in outline(["weapon"]):
+			mark = maxf(mark, q.x * side)
+	_approach = stop * side - mark
+	clip = DuelClips.attack(style, crit, _approach)
+	if through and clip.moments.has(&"lift"):
+		_plant_blade(clip)
+	return clip
+
+
+## Finds the moment the swing reaches the ground and pins the lowest point of the blade there until "lift".
+func _plant_blade(clip: DuelClip) -> void:
+	var lift: float = clip.time_of(&"lift")
+	var time: float = clip.time_of(&"contact")
+	while time < lift:
+		solve_clip(clip, time)
+		if rig.weapon_grounded:
+			break
+		time += 1.0 / 240.0
+	if time >= lift:
+		return
+	var low: Array[Vector3] = rig.weapon_low_point()
+	clip.key(time, {&"plant": 1.0, &"plant_at": low[0] * Vector3(1, 0, 1), &"plant_on": low[1]}, DuelClip.HOLD)
+	clip.key(lift, {&"plant": 1.0}, DuelClip.LINEAR)
+	clip.key(lift + 0.09, {&"plant": 0.0}, DuelClip.SMOOTH)
+	clip.at(&"bite", time)
+
+
+## Poses the rig as `clip` would have it at `time`, starting from the pose of this moment. For planning only:
+## the next advance() puts everything back.
+func solve_clip(clip: DuelClip, time: float) -> void:
+	clip.sample(maxf(time, 0.0), _pose, _guard, _probe)
+	rig.solve(_probe)
+
+
+func solve_pose(pose: DuelPose) -> void:
+	rig.solve(pose)
+
+
+## Puts the rig back into the pose of this moment after planning.
+func restore() -> void:
+	rig.solve(_pose)
+
+
+func current_pose() -> DuelPose:
+	return _pose.duplicate_pose()
+
+
+func guard_pose() -> DuelPose:
+	return _guard
+
+
+## What the attacker does when the blow is stopped.
+func rebound() -> DuelClip:
+	return DuelClips.rebound(style, _approach)
+
+
+## Outermost points of the named parts (all solid parts if none are named), in stage space.
+func outline(parts: Array[String] = []) -> PackedVector3Array:
+	return transform * rig.outline(parts)
+
+
+## The spot that stops a blow in the last solved pose: the face of the shield, or the shaft held across.
+func guard_mark() -> Vector3:
+	return bone("shield_face") if rig.has_shield else bone("weapon").lerp(bone("weapon_base"), 0.5)
+
+
+func bone(bone_name: String) -> Vector3:
+	return transform * rig.bone_position(bone_name)
+
+
+## Unit vector towards the opponent in stage space.
+func facing() -> Vector3:
+	return transform.basis.z

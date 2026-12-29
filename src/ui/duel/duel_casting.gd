@@ -1,0 +1,83 @@
+class_name DuelCasting
+extends RefCounted
+## Turns battle data into what DuelTheatre needs: which model plays a unit, which moves suit its weapon,
+## and the light of the board the duel happens on. Reads only.
+
+## Classes that borrow another class's miniature, as on the board (UnitView.MINI_CLASS_FALLBACKS).
+const CLASS_FALLBACKS: Dictionary = {
+	"berserker": "brigand",
+	"ironbreaker": "knight",
+	"orc_chieftain": "brigand",
+	"goblin_shaman": "dark_mage",
+	"frost_warden": "knight",
+}
+## Moves per weapon category. Categories without moves yet leave the duel to the 2D presentation.
+const STYLE_FOR: Dictionary = {
+	"sword": DuelClips.SWORD,
+	"axe": DuelClips.AXE,
+}
+const PLAIN_MOOD: Dictionary = {
+	"sun_color": Color(1.0, 0.94, 0.82), "sun_energy": 0.95, "fill_color": Color(0.58, 0.76, 0.98), "fill_energy": 0.24,
+	"rim_color": Color(1.0, 0.86, 0.66), "sky_top": Color(0.18, 0.42, 0.76), "sky_horizon": Color(0.56, 0.68, 0.80),
+	"ground_bottom": Color(0.08, 0.09, 0.10), "ambient_color": Color(0.78, 0.86, 1.0), "ambient_energy": 0.26,
+	"exposure": 0.70, "adjust_contrast": 1.04, "adjust_saturation": 1.08,
+}
+
+
+## A fighter for DuelTheatre.prepare(), or an empty dictionary if this unit cannot be played in 3D yet.
+static func fighter(unit: UnitInstance, registry: DataRegistry, category: String, terrain_id: String) -> Dictionary:
+	var model: String = model_key(unit, registry)
+	if model == "" or not STYLE_FOR.has(category):
+		return {}
+	return {"model": model, "faction": unit.faction, "style": String(STYLE_FOR[category]), "terrain": terrain_id}
+
+
+## The board's rule: the character's own model unless the class was changed, then the class, then a stand-in.
+static func model_key(unit: UnitInstance, registry: DataRegistry) -> String:
+	var active: String = unit.active_class_id.strip_edges().to_lower()
+	var character: CharacterDef = registry.get_character_def(unit.character_id) if registry != null else null
+	var first_class: String = character.starting_class_id if character != null else ""
+	var changed: bool = first_class != "" and unit.active_class_id != "" and unit.active_class_id != first_class
+	var wanted: Array[String] = []
+	if not changed:
+		wanted.append(unit.character_id.strip_edges().to_lower())
+	wanted.append(active)
+	wanted.append(String(CLASS_FALLBACKS.get(active, "")))
+	for key: String in wanted:
+		if key != "" and DuelRig.has_model(key):
+			return key
+	return ""
+
+
+## The light and sky the board is shown in right now, so the duel looks like the same place and time.
+static func mood_of(board_viewport: Viewport) -> Dictionary:
+	var mood: Dictionary = PLAIN_MOOD.duplicate()
+	var world: World3D = board_viewport.find_world_3d() if board_viewport != null else null
+	var env: Environment = world.environment if world != null else null
+	if env == null:
+		return mood
+	mood["ambient_color"] = env.ambient_light_color
+	mood["ambient_energy"] = env.ambient_light_energy
+	mood["exposure"] = env.tonemap_exposure
+	if env.adjustment_enabled:
+		mood["adjust_contrast"] = env.adjustment_contrast
+		mood["adjust_saturation"] = env.adjustment_saturation
+	var sky: ProceduralSkyMaterial = env.sky.sky_material as ProceduralSkyMaterial if env.sky != null else null
+	if sky != null:
+		mood["sky_top"] = sky.sky_top_color
+		mood["sky_horizon"] = sky.sky_horizon_color
+		mood["ground_bottom"] = sky.ground_bottom_color
+	var others: Array[DirectionalLight3D] = []
+	for node: Node in board_viewport.find_children("*", "DirectionalLight3D", true, false):
+		var light: DirectionalLight3D = node as DirectionalLight3D
+		if light.shadow_enabled:
+			mood["sun_color"] = light.light_color
+			mood["sun_energy"] = light.light_energy
+		else:
+			others.append(light)
+	if others.size() > 0:
+		mood["fill_color"] = others[0].light_color
+		mood["fill_energy"] = others[0].light_energy
+	if others.size() > 1:
+		mood["rim_color"] = others[1].light_color
+	return mood

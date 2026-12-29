@@ -6,6 +6,8 @@ extends UiScreen
 
 const PANEL_WIDTH: float = 800.0
 const PANEL_HEIGHT: float = 460.0
+## Height of the invisible panel around the unit cards and the XP strip in the 3D duel, in a picture of 720.
+const THEATRE_PANEL_HEIGHT: float = 730.0
 const STAGE_WIDTH: float = 768.0
 const STAGE_HEIGHT: float = 276.0
 const SPRITE_SIZE: float = 184.0
@@ -133,6 +135,14 @@ var _right_terrain_pill: Label = null
 # Full-screen cinematic backdrop (optional painterly map art)
 var _cinematic_backdrop: _CinematicBackdrop = null
 
+# 3D duel (src/ui/duel). While _theatre_on, the 2D stage is hidden and only its banners and cards remain.
+var _theatre: DuelTheatre = null
+var _theatre_on: bool = false
+var _center: CenterContainer = null
+var _header_row: HBoxContainer = null
+var _stage_frame: PanelContainer = null
+var _hp_slide: Tween = null
+
 # Arena stage controls
 var _stage_clip: Control = null
 var _stage_root: Control = null
@@ -237,6 +247,9 @@ func _process(delta: float) -> void:
 		return
 
 	_idle_time += delta
+	if _theatre_on:
+		_center.position.y = size.y - 12.0 - _panel.position.y - _panel.size.y
+		return
 
 	_update_dodge_afterimages(delta)
 
@@ -312,7 +325,7 @@ func _gui_input(event: InputEvent) -> void:
 			return
 		if mb.button_index == MOUSE_BUTTON_LEFT and _panel != null:
 			var panel_rect: Rect2 = _panel.get_global_rect()
-			if not panel_rect.has_point(mb.global_position):
+			if _theatre_on or not panel_rect.has_point(mb.global_position):
 				accept_event()
 				if elapsed_msec >= SKIP_CANCEL_GRACE_MSEC or not _is_playing:
 					request_skip()
@@ -339,6 +352,8 @@ func handle_semantic_action(action: String) -> bool:
 
 func request_skip() -> void:
 	_skip_requested = true
+	if _theatre != null:
+		_theatre.skip()
 
 
 func was_skipped() -> bool:
@@ -402,9 +417,13 @@ func play_combat_sequence(
 	if not setup_ok:
 		_is_playing = false
 		return
+	_theatre.play_sound = func(names: Array) -> void:
+		var ids: Array[String] = []
+		ids.assign(names)
+		_play_sfx_fallback(sfx, ids, 0.04)
 
 	# Subtle theatre entrance
-	if not _skip_requested and _panel != null:
+	if not _skip_requested and _panel != null and not _theatre_on:
 		_panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
 		await _animate_duration(0.16, func(t: float) -> void:
 			if is_instance_valid(_panel):
@@ -413,7 +432,7 @@ func play_combat_sequence(
 	if is_instance_valid(_panel):
 		_panel.modulate = Color.WHITE
 
-	await _wait_seconds(0.10)
+	await _wait_seconds(0.0 if _theatre_on else 0.10)
 
 	# Opening VS nameplate / weapon intro (scaled by speed_scale, instantly skipped)
 	await _play_versus_intro(state)
@@ -457,6 +476,8 @@ func play_combat_sequence(
 
 	# Finishing beat (who fell, winner pose) before returning
 	await _play_finishing_beat(events, state, sfx)
+	if _theatre_on:
+		await _theatre.outro(_panel)
 
 	_is_playing = false
 
@@ -806,6 +827,9 @@ func _play_versus_intro(_state: BattleState) -> void:
 	if _skip_requested:
 		_hide_versus_overlay()
 		return
+	if _theatre_on:
+		await _theatre.intro()
+		return
 	_populate_versus_overlay()
 	if _versus_layer == null or _versus_left_panel == null or _versus_right_panel == null:
 		return
@@ -897,6 +921,14 @@ func _play_finishing_beat(events: Array[Dictionary], _state: BattleState, sfx: S
 		_play_sfx_fallback(sfx, ["victory_stinger", "level_up"], 0.03)
 	else:
 		_play_sfx_fallback(sfx, ["defeat_stinger", "miss"], 0.03)
+	if _theatre_on:
+		_outro_label.modulate = Color.WHITE
+		_outro_label.scale = Vector2.ONE
+		if not victory:
+			# Crimson text drowns in a bright landscape.
+			_outro_label.add_theme_color_override("font_color", Color(1.0, 0.66, 0.58))
+		await _theatre.finish(not winner_is_left)
+		return
 	_vfx_layer.trigger_screen_flash(
 		Color(1.0, 0.90, 0.42, 0.34) if victory else Color(0.82, 0.12, 0.12, 0.34),
 		0.26,
@@ -1131,7 +1163,98 @@ func _prepare_duel_stage(events: Array[Dictionary], state: BattleState) -> bool:
 			list_d.append(String(sid))
 		_pending_opening_skills[init_def_id] = list_d
 
+	_theatre_on = _prepare_theatre(left_unit, right_unit, left_weapon_id, right_weapon_id, left_terrain_id, right_terrain_id, reg)
+	_show_theatre_layout(_theatre_on)
+	if _theatre_on:
+		_reserve_progress_strip(events, state)
 	return true
+
+
+## Sets up the 3D duel. False when it cannot show this pair (or nothing can be drawn), and the 2D stage plays.
+func _prepare_theatre(
+	left_unit: UnitInstance,
+	right_unit: UnitInstance,
+	left_weapon_id: String,
+	right_weapon_id: String,
+	left_terrain_id: String,
+	right_terrain_id: String,
+	reg: DataRegistry
+) -> bool:
+	if _combat_distance > 1:
+		return false
+	var left_def: ItemDef = reg.get_item_def(left_weapon_id) if (reg != null and left_weapon_id != "") else null
+	var right_def: ItemDef = reg.get_item_def(right_weapon_id) if (reg != null and right_weapon_id != "") else null
+	var fighters: Array[Dictionary] = [
+		DuelCasting.fighter(left_unit, reg, _infer_weapon_category(left_weapon_id, left_def), left_terrain_id),
+		DuelCasting.fighter(right_unit, reg, _infer_weapon_category(right_weapon_id, right_def), right_terrain_id),
+	]
+	if fighters[0].is_empty() or fighters[1].is_empty():
+		return false
+	return _theatre.prepare(fighters, DuelCasting.mood_of(get_viewport()), _speed_scale)
+
+
+## The 3D duel fills the screen; the panel keeps only the banners, the unit cards and the XP strip.
+func _show_theatre_layout(on: bool) -> void:
+	if not on:
+		_theatre.close()
+	_scrim.visible = not on
+	_cinematic_backdrop.visible = _cinematic_backdrop.visible and not on
+	_header_row.visible = not on
+	_stage_root.visible = not on
+	_stage_vignette.visible = _stage_vignette.visible and not on
+	_outro_dim.visible = not on
+	_stage_clip.clip_contents = not on
+	_stage_clip.custom_minimum_size.y = 520.0 if on else STAGE_HEIGHT
+	_panel.self_modulate.a = 0.0 if on else 1.0
+	_stage_frame.self_modulate.a = 0.0 if on else 1.0
+	if not on:
+		_center.position.y = 0.0
+
+
+## Gives the XP strip its place under the unit cards from the first picture on, so that the cards never move
+## during a duel and the camera knows how much room there is.
+func _reserve_progress_strip(events: Array[Dictionary], state: BattleState) -> void:
+	var gains_xp: bool = false
+	for ev: Dictionary in events:
+		var unit: UnitInstance = state.get_unit(String(ev.get("unit_id", "")))
+		if unit == null or unit.faction != "player":
+			continue
+		match String(ev.get("type", "")):
+			"xp_gained":
+				gains_xp = true
+			"unit_leveled_up":
+				gains_xp = true
+				_populate_level_up_row(1, 2, ev)
+				_level_up_row.visible = true
+	if not gains_xp:
+		return
+	_xp_panel.visible = true
+	_xp_panel.modulate.a = 0.0
+	_level_up_row.modulate.a = 0.0
+	# The panel itself is invisible here; its lower edge may go a little past the picture's.
+	var others: float = _panel.get_combined_minimum_size().y - _stage_clip.custom_minimum_size.y
+	_stage_clip.custom_minimum_size.y = THEATRE_PANEL_HEIGHT - others
+
+
+func _play_theatre_strike(
+	striker_is_left: bool,
+	target_is_left: bool,
+	did_hit: bool,
+	did_crit: bool,
+	damage: int,
+	target_hp_after: int
+) -> void:
+	var outcome: String = "miss" if not did_hit else ("block" if damage <= 0 else "hit")
+	await _theatre.strike(striker_is_left, outcome, did_crit, target_hp_after <= 0, damage, func() -> void:
+		_hp_slide = create_tween()
+		_hp_slide.tween_method(
+			func(hp: float) -> void: _apply_hp_visual(target_is_left, hp),
+			_left_hp_display if target_is_left else _right_hp_display, float(target_hp_after), 0.24 / _speed_scale
+		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	)
+	if _hp_slide != null:
+		_hp_slide.kill()
+	_apply_hp_visual(target_is_left, float(target_hp_after))
 
 
 func _infer_unit_hp_before(unit_id: String, fallback_hp: int, events: Array[Dictionary]) -> int:
@@ -1285,6 +1408,9 @@ func _play_combat_strike(event: Dictionary, state: BattleState, sfx: SfxBank) ->
 	# Fast path if skipped
 	if _skip_requested:
 		_apply_hp_visual(target_is_left, float(target_hp_after))
+		return
+	if _theatre_on:
+		await _play_theatre_strike(striker_is_left, target_is_left, did_hit, did_crit, damage, target_hp_after)
 		return
 
 	var is_magical: bool = _is_magical_weapon(weapon_def)
@@ -1934,6 +2060,9 @@ func _play_unit_defeated(event: Dictionary, _state: BattleState, sfx: SfxBank = 
 			pivot.modulate = Color(1.0, 1.0, 1.0, 0.0)
 			pivot.visible = false
 		return
+	if _theatre_on:
+		await _theatre.collapse(is_left)
+		return
 
 	_set_side_busy(is_left, true)
 	_trigger_stage_shake(8.0, 0.22)
@@ -2030,7 +2159,10 @@ func _play_post_duel_progression(
 		xp_before = clampi(raw_before, 0, xp_max)
 
 	_xp_panel.visible = true
-	_level_up_row.visible = false
+	_xp_panel.modulate = Color.WHITE
+	# In the 3D duel its place has been kept free from the start.
+	_level_up_row.visible = _theatre_on and did_level_up
+	_level_up_row.modulate.a = 0.0
 	_xp_bar.min_value = 0.0
 	_xp_bar.max_value = float(xp_max)
 	_xp_bar.value = float(xp_before)
@@ -2044,8 +2176,10 @@ func _play_post_duel_progression(
 		if did_level_up:
 			_populate_level_up_row(old_level, new_level, target_lvl_ev)
 			_level_up_row.visible = true
+			_level_up_row.modulate = Color.WHITE
 		return true
 
+	var someone_fell: bool = _theatre_on and not (_left_alive_visual and _right_alive_visual)
 	# Smooth XP fill animation (~0.65s total)
 	if did_level_up:
 		var total_span: float = maxf(1.0, float((xp_max - xp_before) + xp_after))
@@ -2090,10 +2224,10 @@ func _play_post_duel_progression(
 		_xp_bar.value = float(xp_after)
 		_xp_value_label.text = "%d / %d" % [xp_after, xp_max]
 		_level_up_row.modulate = Color.WHITE
-		await _wait_seconds(1.05)
+		await _wait_seconds(0.70 if someone_fell else 1.05)
 	else:
 		var last_tick_step: int = -1
-		await _animate_duration(0.62, func(t: float) -> void:
+		var fill: Callable = func(t: float) -> void:
 			var cur: float = lerpf(float(xp_before), float(xp_after), _ease_out_cubic(t))
 			_xp_bar.value = cur
 			_xp_value_label.text = "%d / %d" % [roundi(cur), xp_max]
@@ -2101,10 +2235,15 @@ func _play_post_duel_progression(
 			if step_bucket != last_tick_step:
 				last_tick_step = step_bucket
 				_play_sfx(sfx, "xp_tick", 0.04)
-		)
-		_xp_bar.value = float(xp_after)
-		_xp_value_label.text = "%d / %d" % [xp_after, xp_max]
-		await _wait_seconds(0.16)
+		if someone_fell:
+			# The bar slows down towards its end: the winner's salute starts while the last points come in.
+			_animate_duration(0.62, fill)
+			await _wait_seconds(0.44)
+		else:
+			await _animate_duration(0.62, fill)
+			_xp_bar.value = float(xp_after)
+			_xp_value_label.text = "%d / %d" % [xp_after, xp_max]
+			await _wait_seconds(0.16)
 
 	return true
 
@@ -2468,7 +2607,12 @@ func _ensure_ui_built() -> void:
 	_cinematic_backdrop.visible = false
 	add_child(_cinematic_backdrop)
 
+	_theatre = DuelTheatre.new()
+	_theatre.name = "DuelTheatre"
+	add_child(_theatre)
+
 	var center: CenterContainer = CenterContainer.new()
+	_center = center
 	center.name = "TheatreCenter"
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2503,6 +2647,7 @@ func _ensure_ui_built() -> void:
 	var header_hbox: HBoxContainer = HBoxContainer.new()
 	header_hbox.add_theme_constant_override("separation", 10)
 	root_vbox.add_child(header_hbox)
+	_header_row = header_hbox
 
 	_left_terrain_pill = Label.new()
 	_left_terrain_pill.text = "PLAINS"
@@ -2540,6 +2685,7 @@ func _ensure_ui_built() -> void:
 	stage_border.content_margin_bottom = 0.0
 	stage_frame.add_theme_stylebox_override("panel", stage_border)
 	root_vbox.add_child(stage_frame)
+	_stage_frame = stage_frame
 
 	_stage_clip = Control.new()
 	_stage_clip.name = "ArenaStageClip"
@@ -2641,6 +2787,7 @@ func _ensure_ui_built() -> void:
 	root_vbox.add_child(hud_hbox)
 
 	_left_card = _build_unit_hud_card(true)
+	_theatre.cards = _left_card
 	hud_hbox.add_child(_left_card)
 
 	var vsep: VSeparator = VSeparator.new()

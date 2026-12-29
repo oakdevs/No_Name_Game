@@ -1,0 +1,95 @@
+class_name DuelClip
+extends RefCounted
+## A short performance: keys per pose channel plus named moments (contact, footfalls, ...).
+##
+## A clip never states where it starts. It continues from whatever pose the fighter has when it begins,
+## and channels without keys keep breathing in the guard stance. A key value of null means "back to guard".
+## Channels are keyed separately, so hips can lead, the chest can follow and the blade can arrive last.
+
+enum { LINEAR, IN, IN_HARD, OUT, OUT_HARD, SMOOTH, OVERSHOOT, HOLD }
+
+var length: float = 0.0
+var tracks: Dictionary = {}
+var moments: Dictionary = {}
+## Feet leave the ground only between two different foot keys; this is the height of that step.
+var step_height: Dictionary = {}
+
+
+func key(time: float, values: Dictionary, easing: int = SMOOTH) -> DuelClip:
+	for channel: StringName in values:
+		if not tracks.has(channel):
+			tracks[channel] = []
+		(tracks[channel] as Array).append([time, values[channel], easing])
+	length = maxf(length, time)
+	return self
+
+
+## Moves one foot ("foot_l" or "foot_r") through the air between two moments; it stays planted otherwise.
+func step(foot: StringName, from_time: float, to_time: float, target: Variant, height: float = 0.05, easing: int = SMOOTH) -> DuelClip:
+	key(from_time, {foot: &"stay"}, HOLD)
+	key(to_time, {foot: target}, easing)
+	(tracks[foot] as Array).back().append(height)
+	return self
+
+
+func at(moment: StringName, time: float) -> DuelClip:
+	moments[moment] = time
+	length = maxf(length, time)
+	return self
+
+
+func time_of(moment: StringName, fallback: float = 0.0) -> float:
+	return float(moments.get(moment, fallback))
+
+
+## Writes the pose at `time` into `out`. `start` is the pose the clip began from, `guard` the live idle pose.
+func sample(time: float, start: DuelPose, guard: DuelPose, out: DuelPose) -> void:
+	for channel: StringName in DuelPose.CHANNELS:
+		var home: Variant = guard.get(channel)
+		if not tracks.has(channel):
+			# Untouched channels ease from the starting pose into the guard.
+			out.set(channel, DuelPose.mix(start.get(channel), home, smoothstep(0.0, 0.18, time)))
+			continue
+		var prev_value: Variant = start.get(channel)
+		var prev_time: float = 0.0
+		var value: Variant = null
+		var done: bool = false
+		for k: Array in tracks[channel]:
+			var target: Variant = k[1]
+			if target is StringName:
+				target = prev_value
+			elif target == null:
+				target = home
+			if time <= float(k[0]):
+				var span: float = maxf(float(k[0]) - prev_time, 0.0001)
+				var raw: float = clampf((time - prev_time) / span, 0.0, 1.0)
+				value = DuelPose.mix(prev_value, target, ease_value(raw, int(k[2])))
+				if k.size() > 3:
+					(value as Vector3).y += 0.0
+					value = (value as Vector3) + Vector3.UP * float(k[3]) * 4.0 * raw * (1.0 - raw)
+				done = true
+				break
+			prev_value = target
+			prev_time = float(k[0])
+		out.set(channel, value if done else prev_value)
+
+
+static func ease_value(t: float, easing: int) -> float:
+	match easing:
+		LINEAR:
+			return t
+		IN:
+			return t * t
+		IN_HARD:
+			return t * t * t
+		OUT:
+			return 1.0 - (1.0 - t) * (1.0 - t)
+		OUT_HARD:
+			return 1.0 - pow(1.0 - t, 3.0)
+		OVERSHOOT:
+			var u: float = t - 1.0
+			return 1.0 + 2.2 * u * u * u + 1.2 * u * u
+		HOLD:
+			return 0.0 if t < 1.0 else 1.0
+		_:
+			return t * t * (3.0 - 2.0 * t)
