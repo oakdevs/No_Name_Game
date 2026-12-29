@@ -78,7 +78,7 @@
     },
     "starting_bag": ["javelin", "killer_edge", "vulnerary"],
     "portrait_id": "portrait_wyvern",
-    "sprite_id": "class_vanguard",
+    "sprite_id": "unit_scaleblade",
     "ai_profile": "aggressive"
   },
   "rattlebones": {
