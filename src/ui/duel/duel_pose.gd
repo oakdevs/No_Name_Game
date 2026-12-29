@@ -47,8 +47,13 @@ const CHANNELS: Array[StringName] = [
 ]
 
 
+## Every channel of this kind of pose. A rider's has more of them, see DuelRidePose.
+func channels() -> Array[StringName]:
+	return CHANNELS
+
+
 func copy_from(other: DuelPose) -> void:
-	for c: StringName in CHANNELS:
+	for c: StringName in channels():
 		set(c, other.get(c))
 
 

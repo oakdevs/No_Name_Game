@@ -28,6 +28,9 @@ static func fighter(unit: UnitInstance, registry: DataRegistry, category: String
 	var style: String = DuelStyles.named(category, wish)
 	var now: ClassDef = registry.get_class_def(unit.active_class_id) if registry != null else null
 	var rides: bool = now != null and NOT_ON_FOOT.has(now.movement_type) and not DuelStyles.TABLE.has(wish)
+	if style != "" and DuelMount.beast_of(model) != "":
+		style = DuelStyles.RIDER
+		rides = false
 	if model == "" or style == "" or rides:
 		return {}
 	return {"model": model, "faction": unit.faction, "style": style, "terrain": terrain_id}

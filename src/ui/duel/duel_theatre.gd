@@ -119,11 +119,13 @@ func set_up(fighters: Array[Dictionary], mood: Dictionary, speed: float) -> bool
 		_terrains[i] = String(f["terrain"])
 		var actor: DuelActor = DuelActor.new()
 		_world.add_child(actor)
-		if not actor.setup(String(f["model"]), String(f["faction"]), String(f["style"]), i == 0, HOME):
+		if not actor.setup(String(f["model"]), String(f["faction"]), String(f["style"]), i == 0, DuelMount.home(String(f["model"]), HOME)):
 			_viewport.queue_free()
 			_viewport = null
 			return false
 		actor.moment.connect(_on_moment)
+		if actor.rig.mount != null:
+			actor.rig.mount.stepped.connect(_on_hoof.bind(actor))
 		_actors.append(actor)
 		_stage.add_ring(SIDE_COLOR.get(String(f["faction"]), Color.WHITE))
 	_fx = DuelFx.new()
@@ -131,6 +133,7 @@ func set_up(fighters: Array[Dictionary], mood: Dictionary, speed: float) -> bool
 	_camera = DuelCamera.new()
 	_world.add_child(_camera)
 	_camera.current = true
+	_stage.further = (Vector2(absf(_actors[0].position.x), absf(_actors[1].position.x)) - Vector2.ONE * HOME) * 1.4
 	_reach = DuelTheatre.ordinary_reach(_actors[0], _actors[1])
 	_exchange = null
 	_mood = mood
@@ -211,7 +214,7 @@ static func ordinary_reach(left: DuelActor, right: DuelActor) -> PackedVector3Ar
 		var plan: DuelExchange = DuelExchange.new(from, pair[1], "hit", false, false)
 		for i: int in range(int(plan.attack.length / DuelExchange.SAMPLE) + 1):
 			from.solve_clip(plan.attack, float(i) * DuelExchange.SAMPLE)
-			out.append_array(from.outline(["weapon", "head"]))
+			out.append_array(from.outline(["weapon", "head", "mount"]))
 	return out
 
 
@@ -227,6 +230,10 @@ func _mind_the_cards() -> void:
 
 func _place_rings() -> void:
 	for i: int in range(2):
+		var animal: DuelMount = _actors[i].rig.mount
+		if animal != null:
+			_stage.move_ring(i, _actors[i].transform * animal.shadow(), 0.0, 1.65)
+			continue
 		var hips: Vector3 = _actors[i].bone("hips")
 		var feet: float = minf(_actors[i].bone("foot_l").y, _actors[i].bone("foot_r").y)
 		_stage.move_ring(i, hips.lerp(_actors[i].bone("chest"), 0.5), maxf(0.0, feet - 0.13))
@@ -354,6 +361,15 @@ func _sound(names: Array) -> void:
 		play_sound.call(names)
 
 
+func _on_hoof(at: Vector3, force: float, actor: DuelActor) -> void:
+	if not _active:
+		return
+	var i: int = _actors.find(actor)
+	_fx.dust(actor.transform * at, -actor.facing() * 0.5 * force, int(3.0 + 7.0 * force), 0.016 + 0.012 * force, DuelStage.dust_color(_terrains[i]))
+	if force > 0.6:
+		_sound(["move_step"])
+
+
 func _on_moment(actor: DuelActor, name: StringName) -> void:
 	var i: int = _actors.find(actor)
 	var ground: Color = DuelStage.dust_color(_terrains[i])
@@ -432,7 +448,7 @@ func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damag
 	_furnish()
 	_mind_the_cards()
 	# Every second ordinary blow looks different, by number and not by chance, so that a replay stays the same.
-	attacker.other_way = not crit and attacker.blows % 2 == 1
+	attacker.other_way = not crit and attacker.blows % 2 == 1 and target.rig.mount == null
 	attacker.blows += 0 if crit else 1
 	var plan: DuelExchange = DuelExchange.new(attacker, target, outcome, crit, lethal)
 	_exchange = plan

@@ -31,6 +31,9 @@ static func _shouldered(yaw: float) -> Quaternion:
 
 ## The living guard pose at `time`: breathing, a slow shift of weight, and a weapon that never quite rests.
 static func guard(style: String, time: float, p: DuelPose) -> void:
+	if DuelStyles.is_mounted(style):
+		DuelMountClips.guard(style, time, p)
+		return
 	if DuelStyles.is_pole(style):
 		DuelPoleClips.guard(style, time, p)
 		return
@@ -85,6 +88,8 @@ static func guard(style: String, time: float, p: DuelPose) -> void:
 ## `rise`: how much steeper a long weapon has to point to meet this opponent.
 ## `other`: the second ordinary attack of the style, for whoever strikes again.
 static func attack(style: String, crit: bool, a: float, rise: float = 0.0, other: bool = false) -> DuelClip:
+	if DuelStyles.is_mounted(style):
+		return DuelMountClips.attack(style, crit, a, rise)
 	var c: DuelClip = null
 	if DuelStyles.is_pole(style):
 		c = DuelPoleClips.attack(style, crit, a, rise, other)
@@ -376,6 +381,8 @@ static func _axe_crit(style: String, a: float) -> DuelClip:
 
 ## The blow is stopped: the weapon springs back off the guard and the arm goes with it.
 static func rebound(style: String, a: float) -> DuelClip:
+	if DuelStyles.is_mounted(style):
+		return DuelMountClips.rebound(style, a)
 	if DuelStyles.is_pole(style):
 		return DuelPoleClips.rebound(style, a)
 	var c: DuelClip = DuelClip.new()
@@ -409,6 +416,8 @@ const DEATH_FAR: Vector2 = Vector2(0.10, 0.24)
 
 ## How long before the contact someone who is about to be hit starts to move.
 static func caught_lead(style: String) -> float:
+	if DuelStyles.is_mounted(style):
+		return DuelMountClips.CAUGHT_LEAD
 	if DuelStyles.is_pole(style):
 		return DuelPoleClips.CAUGHT_LEAD
 	return 0.05 if style == GREATAXE else 0.10
@@ -417,6 +426,8 @@ static func caught_lead(style: String) -> float:
 ## Too late to parry. A shield is still low and outside when the blow arrives; a two-handed axe has only just begun to
 ## come up, and it is the blow that throws it aside.
 static func caught(style: String) -> DuelClip:
+	if DuelStyles.is_mounted(style):
+		return DuelMountClips.caught(style)
 	if DuelStyles.is_pole(style):
 		return DuelPoleClips.caught(style)
 	var c: DuelClip = DuelClip.new()
@@ -434,6 +445,8 @@ static func caught(style: String) -> DuelClip:
 
 ## Rocked back by a normal hit: the head snaps, one foot catches the weight.
 static func flinch(style: String) -> DuelClip:
+	if DuelStyles.is_mounted(style):
+		return DuelMountClips.flinch(style)
 	if DuelStyles.is_pole(style):
 		return DuelPoleClips.flinch(style)
 	var c: DuelClip = DuelClip.new()
@@ -454,6 +467,8 @@ static func flinch(style: String) -> DuelClip:
 
 ## Thrown back by a critical: off the ground, a hard landing on the back foot, a second catch step.
 static func heavy_hit(style: String = SWORD) -> DuelClip:
+	if DuelStyles.is_mounted(style):
+		return DuelMountClips.heavy_hit(style)
 	if DuelStyles.is_pole(style):
 		return DuelPoleClips.heavy_hit(style)
 	var c: DuelClip = DuelClip.new()
@@ -486,6 +501,8 @@ static func heavy_hit(style: String = SWORD) -> DuelClip:
 ## than usual the shield is held, in arm lengths, and `across` how far it is brought over to the side of the
 ## weapon by arm and chest; 1 is as far as looks easy.
 static func block(with_shield: bool, style: String, up: float = 0.0, across: float = 0.0) -> DuelClip:
+	if DuelStyles.is_mounted(style):
+		return DuelMountClips.block(with_shield, style, up, across)
 	if DuelStyles.is_pole(style):
 		return DuelPoleClips.block(with_shield, style, up, across)
 	var c: DuelClip = DuelClip.new()
@@ -513,6 +530,8 @@ static func block(with_shield: bool, style: String, up: float = 0.0, across: flo
 ## Sees it coming and springs back out of reach: the elbow pulls the shield in and the weapon goes behind, so that
 ## nothing is left in front for the blade to touch. `more` is how much further than usual the leap has to go.
 static func dodge(more: float = 0.0, style: String = SWORD) -> DuelClip:
+	if DuelStyles.is_mounted(style):
+		return DuelMountClips.dodge(style, more)
 	if DuelStyles.is_pole(style):
 		return DuelPoleClips.dodge(style, more)
 	var c: DuelClip = DuelClip.new()
@@ -538,6 +557,8 @@ static func dodge(more: float = 0.0, style: String = SWORD) -> DuelClip:
 ## The blow lifts the body off its feet and turns it. It lands, the rear knee gives, the seat hits the ground, then the shoulders,
 ## and the weapon last. Heights are only wishes: DuelRig lets the body rest on the ground, whatever its size.
 static func death(hard: bool, style: String = SWORD) -> DuelClip:
+	if DuelStyles.is_mounted(style):
+		return DuelMountClips.death(hard, style)
 	if DuelStyles.is_pole(style):
 		return DuelPoleClips.death(hard, style)
 	var c: DuelClip = DuelClip.new()
@@ -577,6 +598,8 @@ static func death(hard: bool, style: String = SWORD) -> DuelClip:
 
 ## Short flourish for the one still standing.
 static func victory(style: String) -> DuelClip:
+	if DuelStyles.is_mounted(style):
+		return DuelMountClips.victory(style)
 	if DuelStyles.is_pole(style):
 		return DuelPoleClips.victory(style)
 	var c: DuelClip = DuelClip.new()

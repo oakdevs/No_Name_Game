@@ -80,6 +80,8 @@ var _materials: Dictionary = {}
 var _shade: ShaderMaterial = null
 ## The corners in front of the fight. They step aside when the camera comes close.
 var _corners: Array[Node3D] = []
+## How much further out than usual the fighters stand, left and right; the corners in front make room for them.
+var further: Vector2 = Vector2.ZERO
 ## Props with their places in the wide shots, in the low shots from the left and in those from the right.
 var _movers: Array[Node3D] = []
 var _places: Array[PackedVector3Array] = []
@@ -618,7 +620,7 @@ func _step_aside(close: float, turned: float) -> void:
 		var places: PackedVector3Array = _places[i]
 		_movers[i].position = places[0].lerp(places[1].lerp(places[2], right), close)
 	for i: int in range(_corners.size()):
-		_corners[i].position.x = [-1.0, 1.0][i] * 3.4 * close
+		_corners[i].position.x = [-1.0, 1.0][i] * (3.4 * close + further[i])
 		_corners[i].visible = close < 0.98
 
 
@@ -640,7 +642,8 @@ func add_ring(color: Color) -> int:
 	return _rings.size() - 1
 
 
-func move_ring(index: int, under: Vector3, lift: float) -> void:
+func move_ring(index: int, under: Vector3, lift: float, wide: float = 1.0) -> void:
 	var node: MeshInstance3D = _rings[index]
 	node.position = Vector3(under.x, 0.006 + index * 0.001, under.z)
+	node.scale = Vector3(wide, 1.0, wide)
 	(node.material_override as ShaderMaterial).set_shader_parameter("strength", clampf(1.0 - lift * 2.2, 0.15, 1.0))

@@ -95,7 +95,7 @@ func time_of(moment: StringName, fallback: float = 0.0) -> float:
 
 ## Writes the pose at `time` into `out`. `start` is the pose the clip began from, `guard` the live idle pose.
 func sample(time: float, start: DuelPose, guard: DuelPose, out: DuelPose) -> void:
-	for channel: StringName in DuelPose.CHANNELS:
+	for channel: StringName in out.channels():
 		var home: Variant = guard.get(channel)
 		if not tracks.has(channel):
 			# Untouched channels ease from the starting pose into the guard.

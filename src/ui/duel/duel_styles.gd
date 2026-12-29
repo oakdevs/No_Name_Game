@@ -20,11 +20,14 @@ const PIKE: String = "pike"
 const HALBERD: String = "halberd"
 ## Two-handed spear of someone who fights from the air.
 const DRAGOON: String = "dragoon"
+## Lance on horseback, see DuelMountClips. The models that have a mount always use it.
+const RIDER: String = "rider"
 
 ## category: weapon category this style belongs to. two_hands: both hands are on the weapon.
 ## pole: a long shaft that thrusts. heavy: slow and loud. trail: colour behind the blade.
 ## alone / paired: the style to use instead when the other hand is empty / holds something.
 const TABLE: Dictionary = {
+	RIDER: {"category": "lance", "two_hands": false, "pole": true, "heavy": true, "trail": Color(0.80, 0.90, 1.0)},
 	SWORD: {"category": "sword", "two_hands": false, "pole": false, "heavy": false, "trail": Color(0.62, 0.80, 1.0)},
 	AXE: {"category": "axe", "two_hands": false, "pole": false, "heavy": true, "trail": Color(1.0, 0.80, 0.58), "alone": GREATAXE},
 	GREATAXE: {"category": "axe", "two_hands": true, "pole": false, "heavy": true, "trail": Color(1.0, 0.80, 0.58), "paired": AXE},
@@ -55,6 +58,10 @@ static func fitting(style: String, length: float, other_hand: bool) -> String:
 	elif length < 0.60 and is_pole(out):
 		out = SWORD
 	return String(TABLE[out].get("paired" if other_hand else "alone", out))
+
+
+static func is_mounted(style: String) -> bool:
+	return style == RIDER
 
 
 static func is_pole(style: String) -> bool:

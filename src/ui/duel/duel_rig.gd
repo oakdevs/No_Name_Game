@@ -24,7 +24,7 @@ const FIST: float = 0.09
 ## The most distance any cloth keeps from the body.
 const CLOTH_ROOM: float = 0.06
 ## Parts that decide how much room a fighter takes in the picture.
-const OUTLINE: Array[String] = ["weapon", "weapon_l", "shield", "head", "chest", "hand_l", "hand_r", "foot_l", "foot_r"]
+const OUTLINE: Array[String] = ["weapon", "weapon_l", "shield", "head", "chest", "hand_l", "hand_r", "foot_l", "foot_r", "mount"]
 ## How far a head on the ground can be pushed towards the chest, in radians.
 const MAX_NOD: float = 0.6
 ## How far a broad back may prop up the trunk of a lying body, in radians. Beyond that it would look half seated.
@@ -55,6 +55,8 @@ var blade_width: float = 0.08
 ## True when the last solved pose had to stop the weapon at the ground.
 var weapon_grounded: bool = false
 var materials: Array[StandardMaterial3D] = []
+## The animal below, if this is a rider. It turns every pose into one on its back.
+var mount: DuelMount = null
 
 var _skel: Skeleton3D = null
 var _mesh: MeshInstance3D = null
@@ -126,6 +128,10 @@ class _Solid:
 	var inverse: Transform3D = Transform3D.IDENTITY
 	## Arms and shield: cloth stays between them and the body, so it never hides a hand.
 	var is_arm: bool = false
+	## Something under the fighter that is no part of him, a horse for instance: where it is now. A cape is cut to lie
+	## on it with its middle; only its edges have to be kept out, and those slide off to their side.
+	var beneath: bool = false
+	var place: Transform3D = Transform3D.IDENTITY
 	## An arm that lies against the body: cloth goes round both, there is no room for it between them.
 	var pressed: bool = false
 
@@ -314,6 +320,8 @@ func set_flash(amount: float) -> void:
 		return
 	_overlay.albedo_color.a = clampf(amount, 0.0, 1.0)
 	_mesh.material_overlay = _overlay if amount > 0.01 else null
+	if mount != null:
+		mount.set_flash(amount)
 
 
 ## Shows one of the faces "normal", "effort", "hurt", "closed" or "blink". Models with a single face ignore it.
@@ -321,6 +329,8 @@ func set_flash(amount: float) -> void:
 ## A material called "<name>_faces<n>" carries n equally wide pictures side by side in this order: normal, effort,
 ## hurt, closed. The model's UVs are the same as for a single picture. Without a fourth picture "closed" shows "hurt", and nobody blinks.
 func set_face(face: StringName) -> void:
+	if mount != null:
+		mount.set_face(face)
 	if face == _face:
 		return
 	_face = face
@@ -338,12 +348,18 @@ func bone_position(bone_name: String) -> Vector3:
 	return _xf[_id[bone_name]].origin if _id.has(bone_name) else Vector3(0.0, height * 0.6, 0.0)
 
 
-## Outermost points of the named parts in the last solved pose. An empty list means every solid part.
+func bone_transform(bone_name: String) -> Transform3D:
+	return _xf[_id[bone_name]]
+
+
+## Outermost points of the named parts in the last solved pose; "mount" is the whole animal. An empty list means every solid part.
 func outline(parts: Array[String] = []) -> PackedVector3Array:
 	var out: PackedVector3Array = PackedVector3Array()
 	if parts.is_empty():
 		for b: int in _hulls:
 			out.append_array(_xf[b] * (_hulls[b] as PackedVector3Array))
+	if mount != null and parts.has("mount"):
+		out.append_array(mount.outline())
 	for part: String in parts:
 		if _id.has(part) and _hulls.has(_id[part]):
 			out.append_array(_xf[_id[part]] * (_hulls[_id[part]] as PackedVector3Array))
@@ -396,6 +412,8 @@ func rest_position(bone_name: String) -> Vector3:
 
 ## Computes where every solid bone goes. Cheap enough to run several times per frame for the blade trail.
 func solve(p: DuelPose) -> void:
+	if mount != null:
+		p = mount.seat(p)
 	var chest: int = _id["chest"]
 	var hips_b: Basis = _euler(p.hips_rot)
 	var chest_b: Basis = hips_b * _euler(p.chest)
@@ -719,6 +737,8 @@ func apply(p: DuelPose, delta: float) -> void:
 	for i: int in range(_xf.size()):
 		var local: Transform3D = _xf[i] if _parent[i] < 0 else _xf[_parent[i]].affine_inverse() * _xf[i]
 		_skel.set_bone_pose(i, local)
+	if mount != null:
+		mount.apply(delta)
 
 
 # ---------------------------------------------------------------------------
@@ -785,27 +805,45 @@ func _build_chains() -> void:
 		_build_probes(c)
 
 
+## Lets cloth lie on something outside the body. `points`: its corners in a space of its own; place_support() moves it.
+func add_support(points: PackedVector3Array) -> int:
+	var s: _Solid = _solid_of(points)
+	s.beneath = true
+	_solids.append(s)
+	for probe: _Probe in _probes:
+		probe.room.append(probe.chain.radius * 0.6)
+		probe.clear.append(0)
+	return _solids.size() - 1
+
+
+func place_support(index: int, at: Transform3D) -> void:
+	_solids[index].place = at
+
+
 func _build_solids() -> void:
 	for part: String in ["hips", "chest", "head", "thigh_l", "thigh_r", "shin_l", "shin_r", "foot_l", "foot_r", "farm_l", "farm_r", "hand_l", "hand_r", "shield"]:
 		if not _id.has(part) or not _hulls.has(_id[part]):
 			continue
-		var s: _Solid = _Solid.new()
+		var s: _Solid = _solid_of(_hulls[_id[part]])
 		s.bone = _id[part]
 		s.is_arm = part.begins_with("farm") or part.begins_with("hand") or part == "shield"
-		s.reach.resize(_directions.size())
-		s.reach.fill(-INF)
-		var points: PackedVector3Array = _hulls[s.bone]
-		for q: Vector3 in points:
-			s.middle += q / float(points.size())
-		for q: Vector3 in points:
-			s.radius = maxf(s.radius, q.distance_to(s.middle))
-			for d: int in range(_directions.size()):
-				s.reach[d] = maxf(s.reach[d], q.dot(_directions[d]))
-		s.box = AABB(points[0], Vector3.ZERO)
-		for q: Vector3 in points:
-			s.box = s.box.expand(q)
-		s.box = s.box.grow(CLOTH_ROOM)
 		_solids.append(s)
+
+
+func _solid_of(points: PackedVector3Array) -> _Solid:
+	var s: _Solid = _Solid.new()
+	s.reach.resize(_directions.size())
+	s.reach.fill(-INF)
+	s.box = AABB(points[0], Vector3.ZERO)
+	for q: Vector3 in points:
+		s.middle += q / float(points.size())
+		s.box = s.box.expand(q)
+	for q: Vector3 in points:
+		s.radius = maxf(s.radius, q.distance_to(s.middle))
+		for d: int in range(_directions.size()):
+			s.reach[d] = maxf(s.reach[d], q.dot(_directions[d]))
+	s.box = s.box.grow(CLOTH_ROOM)
+	return s
 
 
 ## Spreads probes over the cloth, dense enough that no leg fits between them.
@@ -877,8 +915,10 @@ func _swing_cloth(dt: float) -> void:
 ## Moves all cloth out of the body and off the ground. Once per frame is enough, because the body moves only once.
 func _keep_cloth_out() -> void:
 	for s: _Solid in _solids:
-		s.at = _xf[s.bone] * s.middle
-		s.inverse = _xf[s.bone].affine_inverse()
+		if not s.beneath:
+			s.place = _xf[s.bone]
+		s.at = s.place * s.middle
+		s.inverse = s.place.affine_inverse()
 	for s: _Solid in _solids:
 		s.pressed = s.is_arm and minf(distance_to("chest", s.at), distance_to("hips", s.at)) < s.radius
 	var body: Basis = _xf[_id["hips"]].basis
@@ -1003,7 +1043,15 @@ func _keep_out(probe: _Probe) -> bool:
 	for k: int in c.near[probe.row]:
 		var s: _Solid = _solids[k]
 		var aim: Vector3 = c.aim
-		if s.is_arm and not s.pressed:
+		if s.beneath:
+			if probe.across < 0.01 or probe.across > 0.99:
+				var aside: Vector3 = _slide_off(s, at, probe.room[k])
+				at += aside
+				push += aside
+			continue
+		# A lock of hair is thin: it stays on the body's side of an arm even if that arm lies against the body.
+		var beside: bool = s.is_arm and (not s.pressed or c.anchor == _id["head"])
+		if beside:
 			var core: float = _xf[_chest].origin.x
 			# Cloth beside an arm belongs on the side of the body, however far out it is.
 			var side: float = s.at.x - core
@@ -1015,12 +1063,12 @@ func _keep_out(probe: _Probe) -> bool:
 		elif at.distance_squared_to(s.at) > (s.radius + CLOTH_ROOM) * (s.radius + CLOTH_ROOM):
 			continue
 		var q: Vector3 = s.inverse * at
-		if (not s.is_arm or s.pressed) and not s.box.has_point(q):
+		if not beside and not s.box.has_point(q):
 			continue
 		var room: float = probe.room[k] + (maxf(_spare, CAPE_ROOM) if c.is_cape else 0.0)
 		var last: int = probe.clear[k]
 		var still_clear: bool = room - q.dot(_directions[last]) + s.reach[last] < 0.0015
-		if still_clear and (not s.is_arm or s.pressed):
+		if still_clear and not beside:
 			continue
 		aim = aim * _xf[s.bone].basis
 		if still_clear and _directions[last].dot(aim) >= -0.3:
@@ -1031,7 +1079,7 @@ func _keep_out(probe: _Probe) -> bool:
 		for d: int in range(_directions.size()):
 			var dir: Vector3 = _directions[d]
 			var facing: float = dir.dot(aim)
-			if s.is_arm and not s.pressed and facing < -0.3:
+			if beside and facing < -0.3:
 				continue
 			var gap: float = room - q.dot(dir) + s.reach[d]
 			if gap < 0.0015:
@@ -1063,6 +1111,20 @@ func _keep_out(probe: _Probe) -> bool:
 			_shift(c.partner, probe.row - 1, push * up * probe.across)
 		_shift(c.partner, probe.row, push * low * probe.across)
 	return true
+
+
+## The way level to the side out of something under the fighter, however deep the spot is inside.
+func _slide_off(s: _Solid, at: Vector3, room: float) -> Vector3:
+	var q: Vector3 = s.inverse * at
+	var side: float = signf(q.x - s.middle.x)
+	var least: float = INF
+	for d: int in range(_directions.size()):
+		var gap: float = room - q.dot(_directions[d]) + s.reach[d]
+		if gap <= 0.0:
+			return Vector3.ZERO
+		if _directions[d].x * side > 0.3:
+			least = minf(least, gap / (_directions[d].x * side))
+	return s.place.basis.x * side * minf(least, 0.08)
 
 
 ## A cape never comes round to the front: it stays behind a plane through the back.

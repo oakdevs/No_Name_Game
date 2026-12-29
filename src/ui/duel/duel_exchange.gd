@@ -101,7 +101,7 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 			if crit and (DuelStyles.is_pole(attacker.style) or DuelStyles.is_pole(target.style)):
 				# A long weapon is slow to go: whoever got out of its way comes back when it does.
 				brace.pause(DuelClips.DODGED, attack.time_of(&"free") - contact - DODGED_LONG_ENOUGH)
-			elif DuelStyles.is_pole(target.style) and not DuelStyles.is_pole(attacker.style):
+			elif DuelStyles.is_pole(target.style) and not DuelStyles.is_pole(attacker.style) and not DuelStyles.is_mounted(target.style):
 				brace.pause(DuelClips.DODGED, WAIT_WITH_THE_SHAFT)
 		_:
 			brace_at = contact - DuelClips.caught_lead(target.style)
@@ -109,7 +109,7 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 				reaction = DuelClips.death(crit, target.style)
 			else:
 				reaction = DuelClips.heavy_hit(target.style) if crit else DuelClips.flinch(target.style)
-	if DuelStyles.is_pole(target.style) and not DuelStyles.is_pole(attacker.style) and not lethal:
+	if DuelStyles.is_pole(target.style) and not DuelStyles.is_pole(attacker.style) and not lethal and not DuelStyles.is_mounted(target.style):
 		# A long weapon would sweep whoever stands close: it comes back when the other one is away.
 		if outcome == "block":
 			brace.pause(DuelClips.BLOCK_LEAD + BEFORE_THE_SHAFT, WAIT_WITH_THE_SHAFT)
@@ -173,6 +173,8 @@ func _fit_attack(stop: Vector3, parts: Array[String], leeway: float) -> void:
 ## The body gives way in the very moment of the blow, and that is the picture that is held: the weapon goes as much
 ## deeper as it takes to still touch it there.
 func _follow_the_recoil() -> void:
+	if DuelStyles.is_mounted(attacker.style):
+		return
 	for _pass: int in range(3):
 		solve(contact + HELD)
 		attacker.solve_clip(attack, contact)

@@ -45,7 +45,17 @@ func setup(key: String, faction: String, weapon_style: String, on_left: bool, x:
 	if not rig.setup(key, faction):
 		return false
 	style = DuelStyles.fitting(weapon_style, (rig.reach + rig.butt) / rig.height, rig.other_hand_full)
-	if DuelStyles.is_pole(style):
+	if DuelMount.beast_of(key) != "":
+		rig.mount = DuelMount.new()
+		rig.add_child(rig.mount)
+		if not rig.mount.setup(key, rig):
+			return false
+		style = DuelStyles.RIDER
+		_start = DuelRidePose.new()
+		_guard = DuelRidePose.new()
+		_pose = DuelRidePose.new()
+		_probe = DuelRidePose.new()
+	elif DuelStyles.is_pole(style):
 		rig.long_shaft = true
 		rig.grip = DuelPoleClips.BUTT - rig.butt
 	# Both face each other along the stage's X axis; mirroring swaps left and right hands.
@@ -146,7 +156,7 @@ func fitted_attack(crit: bool, stop: Vector3, point_first: bool = false, through
 		if DuelStyles.is_pole(style):
 			var fist: Vector3 = bone("hand_" + rig.weapon_side)
 			rise = clampf(rise + (stop.y - tip.y) / maxf(absf(tip.x - fist.x), 0.3), -0.45, 0.45)
-			if clip.thrust:
+			if clip.thrust and not DuelStyles.is_mounted(style):
 				swerve = clampf(swerve + rad_to_deg((transform.basis.inverse() * (stop - tip)).x / maxf(absf(tip.x - fist.x), 0.3)), -MAX_SWERVE, MAX_SWERVE)
 		else:
 			var off: float = edge.y - stop.y
@@ -234,6 +244,8 @@ func bone(bone_name: String) -> Vector3:
 ## Unit vector towards the opponent in stage space.
 ## Whether both feet stand near enough to the place of the guard to start a blow from here.
 func nearly_home() -> bool:
+	if rig.mount != null:
+		return DuelMount.all_hooves_home(_pose, _guard)
 	return maxf(absf(_pose.foot_l.z - _guard.foot_l.z), absf(_pose.foot_r.z - _guard.foot_r.z)) < NEARLY_HOME
 
 
