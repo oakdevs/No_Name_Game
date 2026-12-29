@@ -85,8 +85,10 @@ def human_ear(p, size, W):
 
 
 class Head:
-    def __init__(self, F, shape=None, scale=1.0, field=None, skin="Skin"):
-        """shape: changes to HUMAN; field: a field of your own instead (orc, lizard), in the head's space."""
+    def __init__(self, F, shape=None, scale=1.0, field=None, skin="Skin", soft=None):
+        """shape: changes to HUMAN; field: a field of your own instead (orc, lizard), in the head's space.
+        soft: (simpler field, share 0..1): the light on the face follows that field so much, without edges at nose and lips."""
+        self.soft = soft
         self.F, self.s, self.skin, self.shape = F, scale, skin, {**HUMAN, **(shape or {})}
         self.field = field or human(self.shape)
         self.origin = F.j("head")
@@ -132,6 +134,11 @@ class Head:
         """Head and neck. hide(points): True where hair or a helmet covers the skin for good."""
         f = self.field
         P, N = field_mesh(f, (-0.150, 0.690, -0.135), (0.150, 1.045, 0.170), 0.0027, tris, relax=3)
+        if self.soft:
+            g, share = self.soft
+            n = unit(np.stack([g(P + e) - g(P - e) for e in np.eye(3) * 3e-3], -1))
+            face_ = smoothstep(-0.005, 0.030, P[..., 2]) * smoothstep(0.072, 0.064, np.abs(P[..., 0])) * smoothstep(0.768, 0.780, P[..., 1])
+            N = unit(N + (n - N) * (share * face_)[..., None])
         c = P.mean(1)
         low = c[:, 1] < 0.782 - self.shape["long"]
         low &= (c[:, 2] < 0.035)
@@ -139,11 +146,14 @@ class Head:
         uv = self.label(P)
         col = np.ones(P.shape)
         if self.shape["ear"]:
-            hollow = human_ear(mirror(P), self.shape["ear"], self.shape["width"])[1] * (np.abs(P[..., 0]) > 0.078)
+            hollow = human_ear(mirror(P) + v3(0, self.shape.get("ear_low", 0.0), 0), self.shape["ear"], self.shape["width"])[1] * (np.abs(P[..., 0]) > 0.078)
             col = 1 - hollow[..., None] * v3(0.30, 0.46, 0.50)
         if tint:
             col = col * tint(P)
-        for name, sel, ao in (("neck", low & ~gone, 0.9), ("head", ~low & ~gone, 0.55)):
+        if self.soft:  # the shadow of the chin on the neck
+            under = smoothstep(0.048, 0.030, P[..., 2]) * smoothstep(0.802, 0.784, P[..., 1])
+            col = col * (1 - v3(0.40, 0.52, 0.55) * under[..., None])
+        for name, sel, ao in (("neck", low & ~gone, 0.15 if self.soft else 0.9), ("head", ~low & ~gone, 0.15 if self.soft else 0.55)):
             self.add(name, self.skin, P[sel], N[sel], uv[sel], col[sel], ao=ao)
 
     def paint(self, picture, **k):

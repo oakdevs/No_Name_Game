@@ -76,6 +76,29 @@ def columns(path, specs, seed=3, lines=9, contrast=0.35):
     print(path)
 
 
+def ribbons(path, specs, seed=3, shine=0.75, dark=0.55, at_=(0.30, 0.68)):
+    """Big shining strands as in the drawings: per column (dark, body, light, tip). Broad soft bands of light run along the strand
+    and are strongest at the heights at_ (0 root, 1 tip), a dark line lies in each valley and both edges sink into shadow. No fine hairs."""
+    v, u = np.meshgrid(np.linspace(0, 1, H), np.linspace(-1, 1, W), indexing="ij")
+    parts = []
+    for i, spec in enumerate(specs):
+        low, body, light, tip = (lin([int(c.lstrip("#")[k:k + 2], 16) for k in (0, 2, 4)]) for c in spec)
+        rng = np.random.default_rng(seed + i)
+        x = u + 0.05 * np.sin(2.6 * v + rng.uniform(0, 6.3))
+        c = low + (body - low) * smooth(-0.02, 0.24, v)[..., None]
+        c = c + (tip - c) * smooth(0.52, 0.96, v)[..., None]
+        glow = sum(g * np.exp(-((v - a) / 0.17) ** 2) for a, g in zip(at_, (1.0, 0.75)))
+        for a, wd, g in ((rng.uniform(-0.40, -0.25), 0.24, 1.0), (rng.uniform(0.30, 0.45), 0.17, 0.45)):
+            on = np.exp(-(np.abs(x - a) / wd) ** 2.2) * (0.25 + 0.75 * np.clip(glow, 0, 1))
+            c = c + (np.maximum(light, tip * 0.9) - c) * (shine * g * on)[..., None]
+        for a, g in ((rng.uniform(-0.02, 0.10), 0.75),):
+            c = c * (1 - 0.45 * g * dark * np.exp(-((x - a) / 0.055) ** 2) * smooth(0.02, 0.2, v) * (1 - smooth(0.7, 0.95, v)))[..., None]
+        c = c * (1 - dark * np.abs(u) ** 4)[..., None]
+        parts.append(np.clip(c, 0, 1) ** (1 / 2.2) * 255)
+    Image.fromarray(np.clip(np.concatenate(parts, 1), 0, 255).astype(np.uint8)).save(path, optimize=True)
+    print(path)
+
+
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
     clumps(os.path.join(here, "rowan_hair.png"), (84, 34, 18), (152, 70, 32), (206, 116, 56), (238, 156, 60), 3, tip_plain=0.28, tip_from=0.50)

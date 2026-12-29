@@ -8,8 +8,9 @@ A fighter is one short script of descriptions. `cedric.py` (human, plate, cowl, 
 | `parts.py` | `Fighter`: plates, trunk, cape, cowl, belt, skirt, arms, hands, legs, boots, fur |
 | `parts_head.py` | `Head`: skull and face shape, ears, locks, beard, braid, band, helmet, horn, hood |
 | `parts_arms.py` | weapons and shields |
-| `parts_woman.py` | `lady()`: the head of a grown woman for `F.head(**lady())`, with eyes, mouth and nose to start from |
-| `parts_hair.py` | `Mane`: long hair (`swoop` combed over the skull, `sheaf` a row of waves, `flow`, `raw`, `body` the dark ground below), `plait` |
+| `parts_woman.py` | `lady(outline)`: the head of a grown woman for `F.head(**lady(FACE))`, turned from the outline of the drawn face |
+| `face_drawn.py` | `drawn_face(...)`: the four faces taken from the drawn sheet `drawn/faces_<id>.png` and laid on the head |
+| `parts_hair.py` | `Mane`: long hair (`front` traced from the drawn face, `swoop` combed over the skull, `sheaf` a row of waves, `flow`, `raw`, `body` the dark ground below), `plait` |
 | `parts_finery.py` | circlet, drops, hoops, brooch, open diamonds, buckle, strap, leaf, star |
 | `parts_robe.py` | collar, bell sleeve, mantle, hanging panel, second cape border, `gown_chains`, `leave_away` |
 | `parts_hood.py` | raised hood with a golden border |
@@ -17,7 +18,7 @@ A fighter is one short script of descriptions. `cedric.py` (human, plate, cowl, 
 | `parts_bow.py`, `arrows.py` | bow with a string that can be drawn, quiver, arrows; `arrows.py` writes `arrow_<key>.glb` |
 | `parts_orc.py` | `Orc` (a `Fighter`): orc head with tusks, bare trunk and arms, big fists, big boots, fur shawl, sash, skull buckle, slabs, spikes, leg rings; `mark` paints a sharp sign on any part |
 | `face.py` | paints the picture with the four faces: eyes, brows, mouth, stubble, scars, war paint, wrinkles |
-| `hair_paint.py` | `columns(...)`: the picture on the locks, one colour set per column |
+| `hair_paint.py` | `columns(...)`: the picture on the locks, one colour set per column; `ribbons(...)`: smooth, with broad bands of light, for long hair |
 | `surfaces.py` | materials (`metal`, `matte`, `painted`, `GOLD`), borders, one lock, one fist |
 | `kit.py` | raw tools: fields, meshes, sweeps |
 | `../skeleton.py` | turns the joint table into the bones the duel code expects |
@@ -38,6 +39,21 @@ parts whose names start like that, to look at the mesh; the second step needs th
 
 `rowan.py` and `brigand_1.py` still take the old route: `parts.json <key>` for the build script and a joints file as
 first argument of the model script.
+
+## Faces after a drawing
+
+`maren.py`, `lyra.py` and `talia.py` show it. The drawn sheet is laid over the front view of the head:
+
+1. Copy `faces_<id>.png` to `drawn/`. Read three pixel numbers in its first face: column of the middle, row of the pupils,
+   row of the lowest point of the chin (`marks`). One pixel is then 0.103 / (chin - pupils) metres of the head's space;
+   pupils stand at height 0.879, the chin at 0.776.
+2. `FACE`: half width of the drawn face for some heights. `lady(FACE)` turns the head from it, `drawn_face(..., outline=FACE)`
+   lays eyes, brows, nose and mouth of all four expressions on it. Between them the skin is clean, the duel has its own light.
+3. `hide=[polygon, ...]` for strands and jewels across the face, a little larger than they are; `mirror=[...]` for a brow
+   that is half covered. Keep the polygons 3 mm away from what is to stay: the edge is softened.
+4. Hair at the front: `M.front(((x, height, distance above the skull), ...), width)` with the numbers read from the same drawing.
+5. Test: render the head from the front without perspective, 0.36 m wide, and blend it with the drawing at the same scale.
+   Eyes, nose, mouth and chin must coincide; then look at it in the light of the duel (`gain`, `warm`, `rose`).
 
 ## Step by step
 
