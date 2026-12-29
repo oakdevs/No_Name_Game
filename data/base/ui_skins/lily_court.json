@@ -65,63 +65,63 @@
 	"styles": {
 		"dialog": {
 			"texture": "dialog.png",
-			"margins": [30, 26, 30, 26],
-			"expand": [0, 0, 0, 0],
+			"margins": [78, 85, 78, 85],
+			"expand": [7, 9, 7, 9],
 			"edges": "stretch",
-			"content": [24, 20, 24, 20],
+			"content": [24, 22, 24, 22],
 			"fill": {
 				"top": "#F9F9E8",
 				"bottom": "#CEDFC8"
 			},
-			"fill_inset": [3, 4, 3, 4]
+			"fill_inset": [2, 2, 2, 2]
 		},
 		"title_menu": {
 			"texture": "dialog.png",
-			"margins": [30, 26, 30, 26],
-			"expand": [0, 0, 0, 0],
+			"margins": [78, 85, 78, 85],
+			"expand": [7, 9, 7, 9],
 			"edges": "stretch",
-			"content": [24, 20, 24, 20],
+			"content": [24, 22, 24, 22],
 			"fill": {
 				"top": "#F9F9E8",
 				"bottom": "#CEDFC8"
 			},
-			"fill_inset": [3, 4, 3, 4]
+			"fill_inset": [2, 2, 2, 2]
 		},
 		"title_briefing": {
-			"texture": "dialog.png",
-			"margins": [30, 26, 30, 26],
-			"expand": [0, 0, 0, 0],
+			"texture": "title_briefing.png",
+			"margins": [60, 42, 60, 42],
+			"expand": [4, 6, 4, 6],
 			"edges": "stretch",
-			"content": [24, 20, 24, 20],
+			"content": [20, 16, 20, 16],
 			"fill": {
 				"top": "#F9F9E8",
 				"bottom": "#CEDFC8"
 			},
-			"fill_inset": [3, 4, 3, 4]
+			"fill_inset": [2, 2, 2, 2]
 		},
 		"card": {
 			"texture": "card.png",
-			"margins": [20, 16, 20, 16],
-			"expand": [0, 0, 0, 0],
+			"margins": [56, 28, 56, 28],
+			"expand": [3, 5, 3, 5],
 			"edges": "stretch",
 			"content": [16, 12, 16, 12],
 			"fill": {
 				"top": "#F9F9E8",
 				"bottom": "#CEDFC8"
 			},
-			"fill_inset": [2, 3, 2, 3]
+			"fill_inset": [1, 1, 1, 1]
 		},
 		"popup": {
 			"texture": "card.png",
-			"margins": [20, 16, 20, 16],
-			"expand": [0, 0, 0, 0],
+			"margins": [56, 28, 56, 28],
+			"expand": [3, 5, 3, 5],
 			"edges": "stretch",
 			"content": [16, 12, 16, 12],
 			"fill": {
 				"top": "#F9F9E8",
 				"bottom": "#CEDFC8"
 			},
-			"fill_inset": [2, 3, 2, 3]
+			"fill_inset": [1, 1, 1, 1]
 		},
 		"slim": {
 			"texture": "slim.png",
@@ -281,12 +281,14 @@
 		"well": {
 			"color": "#CDDCC6",
 			"border": "#A17C39",
-			"border_width": 1
+			"border_width": 1,
+			"content": [10, 8, 10, 8]
 		},
 		"key": {
 			"color": "#FFFBED",
 			"border": "#A17C39",
-			"border_width": 1
+			"border_width": 1,
+			"content": [5, 1, 5, 1]
 		},
 		"scroll": {
 			"color": "#ADC6AD"
@@ -321,11 +323,11 @@
 		"menu_align": "center",
 		"screen_border": {
 			"texture": "screen.png",
-			"margins": [26, 20, 26, 20],
+			"margins": [100, 100, 100, 100],
 			"expand": [0, 0, 0, 0],
 			"edges": "stretch",
-			"content": [0, 0, 0, 0]
+			"content": [28, 36, 28, 36]
 		},
-		"margin": 16
+		"margin": 26
 	}
 }
