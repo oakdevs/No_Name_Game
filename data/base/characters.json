@@ -86,7 +86,7 @@
     },
     "starting_bag": [],
     "portrait_id": "portrait_talia",
-    "sprite_id": "class_archer",
+    "sprite_id": "unit_talia",
     "ai_profile": "ranged"
   },
   "bram": {
@@ -103,7 +103,7 @@
     },
     "starting_bag": ["hand_axe"],
     "portrait_id": "portrait_bram",
-    "sprite_id": "class_brigand",
+    "sprite_id": "unit_bram",
     "ai_profile": "aggressive"
   },
   "brigand_1": {
