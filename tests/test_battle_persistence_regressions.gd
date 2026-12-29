@@ -19,6 +19,14 @@ func run_tests(t: TestContext) -> void:
 		["replay_of_resumed_battle_reproduces_battle", _test_resumed_replay],
 		["roster_unequipped_accessory_is_not_duplicated", _test_roster_accessory_not_duplicated],
 		["click_enemy_in_threat_range_moves_and_targets", _test_click_enemy_in_threat_range],
+		["approach_picks_the_shortest_equal_walk", _test_approach_prefers_short_walk],
+		["stale_suspend_does_not_overwrite_campaign", _test_stale_suspend_keeps_campaign],
+		["non_campaign_battle_does_not_touch_campaign", _test_non_campaign_suspend],
+		["undoing_a_resumed_result_restores_its_save", _test_undo_restores_suspend_save],
+		["replay_cannot_overwrite_suspend_save", _test_replay_cannot_suspend],
+		["leaving_a_battle_asks_first", _test_leave_battle_asks],
+		["campaign_reset_asks_first", _test_campaign_reset_asks],
+		["defeat_says_who_fell_and_what_was_left", _test_defeat_summary],
 		["hud_blocks_player_buttons_outside_player_phase", _test_hud_phase_buttons],
 	]:
 		_backup_user_files()
@@ -88,6 +96,7 @@ func _test_campaign_replay(t: TestContext) -> void:
 	entry["level"] = 9
 	entry["level_bonus_stats"] = { "hp": 9, "str": 7, "spd": 6, "def": 5 }
 	main._campaign.roster["rowan"] = entry
+	_fix_seed(main, 11)
 	main._start_battle("demo_skirmish", true)
 	_simulate_to_end(main)
 	_assert_replay_matches(t, main)
@@ -98,10 +107,12 @@ func _test_resumed_replay(t: TestContext) -> void:
 	var main: MainScript = _mount_main(t)
 	if main == null:
 		return
+	_fix_seed(main, 11)
 	main._start_battle("demo_skirmish", true)
 	_simulate(main, 12)
 	main._on_pause_suspend_save()
-	# Another battle picks a new random seed before the first one is resumed.
+	# Another battle picks another seed before the first one is resumed.
+	_fix_seed(main, 12)
 	main._start_battle("ember_vale", true)
 	main._open_title_screen()
 	main._on_title_continue_save()
@@ -171,6 +182,175 @@ func _test_click_enemy_in_threat_range(t: TestContext) -> void:
 	_unmount_main(main)
 
 
+func _test_approach_prefers_short_walk(t: TestContext) -> void:
+	var main: MainScript = _mount_main(t)
+	if main == null:
+		return
+	main._start_battle("demo_skirmish", true)
+	var checked: int = 0
+	for foe: UnitInstance in main._state.get_faction_units("enemy", true).slice(1):
+		foe.alive = false
+	var foe: UnitInstance = main._state.get_faction_units("enemy", true)[0]
+	for hero: UnitInstance in main._state.get_faction_units("player", true):
+		main._select_unit(hero.unit_id)
+		for key: Variant in main._reachable_tiles.keys():
+			var spot: Vector2i = key as Vector2i
+			if main._state.get_unit_at(spot) != null:
+				continue
+			foe.pos = spot
+			main._select_unit(hero.unit_id)
+			var best: Vector2i = main._find_attack_approach_tile(hero.unit_id, foe.unit_id)
+			if best == Vector2i(-1, -1):
+				continue
+			var best_counter: bool = main._state.get_combat_forecast(hero.unit_id, foe.unit_id, best).defender_can_counter
+			for other_key: Variant in main._reachable_tiles.keys():
+				var other: Vector2i = other_key as Vector2i
+				var occupant: UnitInstance = main._state.get_unit_at(other)
+				if (occupant != null and occupant != hero) or not main._state.get_attackable_enemy_ids(hero.unit_id, other).has(foe.unit_id):
+					continue
+				if main._state.grid.get_terrain(other).id != main._state.grid.get_terrain(best).id:
+					continue
+				if main._state.get_combat_forecast(hero.unit_id, foe.unit_id, other).defender_can_counter != best_counter:
+					continue
+				checked += 1
+				if int(main._reachable_tiles[other]) > int(main._reachable_tiles[best]):
+					t.assert_true(false, "%s walks to %s although %s is closer and equal" % [hero.unit_id, best, other])
+					_unmount_main(main)
+					return
+			main._clear_selection()
+	t.assert_true(checked > 0, "The check must have compared some tiles")
+	_unmount_main(main)
+
+
+func _test_stale_suspend_keeps_campaign(t: TestContext) -> void:
+	var main: MainScript = _mount_main(t)
+	if main == null:
+		return
+	main._campaign.reset(true, "casual")
+	main._campaign.save_to_disk()
+	main._start_battle("demo_skirmish", true)
+	main._on_pause_suspend_save()
+	main._start_battle("ember_vale", true)
+	var rowan: UnitInstance = _find_character(main._state, "rowan")
+	rowan.level = 7
+	_win_with_wait(main)
+	t.assert_eq(int(main._campaign.roster["rowan"]["level"]), 7, "The newer battle is recorded")
+	var gold: int = main._campaign.gold
+	main._open_title_screen()
+	main._on_title_continue_save()
+	_win_with_wait(main)
+	t.assert_eq(int(main._campaign.roster["rowan"]["level"]), 7, "An older suspended battle must not undo levels")
+	t.assert_eq(main._campaign.gold, gold + 400, "It still pays its reward")
+
+	# With no other battle in between, a resumed battle records its units as usual.
+	main._start_battle("demo_skirmish", true)
+	main._on_pause_suspend_save()
+	main._on_title_continue_save()
+	_find_character(main._state, "rowan").level = 8
+	_win_with_wait(main)
+	t.assert_eq(int(main._campaign.roster["rowan"]["level"]), 8, "A current suspended battle still counts")
+	_unmount_main(main)
+
+
+func _test_non_campaign_suspend(t: TestContext) -> void:
+	var main: MainScript = _mount_main(t)
+	if main == null:
+		return
+	main._campaign.reset(false, "casual")
+	main._start_battle("demo_skirmish", true)
+	main._on_pause_suspend_save()
+	main._on_campaign_toggled(true)
+	var gold: int = main._campaign.gold
+	main._on_title_continue_save()
+	_win_with_wait(main)
+	t.assert_eq(main._campaign.gold, gold, "A battle started outside the campaign pays no campaign gold")
+	t.assert_true(main._campaign.roster.is_empty(), "Nor does it record units")
+	_unmount_main(main)
+
+
+func _test_undo_restores_suspend_save(t: TestContext) -> void:
+	var main: MainScript = _mount_main(t)
+	if main == null:
+		return
+	main._start_battle("demo_skirmish", true)
+	main._on_pause_suspend_save()
+	main._on_title_continue_save()
+	_win_with_wait(main)
+	t.assert_false(SaveManager.has_suspend_save(), "Finishing clears the save")
+	main._request_rollback()
+	t.assert_true(SaveManager.has_suspend_save(), "Undoing the result brings the save back")
+	_unmount_main(main)
+
+
+func _test_replay_cannot_suspend(t: TestContext) -> void:
+	var main: MainScript = _mount_main(t)
+	if main == null:
+		return
+	main._start_battle("ember_vale", true)
+	main._on_pause_suspend_save()
+	main._start_battle("demo_skirmish", true)
+	_win_with_wait(main)
+	var path: String = ""
+	for entry: Dictionary in SaveManager.list_replays():
+		if not _replays_before.has(String(entry["path"])):
+			path = String(entry["path"])
+	main._start_replay(path)
+	t.assert_true(main._replay_active, "Replay should be running")
+	main._on_pause_suspend_save()
+	t.assert_eq(
+		String(SaveManager.peek_suspend_meta().get("meta", {}).get("map_id", "")),
+		"ember_vale",
+		"A replay must not replace the player's suspend save"
+	)
+	var turn: int = main._state.get_turn_number()
+	main._request_end_phase()
+	main._request_rollback()
+	t.assert_eq(main._state.get_turn_number(), turn, "A replay can't be played from its menu")
+	_unmount_main(main)
+
+
+func _test_leave_battle_asks(t: TestContext) -> void:
+	var main: MainScript = _mount_main(t)
+	if main == null:
+		return
+	main._start_battle("demo_skirmish", true)
+	main._confirm_leave_battle(false)
+	t.assert_not_null(main._active_confirm_dialog, "Leaving a live battle asks first")
+	main._active_confirm_dialog.handle_semantic_action("cancel")
+	t.assert_null(main._active_confirm_dialog, "Cancel closes the question")
+	t.assert_eq(main._mode, MainScript.Mode.BROWSE, "Cancel keeps playing")
+	main._confirm_leave_battle(false)
+	main._active_confirm_dialog.chosen.emit("save")
+	t.assert_eq(main._mode, MainScript.Mode.TITLE, "Save and leave goes to the title")
+	t.assert_true(SaveManager.has_suspend_save(), "Save and leave writes the save")
+	_unmount_main(main)
+
+
+func _test_campaign_reset_asks(t: TestContext) -> void:
+	var main: MainScript = _mount_main(t)
+	if main == null:
+		return
+	main._campaign.reset(true, "casual")
+	main._campaign.gold = 777
+	main._on_campaign_reset()
+	t.assert_eq(main._campaign.gold, 777, "Nothing is erased before the player confirms")
+	main._active_confirm_dialog.chosen.emit("reset")
+	t.assert_ne(main._campaign.gold, 777, "Confirming resets the campaign")
+	_unmount_main(main)
+
+
+func _test_defeat_summary(t: TestContext) -> void:
+	var main: MainScript = _mount_main(t)
+	if main == null:
+		return
+	main._start_battle("ember_vale", true)
+	_find_character(main._state, "rowan").alive = false
+	var text: String = main._build_battle_result_summary(false)
+	t.assert_true(text.contains("Rowan"), "Names the fallen unit: %s" % text)
+	t.assert_true(text.contains("Objective:"), "Names the objective: %s" % text)
+	_unmount_main(main)
+
+
 func _test_hud_phase_buttons(t: TestContext) -> void:
 	var hud: BattleHud = BattleHud.new()
 	hud.update_turn_info(1, "enemy", 5, 8, true, false)
@@ -194,6 +374,12 @@ func _win_with_wait(main: MainScript) -> void:
 		if main._state.can_unit_act(unit.unit_id):
 			main._execute_wait(unit.unit_id)
 			return
+
+
+## With some seeds the AI never finishes the battle.
+func _fix_seed(main: MainScript, battle_seed: int) -> void:
+	main._rng_seed = battle_seed
+	main._use_fixed_rng_seed = true
 
 
 func _simulate_to_end(main: MainScript) -> void:

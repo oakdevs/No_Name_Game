@@ -55,6 +55,8 @@ var _moved_before_action_menu: bool = false
 var _pre_move_undo_depth: int = -1
 var _battle_session_id: int = 0
 var _danger_zone_enabled: bool = false
+## True from the start of the enemy phase until control returns to the player.
+var _other_phase_running: bool = false
 var _battle_friendly_start_count: int = 0
 var _battle_result_recorded: bool = false
 ## Seed and starting snapshot of the current battle, saved with its replay so playback is exact.
@@ -62,6 +64,11 @@ var _battle_seed: int = 1337
 var _battle_initial_snapshot: Dictionary = {}
 ## True when the current battle was resumed from the suspend save (and so may delete it when it ends).
 var _battle_from_suspend: bool = false
+## Campaign roster revision this battle started from, or -1 when it is not a campaign battle.
+## If the campaign has moved on by the time the battle ends, its units are not written back.
+var _battle_campaign_revision: int = -1
+## Suspend save deleted when the resumed battle ended, put back if that result is undone.
+var _finished_suspend_save: Dictionary = {}
 ## Progress/campaign data from just before the last result, restored if that result is undone.
 var _records_before_result: Dictionary = {}
 var _replay_active: bool = false
@@ -76,10 +83,14 @@ var _active_title_screen: TitleScreen = null
 var _active_campaign_panel: CampaignConvoyPanel = null
 var _active_mod_panel: ModManagerPanel = null
 var _active_combat_anim_screen: CombatAnimationScreen = null
+var _active_confirm_dialog: ConfirmDialog = null
 var _active_cutscene_screen: StoryCutsceneScreen = null
 
 
 func _ready() -> void:
+	# _notification() asks first when closing the window would lose a battle.
+	if is_inside_tree():
+		get_tree().auto_accept_quit = false
 	_registry = DataRegistry.new()
 	var load_errors: Array[String] = _registry.load_all()
 	if not load_errors.is_empty():
@@ -93,6 +104,7 @@ func _ready() -> void:
 	_progress.load_from_disk()
 
 	_campaign = CampaignManager.new()
+	_campaign.set_registry(_registry)
 	_campaign.load_from_disk()
 
 	_sfx = SfxBank.new()
@@ -233,6 +245,14 @@ func _connect_hud_signals() -> void:
 	_hud.return_to_title_clicked.connect(_return_to_title)
 	_hud.restart_battle_clicked.connect(func() -> void: _start_battle(_current_map_id))
 	_hud.minimap_tile_clicked.connect(_on_minimap_tile_clicked)
+	if _hud.has_signal("rotate_left_clicked"):
+		_hud.connect("rotate_left_clicked", _on_action_triggered.bind("camera_rot_left"))
+	if _hud.has_signal("rotate_right_clicked"):
+		_hud.connect("rotate_right_clicked", _on_action_triggered.bind("camera_rot_right"))
+	if _hud.has_signal("inspect_clicked"):
+		_hud.connect("inspect_clicked", _on_action_triggered.bind("inspect"))
+	if _hud.has_signal("skip_phase_clicked"):
+		_hud.connect("skip_phase_clicked", _skip_other_phase)
 
 
 # ==============================================================================
@@ -248,6 +268,7 @@ func _build_backdrop_board(map_id: String) -> void:
 
 func _open_title_screen() -> void:
 	_battle_session_id += 1
+	_other_phase_running = false
 	_replay_active = false
 	_mode = Mode.TITLE
 	_stop_ambience()
@@ -305,6 +326,7 @@ func _on_title_continue_save() -> void:
 
 func _resume_from_suspend(loaded: Dictionary) -> void:
 	_battle_session_id += 1
+	_other_phase_running = false
 	_replay_active = false
 	_ui_stack.clear_screens(true)
 	_clear_screen_refs()
@@ -321,6 +343,10 @@ func _resume_from_suspend(loaded: Dictionary) -> void:
 	if target_map_id == "" or _registry.get_map_def(target_map_id) == null:
 		_sfx.play("cancel")
 		_open_title_screen()
+		_show_notice(
+			"Can't continue this battle",
+			"The map \"%s\" is not installed. Put its data pack back to continue." % String(meta.get("map_name", target_map_id))
+		)
 		return
 	_current_map_id = target_map_id
 
@@ -334,6 +360,9 @@ func _resume_from_suspend(loaded: Dictionary) -> void:
 	_battle_result_recorded = false
 	_records_before_result.clear()
 	_battle_from_suspend = true
+	_finished_suspend_save.clear()
+	# Saves written before this field existed count as current.
+	_battle_campaign_revision = int(meta.get("campaign_revision", _current_campaign_revision()))
 	_battle_seed = int(_state.rng.serialize().get("seed", _rng_seed))
 	var raw_initial: Variant = meta.get("initial_snapshot", {})
 	_battle_initial_snapshot = (raw_initial as Dictionary).duplicate(true) if raw_initial is Dictionary else {}
@@ -369,7 +398,10 @@ func _resume_from_suspend(loaded: Dictionary) -> void:
 		return
 	_mode = Mode.BROWSE
 	_sfx.play("phase_player")
-	_hud.show_status_toast("Resumed suspend save (Turn %d)" % _state.get_turn_number())
+	if _campaign != null and _campaign.enabled and not _is_campaign_battle_current():
+		_hud.show_status_toast("Your campaign has moved on. This battle won't change your units.")
+	else:
+		_hud.show_status_toast("Resumed on turn %d" % _state.get_turn_number())
 	if _state.get_current_faction() != "player":
 		await _run_enemy_phase()
 
@@ -399,6 +431,7 @@ func _open_campaign_convoy_panel() -> void:
 		return
 	_sfx.play("confirm")
 	_active_campaign_panel = CampaignConvoyPanel.new()
+	_refresh_panel_hints()
 	_active_campaign_panel.configure(_campaign, _registry)
 	_active_campaign_panel.campaign_toggled.connect(_on_campaign_toggled)
 	_active_campaign_panel.defeat_mode_toggled.connect(_on_campaign_defeat_mode_toggled)
@@ -512,6 +545,20 @@ func _on_campaign_equip_roster_item(character_id: String, bag_index: int) -> voi
 func _on_campaign_reset() -> void:
 	if _campaign == null:
 		return
+	_open_confirm_dialog(
+		"Reset the campaign?",
+		"This erases all units, gold, items and support bonds. It can't be undone.",
+		[
+			{ "id": "cancel", "label": "Keep my campaign" },
+			{ "id": "reset", "label": "Erase and start over" },
+		],
+		func(choice_id: String) -> void:
+			if choice_id == "reset":
+				_reset_campaign()
+	)
+
+
+func _reset_campaign() -> void:
 	_campaign.reset(_campaign.enabled, _campaign.defeat_mode)
 	_campaign.save_to_disk()
 	_refresh_campaign_panel_and_title()
@@ -522,6 +569,7 @@ func _open_mod_manager_panel() -> void:
 		return
 	_sfx.play("confirm")
 	_active_mod_panel = ModManagerPanel.new()
+	_refresh_panel_hints()
 	_active_mod_panel.configure(_registry, _progress)
 	if _active_mod_panel.has_method("set_replays"):
 		_active_mod_panel.set_replays(SaveManager.list_replays())
@@ -564,6 +612,7 @@ func _start_replay(replay_path: String) -> void:
 	var map_id: String = String(loaded.get("map_id", "")).strip_edges()
 	if map_id == "" or _registry.get_map_def(map_id) == null:
 		_sfx.play("cancel")
+		_show_notice("Can't play this replay", "Its map is not installed. Put its data pack back to watch it.")
 		return
 
 	_battle_session_id += 1
@@ -593,9 +642,16 @@ func _start_replay(replay_path: String) -> void:
 	_state.setup(_registry, map_id, replay_seed)
 	# Newer replays carry the exact starting state (campaign roster, bonds, difficulty).
 	var raw_initial: Variant = replay_meta.get("initial_snapshot", {})
-	if raw_initial is Dictionary and SaveManager.is_valid_snapshot(raw_initial as Dictionary):
+	if (
+		raw_initial is Dictionary
+		and SaveManager.is_valid_snapshot(raw_initial as Dictionary)
+		and String((raw_initial as Dictionary).get("map_id", "")) == map_id
+	):
 		_state.restore_snapshot(raw_initial as Dictionary)
 	_battle_result_recorded = true
+	_battle_from_suspend = false
+	_battle_campaign_revision = -1
+	_finished_suspend_save.clear()
 	_records_before_result.clear()
 	_battle_friendly_start_count = (
 		_state.get_faction_units("player", true).size() + _state.get_faction_units("ally", true).size()
@@ -679,6 +735,7 @@ func _return_to_title() -> void:
 
 func _start_battle(map_id: String, instant_camera: bool = false) -> void:
 	_battle_session_id += 1
+	_other_phase_running = false
 	_replay_active = false
 	_current_map_id = map_id
 	_ui_stack.clear_screens(true)
@@ -710,6 +767,8 @@ func _start_battle(map_id: String, instant_camera: bool = false) -> void:
 	_battle_seed = battle_seed
 	_battle_initial_snapshot = _state.serialize_snapshot()
 	_battle_from_suspend = false
+	_battle_campaign_revision = _current_campaign_revision()
+	_finished_suspend_save.clear()
 	_battle_result_recorded = false
 	_records_before_result.clear()
 	_battle_friendly_start_count = (
@@ -730,6 +789,7 @@ func _start_battle(map_id: String, instant_camera: bool = false) -> void:
 		_cursor_tile = Vector2i(_state.grid.width / 2, _state.grid.height / 2)
 
 	_board.set_cursor_tile(_cursor_tile)
+	_board.get_camera().set_view_insets(335.0, 0.0, 249.0, 56.0)
 	_board.get_camera().focus_tile(_cursor_tile, instant_camera)
 
 	_start_ambience_for_map(map_id)
@@ -753,7 +813,17 @@ func _start_battle(map_id: String, instant_camera: bool = false) -> void:
 	_mode = Mode.BROWSE
 	_sfx.play("phase_player")
 	if not instant_camera:
-		_hud.show_phase_banner(_state.get_current_faction(), _state.get_turn_number())
+		_open_player_phase()
+
+
+## Shows the objective, returns to the squad, then announces the phase.
+func _open_player_phase() -> void:
+	var session: int = _battle_session_id
+	if _board.play_opening_pan(_state, _cursor_tile):
+		await _board.get_camera().opening_pan_finished
+		if session != _battle_session_id or _mode != Mode.BROWSE:
+			return
+	_hud.show_phase_banner(_state.get_current_faction(), _state.get_turn_number())
 
 
 func _clear_screen_refs() -> void:
@@ -768,6 +838,7 @@ func _clear_screen_refs() -> void:
 	_active_mod_panel = null
 	_active_combat_anim_screen = null
 	_active_cutscene_screen = null
+	_active_confirm_dialog = null
 
 
 # ==============================================================================
@@ -834,7 +905,7 @@ func _on_intro_cutscene_finished(_skipped: bool, screen: StoryCutsceneScreen, se
 		return
 	_mode = Mode.BROWSE
 	_sfx.play("phase_player")
-	_hud.show_phase_banner(_state.get_current_faction(), _state.get_turn_number())
+	_open_player_phase()
 
 
 func _cleanup_cutscene_screen(screen: StoryCutsceneScreen) -> void:
@@ -935,10 +1006,20 @@ func _update_fog_visibility() -> void:
 func _on_device_changed(device: String) -> void:
 	if _hud != null and _input_router != null:
 		_hud.update_control_hints(_input_router.get_config(), device)
+	_refresh_panel_hints()
+
+
+func _refresh_panel_hints() -> void:
+	for panel: UiScreen in [
+		_active_campaign_panel, _active_mod_panel, _active_prep_panel, _active_inventory_panel
+	] as Array[UiScreen]:
+		if panel != null and _input_router != null:
+			panel.call("update_control_hints", _input_router.get_config(), _input_router.get_active_device())
 
 
 func _on_direction_pressed(dir: Vector2i) -> void:
-	if _mode == Mode.BUSY or _mode == Mode.REPLAY:
+	var asking: bool = _active_confirm_dialog != null and _ui_stack.top_screen() == _active_confirm_dialog
+	if (_mode == Mode.BUSY or _mode == Mode.REPLAY) and not asking:
 		return
 
 	if _ui_stack.is_blocking_board_input():
@@ -966,28 +1047,8 @@ func _on_direction_pressed(dir: Vector2i) -> void:
 				_sfx.play("cursor")
 		return
 
-	if _mode == Mode.TARGET_SELECT:
-		if dir.x != 0 or dir.y != 0:
-			var step: int = 1 if (dir.x > 0 or dir.y > 0) else -1
-			_cycle_attack_target(step)
-		return
-
-	if _mode == Mode.TERRAIN_TARGET_SELECT:
-		if dir.x != 0 or dir.y != 0:
-			var step: int = 1 if (dir.x > 0 or dir.y > 0) else -1
-			_cycle_terrain_target(step)
-		return
-
-	if _mode == Mode.HEAL_TARGET_SELECT:
-		if dir.x != 0 or dir.y != 0:
-			var step: int = 1 if (dir.x > 0 or dir.y > 0) else -1
-			_cycle_heal_target(step)
-		return
-
-	if _mode == Mode.ASSIST_TARGET_SELECT:
-		if dir.x != 0 or dir.y != 0:
-			var step: int = 1 if (dir.x > 0 or dir.y > 0) else -1
-			_cycle_assist_target(step)
+	if _mode in [Mode.TARGET_SELECT, Mode.TERRAIN_TARGET_SELECT, Mode.HEAL_TARGET_SELECT, Mode.ASSIST_TARGET_SELECT]:
+		_pick_target_towards(dir)
 		return
 
 	if _mode == Mode.BROWSE or _mode == Mode.UNIT_SELECTED:
@@ -1000,7 +1061,13 @@ func _on_direction_pressed(dir: Vector2i) -> void:
 
 
 func _on_action_triggered(action: String) -> void:
+	# The window can be closed at any time, so its question must work during animations too.
+	if _active_confirm_dialog != null and _ui_stack.top_screen() == _active_confirm_dialog:
+		_ui_stack.dispatch_action(action)
+		return
 	if _mode == Mode.BUSY:
+		if action == "end_turn" and _skip_other_phase():
+			return
 		if _active_combat_anim_screen != null and (action == "cancel" or action == "confirm"):
 			_ui_stack.dispatch_action(action)
 		elif _active_cutscene_screen != null and (action == "cancel" or action == "confirm"):
@@ -1017,6 +1084,8 @@ func _on_action_triggered(action: String) -> void:
 		return
 
 	if _state == null or _mode == Mode.TITLE:
+		return
+	if _board.get_camera().skip_opening_pan() and (action == "confirm" or action == "cancel"):
 		return
 
 	if _mode == Mode.REPLAY:
@@ -1100,6 +1169,8 @@ func _on_pointer_clicked(screen_pos: Vector2, button_index: int) -> void:
 	# Right-click cancel is routed once via InputRouter.action_triggered("cancel").
 	if button_index != MOUSE_BUTTON_LEFT:
 		return
+	if _board.get_camera().skip_opening_pan():
+		return
 
 	var clicked: Vector2i = _board.screen_to_tile(screen_pos)
 	if clicked == Vector2i(-1, -1):
@@ -1160,7 +1231,11 @@ func _set_cursor_tile(tile: Vector2i, focus_camera: bool) -> void:
 
 	if _mode == Mode.UNIT_SELECTED and _selected_unit_id != "":
 		var preview_tile: Vector2i = tile
-		if hovered_unit != null and not _reachable_tiles.has(tile):
+		if (
+			hovered_unit != null
+			and not _reachable_tiles.has(tile)
+			and not _state.get_attackable_enemy_ids(_selected_unit_id).has(hovered_unit.unit_id)
+		):
 			preview_tile = _find_attack_approach_tile(_selected_unit_id, hovered_unit.unit_id)
 		if _reachable_tiles.has(preview_tile):
 			var path: Array[Vector2i] = _state.find_move_path(_selected_unit_id, preview_tile)
@@ -1446,6 +1521,7 @@ func _open_formation_prep() -> void:
 	if _active_prep_panel != null:
 		return
 	_active_prep_panel = FormationPrepPanel.new()
+	_refresh_panel_hints()
 	_active_prep_panel.configure(_state, _registry)
 	_active_prep_panel.swap_requested.connect(_on_prep_swap_requested)
 	_active_prep_panel.inspect_requested.connect(_on_prep_inspect_requested)
@@ -1561,7 +1637,8 @@ func _find_attack_approach_tile(unit_id: String, target_id: String) -> Vector2i:
 			continue
 		if not _state.get_attackable_enemy_ids(unit_id, tile).has(target_id):
 			continue
-		var score: float = -0.1 * float(_reachable_tiles[key])
+		# _reachable_tiles holds the movement left on arrival, so more is a shorter walk.
+		var score: float = 0.1 * float(_reachable_tiles[key])
 		if not _state.get_combat_forecast(unit_id, target_id, tile).defender_can_counter:
 			score += 100.0
 		var terrain: TerrainDef = _state.grid.get_terrain(tile)
@@ -1832,14 +1909,63 @@ func _begin_target_select(unit_id: String) -> void:
 		_hud.show_status_toast("Choose target (%d in range): arrows/click + Confirm" % _attackable_targets.size())
 
 
-func _cycle_attack_target(step: int) -> void:
-	if _attackable_targets.is_empty():
+## Moves the choice to the nearest target lying in the pressed direction on screen, if there is one.
+func _pick_target_towards(dir: Vector2i) -> void:
+	var tiles: Array[Vector2i] = []
+	var current: int = 0
+	match _mode:
+		Mode.TARGET_SELECT:
+			tiles = _unit_tiles(_attackable_targets)
+			current = _target_index
+		Mode.TERRAIN_TARGET_SELECT:
+			tiles = _attackable_terrain_tiles
+			current = _terrain_target_index
+		Mode.HEAL_TARGET_SELECT:
+			tiles = _unit_tiles(_healable_targets)
+			current = _heal_target_index
+		Mode.ASSIST_TARGET_SELECT:
+			tiles = _unit_tiles(_assist_targets)
+			current = _assist_target_index
+	if dir == Vector2i.ZERO or current >= tiles.size():
 		return
-	_target_index = posmod(_target_index + step, _attackable_targets.size())
-	var enemy: UnitInstance = _state.get_unit(_attackable_targets[_target_index])
-	if enemy != null:
-		_set_cursor_tile(enemy.pos, true)
-		_sfx.play("cursor")
+
+	var cam: TacticalCamera = _board.get_camera()
+	var ahead: Vector2i = cam.transform_input_dir(dir) if cam != null else dir
+	# The camera looks along the board diagonals, so straight up on screen is a diagonal step.
+	ahead += Vector2i(ahead.y, -ahead.x)
+	var best: int = -1
+	var best_score: int = 0
+	for i: int in range(tiles.size()):
+		var offset: Vector2i = tiles[i] - tiles[current]
+		var forward: int = offset.x * ahead.x + offset.y * ahead.y
+		if forward <= 0:
+			continue
+		# Sideways distance counts double, so a target straight ahead wins over a diagonal one.
+		var score: int = forward + 2 * absi(offset.x * ahead.y - offset.y * ahead.x)
+		if best < 0 or score < best_score:
+			best = i
+			best_score = score
+	if best < 0:
+		return
+
+	match _mode:
+		Mode.TARGET_SELECT:
+			_target_index = best
+		Mode.TERRAIN_TARGET_SELECT:
+			_terrain_target_index = best
+		Mode.HEAL_TARGET_SELECT:
+			_heal_target_index = best
+		Mode.ASSIST_TARGET_SELECT:
+			_assist_target_index = best
+	_set_cursor_tile(tiles[best], true)
+	_sfx.play("cursor")
+
+
+func _unit_tiles(unit_ids: Array[String]) -> Array[Vector2i]:
+	var tiles: Array[Vector2i] = []
+	for unit_id: String in unit_ids:
+		tiles.append(_state.get_unit(unit_id).pos)
+	return tiles
 
 
 func _begin_heal_target_select(unit_id: String) -> void:
@@ -1865,26 +1991,6 @@ func _begin_heal_target_select(unit_id: String) -> void:
 	_hud.show_status_toast("Select injured ally to heal (%d in range)" % _healable_targets.size())
 
 
-func _cycle_heal_target(step: int) -> void:
-	if _healable_targets.is_empty():
-		return
-	_heal_target_index = posmod(_heal_target_index + step, _healable_targets.size())
-	var target: UnitInstance = _state.get_unit(_healable_targets[_heal_target_index])
-	if target != null:
-		_set_cursor_tile(target.pos, true)
-		_sfx.play("cursor")
-
-
-func _cycle_assist_target(step: int) -> void:
-	if _assist_targets.is_empty():
-		return
-	_assist_target_index = posmod(_assist_target_index + step, _assist_targets.size())
-	var target: UnitInstance = _state.get_unit(_assist_targets[_assist_target_index])
-	if target != null:
-		_set_cursor_tile(target.pos, true)
-		_sfx.play("cursor")
-
-
 func _begin_terrain_target_select(unit_id: String) -> void:
 	_attackable_terrain_tiles = _state.get_attackable_terrain_tiles(unit_id)
 	if _attackable_terrain_tiles.is_empty():
@@ -1896,14 +2002,6 @@ func _begin_terrain_target_select(unit_id: String) -> void:
 	_board.set_terrain_target_overlay(_attackable_terrain_tiles)
 	_set_cursor_tile(_attackable_terrain_tiles[0], true)
 	_hud.show_status_toast("Select terrain tile to strike (%d in range)" % _attackable_terrain_tiles.size())
-
-
-func _cycle_terrain_target(step: int) -> void:
-	if _attackable_terrain_tiles.is_empty():
-		return
-	_terrain_target_index = posmod(_terrain_target_index + step, _attackable_terrain_tiles.size())
-	_set_cursor_tile(_attackable_terrain_tiles[_terrain_target_index], true)
-	_sfx.play("cursor")
 
 
 func _open_combat_forecast(target_id: String) -> void:
@@ -1980,6 +2078,7 @@ func _open_inventory_panel(unit_id: String, start_in_trade: bool) -> void:
 			allies.append(ally)
 
 	_active_inventory_panel = InventoryPanel.new()
+	_refresh_panel_hints()
 	if start_in_trade and not allies.is_empty():
 		_active_inventory_panel.configure_trade(unit, allies[0], _registry, allies)
 	else:
@@ -2490,7 +2589,7 @@ func _handle_post_command_events(events: Array[Dictionary]) -> void:
 # ==============================================================================
 
 func _request_rollback() -> void:
-	if _state == null or _mode == Mode.BUSY or _mode == Mode.TITLE:
+	if _state == null or _replay_active or _mode == Mode.BUSY or _mode == Mode.TITLE:
 		return
 	if not _state.can_rollback():
 		_sfx.play("cancel")
@@ -2536,11 +2635,17 @@ func _revert_recorded_result() -> void:
 	var replay_path: String = String(_records_before_result.get("replay_path", ""))
 	if replay_path != "":
 		SaveManager.delete_replay(replay_path)
+	if not _finished_suspend_save.is_empty() and not SaveManager.has_suspend_save():
+		SaveManager.save_suspend(
+			_finished_suspend_save["snapshot"] as Dictionary,
+			_finished_suspend_save["meta"] as Dictionary
+		)
+	_finished_suspend_save.clear()
 	_records_before_result.clear()
 
 
 func _request_end_phase() -> void:
-	if _state == null or _mode == Mode.BUSY or _mode == Mode.TITLE or _mode == Mode.BATTLE_OVER:
+	if _state == null or _replay_active or _mode == Mode.BUSY or _mode == Mode.TITLE or _mode == Mode.BATTLE_OVER:
 		return
 	if _state.get_current_faction() != "player":
 		return
@@ -2583,6 +2688,8 @@ func _open_pause_menu(in_battle: bool = true) -> void:
 		return
 	if in_battle and (_mode == Mode.BUSY or _mode == Mode.BATTLE_OVER):
 		return
+	# A replay is not a live battle: no saving, undoing or ending turns from its menu.
+	in_battle = in_battle and not _replay_active
 	_sfx.play("confirm")
 	_active_pause_menu = PauseControlsMenu.new()
 	_active_pause_menu.configure(_input_router, in_battle)
@@ -2621,8 +2728,8 @@ func _open_pause_menu(in_battle: bool = true) -> void:
 		_request_rollback()
 	)
 	_active_pause_menu.suspend_save_requested.connect(_on_pause_suspend_save)
-	_active_pause_menu.return_to_title_requested.connect(_return_to_title)
-	_active_pause_menu.quit_requested.connect(func() -> void: get_tree().quit(0))
+	_active_pause_menu.return_to_title_requested.connect(_confirm_leave_battle.bind(false))
+	_active_pause_menu.quit_requested.connect(_confirm_leave_battle.bind(true))
 	_ui_stack.push_screen(_active_pause_menu)
 
 
@@ -2791,8 +2898,15 @@ func _on_animation_speed_changed(speed: float) -> void:
 
 
 func _on_pause_suspend_save() -> void:
-	if _state == null:
+	if not _write_suspend_save():
 		return
+	_sfx.play("confirm")
+	_open_title_screen()
+
+
+func _write_suspend_save() -> bool:
+	if _state == null or _replay_active:
+		return false
 	var map_def: MapDef = _registry.get_map_def(_current_map_id)
 	var meta: Dictionary = {
 		"map_id": _current_map_id,
@@ -2801,14 +2915,94 @@ func _on_pause_suspend_save() -> void:
 		"faction": _state.get_current_faction(),
 		"friendly_start_count": _battle_friendly_start_count,
 		"initial_snapshot": _battle_initial_snapshot,
+		"campaign_revision": _battle_campaign_revision,
 	}
 	var err: Error = SaveManager.save_suspend(_state.serialize_snapshot(), meta)
 	if err != OK:
 		_sfx.play("cancel")
 		_hud.show_status_toast("Failed to write suspend save (%d)" % err)
+		return false
+	return true
+
+
+func _current_campaign_revision() -> int:
+	return _campaign.roster_revision if _campaign != null and _campaign.enabled else -1
+
+
+func _is_campaign_battle_current() -> bool:
+	return _battle_campaign_revision >= 0 and _battle_campaign_revision == _current_campaign_revision()
+
+
+func _is_live_battle() -> bool:
+	return (
+		_state != null
+		and not _state.battle_over
+		and not _replay_active
+		and _mode != Mode.TITLE
+		and _mode != Mode.BATTLE_OVER
+	)
+
+
+## Asks before a battle in progress is thrown away. Leaves at once when nothing would be lost.
+func _confirm_leave_battle(quit_game: bool) -> void:
+	if not _is_live_battle():
+		_leave_battle(quit_game)
 		return
-	_sfx.play("confirm")
-	_open_title_screen()
+	_open_confirm_dialog(
+		"Leave this battle?",
+		"Save to continue it later from the title screen.",
+		[
+			{ "id": "save", "label": "Save and quit" if quit_game else "Save and leave" },
+			{ "id": "discard", "label": "Quit without saving" if quit_game else "Leave without saving" },
+			{ "id": "cancel", "label": "Keep playing" },
+		],
+		func(choice_id: String) -> void:
+			if choice_id == "discard" or (choice_id == "save" and _write_suspend_save()):
+				_leave_battle(quit_game)
+	)
+
+
+func _leave_battle(quit_game: bool) -> void:
+	if quit_game:
+		get_tree().quit(0)
+	else:
+		_return_to_title()
+
+
+func _open_confirm_dialog(
+	title: String,
+	body: String,
+	choices: Array[Dictionary],
+	on_chosen: Callable
+) -> void:
+	if _active_confirm_dialog != null:
+		return
+	var dialog: ConfirmDialog = ConfirmDialog.new()
+	_active_confirm_dialog = dialog
+	dialog.configure(title, body, choices)
+	dialog.chosen.connect(func(choice_id: String) -> void:
+		_active_confirm_dialog = null
+		if _ui_stack.top_screen() == dialog:
+			_ui_stack.pop_screen(true)
+		on_chosen.call(choice_id)
+	)
+	_ui_stack.push_screen(dialog)
+
+
+func _show_notice(title: String, body: String) -> void:
+	_open_confirm_dialog(
+		title, body, [{ "id": "ok", "label": "OK" }], func(_choice_id: String) -> void: pass
+	)
+
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_CLOSE_REQUEST or not is_node_ready():
+		return
+	# Closing the window a second time, or with nothing to lose, always quits.
+	if _is_live_battle() and _active_confirm_dialog == null:
+		_confirm_leave_battle(true)
+	else:
+		get_tree().quit(0)
 
 
 func _close_pause_menu() -> void:
@@ -2820,6 +3014,21 @@ func _close_pause_menu() -> void:
 		_hud.update_control_hints(_input_router.get_config(), _input_router.get_active_device())
 
 
+## Plays the rest of the enemy or ally phase instantly. The results stay in the combat log.
+func _skip_other_phase() -> bool:
+	if not _other_phase_running or _replay_active or _presenter == null or _presenter.fast_mode:
+		return false
+	_presenter.fast_mode = true
+	if _active_combat_anim_screen != null:
+		_ui_stack.dispatch_action("cancel")
+	return true
+
+
+func _end_other_phases() -> void:
+	_other_phase_running = false
+	_presenter.fast_mode = (DisplayServer.get_name() == "headless")
+
+
 func _run_enemy_phase() -> void:
 	var session: int = _battle_session_id
 	_clear_selection()
@@ -2828,6 +3037,11 @@ func _run_enemy_phase() -> void:
 	if active_faction == "":
 		_mode = Mode.BROWSE
 		return
+	if not _other_phase_running and not _presenter.fast_mode and _input_router != null:
+		_hud.show_status_toast("%s: skip to your turn" % _input_router.get_config().format_action_hint(
+			"end_turn", _input_router.get_active_device()
+		))
+	_other_phase_running = true
 	_sfx.play("phase_player" if active_faction == "ally" else "phase_enemy")
 	_hud.show_phase_banner(active_faction, _state.get_turn_number())
 	if not _presenter.fast_mode:
@@ -2892,6 +3106,7 @@ func _run_enemy_phase() -> void:
 
 	_refresh_all_hud()
 	if _state.battle_over:
+		_end_other_phases()
 		_handle_battle_over()
 		return
 
@@ -2900,6 +3115,7 @@ func _run_enemy_phase() -> void:
 		await _run_enemy_phase()
 		return
 
+	_end_other_phases()
 	_mode = Mode.BROWSE
 	_sfx.play("phase_player")
 	_hud.show_phase_banner(_state.get_current_faction(), _state.get_turn_number())
@@ -2911,11 +3127,16 @@ func _run_enemy_phase() -> void:
 func _handle_battle_over() -> void:
 	if _state == null:
 		return
-	if _battle_from_suspend and not _replay_active:
-		SaveManager.delete_suspend_save()
 	_mode = Mode.BATTLE_OVER
 	var session: int = _battle_session_id
 	var player_won: bool = (_state.winner_faction == "player" or _state.winner_faction == "ally")
+	# Record before the ending cutscene, so closing the game during it can't lose the result.
+	_record_and_grade_battle(player_won)
+	if _battle_from_suspend and not _replay_active and SaveManager.has_suspend_save():
+		_finished_suspend_save = SaveManager.load_suspend()
+		if not bool(_finished_suspend_save.get("ok", false)):
+			_finished_suspend_save = {}
+		SaveManager.delete_suspend_save()
 	var summary: String = _build_battle_result_summary(player_won)
 	var map_def: MapDef = _registry.get_map_def(_current_map_id)
 	var outro_beats: Array[Dictionary] = []
@@ -2946,7 +3167,7 @@ func _handle_battle_over() -> void:
 func _build_battle_result_summary(player_won: bool) -> String:
 	var turns: int = _state.get_turn_number()
 	if not player_won:
-		return "Your squad fell on Turn %d." % turns
+		return _build_defeat_summary(turns)
 	var objective: Dictionary = _state.get_objective_summary()
 	var label: String = String(objective.get("label", "")).strip_edges()
 	var progress: String = String(objective.get("progress", "")).strip_edges()
@@ -2955,6 +3176,30 @@ func _build_battle_result_summary(player_won: bool) -> String:
 	if progress != "" and progress != label:
 		return "%s — %s in %d turn(s)." % [label, progress, turns]
 	return "%s in %d turn(s)." % [label, turns]
+
+
+## Says who was lost and what was still left to do, so a defeat explains itself.
+func _build_defeat_summary(turns: int) -> String:
+	var fallen: PackedStringArray = PackedStringArray()
+	var anyone_left: bool = false
+	for unit: UnitInstance in _state.get_all_units(false):
+		if unit.faction != "player":
+			continue
+		if unit.alive:
+			anyone_left = true
+		else:
+			fallen.append(unit.display_name)
+	var text: String = "Lost on turn %d." % turns
+	if not anyone_left:
+		text = "Your whole squad fell by turn %d." % turns
+	elif not fallen.is_empty():
+		text += " Fallen: %s." % ", ".join(fallen)
+	var objective: Dictionary = _state.get_objective_summary()
+	var label: String = String(objective.get("label", "")).strip_edges()
+	var progress: String = String(objective.get("progress", "")).strip_edges()
+	if label != "":
+		text += "\nObjective: %s%s" % [label, " (%s)" % progress if progress != "" and progress != label else ""]
+	return text
 
 
 func _on_outro_cutscene_finished(
@@ -3041,9 +3286,15 @@ func _record_and_grade_battle(player_won: bool) -> Dictionary:
 			badges
 		)
 		_progress.save_to_disk()
-	if _campaign != null and _campaign.enabled and not already_recorded and not _replay_active:
+	if (
+		_campaign != null
+		and _campaign.enabled
+		and _battle_campaign_revision >= 0
+		and not already_recorded
+		and not _replay_active
+	):
 		_battle_result_recorded = true
-		if _state != null and _state.has_method("export_player_unit_snapshots"):
+		if _is_campaign_battle_current() and _state != null and _state.has_method("export_player_unit_snapshots"):
 			var snapshots: Array[Dictionary] = _state.export_player_unit_snapshots()
 			for snap: Dictionary in snapshots:
 				_campaign.record_unit_snapshot(snap)
