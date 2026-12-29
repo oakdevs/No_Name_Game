@@ -15,7 +15,7 @@
       "accessory": "trial_ward_charm"
     },
     "starting_bag": ["steel_sword", "trial_field_tonic"],
-    "portrait_id": "portrait_rowan",
+    "portrait_id": "portrait_sentinel_kael",
     "sprite_id": "unit_trial_sentinel",
     "ai_profile": "aggressive"
   },
@@ -34,7 +34,7 @@
       "weapon": "iron_axe"
     },
     "starting_bag": ["hand_axe"],
-    "portrait_id": "portrait_brigand",
+    "portrait_id": "portrait_trial_reaver",
     "sprite_id": "unit_trial_reaver",
     "ai_profile": "aggressive"
   },
@@ -52,7 +52,7 @@
       "weapon": "fire_tome"
     },
     "starting_bag": ["vulnerary", "heal_staff", "ward_tonic"],
-    "portrait_id": "portrait_dark_mage",
+    "portrait_id": "portrait_trial_hexer",
     "sprite_id": "class_mage",
     "ai_profile": "ranged"
   },
@@ -72,7 +72,7 @@
       "accessory": "iron_ring"
     },
     "starting_bag": ["javelin"],
-    "portrait_id": "portrait_knight_boss",
+    "portrait_id": "portrait_commander_thorne",
     "sprite_id": "unit_trial_commander",
     "ai_profile": "guard"
   }

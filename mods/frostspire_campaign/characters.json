@@ -53,7 +53,7 @@
       "weapon": "frost_tome"
     },
     "starting_bag": ["vulnerary"],
-    "portrait_id": "portrait_goblin_shaman",
+    "portrait_id": "portrait_frost_caster",
     "sprite_id": "unit_frost_caster",
     "ai_profile": "ranged"
   }

@@ -1379,7 +1379,7 @@
     {
       "kind": "dialogue",
       "speaker": "Captain Vael",
-      "portrait_id": "portrait_knight_boss",
+      "portrait_id": "portrait_captain_vael",
       "side": "right",
       "text": "Let them come to the bridge. Every plank will be paid for in blood.",
       "background": "border_crossing"
@@ -1416,7 +1416,7 @@
     {
       "kind": "dialogue",
       "speaker": "Captain Vael",
-      "portrait_id": "portrait_knight_boss",
+      "portrait_id": "portrait_captain_vael",
       "side": "right",
       "text": "The border belongs to me now. Let the valley remember what resistance costs.",
       "background": "border_crossing"

@@ -1535,7 +1535,7 @@
     {
       "kind": "dialogue",
       "speaker": "Grommash the Confused",
-      "portrait_id": "portrait_brigand",
+      "portrait_id": "portrait_grommash",
       "side": "right",
       "text": "Grommash smash shiny travelers! Canyon belong to Grommash now!",
       "background": "desert_canyon"
@@ -1580,7 +1580,7 @@
     {
       "kind": "dialogue",
       "speaker": "Grommash the Confused",
-      "portrait_id": "portrait_brigand",
+      "portrait_id": "portrait_grommash",
       "side": "right",
       "text": "Grommash win! Canyon stay Grommash's!",
       "background": "desert_canyon"

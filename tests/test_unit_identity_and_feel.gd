@@ -55,6 +55,9 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("unit_view_3d_mini_loader_class_swap_fog_and_fallback", func() -> void:
 		_test_unit_view_3d_mini_loader(t)
 	)
+	t.run_case("every_face_exists_and_every_speaker_has_their_own", func() -> void:
+		_test_portraits(t)
+	)
 
 
 func _load_registry(t: TestContext) -> DataRegistry:
@@ -1718,3 +1721,35 @@ func _test_presenter_speed_scale(t: TestContext) -> void:
 	)
 	board.free()
 	presenter.free()
+
+
+## Every portrait named in the data exists, and no two people in the story scenes share a face.
+func _test_portraits(t: TestContext) -> void:
+	var speaker_of: Dictionary = {}
+	var packs: Array[String] = ["res://data/base"]
+	for pack: String in DirAccess.get_directories_at("res://mods"):
+		packs.append("res://mods/" + pack)
+	for pack: String in packs:
+		var characters: Variant = JSON.parse_string(FileAccess.get_file_as_string(pack + "/characters.json"))
+		for character_id: String in (characters as Dictionary if characters is Dictionary else {}):
+			_check_portrait(t, String(characters[character_id].get("portrait_id", "")), character_id)
+		for file_name: String in DirAccess.get_files_at(pack + "/maps"):
+			var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("%s/maps/%s" % [pack, file_name]))
+			for spawn: Dictionary in map.get("spawns", []):
+				_check_portrait(t, String(spawn.get("portrait_id", "")), file_name)
+			for key: String in map:
+				if not map[key] is Array:
+					continue
+				for beat: Variant in map[key]:
+					if not beat is Dictionary or String(beat.get("portrait_id", "")) == "" or not beat.has("speaker"):
+						continue
+					var face: String = beat["portrait_id"]
+					_check_portrait(t, face, file_name)
+					var speaker: String = speaker_of.get_or_add(face, beat["speaker"])
+					t.assert_eq(beat["speaker"], speaker, "%s: %s has a face of their own" % [file_name, beat["speaker"]])
+	t.assert_gt(float(speaker_of.size()), 20.0, "The story scenes were read")
+
+
+func _check_portrait(t: TestContext, portrait_id: String, owner: String) -> void:
+	if portrait_id != "":
+		t.assert_true(ResourceLoader.exists("res://assets/portraits/%s.png" % portrait_id), "%s: %s exists" % [owner, portrait_id])

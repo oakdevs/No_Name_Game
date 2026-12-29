@@ -14,7 +14,7 @@
       "weapon": "iron_bow"
     },
     "starting_bag": ["vulnerary"],
-    "portrait_id": "portrait_enemy_archer",
+    "portrait_id": "portrait_goblin_raider",
     "sprite_id": "unit_goblin_raider",
     "ai_profile": "ranged"
   },
@@ -35,7 +35,7 @@
       "accessory": "desert_cloak"
     },
     "starting_bag": ["iron_axe", "vulnerary"],
-    "portrait_id": "portrait_brigand",
+    "portrait_id": "portrait_grommash",
     "sprite_id": "unit_orc_warlord",
     "ai_profile": "guard"
   },
@@ -52,7 +52,7 @@
       "weapon": "scimitar"
     },
     "starting_bag": ["vulnerary"],
-    "portrait_id": "portrait_cavalier",
+    "portrait_id": "portrait_dune_duelist",
     "sprite_id": "unit_dune_duelist",
     "ai_profile": "aggressive"
   }

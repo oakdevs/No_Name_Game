@@ -274,7 +274,8 @@
       "faction": "enemy",
       "x": 13,
       "y": 8,
-      "display_name": "Gauntlet Champion"
+      "display_name": "Gauntlet Champion",
+      "portrait_id": "portrait_gauntlet_champion"
     },
     {
       "unit_id": "gauntlet_reaver",
@@ -403,7 +404,7 @@
     {
       "kind": "dialogue",
       "speaker": "Gauntlet Champion",
-      "portrait_id": "portrait_knight_boss",
+      "portrait_id": "portrait_gauntlet_champion",
       "side": "right",
       "text": "No hedges, no tricks. Just iron. Show me what your little company can break.",
       "title": "",
@@ -448,7 +449,7 @@
     {
       "kind": "dialogue",
       "speaker": "Gauntlet Champion",
-      "portrait_id": "portrait_knight_boss",
+      "portrait_id": "portrait_gauntlet_champion",
       "side": "right",
       "text": "The pit is hungry today. Feed it another company.",
       "title": "",

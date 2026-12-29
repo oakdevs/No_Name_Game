@@ -241,7 +241,7 @@
     {
       "kind": "dialogue",
       "speaker": "Sentinel Kael",
-      "portrait_id": "portrait_rowan",
+      "portrait_id": "portrait_sentinel_kael",
       "side": "left",
       "text": "Thorne's plate will turn a plain edge. Maren, burn through him; I will bring the armorslayer. Lyra, keep the escorts off our backs.",
       "title": "",
@@ -251,7 +251,7 @@
     {
       "kind": "dialogue",
       "speaker": "Commander Thorne",
-      "portrait_id": "portrait_knight_boss",
+      "portrait_id": "portrait_commander_thorne",
       "side": "right",
       "text": "Three sellswords against my shield wall? Come and break yourselves on it.",
       "title": "",
@@ -296,7 +296,7 @@
     {
       "kind": "dialogue",
       "speaker": "Commander Thorne",
-      "portrait_id": "portrait_knight_boss",
+      "portrait_id": "portrait_commander_thorne",
       "side": "right",
       "text": "That is how a shield wall ends a charge. Bury them by the road.",
       "title": "",

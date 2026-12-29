@@ -759,7 +759,7 @@
     {
       "kind": "dialogue",
       "speaker": "Captain Vael",
-      "portrait_id": "portrait_knight_boss",
+      "portrait_id": "portrait_captain_vael",
       "side": "right",
       "text": "So the armory sends its new blood. Let's see whether those fancy relics hold up when the garrison surrounds you.",
       "background": "border_crossing"
@@ -798,7 +798,7 @@
     {
       "kind": "dialogue",
       "speaker": "Captain Vael",
-      "portrait_id": "portrait_knight_boss",
+      "portrait_id": "portrait_captain_vael",
       "side": "right",
       "text": "The armory stays sealed. Let the valley remember what happens to recruits who overreach.",
       "background": "border_crossing"

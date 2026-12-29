@@ -85,7 +85,7 @@
       "weapon": "iron_bow"
     },
     "starting_bag": [],
-    "portrait_id": "portrait_faye",
+    "portrait_id": "portrait_talia",
     "sprite_id": "class_archer",
     "ai_profile": "ranged"
   },
@@ -102,7 +102,7 @@
       "weapon": "iron_axe"
     },
     "starting_bag": ["hand_axe"],
-    "portrait_id": "portrait_garrison_captain",
+    "portrait_id": "portrait_bram",
     "sprite_id": "class_brigand",
     "ai_profile": "aggressive"
   },
@@ -173,7 +173,7 @@
       "accessory": "iron_ring"
     },
     "starting_bag": ["javelin"],
-    "portrait_id": "portrait_knight_boss",
+    "portrait_id": "portrait_captain_vael",
     "sprite_id": "unit_knight_boss",
     "ai_profile": "guard"
   }

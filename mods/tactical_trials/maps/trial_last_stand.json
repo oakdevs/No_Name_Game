@@ -416,7 +416,7 @@
     {
       "kind": "dialogue",
       "speaker": "Sentinel Kael",
-      "portrait_id": "portrait_rowan",
+      "portrait_id": "portrait_sentinel_kael",
       "side": "left",
       "text": "I will anchor the gate fort. Lyra, take the north fort; Maren, the south. Fall back to the spare fort if I need relief.",
       "title": "",
@@ -426,7 +426,7 @@
     {
       "kind": "dialogue",
       "speaker": "Highland Chieftain",
-      "portrait_id": "portrait_orc_chieftain",
+      "portrait_id": "portrait_highland_chieftain",
       "side": "right",
       "text": "Burn the redoubt! Their little forts will be their tombs!",
       "title": "",
@@ -448,7 +448,7 @@
     {
       "kind": "dialogue",
       "speaker": "Sentinel Kael",
-      "portrait_id": "portrait_rowan",
+      "portrait_id": "portrait_sentinel_kael",
       "side": "left",
       "text": "The redoubt held. Every stone of it earned its keep today.",
       "title": "",
@@ -471,7 +471,7 @@
     {
       "kind": "dialogue",
       "speaker": "Sentinel Kael",
-      "portrait_id": "portrait_rowan",
+      "portrait_id": "portrait_sentinel_kael",
       "side": "left",
       "text": "The gate is lost... fall back to the inner hall!",
       "title": "",

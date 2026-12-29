@@ -102,7 +102,7 @@
       "reaper_axe",
       "berserker_axe"
     ],
-    "portrait_id": "portrait_brigand",
+    "portrait_id": "portrait_armory_reaver",
     "sprite_id": "unit_armory_reaver",
     "ai_profile": "aggressive"
   },
@@ -121,7 +121,7 @@
     "starting_bag": [
       "thunder_tome"
     ],
-    "portrait_id": "portrait_maren",
+    "portrait_id": "portrait_armory_acolyte",
     "sprite_id": "unit_armory_acolyte",
     "ai_profile": "ranged"
   }

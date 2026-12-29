@@ -1866,7 +1866,7 @@
     {
       "kind": "dialogue",
       "speaker": "Captain Vael",
-      "portrait_id": "portrait_knight_boss",
+      "portrait_id": "portrait_captain_vael",
       "side": "right",
       "text": "Come then, pups. The Vale's walls will drink deep of your courage.",
       "background": "ember_vale"
@@ -1892,7 +1892,7 @@
     {
       "kind": "dialogue",
       "speaker": "Bram",
-      "portrait_id": "portrait_garrison_captain",
+      "portrait_id": "portrait_bram",
       "side": "left",
       "text": "Ha! Let the raiders sing of the day they tried to hold a gate against us.",
       "background": "ember_vale"
@@ -1911,7 +1911,7 @@
     {
       "kind": "dialogue",
       "speaker": "Captain Vael",
-      "portrait_id": "portrait_knight_boss",
+      "portrait_id": "portrait_captain_vael",
       "side": "right",
       "text": "Ash and ember take you. The Vale is mine, and your names die with you.",
       "background": "ember_vale"
