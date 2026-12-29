@@ -18,12 +18,14 @@ const PANEL_MIN_SIZE: Vector2 = Vector2(1240.0, 680.0)
 ## Width of the shop compared to the column beside it, whose rows have two buttons.
 const SHOP_WIDTH_SHARE: float = 0.75
 const CLOSE_BUTTON_WIDTH: float = 160.0
+const ITEM_ICON_SIZE: float = 32.0
+const MAX_NAME_WIDTH: float = 160.0
 const DEFAULT_DEFEAT_MODE: String = "casual"
 const MISSING_ITEM_REASON: String = "This item's data pack is not installed. It is kept until the pack is back."
 const SELECTED_MARK: String = "►"
 
 var _ui_built: bool = false
-var _hint_label: Label = null
+var _hint_label: TacticalUiTheme.HintBar = null
 var _campaign: Variant = null
 var _registry: DataRegistry = null
 var _enter_tween: Tween = null
@@ -101,19 +103,11 @@ func _notification(what: int) -> void:
 ## Shows the bound buttons of the device in use. Call again when the device changes.
 func update_control_hints(config: InputConfig, active_device: String) -> void:
 	_ensure_ui_built()
-	if active_device == InputRouter.DEVICE_MOUSE:
-		_hint_label.text = "LMB Select  •  RMB Close"
-		return
-	var cfg: InputConfig = config if config != null else InputConfig.new()
-	var dev: String = active_device if active_device != "" else InputRouter.DEVICE_KEYBOARD
-	_hint_label.text = "[%s/%s] Navigate  •  [%s/%s] Switch Column  •  [%s] Confirm  •  [%s] Close" % [
-		cfg.format_action_hint("move_up", dev),
-		cfg.format_action_hint("move_down", dev),
-		cfg.format_action_hint("move_left", dev),
-		cfg.format_action_hint("move_right", dev),
-		cfg.format_action_hint("confirm", dev),
-		cfg.format_action_hint("cancel", dev),
-	]
+	_hint_label.set_actions(config, active_device, [
+		PackedStringArray(["move_up move_down move_left move_right", "Move"]),
+		PackedStringArray(["confirm", "Select"]),
+		PackedStringArray(["cancel", "Close"]),
+	] as Array[PackedStringArray])
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -151,7 +145,7 @@ func on_revealed() -> void:
 func on_skin_changed() -> void:
 	if not _ui_built:
 		return
-	var hint_text: String = _hint_label.text
+	var hints: Array[PackedStringArray] = _hint_label.get_hints()
 	var place: Dictionary = _get_focus_place()
 	var shop_offset: Vector3 = _get_scroll_state(_shop_scroll)
 	var convoy_offset: Vector3 = _get_scroll_state(_convoy_scroll)
@@ -159,7 +153,7 @@ func on_skin_changed() -> void:
 	_enter_tween = null
 	_focused_control = null
 	_build_ui()
-	_hint_label.text = hint_text
+	_hint_label.set_hints(hints)
 	if _campaign != null or _registry != null:
 		_refresh_header()
 		_rebuild_shop()
@@ -363,21 +357,20 @@ func _build_header(parent: VBoxContainer) -> void:
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(_title_label)
 
-	_gold_label = TacticalUiTheme.label("0 G", TacticalUiTheme.TEXT_HEADING)
-	_gold_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	title_row.add_child(_gold_label)
+	var gold: HBoxContainer = TacticalUiTheme.gold_amount("0")
+	gold.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title_row.add_child(gold)
+	_gold_label = gold.get_node("Amount") as Label
 
 	var settings_row: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
 	parent.add_child(settings_row)
-	_campaign_btn = _make_button("Campaign Mode: OFF", _on_campaign_toggle_pressed)
+	_campaign_btn = _make_button("Campaign mode: Off", _on_campaign_toggle_pressed)
 	settings_row.add_child(_campaign_btn)
-	_defeat_btn = _make_button("Defeat Mode: Casual", _on_defeat_toggle_pressed)
+	_defeat_btn = _make_button("Defeat mode: Casual", _on_defeat_toggle_pressed)
 	settings_row.add_child(_defeat_btn)
-	_reset_btn = _make_button("Reset Campaign", _on_reset_pressed)
-	settings_row.add_child(_reset_btn)
-	for btn: Button in [_campaign_btn, _defeat_btn, _reset_btn] as Array[Button]:
+	for btn: Button in [_campaign_btn, _defeat_btn] as Array[Button]:
 		btn.custom_minimum_size.x = _button_width(
-			["Campaign Mode: OFF", "Defeat Mode: Permadeath", "Reset Campaign"], btn.theme_type_variation
+			["Campaign mode: Off", "Defeat mode: Permadeath"], btn.theme_type_variation
 		)
 
 
@@ -471,6 +464,7 @@ func _add_well(parent: Container, heading: String, caption: String, share: float
 
 func _add_section(parent: Container, heading: String = "") -> VBoxContainer:
 	var section: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_XS)
+	RowScroll.mark_rows(section)
 	parent.add_child(section)
 	if heading != "":
 		section.add_child(TacticalUiTheme.label(heading, TacticalUiTheme.TEXT_LEAD))
@@ -487,6 +481,7 @@ func _add_note(parent: Container, text: String) -> Label:
 
 func _add_list(parent: Container) -> VBoxContainer:
 	var list: VBoxContainer = TacticalUiTheme.column(0)
+	RowScroll.mark_rows(list)
 	parent.add_child(list)
 	return list
 
@@ -504,8 +499,13 @@ func _build_footer(parent: VBoxContainer) -> void:
 	var footer: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_L)
 	parent.add_child(footer)
 
-	_hint_label = TacticalUiTheme.paragraph("", TacticalUiTheme.TEXT_CAPTION)
-	_hint_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# Down here, away from the switches: it cannot be taken back.
+	_reset_btn = _make_button(
+		"Reset campaign", _on_reset_pressed, TacticalUiTheme.BUTTON_SECONDARY, CLOSE_BUTTON_WIDTH
+	)
+	footer.add_child(_reset_btn)
+
+	_hint_label = TacticalUiTheme.hint_bar()
 	footer.add_child(_hint_label)
 	update_control_hints(null, "")
 
@@ -529,11 +529,11 @@ func _rebuild_all() -> void:
 
 func _refresh_header() -> void:
 	if _gold_label != null:
-		_gold_label.text = "%d G" % _displayed_gold
+		_gold_label.text = str(_displayed_gold)
 	if _campaign_btn != null:
-		_campaign_btn.text = "Campaign Mode: %s" % ("ON" if _displayed_campaign_enabled else "OFF")
+		_campaign_btn.text = "Campaign mode: %s" % ("On" if _displayed_campaign_enabled else "Off")
 	if _defeat_btn != null:
-		_defeat_btn.text = "Defeat Mode: %s" % (
+		_defeat_btn.text = "Defeat mode: %s" % (
 			"Permadeath" if _displayed_defeat_mode == "permadeath" else "Casual"
 		)
 
@@ -553,7 +553,7 @@ func _rebuild_shop() -> void:
 	for item_id: String in _shop_item_ids:
 		var price: int = _get_item_price(item_id, _get_item_def(item_id))
 		prices.append(price)
-		buy_texts.append("Buy %dG" % price)
+		buy_texts.append("Buy %d G" % price)
 	var buy_width: float = _button_width(buy_texts, TacticalUiTheme.BUTTON_SMALL)
 	for i: int in range(_shop_item_ids.size()):
 		_shop_list.add_child(_make_shop_row(_shop_item_ids[i], prices[i], buy_width))
@@ -565,7 +565,7 @@ func _rebuild_shop() -> void:
 func _make_shop_row(item_id: String, price: int, buy_width: float) -> VBoxContainer:
 	var def: ItemDef = _get_item_def(item_id)
 	var buy_btn: Button = _make_button(
-		"Buy %dG" % price, _on_buy_pressed.bind(item_id), TacticalUiTheme.BUTTON_SMALL, buy_width
+		"Buy %d G" % price, _on_buy_pressed.bind(item_id), TacticalUiTheme.BUTTON_SMALL, buy_width
 	)
 	# The prices of the column end at the same place, like every other number.
 	buy_btn.alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -574,16 +574,18 @@ func _make_shop_row(item_id: String, price: int, buy_width: float) -> VBoxContai
 	return _make_item_row(
 		def.name if def != null and def.name != "" else item_id.capitalize(),
 		_format_item_detail(def),
-		"Uses: %s" % _format_uses(def),
+		_uses_text(_format_uses(def)),
 		"",
-		[buy_btn]
+		[buy_btn],
+		IconLibrary.get_item_icon(def)
 	)
 
 
 ## One item: name and details at the left, amounts right-aligned beside them, then the
 ## buttons. Every row of a list is given buttons of the same widths, so its columns line up.
 func _make_item_row(
-	item_name: String, detail: String, uses_text: String, value_text: String, buttons: Array[Control]
+	item_name: String, detail: String, uses_text: String, value_text: String, buttons: Array[Control],
+	icon: Texture2D = null
 ) -> VBoxContainer:
 	var item_row: VBoxContainer = TacticalUiTheme.column(0)
 	# The text starts where the text of the roster rows starts.
@@ -597,6 +599,7 @@ func _make_item_row(
 
 	var columns: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
 	pad.add_child(columns)
+	columns.add_child(TacticalUiTheme.icon_rect(icon, ITEM_ICON_SIZE))
 	var text_lines: VBoxContainer = TacticalUiTheme.column(0)
 	text_lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text_lines.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -681,9 +684,9 @@ func _make_convoy_row(entry: Variant, convoy_index: int) -> VBoxContainer:
 	_give_buttons.append(give_btn)
 
 	var sell_btn: Button = _make_button(
-		"Sell (+50%)", _on_sell_pressed.bind(convoy_index), TacticalUiTheme.BUTTON_SMALL, _second_button_width()
+		"Sell", _on_sell_pressed.bind(convoy_index), TacticalUiTheme.BUTTON_SMALL, _second_button_width()
 	)
-	sell_btn.tooltip_text = "Sell for +%dG (50%% of buy price)" % sell_price
+	sell_btn.tooltip_text = "Sells for %d G, half its price" % sell_price
 	sell_btn.disabled = is_missing
 	if is_missing:
 		sell_btn.tooltip_text = MISSING_ITEM_REASON
@@ -695,9 +698,10 @@ func _make_convoy_row(entry: Variant, convoy_index: int) -> VBoxContainer:
 	return _make_item_row(
 		display_name,
 		_format_item_detail(def),
-		"Uses: %s" % _format_entry_uses(entry, def),
-		"Sell value: +%dG" % sell_price,
-		[give_btn, sell_btn]
+		_uses_text(_format_entry_uses(entry, def)),
+		"Sells for %d G" % sell_price,
+		[give_btn, sell_btn],
+		IconLibrary.get_item_icon(def)
 	)
 
 
@@ -707,19 +711,21 @@ func _first_button_width() -> float:
 
 
 func _second_button_width() -> float:
-	return _button_width(["Sell (+50%)", "Store"], TacticalUiTheme.BUTTON_SMALL)
+	return _button_width(["Sell", "Store"], TacticalUiTheme.BUTTON_SMALL)
 
 
 func _add_roster_rows() -> void:
+	var unit_names: Array[String] = []
 	var class_names: Array[String] = []
 	var levels: Array[String] = []
 	var any_fallen: bool = false
 	for entry: Variant in _roster_entries:
+		unit_names.append(_resolve_roster_name(entry))
 		class_names.append(_resolve_roster_class(entry))
 		levels.append("Lv %d" % maxi(1, _read_entry_int(entry, ["level", "lv"], 1)))
 		any_fallen = any_fallen or _is_entry_fallen(entry)
 	var mark_width: float = _widest([SELECTED_MARK], TacticalUiTheme.TEXT_LEAD)
-	var class_width: float = _widest(class_names, TacticalUiTheme.TEXT_BODY)
+	var name_width: float = minf(_widest(unit_names, TacticalUiTheme.TEXT_STRONG), MAX_NAME_WIDTH)
 	var fallen_width: float = _widest(["Fallen"], TacticalUiTheme.TEXT_STRONG)
 	var level_width: float = _widest(levels, TacticalUiTheme.TEXT_NUMERIC)
 
@@ -734,8 +740,8 @@ func _add_roster_rows() -> void:
 		UiScreen.wire_press_feedback(row_btn)
 
 		var mark: Label = row_btn.add_cell("", mark_width, TacticalUiTheme.TEXT_LEAD)
-		row_btn.add_cell(_resolve_roster_name(entry), 0.0, TacticalUiTheme.TEXT_STRONG)
-		row_btn.add_cell(class_names[i], class_width)
+		row_btn.add_cell(unit_names[i], name_width, TacticalUiTheme.TEXT_STRONG)
+		row_btn.add_cell(class_names[i], 0.0)
 		if any_fallen:
 			row_btn.add_cell(
 				"Fallen" if _is_entry_fallen(entry) else "", fallen_width,
@@ -853,9 +859,10 @@ func _make_loadout_bag_row(raw_entry: Variant, bag_index: int, fallen: bool) -> 
 	return _make_item_row(
 		_resolve_item_display_name(item_id),
 		_format_item_detail(item_def),
-		"Uses: %s" % _format_entry_uses(raw_entry, item_def) if item_def != null else "",
+		_uses_text(_format_entry_uses(raw_entry, item_def)) if item_def != null else "",
 		"",
-		buttons
+		buttons,
+		IconLibrary.get_item_icon(item_def)
 	)
 
 
@@ -865,11 +872,16 @@ func _format_item_detail(def: ItemDef) -> String:
 	if def.is_consumable():
 		return "Consumable"
 	if def.is_staff():
-		return "Healing Staff  •  Heal %d" % int(def.effect.get("base_heal", def.might))
+		return "Healing staff  •  Heal %d" % int(def.effect.get("base_heal", def.might))
 	if def.is_weapon():
 		var category: String = def.weapon_category.capitalize() if def.weapon_category != "" else "Weapon"
 		return "%s  •  Mt %d  •  Hit %d" % [category, def.might, def.hit]
 	return def.item_type.capitalize() if def.item_type != "" else "Item"
+
+
+## Nothing for an item that never wears out.
+static func _uses_text(uses: String) -> String:
+	return "" if uses == "Infinite" else "Uses: %s" % uses
 
 
 func _format_uses(def: ItemDef) -> String:
@@ -1537,7 +1549,7 @@ func _rebuild_focus_ring() -> void:
 	_shop_focus_controls.clear()
 	_convoy_focus_controls.clear()
 
-	for ctrl: Control in [_campaign_btn, _defeat_btn, _reset_btn]:
+	for ctrl: Control in [_campaign_btn, _defeat_btn]:
 		if ctrl != null and is_instance_valid(ctrl):
 			_header_controls.append(ctrl)
 			_focus_ring.append(ctrl)
@@ -2005,9 +2017,7 @@ static func _button_width(texts: Array[String], variation: StringName) -> float:
 
 ## A scroll area for the rest of its column, with a gap between the rows and the scroll bar.
 static func _make_scroll() -> ScrollContainer:
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var scroll: RowScroll = RowScroll.new()
 	scroll.follow_focus = true
 	var pad: MarginContainer = TacticalUiTheme.padding(0, 0, 0, 0)
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL

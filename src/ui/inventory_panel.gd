@@ -15,8 +15,10 @@ const CONTENT_WIDTH: float = 872.0
 ## Below this height the item area no longer shrinks to fit the screen.
 const MIN_BODY_HEIGHT: float = 160.0
 const ICON_SIZE: float = 32.0
-const TRADE_ICON_SIZE: float = 24.0
+const TRADE_ICON_SIZE: float = 32.0
 const EMPTY_ICON_ALPHA: float = 0.3
+const ENDS_TURN: String = "ends turn"
+const COMPARED: Dictionary = { "atk": "Attack", "hit": "Hit", "crit": "Critical", "as": "Speed" }
 
 var _ui_built: bool = false
 var _unit: UnitInstance = null
@@ -59,7 +61,7 @@ var _body: VBoxContainer = null
 # Inventory view controls
 var _inventory_view: VBoxContainer = null
 var _equip_vbox: VBoxContainer = null
-var _bag_header_label: Label = null
+var _bag_count_label: Label = null
 var _bag_vbox: VBoxContainer = null
 
 # Trade view controls
@@ -76,7 +78,7 @@ var _trade_swap_btn: Button = null
 var _trade_status_label: Label = null
 
 # Footer controls
-var _footer_hint_label: Label = null
+var _footer_hint_label: TacticalUiTheme.HintBar = null
 var _input_config: InputConfig = null
 var _input_device: String = InputRouter.DEVICE_KEYBOARD
 var _close_btn: Button = null
@@ -108,19 +110,12 @@ func update_control_hints(config: InputConfig, active_device: String) -> void:
 func _refresh_control_hints() -> void:
 	if _input_config == null:
 		_input_config = InputConfig.new()
-	var parts: PackedStringArray = PackedStringArray()
-	if _input_device == InputRouter.DEVICE_MOUSE:
-		parts.append("LMB Select")
-		parts.append("RMB Close")
-	else:
-		if not _adjacent_allies.is_empty():
-			parts.append("[%s/%s] Switch Tab" % [
-				_input_config.format_action_hint("camera_rot_left", _input_device),
-				_input_config.format_action_hint("camera_rot_right", _input_device),
-			])
-		parts.append("[%s] Confirm" % _input_config.format_action_hint("confirm", _input_device))
-		parts.append("[%s] Close" % _input_config.format_action_hint("cancel", _input_device))
-	_footer_hint_label.text = "  •  ".join(parts)
+	var entries: Array[PackedStringArray] = []
+	if _input_device != InputRouter.DEVICE_MOUSE and not _adjacent_allies.is_empty():
+		entries.append(PackedStringArray(["camera_rot_left camera_rot_right", "Switch tab"]))
+	entries.append(PackedStringArray(["confirm", "Select"]))
+	entries.append(PackedStringArray(["cancel", "Close"]))
+	_footer_hint_label.set_actions(_input_config, _input_device, entries)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -356,7 +351,7 @@ func _ensure_ui_built() -> void:
 	_trade_status_label = TacticalUiTheme.paragraph("", TacticalUiTheme.TEXT_BODY)
 	_trade_status_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_trade_swap_bar.add_child(_trade_status_label)
-	_trade_swap_btn = _make_action("Swap Selected", TacticalUiTheme.BUTTON_SECONDARY)
+	_trade_swap_btn = _make_action("Swap marked", TacticalUiTheme.BUTTON_SECONDARY)
 	_trade_swap_btn.disabled = true
 	_trade_swap_btn.pressed.connect(_on_trade_swap_pressed)
 	_trade_swap_bar.add_child(_trade_swap_btn)
@@ -366,8 +361,7 @@ func _ensure_ui_built() -> void:
 	# --- Footer ---
 	var footer: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
 	root.add_child(footer)
-	_footer_hint_label = TacticalUiTheme.paragraph("", TacticalUiTheme.TEXT_CAPTION)
-	_footer_hint_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_footer_hint_label = TacticalUiTheme.hint_bar()
 	footer.add_child(_footer_hint_label)
 	_refresh_control_hints()
 	_close_btn = _make_action("Close", TacticalUiTheme.BUTTON_SECONDARY)
@@ -426,7 +420,7 @@ func _build_inventory_view(parent: VBoxContainer) -> void:
 
 	var equipment: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
 	_inventory_view.add_child(equipment)
-	_add_section_heading(equipment, "Equipment", "Weapon swap: free  •  Unequip gear: ends turn")
+	_add_section_heading(equipment, "Equipment", "Swapping the weapon is free, taking off gear ends the turn")
 	_equip_vbox = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
 	equipment.add_child(_equip_vbox)
 
@@ -434,21 +428,26 @@ func _build_inventory_view(parent: VBoxContainer) -> void:
 
 	var bag: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
 	_inventory_view.add_child(bag)
-	_bag_header_label = _add_section_heading(bag, "Bag  (0 / 6)", "Backup gear, consumables and tradeables")
+	_bag_count_label = _add_section_heading(bag, "Bag", "Other weapons, gear and supplies")
 	_bag_vbox = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
 	bag.add_child(_bag_vbox)
 
 
+## Title, number and note. Returns the label of the number.
 func _add_section_heading(parent: VBoxContainer, text: String, note: String) -> Label:
 	var line: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
 	parent.add_child(line)
 	var title: Label = TacticalUiTheme.label(text, TacticalUiTheme.TEXT_SUBHEADING)
 	line.add_child(title)
+	# In the text face: the display face has no figures that can be told from letters.
+	var count: Label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_NUMERIC_STRONG)
+	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(count)
 	var note_label: Label = _trimmed(TacticalUiTheme.label(note, TacticalUiTheme.TEXT_CAPTION))
 	note_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	note_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	line.add_child(note_label)
-	return title
+	return count
 
 
 func _build_trade_view(parent: VBoxContainer) -> void:
@@ -565,7 +564,7 @@ func _refresh_all() -> void:
 		return
 
 	if _unit == null:
-		_unit_name_label.text = "No Unit Selected"
+		_unit_name_label.text = "No unit selected"
 		_unit_meta_label.text = ""
 		_unit_load_label.text = "Load -- / --"
 		_unit_load_warn_label.visible = false
@@ -665,7 +664,7 @@ func _rebuild_equipment_slots(ruleset: RulesetDef) -> void:
 			continue
 
 		var unequip_btn: Button = _make_action(
-			"Unequip → Bag (Ends Turn)" if unequip_ends_turn else "Unequip → Bag"
+			"Unequip"
 		)
 		if bag_full:
 			unequip_btn.disabled = true
@@ -677,7 +676,7 @@ func _rebuild_equipment_slots(ruleset: RulesetDef) -> void:
 		else:
 			unequip_btn.tooltip_text = "Moves %s into your Inventory Bag." % item_def.name
 		unequip_btn.pressed.connect(_on_unequip_gear_pressed.bind(slot_id))
-		_set_row_action(item_row, unequip_btn)
+		_set_row_action(item_row, unequip_btn, ENDS_TURN if unequip_ends_turn else "")
 
 
 ## Icon, then the item's name over its details. The action joins with _set_row_action().
@@ -686,8 +685,7 @@ func _add_item_row(
 ) -> HBoxContainer:
 	var item_row: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
 	list.add_child(item_row)
-	var icon_rect: TextureRect = _create_icon_rect(ICON_SIZE)
-	icon_rect.texture = icon
+	var icon_rect: TextureRect = TacticalUiTheme.icon_rect(icon, ICON_SIZE)
 	icon_rect.modulate.a = 1.0 if is_usable else EMPTY_ICON_ALPHA
 	item_row.add_child(icon_rect)
 	var texts: VBoxContainer = TacticalUiTheme.column(0)
@@ -702,7 +700,13 @@ func _add_item_row(
 	return item_row
 
 
-func _set_row_action(item_row: HBoxContainer, action: Control) -> void:
+## The note in front of the action says what it costs.
+func _set_row_action(item_row: HBoxContainer, action: Control, note: String = "") -> void:
+	if not note.is_empty():
+		var note_label: Label = TacticalUiTheme.label(note, TacticalUiTheme.TEXT_CAPTION)
+		note_label.name = "ActionNote"
+		note_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		item_row.add_child(note_label)
 	item_row.add_child(action)
 	item_row.set_meta("action", action)
 
@@ -712,7 +716,7 @@ func _rebuild_bag_rows(ruleset: RulesetDef, class_def: ClassDef) -> void:
 
 	var bag_cap: int = ruleset.bag_capacity
 	var bag_count: int = _unit.bag.size()
-	_bag_header_label.text = "Bag  (%d / %d)" % [bag_count, bag_cap]
+	_bag_count_label.text = "%d / %d" % [bag_count, bag_cap]
 
 	if bag_count == 0:
 		_bag_vbox.add_child(TacticalUiTheme.label("The bag is empty.", TacticalUiTheme.TEXT_CAPTION))
@@ -755,6 +759,7 @@ func _add_bag_weapon_controls(
 	var can_wield: bool = (not item_inst.is_broken()) and _unit.can_equip_item(item_def, "weapon", _registry)
 	var weapon_rule: Dictionary = ruleset.get_slot_rule("weapon")
 	var equip_ends_turn: bool = bool(weapon_rule.get("equip_ends_turn", false))
+	var note: String = ""
 
 	var btn: Button = _make_action("")
 
@@ -764,7 +769,7 @@ func _add_bag_weapon_controls(
 		btn.tooltip_text = "Weapon has 0 uses remaining."
 	elif not can_wield:
 		var cat_name: String = item_def.weapon_category.capitalize() if item_def.weapon_category != "" else "Weapon"
-		btn.text = "Class Cannot Wield"
+		btn.text = "Cannot wield"
 		btn.disabled = true
 		var allowed: String = _format_allowed_weapons(class_def)
 		btn.tooltip_text = "%s cannot wield %s weapons (Allowed: %s)." % [
@@ -773,14 +778,36 @@ func _add_bag_weapon_controls(
 			allowed
 		]
 	else:
-		if equip_ends_turn:
-			btn.text = "Equip (Ends Turn)"
-		else:
-			btn.text = "Equip (Free)"
+		note = ENDS_TURN if equip_ends_turn else ""
+		btn.text = "Equip"
+		_add_weapon_comparison(item_row, bag_idx)
 		btn.tooltip_text = "Swap %s into Weapon slot." % item_def.name
 		btn.pressed.connect(_on_equip_weapon_pressed.bind(bag_idx))
 
-	_set_row_action(item_row, btn)
+	_set_row_action(item_row, btn, note)
+
+
+## What the unit would bring to a fight with this weapon: "Attack 13 → 16", better in green,
+## worse in red. Numbers that stay the same are left out.
+func _add_weapon_comparison(item_row: HBoxContainer, bag_idx: int) -> void:
+	if _registry == null:
+		return
+	var now: Dictionary = UnitNumbers.in_battle(_unit, _registry)
+	var then: Dictionary = UnitNumbers.with_bag_weapon(_unit, bag_idx, _registry)
+	var changes: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	changes.name = "Comparison"
+	changes.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for key: String in COMPARED:
+		var before: int = int(now[key])
+		var after: int = int(then[key])
+		if before == after:
+			continue
+		var value: Label = TacticalUiTheme.add_stat(changes, String(COMPARED[key]), "%d → %d" % [before, after])
+		_tint(value, TacticalUiTheme.GREEN if after > before else TacticalUiTheme.RED)
+	if changes.get_child_count() == 0:
+		changes.free()
+		return
+	item_row.add_child(changes)
 
 
 func _add_bag_gear_controls(
@@ -791,26 +818,25 @@ func _add_bag_gear_controls(
 	ruleset: RulesetDef
 ) -> void:
 	var target_slot: String = _find_compatible_gear_slot(item_def, ruleset)
+	var note: String = ""
 	var btn: Button = _make_action("")
 
 	if item_inst.is_broken():
 		btn.text = "Broken"
 		btn.disabled = true
 	elif target_slot == "":
-		btn.text = "Cannot Equip"
+		btn.text = "Cannot equip"
 		btn.disabled = true
 		btn.tooltip_text = "No compatible equipment slot for item type '%s'." % item_def.item_type
 	else:
 		var slot_rule: Dictionary = ruleset.get_slot_rule(target_slot)
 		var equip_ends_turn: bool = bool(slot_rule.get("equip_ends_turn", false))
-		if equip_ends_turn:
-			btn.text = "Equip (Ends Turn)"
-		else:
-			btn.text = "Equip"
+		note = ENDS_TURN if equip_ends_turn else ""
+		btn.text = "Equip"
 		btn.tooltip_text = "Equip %s into %s slot." % [item_def.name, target_slot.capitalize()]
 		btn.pressed.connect(_on_equip_gear_pressed.bind(target_slot, bag_idx))
 
-	_set_row_action(item_row, btn)
+	_set_row_action(item_row, btn, note)
 
 
 func _add_bag_consumable_controls(
@@ -826,29 +852,31 @@ func _add_bag_consumable_controls(
 	var effect_text: String = _describe_consumable_effect(item_def)
 	var at_full_hp: bool = is_heal and (_unit.hp >= max_hp)
 
+	var note: String = ""
 	var btn: Button = _make_action("")
 
 	if item_inst.is_broken():
 		btn.text = "Empty"
 		btn.disabled = true
 	elif is_heal and at_full_hp:
-		btn.text = "Use (Full HP)"
+		btn.text = "Use (full HP)"
 		btn.disabled = true
 		btn.tooltip_text = "%s is already at full HP (%d/%d)." % [_unit.display_name, _unit.hp, max_hp]
 	elif effect_type == "cure_status" and not _has_curable_status(item_def):
-		btn.text = "Use (No Ailment)"
+		btn.text = "Use (no ailment)"
 		btn.disabled = true
 		btn.tooltip_text = "%s has nothing this item can cure." % _unit.display_name
 	elif not _is_usable_effect(item_def, heal_amount):
-		btn.text = "Cannot Use"
+		btn.text = "Cannot use"
 		btn.disabled = true
 		btn.tooltip_text = "This item has no usable effect."
 	else:
-		btn.text = "Use (Ends Turn)"
+		note = ENDS_TURN
+		btn.text = "Use"
 		btn.tooltip_text = "%s. Ends %s's turn." % [effect_text, _unit.display_name]
 		btn.pressed.connect(_on_use_item_pressed.bind(bag_idx))
 
-	_set_row_action(item_row, btn)
+	_set_row_action(item_row, btn, note)
 
 
 ## Mirrors the effect rules in BattleState._validate_use_item().
@@ -1003,9 +1031,7 @@ func _create_trade_item_row(
 ) -> HBoxContainer:
 	var item_row: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_S)
 
-	var icon_rect: TextureRect = _create_icon_rect(TRADE_ICON_SIZE)
-	icon_rect.texture = IconLibrary.get_item_icon(item_def) if item_def != null else null
-	item_row.add_child(icon_rect)
+	item_row.add_child(TacticalUiTheme.icon_rect(IconLibrary.get_item_icon(item_def), TRADE_ICON_SIZE))
 
 	var name_lbl: Label = _trimmed(TacticalUiTheme.label(
 		item_def.name if item_def != null else item_inst.item_id,
@@ -1021,7 +1047,7 @@ func _create_trade_item_row(
 	mark_btn.name = "MarkButton"
 	mark_btn.toggle_mode = true
 	mark_btn.set_pressed_no_signal(is_marked)
-	mark_btn.tooltip_text = "Mark for 1-for-1 Swap"
+	mark_btn.tooltip_text = "Mark for a one-for-one swap"
 	if is_actor_side:
 		mark_btn.pressed.connect(_on_mark_give_pressed.bind(bag_index))
 	else:
@@ -1133,15 +1159,16 @@ func _format_item_summary(item_inst: ItemInstance, item_def: ItemDef) -> String:
 
 	if item_def.is_weapon():
 		var rng_str: String = "%d" % item_def.min_range if item_def.min_range == item_def.max_range else "%d-%d" % [item_def.min_range, item_def.max_range]
-		var uses_str: String = "∞" if item_inst.is_infinite() else "%d/%d" % [item_inst.uses, item_def.max_uses]
+		var uses_str: String = "" if item_inst.is_infinite() else "%d/%d" % [item_inst.uses, item_def.max_uses]
 		var parts: PackedStringArray = PackedStringArray([
 			item_def.weapon_category.capitalize(),
 			"Mt %d" % item_def.might,
 			"Hit %d" % item_def.hit,
 			"Wt %d" % item_def.weight,
 			"Rng %s" % rng_str,
-			uses_str,
 		])
+		if not uses_str.is_empty():
+			parts.append(uses_str)
 		if item_def.crit > 0:
 			parts.append("Crit %d" % item_def.crit)
 		if not item_def.effective_against.is_empty():
@@ -1155,8 +1182,9 @@ func _format_item_summary(item_inst: ItemInstance, item_def: ItemDef) -> String:
 		var parts: PackedStringArray = PackedStringArray()
 		parts.append(_describe_consumable_effect(item_def))
 		parts.append("Wt %d" % item_def.weight)
-		var uses_str: String = "∞" if item_inst.is_infinite() else "%d/%d" % [item_inst.uses, item_def.max_uses]
-		parts.append(uses_str)
+		var uses_str: String = "" if item_inst.is_infinite() else "%d/%d" % [item_inst.uses, item_def.max_uses]
+		if not uses_str.is_empty():
+			parts.append(uses_str)
 		return " • ".join(parts)
 
 	# Accessory / other gear
@@ -1193,17 +1221,6 @@ func _apply_tab_highlight(btn: Button, is_active: bool, pulse: bool = false) -> 
 	btn.set_pressed_no_signal(is_active)
 	if is_active and pulse:
 		UiScreen.pulse_control(btn, 1.05, 0.14)
-
-
-func _create_icon_rect(icon_px: float) -> TextureRect:
-	var rect: TextureRect = TextureRect.new()
-	rect.custom_minimum_size = Vector2(icon_px, icon_px)
-	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return rect
 
 
 func _get_default_focus_control() -> Control:

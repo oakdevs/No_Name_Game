@@ -15,7 +15,14 @@ const DIALOGUE_ROW_MAX_WIDTH: float = 960.0
 const DIALOGUE_ROW_SIDE_MARGIN: float = 72.0
 ## Distance of the text boxes to the bottom of the screen: just above the letterbox bar.
 const BOX_BOTTOM: float = LETTERBOX_BAR_HEIGHT + TacticalUiTheme.SPACE_L
-const PORTRAIT_SIZE: float = 224.0
+const PORTRAIT_SIZE: float = 384.0
+## Room in the shared column that a portrait takes from the text box. The rest of the picture
+## stands outside the column and above the box. It laps over the box's edge, not its ornament.
+const PORTRAIT_SLOT: float = 236.0
+const PORTRAIT_OVERLAP: float = 4.0
+## Lowest height of the boxes, so that a short text does not make a flat strip.
+const BOX_MIN_HEIGHT: float = 224.0
+const PORTRAIT_FADE_SPEED: float = 5.0
 ## The box is always tall enough for this many lines, so it keeps its size from beat to beat.
 const TEXT_LINES: int = 3
 const NARRATION_MEASURE: float = 720.0
@@ -75,6 +82,15 @@ var _column_rows: Array[HBoxContainer] = []
 
 var _dialogue_root: Control = null
 var _dialogue_row: HBoxContainer = null
+var _portrait_slot: Control = null
+## Portrait id -> its picture at the size shown here, in the look of the skin.
+var _pictures: Dictionary[String, Texture2D] = {}
+## Portrait id -> the thread that makes its picture.
+var _picture_jobs: Dictionary[String, _PictureJob] = {}
+## Two frames: the picture of this beat, and the one before it that stays until this one is there.
+var _portraits: Array[_Portrait] = []
+var _shown_portrait: _Portrait = null
+# The parts of the shown one.
 var _portrait_frame: PanelContainer = null
 var _portrait_texture: TextureRect = null
 var _portrait_fallback: PanelContainer = null
@@ -99,8 +115,10 @@ var _title_rule: HSeparator = null
 var _title_subtitle_label: Label = null
 
 var _hint_panel: PanelContainer = null
-var _hint_label: _HintLine = null
-var _hint_text: String = "Enter/Space advance • Esc skip"
+var _hint_label: TacticalUiTheme.HintBar = null
+var _hints: Array[PackedStringArray] = [
+	PackedStringArray(["Enter / Space", "Next"]), PackedStringArray(["Esc", "Skip"]),
+]
 var _next_indicator: Control = null
 
 
@@ -136,6 +154,7 @@ func on_skin_changed() -> void:
 		_active_text_label.visible_characters = int(floor(typed))
 	for beat_root: Control in [_dialogue_root, _narration_root, _title_card_root]:
 		beat_root.modulate.a = 1.0
+	_end_portrait_fade()
 	_update_next_indicator()
 
 
@@ -149,6 +168,7 @@ func configure(beats: Array[Dictionary], opts: Dictionary = {}) -> void:
 	for raw_beat: Dictionary in beats:
 		if raw_beat != null:
 			_beats.append(raw_beat.duplicate(true))
+			_prepare_picture(String(raw_beat.get("portrait_id", "")).strip_edges())
 	_finished_emitted = false
 	_was_skipped = false
 	_playing = false
@@ -160,7 +180,7 @@ func configure(beats: Array[Dictionary], opts: Dictionary = {}) -> void:
 	_parse_options(opts)
 	_refresh_static_chrome()
 	_set_letterbox_height(LETTERBOX_BAR_HEIGHT)
-	_hint_label.text = _hint_text
+	_hint_label.set_hints(_hints)
 	_show_hints(false)
 	if _next_indicator != null:
 		_next_indicator.visible = false
@@ -174,12 +194,16 @@ func configure(beats: Array[Dictionary], opts: Dictionary = {}) -> void:
 
 ## Shows the bound buttons of the device in use. Call again when the device changes.
 func update_control_hints(config: InputConfig, active_device: String) -> void:
-	_hint_text = "%s advance • %s skip" % [
-		"LMB" if active_device == InputRouter.DEVICE_MOUSE else config.format_action_hints("confirm", active_device, 2),
-		config.format_action_hint("cancel", active_device),
+	_hints = [
+		PackedStringArray([
+			"LMB" if active_device == InputRouter.DEVICE_MOUSE
+			else config.format_action_hints("confirm", active_device, 2).replace("/", " / "),
+			"Next",
+		]),
+		PackedStringArray([config.format_action_hint("cancel", active_device), "Skip"]),
 	]
 	if _hint_label != null:
-		_hint_label.text = _hint_text
+		_hint_label.set_hints(_hints)
 
 
 func play() -> void:
@@ -194,7 +218,7 @@ func play() -> void:
 	_current_index = 0
 	_update_layout()
 	_set_letterbox_height(LETTERBOX_BAR_HEIGHT)
-	_hint_label.text = _hint_text
+	_hint_label.set_hints(_hints)
 	_show_hints(true)
 	if _next_indicator != null:
 		_next_indicator.visible = false
@@ -319,6 +343,7 @@ func _process(delta: float) -> void:
 	_ui_time += delta
 	_update_letterbox(delta)
 	_update_backdrop_motion()
+	_collect_pictures()
 	_update_fades(delta)
 	_update_typewriter(delta)
 	_update_next_indicator()
@@ -347,9 +372,20 @@ func _update_layout() -> void:
 	var text_h: float = line_h * TEXT_LINES + float(TacticalUiTheme.SPACE_XS * (TEXT_LINES - 1))
 	var frame_h: float = _dialogue_panel.get_theme_stylebox("panel").get_minimum_size().y
 	var band_h: float = _nameplate_panel.get_combined_minimum_size().y
-	var box_h: float = maxf(PORTRAIT_SIZE, frame_h + band_h + TacticalUiTheme.SPACE_M + text_h)
+	var box_h: float = maxf(BOX_MIN_HEIGHT, frame_h + band_h + TacticalUiTheme.SPACE_M + text_h)
 	_dialogue_row.custom_minimum_size.y = ceilf(box_h * 0.25) * 4.0
 	_narration_row.custom_minimum_size.y = _dialogue_row.custom_minimum_size.y
+	for portrait: _Portrait in _portraits:
+		_place_portrait(portrait, half_w)
+
+
+## The picture stands on the lower edge of the text box, at the speaker's side of it.
+func _place_portrait(portrait: _Portrait, half_width: float) -> void:
+	var inner: float = half_width - PORTRAIT_SLOT - PORTRAIT_OVERLAP
+	portrait.frame.offset_left = inner if portrait.is_right else -inner - PORTRAIT_SIZE
+	portrait.frame.offset_right = portrait.frame.offset_left + PORTRAIT_SIZE
+	portrait.frame.offset_top = -BOX_BOTTOM - PORTRAIT_SIZE
+	portrait.frame.offset_bottom = -BOX_BOTTOM
 
 
 # ---------------------------------------------------------------------------
@@ -392,6 +428,11 @@ func _apply_accent(accent: Color) -> void:
 func _apply_beat(index: int, announce_sfx: bool) -> void:
 	if index < 0 or index >= _beats.size() or not _ui_built:
 		return
+	# From one speaker to the next the box and the old picture stay, so no empty frame shows.
+	var goes_on: bool = (
+		index == _current_index + 1 and _current_kind == "dialogue" and _dialogue_root.visible
+	)
+	var shown_alpha: float = _dialogue_root.modulate.a
 	_current_index = index
 	var beat: Dictionary = _beats[index]
 	_current_kind = _normalize_kind(String(beat.get("kind", "dialogue")))
@@ -414,6 +455,10 @@ func _apply_beat(index: int, announce_sfx: bool) -> void:
 		_apply_narration_beat(beat)
 	else:
 		_apply_dialogue_beat(beat)
+		if goes_on:
+			_dialogue_root.modulate.a = shown_alpha
+		else:
+			_end_portrait_fade()
 	if announce_sfx:
 		_play_beat_sfx(beat)
 
@@ -470,12 +515,9 @@ func _apply_dialogue_beat(beat: Dictionary) -> void:
 		speaker = DEFAULT_SPEAKER
 	_speaker_label.text = speaker
 	_show_speaker_side(speaker)
-	_apply_portrait(String(beat.get("portrait_id", "")).strip_edges(), speaker)
-
-	var side: String = String(beat.get("side", "left")).strip_edges().to_lower()
-	var portrait_index: int = 1 if side == "right" else 0
-	if _dialogue_row.get_child_count() >= 2 and _portrait_frame.get_index() != portrait_index:
-		_dialogue_row.move_child(_portrait_frame, portrait_index)
+	var is_right: bool = String(beat.get("side", "left")).strip_edges().to_lower() == "right"
+	_apply_portrait(String(beat.get("portrait_id", "")).strip_edges(), speaker, is_right)
+	_dialogue_row.move_child(_portrait_slot, 1 if is_right else 0)
 
 	var body: String = String(beat.get("text", ""))
 	_start_typewriter(_text_label, body)
@@ -587,17 +629,31 @@ static func resolve_portrait_texture(portrait_id: String) -> Texture2D:
 	return null
 
 
-func _apply_portrait(portrait_id: String, speaker: String) -> void:
-	var tex: Texture2D = resolve_portrait_texture(portrait_id)
-	if tex != null:
-		_portrait_texture.texture = TacticalUiTheme.portrait_picture(tex, PORTRAIT_SIZE)
-		_portrait_texture.visible = true
-		_portrait_fallback.visible = false
+## Puts the picture into the frame that is free, and fades from the other one to it.
+func _apply_portrait(portrait_id: String, speaker: String, is_right: bool) -> void:
+	var key: String = "%s|%s|%s" % [portrait_id, speaker, is_right]
+	if _shown_portrait.key == key:
 		return
+	_end_portrait_fade()
+	var next: _Portrait = _portraits[1] if _shown_portrait == _portraits[0] else _portraits[0]
+	next.key = key
+	next.is_right = is_right
+	_place_portrait(next, _dialogue_row.offset_right)
+	next.frame.modulate.a = 0.0
+	next.frame.visible = true
+	# In front of the old one, which it covers bit by bit.
+	_dialogue_root.move_child(next.frame, -1)
+	_use_portrait(next)
 
+	var tex: Texture2D = resolve_portrait_texture(portrait_id)
+	_portrait_texture.visible = tex != null
+	_portrait_fallback.visible = tex == null
+	if tex != null:
+		_prepare_picture(portrait_id)
+		_portrait_texture.texture = _pictures.get(portrait_id, tex) as Texture2D
+		_portrait_texture.texture_filter = TacticalUiTheme.texture_filter()
+		return
 	_portrait_texture.texture = null
-	_portrait_texture.visible = false
-	_portrait_fallback.visible = true
 
 	var monogram_source: String = speaker
 	var clean_pid: String = portrait_id
@@ -611,6 +667,72 @@ func _apply_portrait(portrait_id: String, speaker: String) -> void:
 	if initial == "":
 		initial = "?"
 	_portrait_monogram_label.text = initial
+
+
+## Starts to make the picture in the size it has on the screen, unless that has been done.
+func _prepare_picture(portrait_id: String) -> void:
+	if _pictures.has(portrait_id) or _picture_jobs.has(portrait_id):
+		return
+	var tex: Texture2D = resolve_portrait_texture(portrait_id)
+	var image: Image = tex.get_image() if tex != null else null
+	if image == null or image.is_empty():
+		return
+	var job: _PictureJob = _PictureJob.new()
+	job.image = image
+	job.wanted = TacticalUiTheme.portrait_pixels(PORTRAIT_SIZE)
+	job.task_id = WorkerThreadPool.add_task(job.run)
+	_picture_jobs[portrait_id] = job
+
+
+## Until its picture is ready, a speaker is shown with the original, which is less sharp.
+func _collect_pictures() -> void:
+	for portrait_id: String in _picture_jobs.keys():
+		var job: _PictureJob = _picture_jobs[portrait_id]
+		if not WorkerThreadPool.is_task_completed(job.task_id):
+			continue
+		WorkerThreadPool.wait_for_task_completion(job.task_id)
+		_picture_jobs.erase(portrait_id)
+		_pictures[portrait_id] = ImageTexture.create_from_image(job.image)
+		if _shown_portrait.key.begins_with(portrait_id + "|"):
+			_portrait_texture.texture = _pictures[portrait_id]
+
+
+func _drop_pictures() -> void:
+	for job: _PictureJob in _picture_jobs.values():
+		WorkerThreadPool.wait_for_task_completion(job.task_id)
+	_picture_jobs.clear()
+	_pictures.clear()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_drop_pictures()
+
+
+func _use_portrait(portrait: _Portrait) -> void:
+	_shown_portrait = portrait
+	_portrait_frame = portrait.frame
+	_portrait_texture = portrait.picture
+	_portrait_fallback = portrait.fallback
+	_portrait_monogram_label = portrait.monogram
+
+
+func _update_portrait_fade(delta: float) -> void:
+	if _shown_portrait.frame.modulate.a >= 1.0:
+		return
+	_shown_portrait.frame.modulate.a = minf(1.0, _shown_portrait.frame.modulate.a + delta * PORTRAIT_FADE_SPEED)
+	for portrait: _Portrait in _portraits:
+		# On the same side the old picture stays whole below the new one.
+		if portrait != _shown_portrait and portrait.is_right != _shown_portrait.is_right:
+			portrait.frame.modulate.a = 1.0 - _shown_portrait.frame.modulate.a
+	if _shown_portrait.frame.modulate.a >= 1.0:
+		_end_portrait_fade()
+
+
+func _end_portrait_fade() -> void:
+	for portrait: _Portrait in _portraits:
+		portrait.frame.visible = portrait == _shown_portrait and portrait.key != ""
+		portrait.frame.modulate.a = 1.0
 
 
 # ---------------------------------------------------------------------------
@@ -696,6 +818,7 @@ func _update_fades(delta: float) -> void:
 	var step: float = delta * 7.0
 	if _dialogue_root != null and _dialogue_root.visible:
 		_dialogue_root.modulate.a = minf(1.0, _dialogue_root.modulate.a + step)
+		_update_portrait_fade(delta)
 	if _narration_root != null and _narration_root.visible:
 		_narration_root.modulate.a = minf(1.0, _narration_root.modulate.a + step)
 	if _title_card_root != null and _title_card_root.visible:
@@ -836,15 +959,9 @@ func _build_header() -> void:
 func _build_footer() -> void:
 	var footer: HBoxContainer = _column_row("FooterRow", self, 1.0, 0.0, LETTERBOX_BAR_HEIGHT)
 	footer.alignment = BoxContainer.ALIGNMENT_END
-	_hint_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_SLIM)
-	_hint_panel.name = "HintPanel"
-	_hint_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	footer.add_child(_hint_panel)
-	var line: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
-	_hint_panel.add_child(line)
-	# The arrow blinks in a slot of its own, so the hints stay where they are.
+	# The arrow blinks beside the bar, so the hints stay where they are.
 	var slot: CenterContainer = CenterContainer.new()
-	line.add_child(slot)
+	footer.add_child(slot)
 	var arrow: Texture2D = TacticalUiTheme.picture("arrow_down")
 	slot.custom_minimum_size = Vector2(INDICATOR_SLOT_WIDTH, 0.0) if arrow == null else arrow.get_size()
 	_next_indicator = (
@@ -854,10 +971,17 @@ func _build_footer() -> void:
 	_next_indicator.name = "NextIndicator"
 	_next_indicator.visible = false
 	slot.add_child(_next_indicator)
-	_hint_label = _HintLine.new()
+	_hint_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_SLIM)
+	_hint_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_hint_panel.name = "HintPanel"
+	_hint_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	footer.add_child(_hint_panel)
+	# As wide as its words, or the bar would keep room for other keys.
+	_hint_label = TacticalUiTheme.hint_bar()
+	_hint_label.is_one_line = true
 	_hint_label.name = "HintLabel"
-	line.add_child(_hint_label)
-	_hint_label.text = _hint_text
+	_hint_panel.add_child(_hint_label)
+	_hint_label.set_hints(_hints)
 	_show_hints(_playing)
 
 
@@ -870,28 +994,14 @@ func _build_dialogue_root() -> void:
 	_dialogue_root = _full_rect(Control.new(), "DialogueRoot", self)
 	_dialogue_row = _column_row("DialogueRow", _dialogue_root, 1.0, BOX_BOTTOM, 0.0)
 
-	# Portrait frame (left by default; repositioned to the right for side == "right")
-	var portrait_holder: Control = Control.new()
-	portrait_holder.name = "PortraitHolder"
-	portrait_holder.clip_contents = true
-	_portrait_frame = TacticalUiTheme.framed(portrait_holder, TacticalUiTheme.FRAME_PORTRAIT)
-	_portrait_frame.name = "PortraitFrame"
-	_portrait_frame.custom_minimum_size = Vector2(PORTRAIT_SIZE, PORTRAIT_SIZE)
-	_dialogue_row.add_child(_portrait_frame)
-
-	_portrait_texture = TextureRect.new()
-	_portrait_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_portrait_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_portrait_texture.visible = false
-	_full_rect(_portrait_texture, "PortraitTexture", portrait_holder)
-
-	_portrait_fallback = TacticalUiTheme.panel(TacticalUiTheme.PANEL_WELL)
-	_full_rect(_portrait_fallback, "PortraitMonogram", portrait_holder)
-	_portrait_monogram_label = TacticalUiTheme.label("?", TacticalUiTheme.TEXT_DISPLAY)
-	_portrait_monogram_label.name = "MonogramLabel"
-	_portrait_monogram_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_portrait_monogram_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_portrait_fallback.add_child(_portrait_monogram_label)
+	_portrait_slot = Control.new()
+	_portrait_slot.custom_minimum_size.x = PORTRAIT_SLOT - TacticalUiTheme.PANEL_GAP
+	_dialogue_row.add_child(_portrait_slot)
+	_drop_pictures()
+	_portraits = [_Portrait.new(), _Portrait.new()]
+	for portrait: _Portrait in _portraits:
+		_dialogue_root.add_child(portrait.frame)
+	_use_portrait(_portraits[0])
 
 	# Dialogue text panel
 	_dialogue_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_DIALOG)
@@ -1030,23 +1140,46 @@ static func _parse_color(raw: Variant, fallback: Color) -> Color:
 # Inner Classes: Key Hints, Procedural Backdrop & Cinematic Scrim
 # ===========================================================================
 
-## "Enter/Space advance • Esc skip" shown as key caps with their action.
-class _HintLine extends HBoxContainer:
-	var text: String = "":
-		set(value):
-			if value == text:
-				return
-			text = value
-			for old: Node in get_children():
-				remove_child(old)
-				old.queue_free()
-			for part: String in value.split(" • ", false):
-				var cut: int = part.rfind(" ")
-				add_child(TacticalUiTheme.key_hint(part.substr(0, cut), part.substr(cut + 1).capitalize()))
+## Scales one portrait outside the main thread.
+class _PictureJob extends RefCounted:
+	var image: Image = null
+	var wanted: int = 0
+	var task_id: int = 0
+
+	func run() -> void:
+		TacticalUiTheme.scale_portrait(image, wanted)
+
+
+## A framed picture of a speaker, or the first letter of the name where there is none.
+class _Portrait extends RefCounted:
+	var frame: PanelContainer = null
+	var picture: TextureRect = TextureRect.new()
+	var fallback: PanelContainer = TacticalUiTheme.panel(TacticalUiTheme.PANEL_WELL)
+	var monogram: Label = TacticalUiTheme.label("?", TacticalUiTheme.TEXT_DISPLAY)
+	var is_right: bool = false
+	## Picture, speaker and side; empty before the first use.
+	var key: String = ""
 
 	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_theme_constant_override("separation", TacticalUiTheme.SPACE_L)
+		var holder: Control = Control.new()
+		holder.name = "PortraitHolder"
+		holder.clip_contents = true
+		frame = TacticalUiTheme.framed(holder, TacticalUiTheme.FRAME_PORTRAIT)
+		frame.name = "PortraitFrame"
+		frame.anchor_left = 0.5
+		frame.anchor_right = 0.5
+		frame.anchor_top = 1.0
+		frame.anchor_bottom = 1.0
+		frame.visible = false
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		picture.visible = false
+		monogram.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		monogram.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		fallback.add_child(monogram)
+		for part: Control in [picture, fallback] as Array[Control]:
+			part.set_anchors_preset(Control.PRESET_FULL_RECT)
+			holder.add_child(part)
 
 
 class _CinematicBackdropFallback extends Control:

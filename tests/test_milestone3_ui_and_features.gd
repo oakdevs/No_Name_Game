@@ -303,7 +303,7 @@ func _test_terrain_attack_ui_flow_tile_hotswap_and_rollback(t: TestContext) -> v
 			break
 
 	t.assert_true(found_strike_terrain, "ActionMenu should include 'attack_terrain' option")
-	t.assert_eq(strike_terrain_label, "Strike Terrain", "ActionMenu terrain option label should be 'Strike Terrain'")
+	t.assert_eq(strike_terrain_label, "Strike terrain", "Label of the terrain option")
 	t.assert_true(strike_terrain_enabled, "'Strike Terrain' option should be enabled")
 
 	# Close ActionMenu and enter TERRAIN_TARGET_SELECT via _begin_terrain_target_select
@@ -1250,10 +1250,11 @@ func _test_pause_menu_audio_and_display_controls(t: TestContext) -> void:
 		t.assert_true(menu._focus_ring.has(new_btn), "Focus ring should include audio/display control '%s'" % _shown_setting(new_btn))
 	menu._focus_control(menu._music_vol_btn)
 	menu.handle_semantic_action("move_down")
-	t.assert_eq(menu._get_current_focus(), menu._sfx_vol_btn, "move_down from Music volume keeps the column")
+	t.assert_eq(menu._get_current_focus(), menu._sfx_mute_btn, "move_down from Music volume goes to the next row")
 	menu._focus_control(menu._fullscreen_btn)
 	menu.handle_semantic_action("move_right")
-	t.assert_eq(menu._get_current_focus(), menu._master_vol_btn, "move_right walks from Display to the setting beside it")
+	t.assert_eq(menu._get_current_focus(), menu._fullscreen_btn, "move_right changes the setting and stays on it")
+	t.assert_eq(_shown_setting(menu._fullscreen_btn), "Display: Fullscreen", "move_right changes the value")
 
 	var panel_min: Vector2 = menu._panel.get_combined_minimum_size()
 	t.assert_lte(panel_min.x, 1280.0 - 48.0, "Pause panel with audio/display controls still fits 1280 width")

@@ -271,13 +271,13 @@ func _test_action_menu_motion(t: TestContext) -> void:
 	]
 	menu.configure(options, MAIN_OPTIONS_ANCHOR)
 	t.assert_eq(menu._buttons.size(), 4, "ActionMenu should build one button per option")
-	t.assert_eq(menu._footer_hint_label.text, "Esc / RMB: Cancel", "Default footer hint cancels")
+	t.assert_eq(menu._footer_hint_label.text, "Esc / Right click Cancel", "Default footer hint cancels")
 	menu.configure(options, MAIN_OPTIONS_ANCHOR, true)
-	t.assert_eq(menu._footer_hint_label.text, "Esc / RMB: Undo Move", "can_undo_move footer hint mentions undo move")
+	t.assert_eq(menu._footer_hint_label.text, "Esc / Right click Undo move", "can_undo_move footer hint mentions undo move")
 	menu.set_undo_move_hint(false)
-	t.assert_eq(menu._footer_hint_label.text, "Esc / RMB: Cancel", "set_undo_move_hint(false) restores cancel footer")
+	t.assert_eq(menu._footer_hint_label.text, "Esc / Right click Cancel", "set_undo_move_hint(false) restores cancel footer")
 	menu.set_undo_move_hint(true)
-	t.assert_eq(menu._footer_hint_label.text, "Esc / RMB: Undo Move", "set_undo_move_hint(true) restores undo move footer")
+	t.assert_eq(menu._footer_hint_label.text, "Esc / Right click Undo move", "set_undo_move_hint(true) restores undo move footer")
 	menu.configure(options, MAIN_OPTIONS_ANCHOR)
 	t.assert_eq(menu._options_box.get_child_count(), 4, "ActionMenu option rows count matches options")
 	t.assert_not_null(menu._marker, "ActionMenu should build selection marker")
@@ -364,25 +364,27 @@ func _test_pause_menu_row_navigation(t: TestContext) -> void:
 	menu.configure(router, true)
 	t.assert_eq(menu._get_current_focus(), menu._resume_btn, "Pause menu defaults focus to Resume")
 
-	# horizontal navigation stays within the battle action row
-	menu.handle_semantic_action("move_right")
-	t.assert_eq(menu._get_current_focus(), menu._end_turn_btn, "move_right moves Resume -> End Turn within row")
-	menu.handle_semantic_action("move_left")
-	t.assert_eq(menu._get_current_focus(), menu._resume_btn, "move_left moves End Turn -> Resume within row")
-
-	# vertical navigation jumps by row and preserves column, not sideways along ring
 	menu.handle_semantic_action("move_down")
-	t.assert_eq(menu._get_current_focus(), menu._reset_controls_btn, "move_down from Resume lands on first button of next row")
+	t.assert_eq(menu._get_current_focus(), menu._end_turn_btn, "move_down goes from Resume to End turn")
 	menu.handle_semantic_action("move_up")
-	t.assert_eq(menu._get_current_focus(), menu._resume_btn, "move_up returns to same column of previous row")
+	menu.handle_semantic_action("move_up")
+	t.assert_eq(menu._get_current_focus(), menu._quit_btn, "move_up from Resume wraps to Quit")
 
-	# single-button binding rows do not jump horizontally into adjacent rows
+	# The settings open from the column, and cancel leads back to the button that opened them.
+	menu._focus_control(menu._settings_btn)
+	menu.handle_semantic_action("confirm")
+	t.assert_true(menu._settings_panel.visible, "Settings open")
+	menu.handle_semantic_action("cancel")
+	t.assert_true(menu._pause_panel.visible, "Cancel goes back to the column")
+	t.assert_eq(menu._get_current_focus(), menu._settings_btn, "And to the button that opened the settings")
+
+	# On a key row left and right have nothing to change.
 	menu._focus_control(menu._rebind_buttons["confirm"] as Button)
 	var confirm_btn: Button = menu._rebind_buttons["confirm"] as Button
 	menu.handle_semantic_action("move_right")
-	t.assert_eq(menu._get_current_focus(), confirm_btn, "move_right on single-button row stays put")
+	t.assert_eq(menu._get_current_focus(), confirm_btn, "move_right on a key row stays put")
 	menu.handle_semantic_action("move_down")
-	t.assert_eq(menu._get_current_focus(), menu._rebind_buttons["cancel"] as Button, "move_down on binding rows moves one row")
+	t.assert_eq(menu._get_current_focus(), menu._rebind_buttons["cancel"] as Button, "move_down moves one key row")
 
 	router.free()
 	menu.free()
@@ -724,7 +726,7 @@ func _test_combat_forecast_motion(t: TestContext) -> void:
 			var break_badge_texts: Array[String] = []
 			_collect_label_texts(panel._atk_badges_hbox, break_badge_texts)
 			t.assert_true(
-				break_badge_texts.has("Breaks!"),
+				break_badge_texts.has("Breaks"),
 				"Low-durability attacker weapon should show a Breaks! warning"
 			)
 
@@ -953,8 +955,8 @@ func _test_unit_inspect_motion(t: TestContext) -> void:
 	t.assert_not_null(panel._sprite_rect.texture, "Inspect portrait should resolve a texture for player_1")
 	t.assert_eq(
 		panel._sprite_rect.texture_filter,
-		CanvasItem.TEXTURE_FILTER_LINEAR,
-		"Inspect should render crisp linear-filtered portrait art rather than nearest sprite pixels"
+		CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS,
+		"Inspect should render smoothly scaled portrait art rather than nearest sprite pixels"
 	)
 	t.assert_not_null(panel._derived_stats_row, "Inspect should build a derived combat stats row")
 	t.assert_eq(
@@ -1068,7 +1070,7 @@ func _test_unit_inspect_motion(t: TestContext) -> void:
 
 	# Empty unit configure remains safe and keeps transforms sane.
 	panel.configure(null, registry, true)
-	t.assert_eq(panel._name_label.text, "No Unit Selected", "Empty configure updates title")
+	t.assert_eq(panel._name_label.text, "No unit selected", "Empty configure updates title")
 	t.assert_false(panel._class_change_panel.visible, "Empty configure hides class change panel")
 	_assert_popup_sane(panel._panel, panel._scrim, "Inspect empty", t)
 

@@ -299,6 +299,7 @@ func _update_unit_counts(ready_player: int) -> void:
 	_player_count_label.text = str(_last_player_alive)
 	_ally_count_label.text = str(_last_ally_alive)
 	_enemy_count_label.text = str(_last_enemy_alive)
+	_refresh_objective_progress()
 
 
 func _count_ready_players(state: BattleState) -> int:
@@ -443,7 +444,7 @@ func _update_unit_portrait(unit: UnitInstance, registry: DataRegistry) -> void:
 			if sprite_id == "":
 				sprite_id = char_def.sprite_id.strip_edges()
 	var tex: Texture2D = _resolve_unit_portrait_texture(portrait_id, sprite_id)
-	_unit_portrait_rect.texture = TacticalUiTheme.portrait_picture(tex, _portrait_size())
+	TacticalUiTheme.show_portrait(_unit_portrait_rect, tex, _portrait_size())
 	var has_tex: bool = tex != null
 	_unit_portrait_rect.visible = has_tex
 	_unit_portrait_frame.visible = has_tex
@@ -552,21 +553,18 @@ func update_control_hints(config: InputConfig, active_device: String) -> void:
 	var key_dev: String = InputRouter.DEVICE_KEYBOARD if dev == InputRouter.DEVICE_MOUSE else dev
 	var hints: Array[PackedStringArray] = []
 	if dev == InputRouter.DEVICE_MOUSE:
-		hints.append(PackedStringArray(["Left click", "Select"]))
-		hints.append(PackedStringArray(["Right click", "Cancel"]))
+		hints.append(PackedStringArray(["LMB", "Select"]))
+		hints.append(PackedStringArray([cfg.format_action_hint("cancel", dev), "Cancel"]))
 	else:
 		hints.append(PackedStringArray([cfg.format_action_hint("confirm", dev), "Select"]))
 		hints.append(PackedStringArray([cfg.format_action_hint("cancel", dev), "Cancel"]))
-	hints.append(PackedStringArray([
-		"%s / %s" % [
-			cfg.format_action_hint("camera_rot_left", key_dev),
-			cfg.format_action_hint("camera_rot_right", key_dev),
-		],
-		"Rotate",
-	]))
 	hints.append(PackedStringArray([cfg.format_action_hint("inspect", key_dev), "Inspect"]))
-	hints.append(PackedStringArray([cfg.format_action_hint("rollback", key_dev), "Undo"]))
-	hints.append(PackedStringArray([cfg.format_action_hint("pause", key_dev), "Menu"]))
+	for pair: Array in [
+		[_rotate_left_btn, "Rotate the view left", "camera_rot_left"],
+		[_rotate_right_btn, "Rotate the view right", "camera_rot_right"],
+		[_pause_btn, "Pause, settings and saving", "pause"],
+	]:
+		(pair[0] as Button).tooltip_text = "%s (%s)" % [pair[1], cfg.format_action_hint(pair[2] as String, key_dev)]
 
 	_clear_children(_hints_flow)
 	for hint: PackedStringArray in hints:
@@ -954,13 +952,30 @@ func update_objective(summary: Dictionary, fog_enabled: bool = false) -> void:
 	_objective_progress_name.visible = cut > 0
 	_objective_progress_row.move_child(_objective_progress_name, 0)
 	_objective_progress_label.text = progress_text.substr(cut + 1).strip_edges()
-	_objective_progress_row.visible = (
-		progress_text != "" and progress_text.to_lower() != label_text.to_lower()
-	)
+	_refresh_objective_progress()
 	_objective_state_label.visible = completed
 	_objective_fog_label.visible = show_fog
 	_objective_mark.color = TacticalUiTheme.HEALTH_HIGH if completed else TacticalUiTheme.GOLD
 	_fit_objective_line()
+
+
+## Progress that only repeats the objective, or the number of enemies above it, stays away.
+func _refresh_objective_progress() -> void:
+	if not _shown.has(&"update_objective"):
+		return
+	var summary: Dictionary = (_shown[&"update_objective"] as Array)[0] as Dictionary
+	var progress_text: String = String(summary.get("progress", "")).strip_edges()
+	var is_enemy_count: bool = (
+		_shown.has(&"update_turn_info") and progress_text == "Enemies remaining: %d" % _last_enemy_alive
+	)
+	var is_shown: bool = (
+		progress_text != ""
+		and progress_text.to_lower() != _objective_label.text.to_lower()
+		and not is_enemy_count
+	)
+	if _objective_progress_row.visible != is_shown:
+		_objective_progress_row.visible = is_shown
+		_fit_objective_line()
 
 
 func _default_objective_label(obj_type: String) -> String:
@@ -1379,11 +1394,11 @@ func _ensure_ui_built() -> void:
 func _size_columns() -> void:
 	var gaps: float = 4.0 * TacticalUiTheme.SPACE_XS
 	var pad: Vector4 = TacticalUiTheme.box_padding("card")
-	var commands: float = maxf(_button_width("End turn"), _button_width("Skip"))
+	var commands: float = -float(TacticalUiTheme.SPACE_XS)
 	for text: String in ["Undo", "Danger", "Log", "Menu"]:
 		commands += _button_width(text)
-	_left_width = _even(maxf(LEFT_COLUMN_WIDTH, commands + gaps + pad.x + pad.z))
-	var view: float = 2.0 * VIEW_ARROW_WIDTH + _button_width("Inspect") + _button_width("Hide")
+	_left_width = _even(maxf(LEFT_COLUMN_WIDTH, maxf(commands + gaps, _status_width()) + pad.x + pad.z))
+	var view: float = -float(TacticalUiTheme.SPACE_XS) + 2.0 * VIEW_ARROW_WIDTH + _button_width("Inspect") + _button_width("Hide")
 	_right_width = _even(maxf(
 		maxf(RIGHT_COLUMN_WIDTH, view + gaps + pad.x + pad.z), _terrain_facts_width("Def")
 	))
@@ -1398,6 +1413,26 @@ func _center_width() -> float:
 ## Width of the widest message that stays clear of both columns when centred on the screen.
 func _message_max_width() -> float:
 	return 1280.0 - 2.0 * (_left_width + TacticalUiTheme.screen_margin() + TacticalUiTheme.PANEL_GAP)
+
+
+## A single character needs no air at its sides, only its place in the middle.
+static func _center_glyph(btn: Button) -> void:
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var made: StyleBox = (
+			TacticalUiTheme.build_theme().get_stylebox(state, btn.theme_type_variation).duplicate() as StyleBox
+		)
+		for side: Side in [SIDE_LEFT, SIDE_RIGHT] as Array[Side]:
+			made.set_content_margin(side, minf(made.get_margin(side), TacticalUiTheme.SPACE_XS))
+		btn.add_theme_stylebox_override(state, made)
+
+
+## Two sides with two-digit numbers and the button beside them stay on one line.
+static func _status_width() -> float:
+	var width: float = maxf(_button_width("End turn"), _button_width("Skip"))
+	for text: String in ["Ready", "Enemies"]:
+		width += TacticalUiTheme.FACTION_MARK_HEIGHT + TacticalUiTheme.text_width(text, TacticalUiTheme.TEXT_CAPTION)
+		width += 2.0 * TacticalUiTheme.SPACE_XS
+	return width + TacticalUiTheme.SPACE_M + TacticalUiTheme.SPACE_XS + TacticalUiTheme.text_width("5/513", TacticalUiTheme.TEXT_NUMERIC_SMALL)
 
 
 static func _button_width(text: String) -> float:
@@ -1511,6 +1546,57 @@ func get_visible_board_rect() -> Rect2:
 	return Rect2(left, top, maxf(0.0, right - left), maxf(0.0, bottom - top))
 
 
+## Containers place their children at the end of a frame. Before that, lines that wrap have no
+## height or a far too large one; a second pass uses the heights that the first one found.
+static func _lay_out_now(node: Node) -> void:
+	if node is Container and (node as Container).visible:
+		node.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	elif node is Label:
+		(node as Label).update_minimum_size()
+	for child: Node in node.get_children():
+		_lay_out_now(child)
+
+
+## The places of the panels that lie on the board now, in viewport coordinates. Correct from
+## the first frame on, like get_visible_board_rect(), and without passing messages.
+func get_covered_rects() -> Array[Rect2]:
+	_ensure_ui_built()
+	var rects: Array[Rect2] = []
+	if not visible:
+		return rects
+	var view: Vector2 = get_viewport_rect().size if is_inside_tree() else size
+	for panel: Control in [
+		_turn_panel, _objective_panel, _unit_card_panel, _minimap_panel, _combat_log_panel,
+		_terrain_card_panel, _hints_panel, _replay_banner_panel,
+	] as Array[Control]:
+		if not panel.visible:
+			continue
+		for step: int in range(2):
+			_lay_out_now(panel)
+		var needed: Vector2 = panel.get_combined_minimum_size()
+		var from: Vector2 = view * Vector2(panel.anchor_left, panel.anchor_top) + Vector2(
+			panel.offset_left, panel.offset_top
+		)
+		var to: Vector2 = view * Vector2(panel.anchor_right, panel.anchor_bottom) + Vector2(
+			panel.offset_right, panel.offset_bottom
+		)
+		var missing: Vector2 = (needed - (to - from)).maxf(0.0)
+		match panel.grow_horizontal:
+			Control.GROW_DIRECTION_BEGIN:
+				from.x -= missing.x
+			Control.GROW_DIRECTION_BOTH:
+				from.x -= missing.x * 0.5
+				to.x += missing.x * 0.5
+			_:
+				to.x += missing.x
+		if panel.grow_vertical == Control.GROW_DIRECTION_BEGIN:
+			from.y -= missing.y
+		else:
+			to.y += missing.y
+		rects.append(Rect2(from, to - from))
+	return rects
+
+
 ## Where a skin docks the action menu instead of opening it beside the unit: above the unit
 ## card, or as a bar above the key hints. The free space, in viewport coordinates.
 func get_action_menu_dock(as_bar: bool) -> Rect2:
@@ -1553,25 +1639,33 @@ func _build_turn_panel() -> void:
 	_turn_number_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_BAND_VALUE)
 	band_row.add_child(_turn_number_label)
 
+	var status: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_XS)
+	rows.add_child(status)
 	# With three sides on the map they may need a second line.
 	var counts: HFlowContainer = HFlowContainer.new()
+	counts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	counts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	counts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	counts.add_theme_constant_override("h_separation", TacticalUiTheme.SPACE_M)
 	counts.add_theme_constant_override("v_separation", 0)
-	rows.add_child(counts)
+	status.add_child(counts)
 	_ready_count_label = TacticalUiTheme.add_faction_stat(counts, "Ready", "", "player")
 	_player_count_label = TacticalUiTheme.add_faction_stat(counts, "Players", "", "player")
 	_ally_count_label = TacticalUiTheme.add_faction_stat(counts, "Allies", "", "ally")
 	_enemy_count_label = TacticalUiTheme.add_faction_stat(counts, "Enemies", "", "enemy")
+	for pair: Node in counts.get_children():
+		(pair as HBoxContainer).add_theme_constant_override("separation", TacticalUiTheme.SPACE_XS)
 
+	# Apart from the others: it is the one that cannot be undone.
+	_end_turn_btn = _add_hud_button(status, "End turn", _on_end_turn_pressed)
+	# Fixed, so the row does not shift when the button reads Skip.
+	_end_turn_btn.size_flags_horizontal = Control.SIZE_FILL
+	_end_turn_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_end_turn_btn.custom_minimum_size.x = maxf(_button_width("End turn"), _button_width("Skip"))
 	var commands: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_XS)
 	# The gaps between buttons catch near misses, which would otherwise move a unit.
 	commands.mouse_filter = Control.MOUSE_FILTER_STOP
 	rows.add_child(commands)
-	_end_turn_btn = _add_hud_button(commands, "End turn", _on_end_turn_pressed)
-	# Fixed, so the row does not shift when the button reads Skip.
-	_end_turn_btn.size_flags_horizontal = Control.SIZE_FILL
-	_end_turn_btn.custom_minimum_size.x = maxf(_button_width("End turn"), _button_width("Skip"))
 	_rollback_btn = _add_hud_button(commands, "Undo", _on_rollback_pressed)
 	_danger_zone_btn = _add_hud_button(commands, "Danger", _on_danger_zone_pressed)
 	_danger_zone_btn.tooltip_text = "Show every tile the enemy can attack"
@@ -1721,7 +1815,7 @@ func _build_unit_card() -> void:
 	weapon_row.add_child(_unit_loadout_label)
 	_unit_uses_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_NUMERIC)
 	weapon_row.add_child(_unit_uses_label)
-	var burden: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	var burden: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_S)
 	gear.add_child(burden)
 	_unit_move_label = TacticalUiTheme.add_stat(burden, "Move", "5")
 	_unit_weight_label = TacticalUiTheme.add_stat(burden, "Weight", "0")
@@ -1744,7 +1838,7 @@ static func _portrait_gap() -> int:
 	return TacticalUiTheme.SPACE_S if TacticalUiTheme.is_pixel_skin() else TacticalUiTheme.SPACE_M
 
 
-## "Load" saves the second line where "Weight" is just too long for the first.
+## "Wt", as in the item lists, saves the second line where "Weight" is just too long for the first.
 func _fit_gear_line() -> void:
 	var pad: Vector4 = TacticalUiTheme.box_padding("card")
 	var free: float = _left_width - pad.x - pad.z - TacticalUiTheme.SPACE_S
@@ -1753,9 +1847,9 @@ func _fit_gear_line() -> void:
 	if free >= 0.0 or _unit_weight_name.text != "Weight":
 		return
 	var saved: float = TacticalUiTheme.text_width("Weight", TacticalUiTheme.TEXT_CAPTION) \
-		- TacticalUiTheme.text_width("Load", TacticalUiTheme.TEXT_CAPTION)
+		- TacticalUiTheme.text_width("Wt", TacticalUiTheme.TEXT_CAPTION)
 	if free + saved >= 0.0:
-		_unit_weight_name.text = "Load"
+		_unit_weight_name.text = "Wt"
 
 
 ## Long names use the text font, and at last the place of the faction mark as well.
@@ -1819,12 +1913,11 @@ func _build_minimap() -> void:
 	view_row.mouse_filter = Control.MOUSE_FILTER_STOP
 	column.add_child(view_row)
 	_rotate_left_btn = _add_hud_button(view_row, "←", rotate_left_clicked.emit)
-	_rotate_left_btn.tooltip_text = "Rotate the view left"
 	_rotate_right_btn = _add_hud_button(view_row, "→", rotate_right_clicked.emit)
-	_rotate_right_btn.tooltip_text = "Rotate the view right"
 	for arrow: Button in [_rotate_left_btn, _rotate_right_btn] as Array[Button]:
 		arrow.size_flags_horizontal = Control.SIZE_FILL
 		arrow.custom_minimum_size.x = VIEW_ARROW_WIDTH
+		_center_glyph(arrow)
 	_inspect_btn = _add_hud_button(view_row, "Inspect", inspect_clicked.emit)
 	_inspect_btn.tooltip_text = "Show everything about the unit in the unit card"
 	_inspect_btn.disabled = true

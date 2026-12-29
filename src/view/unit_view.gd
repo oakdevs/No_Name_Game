@@ -25,6 +25,7 @@ const POPUP_HEIGHT_OFFSET: float = 1.44
 const HP_BAR_TEX_WIDTH: int = 104
 const HP_BAR_TEX_HEIGHT: int = 14
 const HP_BAR_PIXEL_SIZE: float = 0.0068
+const HP_BAR_EDGE: int = 2
 
 ## Legacy vertical idle-bob amplitude. Kept at 0.0 so unit feet stay planted;
 ## idle life now comes from a tiny scale-only breathing sway.
@@ -90,9 +91,10 @@ const COLOR_ACTED_MODULATE: Color = Color(0.50, 0.52, 0.56, 1.0)
 const COLOR_ACTIVE_MODULATE: Color = Color(1.0, 1.0, 1.0, 1.0)
 const COLOR_HOVER_MODULATE: Color = Color(1.12, 1.12, 1.12, 1.0)
 
+const COLOR_HP_PLAYER: Color = Color("#2f7dff")
+const COLOR_HP_ENEMY: Color = Color("#ee2f2f")
+const COLOR_HP_ALLY: Color = Color("#2fc060")
 const COLOR_HP_BORDER: Color = Color("#090c14")
-const COLOR_HP_BEVEL_TOP: Color = Color("#705c38")
-const COLOR_HP_BEVEL_BOTTOM: Color = Color("#3a3122")
 const COLOR_HP_TROUGH: Color = Color("#151923")
 const COLOR_HP_TROUGH_SHADOW: Color = Color("#0e1118")
 const COLOR_HP_NOTCH_DARK: Color = Color(0.03, 0.04, 0.08, 1.0)
@@ -3691,7 +3693,8 @@ func _ensure_built() -> void:
 	_class_emblem_backing.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 	_class_emblem_backing.transparent = true
 	_class_emblem_backing.shaded = false
-	_class_emblem_backing.render_priority = 4
+	# In front of the bar, or the bar would cut the badge in half.
+	_class_emblem_backing.render_priority = 6
 	_class_emblem_backing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_class_emblem_backing.pixel_size = CLASS_EMBLEM_BACKING_HEIGHT / 64.0
 	_class_emblem_backing.position = CLASS_EMBLEM_POSITION
@@ -3704,7 +3707,7 @@ func _ensure_built() -> void:
 	_class_emblem_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 	_class_emblem_sprite.transparent = true
 	_class_emblem_sprite.shaded = false
-	_class_emblem_sprite.render_priority = 6
+	_class_emblem_sprite.render_priority = 7
 	_class_emblem_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_class_emblem_sprite.pixel_size = CLASS_EMBLEM_ICON_HEIGHT / 48.0
 	_class_emblem_sprite.position = CLASS_EMBLEM_POSITION + Vector3(0.0, 0.0, 0.01)
@@ -3755,7 +3758,7 @@ func _ensure_built() -> void:
 	_boss_marker_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 	_boss_marker_sprite.transparent = true
 	_boss_marker_sprite.shaded = false
-	_boss_marker_sprite.render_priority = 7
+	_boss_marker_sprite.render_priority = 8
 	_boss_marker_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_boss_marker_sprite.position = Vector3(0.0, HP_BAR_HEIGHT_OFFSET + BOSS_MARKER_Y_OFFSET, 0.0)
 	_boss_marker_sprite.visible = false
@@ -3827,30 +3830,15 @@ func _update_hp_bar(current_hp: int, max_hp: int, faction: String = "") -> void:
 	var ratio: float = clampf(float(safe_hp) / float(safe_max), 0.0, 1.0)
 	# The colour names the side; the length of the fill shows how much HP is left.
 	var fill_base: Color = _get_hp_faction_color(faction)
-	var fill_gloss: Color = fill_base.lightened(0.45)
-	var fill_shade: Color = fill_base.darkened(0.35)
+	var fill_gloss: Color = fill_base.lightened(0.25)
+	var fill_shade: Color = fill_base.darkened(0.25)
 
-	# 1. Outer 1px obsidian border across entire 104x14 canvas.
+	# A dark edge all round, so that the bar stands off from any ground.
 	_hp_bar_image.fill(COLOR_HP_BORDER)
-
-	# 2. Inner 1px warm antique-bronze bevel frame (x: 1..W-2, y: 1..H-2).
-	var bevel_last_x: int = HP_BAR_TEX_WIDTH - 2
-	var bevel_last_y: int = HP_BAR_TEX_HEIGHT - 2
-	var bevel_span_y: float = float(maxi(1, bevel_last_y - 1))
-	for x: int in range(1, HP_BAR_TEX_WIDTH - 1):
-		_hp_bar_image.set_pixel(x, 1, COLOR_HP_BEVEL_TOP)
-		_hp_bar_image.set_pixel(x, bevel_last_y, COLOR_HP_BEVEL_BOTTOM)
-	for y: int in range(2, bevel_last_y):
-		var side_t: float = float(y - 1) / bevel_span_y
-		var side_col: Color = COLOR_HP_BEVEL_TOP.lerp(COLOR_HP_BEVEL_BOTTOM, side_t)
-		_hp_bar_image.set_pixel(1, y, side_col)
-		_hp_bar_image.set_pixel(bevel_last_x, y, side_col)
-
-	# 3. Full-width recessed gauge interior (x: 2..W-3, y: 2..H-3) — zero faction pip.
-	var gauge_start_x: int = 2
-	var gauge_end_x: int = HP_BAR_TEX_WIDTH - 2
-	var gauge_start_y: int = 2
-	var gauge_end_y: int = HP_BAR_TEX_HEIGHT - 2
+	var gauge_start_x: int = HP_BAR_EDGE
+	var gauge_end_x: int = HP_BAR_TEX_WIDTH - HP_BAR_EDGE
+	var gauge_start_y: int = HP_BAR_EDGE
+	var gauge_end_y: int = HP_BAR_TEX_HEIGHT - HP_BAR_EDGE
 	var gauge_width: int = gauge_end_x - gauge_start_x
 	var gauge_height: int = gauge_end_y - gauge_start_y
 
@@ -3971,14 +3959,16 @@ static func _get_faction_color(faction: String) -> Color:
 			return COLOR_FACTION_NEUTRAL
 
 
+## The same colours in every UI theme, and stronger than the board: a pale skin colour is hard
+## to tell apart on grass and snow.
 static func _get_hp_faction_color(faction: String) -> Color:
 	match faction:
 		"player":
-			return TacticalUiTheme.COLOR_PLAYER_BLUE
+			return COLOR_HP_PLAYER
 		"enemy":
-			return TacticalUiTheme.COLOR_ENEMY_CRIMSON
+			return COLOR_HP_ENEMY
 		"ally":
-			return TacticalUiTheme.COLOR_ALLY_GREEN
+			return COLOR_HP_ALLY
 		_:
 			return COLOR_FACTION_NEUTRAL
 

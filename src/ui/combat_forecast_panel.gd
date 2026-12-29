@@ -15,6 +15,10 @@ const MIN_BODY_HEIGHT: float = 160.0
 const HIGH_GROUND_THRESHOLD: float = 0.5
 const ICON_SIZE: float = 32.0
 const TAG_ICON_SIZE: float = 16.0
+const ARROW_ICON_SIZE: float = 14.0
+## Stands for a number that does not exist, for example the hit chance without an attack.
+const NO_VALUE: String = "–"
+const OUT_OF_RANGE: String = "Out of range"
 
 var _ui_built: bool = false
 var _attacker_id: String = ""
@@ -52,6 +56,7 @@ var _body: HBoxContainer = null
 var _atk_mark_holder: HBoxContainer = null
 var _atk_name_label: Label = null
 var _atk_class_label: Label = null
+var _atk_role_label: Label = null
 var _atk_weapon_icon: TextureRect = null
 var _atk_weapon_label: Label = null
 var _atk_weapon_uses_label: Label = null
@@ -96,7 +101,7 @@ var _atk_skills_flow: HFlowContainer = null
 var _def_skills_flow: HFlowContainer = null
 var _confirm_btn: Button = null
 var _cancel_btn: Button = null
-var _footer_hint_label: Label = null
+var _footer_hint_label: TacticalUiTheme.HintBar = null
 var _input_config: InputConfig = InputConfig.new()
 var _input_device: String = InputRouter.DEVICE_KEYBOARD
 
@@ -221,7 +226,10 @@ func _populate() -> void:
 	_def_name_label.text = def_name
 	_def_class_label.text = _resolve_class_name(_defender, _registry)
 	_set_side_mark(_def_mark_holder, _defender, "enemy")
+	# Without an attack nobody strikes: no counter either, and no change of health.
+	_atk_role_label.text = "Attacks" if _can_attack else OUT_OF_RANGE
 	_def_counter_tag_label.text = "Counter" if forecast.defender_can_counter else "No counter"
+	_def_counter_tag_label.visible = _can_attack
 
 	# --- Weapons and their badges ---
 	var atk_weapon_inst: ItemInstance = _attacker.get_equipped_weapon() if _attacker != null else null
@@ -252,7 +260,9 @@ func _populate() -> void:
 	# --- Projected HP ---
 	var atk_max_hp: int = _attacker.get_max_hp(_registry) if _attacker != null and _registry != null else maxi(1, forecast.attacker_hp_before)
 	var def_max_hp: int = _defender.get_max_hp(_registry) if _defender != null and _registry != null else maxi(1, forecast.defender_hp_before)
-	var projected: Vector2i = forecast.projected_hp()
+	var projected: Vector2i = (
+		forecast.projected_hp() if _can_attack else Vector2i(forecast.attacker_hp_before, forecast.defender_hp_before)
+	)
 	_update_hp_display(
 		_atk_hp_label, _atk_hp_bar, forecast.attacker_hp_before, projected.x, atk_max_hp
 	)
@@ -263,14 +273,19 @@ func _populate() -> void:
 	# --- Combat numbers ---
 	_set_odds(
 		[_atk_dmg_label, _atk_hit_label, _atk_crit_label, _atk_as_label],
-		forecast.attacker_can_attack, "Out of range",
+		_can_attack, NO_VALUE,
 		forecast.attacker_damage, forecast.attacker_strikes, forecast.attacker_hit, forecast.attacker_crit, forecast.attacker_as
 	)
 	_set_odds(
 		[_def_dmg_label, _def_hit_label, _def_crit_label, _def_as_label],
-		forecast.defender_can_counter, "No counter",
+		_can_attack and forecast.defender_can_counter, NO_VALUE,
 		forecast.defender_damage, forecast.defender_strikes, forecast.defender_hit, forecast.defender_crit, forecast.defender_as
 	)
+	if not _can_attack:
+		# No fight takes place, so there is no speed to compare.
+		for speed_label: Label in [_atk_as_label, _def_as_label] as Array[Label]:
+			speed_label.text = NO_VALUE
+			_tint(speed_label, TacticalUiTheme.BONE_DIM)
 
 	_show_verdict(atk_name, def_name)
 	_update_high_ground_badges(_read_elevation_diff(forecast))
@@ -297,8 +312,8 @@ func _set_odds(
 ) -> void:
 	labels[0].text = ("%d ×%d" % [damage, strikes] if strikes >= 2 else "%d" % damage) if strikes_back else no_attack_text
 	labels[0].theme_type_variation = TacticalUiTheme.TEXT_LEAD if strikes_back else TacticalUiTheme.TEXT_BODY
-	labels[1].text = "%d%%" % hit if strikes_back else "--"
-	labels[2].text = "%d%%" % crit if strikes_back else "--"
+	labels[1].text = "%d%%" % hit if strikes_back else NO_VALUE
+	labels[2].text = "%d%%" % crit if strikes_back else NO_VALUE
 	labels[3].text = "%d" % speed
 	for i: int in range(3):
 		_tint(labels[i], TacticalUiTheme.BONE if strikes_back else TacticalUiTheme.BONE_DIM)
@@ -349,22 +364,20 @@ func update_control_hints(config: InputConfig, active_device: String) -> void:
 
 
 func _refresh_control_hints() -> void:
-	var parts: PackedStringArray = PackedStringArray()
-	var cancel_hint: String = _input_config.format_action_hint("cancel", _input_device)
-	if _input_device == InputRouter.DEVICE_MOUSE:
-		parts.append("LMB: Select")
-	else:
-		parts.append("%s: Attack" % _input_config.format_action_hint("confirm", _input_device))
-		parts.append("↑/↓: Select")
-		if _swappable_bag_indices.is_empty():
-			parts.append("←/→: Confirm / Cancel")
-		else:
-			parts.append("←/→ or %s/%s: Swap Weapon (Free)" % [
-				_input_config.format_action_hint("camera_rot_left", _input_device),
-				_input_config.format_action_hint("camera_rot_right", _input_device),
-			])
-	parts.append("%s: Back" % cancel_hint)
-	_footer_hint_label.text = "   •   ".join(parts)
+	var hints: Array[PackedStringArray] = []
+	var is_mouse: bool = _input_device == InputRouter.DEVICE_MOUSE
+	if _can_attack:
+		hints.append(PackedStringArray([
+			"LMB" if is_mouse else _input_config.format_action_hint("confirm", _input_device),
+			"Select" if is_mouse else "Attack",
+		]))
+	if not is_mouse and not _swappable_bag_indices.is_empty():
+		hints.append(PackedStringArray(["%s / %s" % [
+			_input_config.format_action_hint("camera_rot_left", _input_device),
+			_input_config.format_action_hint("camera_rot_right", _input_device),
+		], "Swap weapon"]))
+	hints.append(PackedStringArray([_input_config.format_action_hint("cancel", _input_device), "Back"]))
+	_footer_hint_label.set_hints(hints)
 
 
 func handle_semantic_action(action: String) -> bool:
@@ -562,7 +575,7 @@ func _ensure_ui_built() -> void:
 	# --- Actions ---
 	var actions: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
 	root.add_child(actions)
-	_confirm_btn = TacticalUiTheme.button("Confirm Attack", TacticalUiTheme.BUTTON_PRIMARY)
+	_confirm_btn = TacticalUiTheme.button("Confirm attack", TacticalUiTheme.BUTTON_PRIMARY)
 	_confirm_btn.pressed.connect(_on_confirm_pressed)
 	_cancel_btn = TacticalUiTheme.button("Cancel", TacticalUiTheme.BUTTON_SECONDARY)
 	_cancel_btn.pressed.connect(_on_cancel_pressed)
@@ -571,8 +584,8 @@ func _ensure_ui_built() -> void:
 		actions.add_child(btn)
 		UiScreen.wire_press_feedback(btn)
 
-	_footer_hint_label = TacticalUiTheme.paragraph("", TacticalUiTheme.TEXT_CAPTION)
-	_footer_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_footer_hint_label = TacticalUiTheme.hint_bar()
+	_footer_hint_label.alignment = FlowContainer.ALIGNMENT_CENTER
 	root.add_child(_footer_hint_label)
 	_refresh_control_hints()
 
@@ -598,7 +611,8 @@ func _build_attacker_side(parent: HBoxContainer) -> void:
 	var names: Array[Label] = _add_identity(side, "Attacker")
 	_atk_name_label = names[0]
 	_atk_class_label = names[1]
-	names[2].text = "Attacks"
+	_atk_role_label = names[2]
+	_atk_role_label.text = "Attacks"
 	_atk_mark_holder = _atk_name_label.get_parent().get_child(0) as HBoxContainer
 	_atk_hp_label = _add_hp_row(side)
 	_atk_hp_bar = _add_hp_gauge(side)
@@ -616,8 +630,8 @@ func _build_attacker_side(parent: HBoxContainer) -> void:
 	var arrows: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_XS)
 	arrows.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	weapon_row.add_child(arrows)
-	_atk_prev_weapon_btn = _add_arrow_button(arrows, "←", "Previous Weapon (Q / Left)", _on_prev_weapon_pressed)
-	_atk_next_weapon_btn = _add_arrow_button(arrows, "→", "Next Weapon (E / Right)", _on_next_weapon_pressed)
+	_atk_prev_weapon_btn = _add_arrow_button(arrows, "←", "Previous weapon", _on_prev_weapon_pressed)
+	_atk_next_weapon_btn = _add_arrow_button(arrows, "→", "Next weapon", _on_next_weapon_pressed)
 
 	var notes: VBoxContainer = _add_notes(side)
 	_atk_badges_hbox = notes.get_child(0) as HFlowContainer
@@ -726,7 +740,7 @@ func _add_odds(side: VBoxContainer) -> Array[Label]:
 func _add_weapon_row(side: VBoxContainer) -> HBoxContainer:
 	var line: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_S)
 	side.add_child(line)
-	line.add_child(_create_icon_rect(ICON_SIZE))
+	line.add_child(TacticalUiTheme.icon_rect(null, ICON_SIZE))
 	var texts: VBoxContainer = TacticalUiTheme.column(0)
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(texts)
@@ -855,12 +869,12 @@ func _populate_empty_state() -> void:
 	_atk_hp_bar.value = 0.0
 	_def_hp_bar.value = 0.0
 	for lbl: Label in [_atk_hp_label, _def_hp_label]:
-		lbl.text = "0 → 0"
+		lbl.text = NO_VALUE
 		_tint(lbl, TacticalUiTheme.BONE_DIM)
-	_set_odds([_atk_dmg_label, _atk_hit_label, _atk_crit_label, _atk_as_label], false, "--", 0, 0, 0, 0, 0)
-	_set_odds([_def_dmg_label, _def_hit_label, _def_crit_label, _def_as_label], false, "No counter", 0, 0, 0, 0, 0)
-	_atk_as_label.text = "--"
-	_def_as_label.text = "--"
+	_set_odds([_atk_dmg_label, _atk_hit_label, _atk_crit_label, _atk_as_label], false, NO_VALUE, 0, 0, 0, 0, 0)
+	_set_odds([_def_dmg_label, _def_hit_label, _def_crit_label, _def_as_label], false, NO_VALUE, 0, 0, 0, 0, 0)
+	_atk_as_label.text = NO_VALUE
+	_def_as_label.text = NO_VALUE
 	_confirm_btn.disabled = true
 	_update_high_ground_badges(0.0)
 	_update_support_bond_badges(null)
@@ -880,26 +894,28 @@ func _populate_weapon_box(
 	_clear_children(badges_box)
 
 	if weapon_def != null:
-		icon_rect.texture = IconLibrary.get_item_icon(weapon_def)
+		icon_rect.texture = IconLibrary.get_shown_icon(IconLibrary.get_item_icon(weapon_def), ICON_SIZE)
 		name_label.text = weapon_def.name
 		var rng_str: String = "%d" % weapon_def.min_range if weapon_def.min_range == weapon_def.max_range else "%d-%d" % [weapon_def.min_range, weapon_def.max_range]
-		var uses_str: String = "∞"
+		var uses_str: String = ""
 		if weapon_inst != null and not weapon_inst.is_infinite():
 			uses_str = "%d/%d" % [weapon_inst.uses, weapon_def.max_uses]
 		elif weapon_def.max_uses >= 0:
 			uses_str = "%d/%d" % [weapon_def.max_uses, weapon_def.max_uses]
-		uses_label.text = "Mt %d • Wt %d • Rng %s • %s" % [weapon_def.might, weapon_def.weight, rng_str, uses_str]
+		uses_label.text = "Mt %d • Wt %d • Rng %s" % [weapon_def.might, weapon_def.weight, rng_str]
+		if not uses_str.is_empty():
+			uses_label.text += " • " + uses_str
 	else:
 		icon_rect.texture = null
 		name_label.text = "Unarmed"
 		uses_label.text = "No usable weapon"
 
 	if triangle_val > 0:
-		_add_badge(badges_box, "tri_up", "Triangle Adv", TacticalUiTheme.GREEN)
+		_add_badge(badges_box, "tri_up", "Advantage", TacticalUiTheme.GREEN)
 	elif triangle_val < 0:
-		_add_badge(badges_box, "tri_down", "Triangle Dis", TacticalUiTheme.RED)
+		_add_badge(badges_box, "tri_down", "Disadvantage", TacticalUiTheme.RED)
 	if is_effective:
-		_add_badge(badges_box, "effective", "Effective!", TacticalUiTheme.GREEN)
+		_add_badge(badges_box, "effective", "Effective", TacticalUiTheme.GREEN)
 	if (
 		weapon_def != null
 		and weapon_inst != null
@@ -908,7 +924,7 @@ func _populate_weapon_box(
 		and expected_strikes > 0
 		and weapon_inst.uses <= expected_strikes
 	):
-		_add_badge(badges_box, "", "Breaks!", TacticalUiTheme.RED)
+		_add_badge(badges_box, "", "Breaks", TacticalUiTheme.RED)
 	badges_box.visible = badges_box.get_child_count() > 0
 
 
@@ -916,9 +932,8 @@ func _populate_weapon_box(
 func _add_badge(badges_box: HFlowContainer, icon_id: String, text: String, color: Color) -> void:
 	var badge: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_XS)
 	if icon_id != "":
-		var icon: TextureRect = _create_icon_rect(TAG_ICON_SIZE)
-		icon.texture = IconLibrary.get_badge_icon(icon_id)
-		badge.add_child(icon)
+		var icon_size: float = ARROW_ICON_SIZE if icon_id.begins_with("tri_") else TAG_ICON_SIZE
+		badge.add_child(TacticalUiTheme.icon_rect(IconLibrary.get_badge_icon(icon_id), icon_size))
 	var lbl: Label = TacticalUiTheme.label(text, TacticalUiTheme.TEXT_CAPTION)
 	_tint(lbl, color)
 	badge.add_child(lbl)
@@ -945,7 +960,7 @@ func _rebuild_weapon_switcher(attacker: UnitInstance, distance: int, registry: D
 			_swappable_bag_indices.append(bag_idx)
 
 			var chip_btn: Button = TacticalUiTheme.button(bag_def.name, TacticalUiTheme.BUTTON_SMALL)
-			chip_btn.icon = IconLibrary.get_item_icon(bag_def)
+			chip_btn.icon = IconLibrary.get_shown_icon(IconLibrary.get_item_icon(bag_def), TAG_ICON_SIZE)
 			chip_btn.add_theme_constant_override("icon_max_width", int(TAG_ICON_SIZE))
 			chip_btn.add_theme_constant_override("h_separation", TacticalUiTheme.SPACE_XS)
 			chip_btn.size_flags_horizontal = Control.SIZE_FILL
@@ -999,7 +1014,10 @@ func _update_hp_display(
 	else:
 		bar.value = target_value
 
-	if hp_after <= 0 and hp_before > 0:
+	if not _can_attack:
+		lbl.text = "%d / %d" % [hp_before, safe_max]
+		_tint(lbl, TacticalUiTheme.BONE)
+	elif hp_after <= 0 and hp_before > 0:
 		lbl.text = "%d → 0  (KO!)" % hp_before
 		_tint(lbl, TacticalUiTheme.RED)
 	else:
@@ -1026,17 +1044,6 @@ func _resolve_weapon_def(weapon_id: String, weapon_inst: ItemInstance, registry:
 	if weapon_inst != null and not weapon_inst.is_broken():
 		return registry.get_item_def(weapon_inst.item_id)
 	return null
-
-
-func _create_icon_rect(icon_px: float) -> TextureRect:
-	var rect: TextureRect = TextureRect.new()
-	rect.custom_minimum_size = Vector2(icon_px, icon_px)
-	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return rect
 
 
 func _read_elevation_diff(forecast: Variant) -> float:

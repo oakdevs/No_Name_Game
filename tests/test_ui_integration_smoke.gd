@@ -1186,7 +1186,7 @@ func _test_wave5_campaign_convoy_mod_manager_badges_and_assists(t: TestContext) 
 	)
 	t.assert_eq(
 		campaign_panel._gold_label.text,
-		"%d G" % main._campaign.gold,
+		str(main._campaign.gold),
 		"Campaign panel gold label should refresh after buy"
 	)
 	t.assert_eq(
@@ -1205,7 +1205,7 @@ func _test_wave5_campaign_convoy_mod_manager_badges_and_assists(t: TestContext) 
 
 	main._on_campaign_toggled(true)
 	t.assert_true(main._campaign.enabled, "Campaign toggle handler should enable campaign mode")
-	t.assert_eq(campaign_panel._campaign_btn.text, "Campaign Mode: ON", "Campaign button should refresh")
+	t.assert_eq(campaign_panel._campaign_btn.text, "Campaign mode: On", "Campaign button should refresh")
 	t.assert_true(
 		main._active_title_screen._campaign_summary_enabled,
 		"TitleScreen campaign summary should refresh after toggle"
@@ -1216,7 +1216,7 @@ func _test_wave5_campaign_convoy_mod_manager_badges_and_assists(t: TestContext) 
 
 	main._on_campaign_defeat_mode_toggled("permadeath")
 	t.assert_eq(main._campaign.defeat_mode, "permadeath", "Defeat mode handler should set permadeath")
-	t.assert_eq(campaign_panel._defeat_btn.text, "Defeat Mode: Permadeath", "Defeat button should refresh")
+	t.assert_eq(campaign_panel._defeat_btn.text, "Defeat mode: Permadeath", "Defeat button should refresh")
 	var disk_permadeath: CampaignManager = CampaignManager.new()
 	t.assert_true(disk_permadeath.load_from_disk(), "Defeat mode should persist to disk")
 	t.assert_eq(disk_permadeath.defeat_mode, "permadeath", "Persisted defeat mode should be permadeath")

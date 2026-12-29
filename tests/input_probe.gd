@@ -169,7 +169,7 @@ func _case_menu_button_fires_once() -> void:
 	var presses: Array[int] = [0]
 	menu.music_enabled_toggled.connect(func(_on: bool) -> void: presses[0] += 1)
 	for code: Key in [KEY_ENTER, KEY_SPACE, KEY_KP_ENTER, KEY_Z]:
-		menu._music_btn.grab_focus()
+		menu._focus_control(menu._music_btn)
 		presses[0] = 0
 		await _key(code)
 		_check(presses[0] == 1, "%s presses a button %d time(s)" % [OS.get_keycode_string(code), presses[0]])
@@ -346,19 +346,19 @@ func _case_hints_follow_device() -> void:
 	await _open_action_menu()
 	var menu: ActionMenu = _main._active_action_menu
 	await _pad(JOY_BUTTON_DPAD_DOWN)
-	_check(menu._footer_hint_label.text == "B: Cancel", "Gamepad: %s" % menu._footer_hint_label.text)
+	_check(menu._footer_hint_label.text == "B Cancel", "Gamepad: %s" % menu._footer_hint_label.text)
 	await _key(KEY_DOWN)
-	_check(menu._footer_hint_label.text == "Esc: Cancel", "Keyboard: %s" % menu._footer_hint_label.text)
+	_check(menu._footer_hint_label.text == "Esc Cancel", "Keyboard: %s" % menu._footer_hint_label.text)
 	await _click(_center(menu._hint_label), MOUSE_BUTTON_MIDDLE)
-	_check(menu._footer_hint_label.text == "RMB: Cancel", "Mouse over a menu: %s" % menu._footer_hint_label.text)
+	_check(menu._footer_hint_label.text == "Right click Cancel", "Mouse over a menu: %s" % menu._footer_hint_label.text)
 	_router.get_config().set_primary_binding("cancel", {"type": "key", "code": KEY_C})
 	await _key(KEY_DOWN)
-	_check(menu._footer_hint_label.text == "C: Cancel", "Rebound key: %s" % menu._footer_hint_label.text)
+	_check(menu._footer_hint_label.text == "C Cancel", "Rebound key: %s" % menu._footer_hint_label.text)
 	_router.reset_bindings_to_defaults(true)
 	await _pad(JOY_BUTTON_DPAD_DOWN)
 	var cutscene: StoryCutsceneScreen = StoryCutsceneScreen.new()
 	(_main._ui_stack as UiStack).push_screen(cutscene)
-	_check(cutscene._hint_label.text == "A advance • B skip", "Cutscene opened by gamepad: %s" % cutscene._hint_label.text)
+	_check(cutscene._hint_label.text == "A Next • B Skip", "Cutscene opened by gamepad: %s" % cutscene._hint_label.text)
 	(_main._ui_stack as UiStack).pop_screen(true)
 
 

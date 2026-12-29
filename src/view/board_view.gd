@@ -363,15 +363,35 @@ static func _has_wave_arrived(state: BattleState, wave: Dictionary) -> bool:
 	return false
 
 
-## Starts the short pan from the objective to end_tile. Returns false if there is nothing to show.
-func play_opening_pan(state: BattleState, end_tile: Vector2i) -> bool:
+## Moves the camera to where the most units can be seen beside the HUD's panels: all of the
+## player's if possible, and as many others as fit.
+func frame_units(state: BattleState, covered: Array[Rect2], immediate: bool = false) -> void:
+	_ensure_scene_rig()
+	if state == null or not is_inside_tree():
+		return
+	var own: Array[Vector3] = []
+	var others: Array[Vector3] = []
+	for unit: UnitInstance in state.get_all_units():
+		if not unit.alive:
+			continue
+		if unit.faction == "player":
+			own.append(get_tile_surface_world_pos(unit.pos))
+		elif state.is_unit_visible_to_player(unit.unit_id):
+			others.append(get_tile_surface_world_pos(unit.pos))
+	_camera.apply_framing(
+		_camera.find_framing(own, others, covered, get_viewport().get_visible_rect().size), immediate
+	)
+
+
+## Starts the short pan from the objective to end_tile, or to the given place instead of its
+## middle. Returns false if there is nothing to show.
+func play_opening_pan(state: BattleState, end_tile: Vector2i, end_focus: Variant = null) -> bool:
 	_ensure_scene_rig()
 	var start_tile: Vector2i = _get_opening_pan_start(state)
 	if start_tile == INVALID_TILE:
 		return false
-	return _camera.start_opening_pan(
-		get_tile_surface_world_pos(start_tile), get_tile_surface_world_pos(end_tile)
-	)
+	var end: Vector3 = end_focus as Vector3 if end_focus is Vector3 else get_tile_surface_world_pos(end_tile)
+	return _camera.start_opening_pan(get_tile_surface_world_pos(start_tile), end)
 
 
 ## The seize tile, else the boss, else the middle of the enemies. Never anything hidden by fog.
@@ -970,12 +990,12 @@ func screen_to_tile(screen_pos: Vector2) -> Vector2i:
 	return _camera.screen_to_tile(screen_pos, _average_top_y)
 
 
-func tile_to_screen_pos(tile: Vector2i) -> Vector2:
+func tile_to_screen_pos(tile: Vector2i, height: float = 0.0) -> Vector2:
 	_ensure_scene_rig()
 	var cam3d: Camera3D = _camera.get_camera()
 	if cam3d == null or not cam3d.is_inside_tree() or cam3d.get_viewport() == null:
 		return Vector2.ZERO
-	var world_pos: Vector3 = get_tile_surface_world_pos(tile)
+	var world_pos: Vector3 = get_tile_surface_world_pos(tile) + Vector3.UP * height
 	return cam3d.unproject_position(world_pos)
 
 

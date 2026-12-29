@@ -266,7 +266,7 @@ func _test_title_navigation(t: TestContext) -> void:
 		title._focus_control(title._start_button)
 		var is_console: bool = TacticalUiTheme.layout("title") == "console"
 		title.handle_semantic_action("move_right" if is_console else "move_down")
-		t.assert_eq(title._get_current_target_control(), title._controls_button, "%s: on to the next command" % id)
+		t.assert_eq(title._get_current_target_control(), title._campaign_button, "%s: on to the next command" % id)
 		title.handle_semantic_action("move_left" if is_console else "move_up")
 		t.assert_eq(title._get_current_target_control(), title._start_button, "%s: and back" % id)
 		title.handle_semantic_action("move_up")

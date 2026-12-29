@@ -110,7 +110,17 @@ const BUTTON_HEIGHT_SMALL: int = 28
 const MENU_ROW_HEIGHT: int = 44
 ## Shields of skins are at most this high, so that they do not make a line of text taller.
 const FACTION_MARK_HEIGHT: float = 20.0
-const SMALL_BUTTON_PADDING: float = 6.0
+const SMALL_BUTTON_PADDING: float = 8.0
+## How much of a dialog's corner picture is ornament, and the most room it may ask for.
+const CORNER_SHARE: float = 0.65
+const MAX_CORNER: float = 44.0
+const COIN_SIZE: float = 20.0
+## The names in the bindings list are short; a hint has room for words.
+const MOUSE_KEY_NAMES: Dictionary = {
+	"LMB": "Left click",
+	"RMB": "Right click",
+	"MMB": "Middle click",
+}
 
 # ---------------------------------------------------------------------------
 # Theme variations: set on theme_type_variation, or pass to the builders below
@@ -495,6 +505,10 @@ static func box_padding(slot: String) -> Vector4:
 	return _padding_of(box(slot))
 
 
+static func dialog_padding() -> Vector4:
+	return _padding_of(dialog_box())
+
+
 ## An optional picture of the skin (logo, emblem, cursor, icon_attack ...), or null.
 static func picture(key: String) -> Texture2D:
 	var file: Variant = _group("textures").get(key)
@@ -790,6 +804,10 @@ static func padding(left: int, top: int, right: int, bottom: int) -> MarginConta
 	return box
 
 
+static func hint_bar() -> HintBar:
+	return HintBar.new()
+
+
 ## A quiet line between parts of a panel.
 static func rule() -> HSeparator:
 	return HSeparator.new()
@@ -913,21 +931,74 @@ static func picture_rect(shown: Texture2D) -> TextureRect:
 	return rect
 
 
-## A portrait for showing at a given size: as it is, or with coarse pixels in pixel skins.
+## A portrait for showing at a given size in units: scaled to the screen's pixels in good
+## quality, or to coarse pixels in pixel skins. Rects need texture_filter() to show it well.
 static func portrait_picture(portrait: Texture2D, shown_size: float) -> Texture2D:
-	if portrait == null or not is_pixel_skin():
-		return portrait
-	var key: String = "portrait:%d:%d" % [portrait.get_instance_id(), int(shown_size)]
+	if portrait == null:
+		return null
+	var wanted: int = portrait_pixels(shown_size)
+	var key: String = "portrait:%d:%d" % [portrait.get_instance_id(), wanted]
 	if not _textures.has(key):
 		var image: Image = portrait.get_image()
 		if image == null or image.is_empty():
 			return portrait
-		if image.is_compressed():
-			image.decompress()
-		var coarse: int = maxi(1, roundi(shown_size * 0.5))
-		image.resize(coarse, maxi(1, roundi(coarse * image.get_height() / float(image.get_width()))), Image.INTERPOLATE_LANCZOS)
+		scale_portrait(image, wanted)
 		_textures[key] = ImageTexture.create_from_image(image)
 	return _textures[key] as Texture2D
+
+
+## Width in pixels of the picture for a portrait shown at a size in units.
+static func portrait_pixels(shown_size: float) -> int:
+	return maxi(1, roundi(shown_size * 0.5 if is_pixel_skin() else shown_size * _pixels_per_unit()))
+
+
+## Takes 30 to 150 ms for a large picture, and may run in a thread.
+static func scale_portrait(image: Image, wanted: int) -> void:
+	if image.is_compressed():
+		image.decompress()
+	image.resize(
+		wanted, maxi(1, roundi(wanted * image.get_height() / float(image.get_width()))), Image.INTERPOLATE_LANCZOS
+	)
+	# For a window that is made smaller later.
+	image.generate_mipmaps()
+
+
+## Shows a portrait in a rect of the given size in units.
+static func show_portrait(rect: TextureRect, portrait: Texture2D, shown_size: float) -> void:
+	rect.texture = portrait_picture(portrait, shown_size)
+	rect.texture_filter = texture_filter()
+
+
+## Screen pixels for one unit of the interface: 1 at 1280x720, 3 at 4K.
+static func _pixels_per_unit() -> float:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return 1.0
+	return clampf(tree.root.get_final_transform().get_scale().x, 1.0, 4.0)
+
+
+## An item, category or badge icon at a size in units: outlined, and scaled down smoothly or
+## to coarse pixels, as the skin wants it.
+static func icon_rect(icon: Texture2D, shown_size: float) -> TextureRect:
+	var rect: TextureRect = TextureRect.new()
+	rect.custom_minimum_size = Vector2(shown_size, shown_size)
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.texture_filter = texture_filter()
+	rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.texture = IconLibrary.get_shown_icon(icon, shown_size)
+	return rect
+
+
+## An amount of gold: a coin and the number.
+static func gold_amount(amount: String, variation: StringName = TEXT_NUMERIC_STRONG) -> HBoxContainer:
+	var pair: HBoxContainer = row(SPACE_XS)
+	var number: Label = label(amount, variation)
+	number.name = "Amount"
+	pair.add_child(icon_rect(IconLibrary.get_badge_icon("coin"), COIN_SIZE))
+	pair.add_child(number)
+	return pair
 
 
 ## Draws the skin's frame around the whole screen, if it has one. The mouse goes through it.
@@ -1001,6 +1072,78 @@ static func health_color(ratio: float) -> Color:
 	return HEALTH_LOW
 
 
+## What the keys do on a screen: a key cap and a word each, in one row that wraps when it has to.
+class HintBar extends HFlowContainer:
+	## The same as plain text, "Enter Select • Esc Close".
+	var text: String = "":
+		get:
+			var parts: PackedStringArray = PackedStringArray()
+			for hint: PackedStringArray in _hints:
+				var keys: PackedStringArray = PackedStringArray()
+				for key_name: String in hint[0].split(" / ", false):
+					keys.append(MOUSE_KEY_NAMES.get(key_name, key_name))
+				parts.append("%s %s" % [" / ".join(keys), hint[1]])
+			return " • ".join(parts)
+	const ARROW_KEYS: Dictionary[String, String] = { "Up": "↑", "Down": "↓", "Left": "←", "Right": "→" }
+	## Never wraps, and is as wide as its hints.
+	var is_one_line: bool = false
+	var _hints: Array[PackedStringArray] = []
+
+	func _notification(what: int) -> void:
+		if what != NOTIFICATION_SORT_CHILDREN or not is_one_line:
+			return
+		var width: float = -SPACE_L
+		for hint: Node in get_children():
+			width += SPACE_L + (hint as Control).get_combined_minimum_size().x
+		custom_minimum_size.x = maxf(0.0, ceilf(width))
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		add_theme_constant_override("h_separation", SPACE_L)
+		add_theme_constant_override("v_separation", SPACE_XS)
+
+	## Pairs of key and word; see key_hint() for the way to write several keys.
+	func set_hints(hints: Array[PackedStringArray]) -> void:
+		if hints == _hints and get_child_count() == hints.size():
+			return
+		_hints = hints.duplicate()
+		for old: Node in get_children():
+			remove_child(old)
+			old.queue_free()
+		for hint: PackedStringArray in _hints:
+			add_child(TacticalUiTheme.key_hint(hint[0], hint[1]))
+
+	## Names the keys of the device in use. An entry is [actions apart by spaces, word]. A mouse
+	## points at things instead of moving a focus, so it gets no entry for moving.
+	func set_actions(config: InputConfig, device: String, entries: Array[PackedStringArray]) -> void:
+		var known: InputConfig = config if config != null else InputConfig.new()
+		var used: String = device if device != "" else InputRouter.DEVICE_KEYBOARD
+		var hints: Array[PackedStringArray] = []
+		for entry: PackedStringArray in entries:
+			if used == InputRouter.DEVICE_MOUSE and entry[0].begins_with("move_"):
+				continue
+			var keys: PackedStringArray = PackedStringArray()
+			for action: String in entry[0].split(" ", false):
+				keys.append(_key_for(known, action, used))
+			hints.append(PackedStringArray([" / ".join(keys), entry[1]]))
+		set_hints(hints)
+
+	## Arrow keys, where they are bound, say more than letters. Clicking has no binding.
+	static func _key_for(config: InputConfig, action: String, device: String) -> String:
+		if device == InputRouter.DEVICE_MOUSE and action == "confirm":
+			return "LMB"
+		if device == InputRouter.DEVICE_KEYBOARD and action.begins_with("move_"):
+			for key_name: String in config.format_action_hints(action, device, 9).split("/", false):
+				if ARROW_KEYS.has(key_name):
+					return ARROW_KEYS[key_name]
+		return config.format_action_hint(action, device)
+
+	func get_hints() -> Array[PackedStringArray]:
+		return _hints
+
+
 ## "Enter Select": the key as a key cap, what it does in secondary text. Single characters
 ## apart by spaces ("↑ ↓") and names apart by " / " get a cap each.
 static func key_hint(key: String, action: String, action_style: StringName = TEXT_CAPTION) -> HBoxContainer:
@@ -1014,7 +1157,8 @@ static func key_hint(key: String, action: String, action_style: StringName = TEX
 	var cap_height: float = ceilf(pad.y + pad.w + shared.get_font("font", TEXT_KEY).get_height(
 		shared.get_font_size("font_size", TEXT_KEY)
 	))
-	for key_name: String in names:
+	for short_name: String in names:
+		var key_name: String = String(MOUSE_KEY_NAMES.get(short_name, short_name))
 		var cap: PanelContainer = panel(PANEL_KEY)
 		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1025,7 +1169,8 @@ static func key_hint(key: String, action: String, action_style: StringName = TEX
 		cap.custom_minimum_size.x = maxf(cap_height, text_width(key_name, TEXT_KEY) + SPACE_S)
 		caps.add_child(cap)
 	hint.add_child(caps)
-	hint.add_child(label(action, action_style))
+	if not action.is_empty():
+		hint.add_child(label(action, action_style))
 	return hint
 
 
@@ -1399,7 +1544,7 @@ static func _add_panel_styles(theme: Theme) -> void:
 	theme.set_stylebox("panel", "Panel", make_panel_style())
 	theme.set_stylebox("panel", "PanelContainer", make_panel_style())
 	_panel_style(theme, "ParchmentPanel", make_panel_style())
-	_panel_style(theme, PANEL_DIALOG, box("dialog"))
+	_panel_style(theme, PANEL_DIALOG, dialog_box())
 	_panel_style(theme, PANEL_TITLE_MENU, box("title_menu"))
 	_panel_style(theme, PANEL_TITLE_BRIEFING, box("title_briefing"))
 	_panel_style(theme, PANEL_CARD, card_style())
@@ -1411,6 +1556,19 @@ static func _add_panel_styles(theme: Theme) -> void:
 	_panel_style(theme, PANEL_KEY, box("key"))
 	_frame_style(theme, FRAME_PORTRAIT, "portrait")
 	_frame_style(theme, FRAME_MINIMAP, "minimap")
+
+
+## The frame of a dialog. Large corner ornaments reach over the skin's own padding; the content
+## keeps clear of them at the sides.
+static func dialog_box() -> SkinBox:
+	var made: SkinBox = box("dialog")
+	var picture_frame: StyleBoxTexture = made.frame as StyleBoxTexture
+	if picture_frame == null:
+		return made
+	for side: Side in [SIDE_LEFT, SIDE_RIGHT] as Array[Side]:
+		var corner: float = snappedf(picture_frame.get_texture_margin(side) * CORNER_SHARE, 4.0)
+		made.set_content_margin(side, maxf(made.get_margin(side), minf(corner, MAX_CORNER)))
+	return made
 
 
 static func _panel_style(theme: Theme, variation: StringName, made: StyleBox) -> void:

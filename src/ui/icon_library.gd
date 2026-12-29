@@ -8,6 +8,43 @@ const ICON_DIR: String = "res://assets/icons"
 const ICON_PREFIX: String = "icon_"
 const ICON_EXT: String = ".png"
 
+## Small signs that must stay readable at 13 to 20 units, drawn here instead of painted.
+const DRAWN_ICONS: Dictionary = {
+	"tri_up": (
+		"<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256' viewBox='0 0 32 32'>"
+		+ "<path d='M16 3 29 17H21.5V29H10.5V17H3Z' fill='#4fbf4a'/>"
+		+ "<path d='M16 3 29 17H21.5V29H16Z' fill='#2f9a3a'/></svg>"
+	),
+	"tri_down": (
+		"<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256' viewBox='0 0 32 32'>"
+		+ "<path d='M16 29 29 15H21.5V3H10.5V15H3Z' fill='#ee5a48'/>"
+		+ "<path d='M16 29 29 15H21.5V3H16Z' fill='#c9352c'/></svg>"
+	),
+	"formation": (
+		"<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256' viewBox='0 0 32 32'>"
+		+ "<path d='M22 3A5 5 0 0 1 25 12L29 25H15L19 12A5 5 0 0 1 22 3Z' fill='#aab6cc'/>"
+		+ "<path d='M10 7A5 5 0 0 1 13 16L17 29H3L7 16A5 5 0 0 1 10 7Z' fill='#16100c'"
+		+ " stroke='#16100c' stroke-width='3'/>"
+		+ "<path d='M10 7A5 5 0 0 1 13 16L17 29H3L7 16A5 5 0 0 1 10 7Z' fill='#f0b94a'/></svg>"
+	),
+	"coin": (
+		"<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256' viewBox='0 0 32 32'>"
+		+ "<circle cx='16' cy='16' r='14' fill='#e0a02e'/>"
+		+ "<circle cx='16' cy='16' r='14' fill='none' stroke='#ffd974' stroke-width='2.5'/>"
+		+ "<circle cx='16' cy='16' r='9' fill='#f3bf4c' stroke='#a86d14' stroke-width='1.6'/>"
+		+ "<path d='M16 10.5 21.5 16 16 21.5 10.5 16Z' fill='#a86d14'/></svg>"
+	),
+}
+## Pixels per unit of a shown icon: enough for a 4K window, where a unit has three pixels.
+const SHOWN_DENSITY: float = 4.0
+## Width of the dark line around a shown icon, in units; it shrinks with small icons.
+const OUTLINE_WIDTH: float = 1.2
+const OUTLINE_STEPS: int = 16
+## Free space around the drawing of a shown icon, as a share of its size.
+const SHOWN_MARGIN: float = 0.02
+
+static var _shown_cache: Dictionary = {}
+
 ## Cache mapping res_path (String) -> Texture2D (or null when probed and missing).
 static var _texture_cache: Dictionary = {}
 
@@ -58,6 +95,8 @@ static func get_badge_icon(badge_id: String) -> Texture2D:
 	var clean_id: String = _normalize_id(badge_id)
 	if clean_id.is_empty():
 		return null
+	if DRAWN_ICONS.has(clean_id):
+		return _load_drawn_icon(clean_id)
 	return _load_icon_path(_icon_path(clean_id))
 
 
@@ -110,6 +149,77 @@ static func list_available_icons() -> PackedStringArray:
 ## Clears the static texture cache (useful in tests or after hot-reloading icon assets).
 static func clear_cache() -> void:
 	_texture_cache.clear()
+	_shown_cache.clear()
+
+
+## The icon as an interface shows it at a size in units: cut to its drawing, with a dark line
+## around it that lifts it off any panel, and with mipmaps; coarse pixels in pixel skins.
+static func get_shown_icon(icon: Texture2D, shown_size: float) -> Texture2D:
+	if icon == null or shown_size <= 0.0:
+		return icon
+	var is_pixel: bool = TacticalUiTheme.is_pixel_skin()
+	var key: String = "%d:%d:%s" % [icon.get_instance_id(), roundi(shown_size), is_pixel]
+	if _shown_cache.has(key):
+		return _shown_cache[key] as Texture2D
+	var source: Image = icon.get_image()
+	if source == null or source.is_empty():
+		return icon
+	source = source.duplicate() as Image
+	if source.is_compressed():
+		source.decompress()
+	source.clear_mipmaps()
+	source.convert(Image.FORMAT_RGBA8)
+	var used: Rect2i = source.get_used_rect()
+	if used.size.x <= 0 or used.size.y <= 0:
+		return icon
+
+	var side: int = maxi(1, roundi(shown_size * (0.5 if is_pixel else SHOWN_DENSITY)))
+	var line: float = 1.0 if is_pixel else (
+		minf(OUTLINE_WIDTH, shown_size * 0.05) * SHOWN_DENSITY
+	)
+	var room: float = side * (1.0 - 2.0 * SHOWN_MARGIN) - 2.0 * line
+	var ratio: float = room / float(maxi(used.size.x, used.size.y))
+	var drawn: Image = source.get_region(used)
+	drawn.resize(
+		maxi(1, roundi(used.size.x * ratio)), maxi(1, roundi(used.size.y * ratio)), Image.INTERPOLATE_LANCZOS
+	)
+	if is_pixel:
+		_harden_edges(drawn)
+	var silhouette: Image = drawn.duplicate() as Image
+	silhouette.adjust_bcs(0.0, 1.0, 0.0)
+	var made: Image = Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
+	var corner: Vector2 = (Vector2(side, side) - Vector2(drawn.get_size())) * 0.5
+	var whole: Rect2i = Rect2i(Vector2i.ZERO, drawn.get_size())
+	var steps: int = 4 if is_pixel else OUTLINE_STEPS
+	for i: int in range(steps):
+		var offset: Vector2 = Vector2.from_angle(TAU * float(i) / float(steps)) * line
+		made.blend_rect(silhouette, whole, Vector2i((corner + offset).round()))
+	made.blend_rect(drawn, whole, Vector2i(corner.round()))
+	if not is_pixel:
+		made.generate_mipmaps()
+	var shown: ImageTexture = ImageTexture.create_from_image(made)
+	_shown_cache[key] = shown
+	return shown
+
+
+## Coarse pixels are there or not; half-clear ones would look blurred.
+static func _harden_edges(image: Image) -> void:
+	for y: int in range(image.get_height()):
+		for x: int in range(image.get_width()):
+			var color: Color = image.get_pixel(x, y)
+			color.a = 1.0 if color.a >= 0.45 else 0.0
+			image.set_pixel(x, y, color)
+
+
+static func _load_drawn_icon(icon_id: String) -> Texture2D:
+	var key: String = "drawn:" + icon_id
+	if not _texture_cache.has(key):
+		var image: Image = Image.new()
+		var made: Texture2D = null
+		if image.load_svg_from_string(String(DRAWN_ICONS[icon_id])) == OK:
+			made = ImageTexture.create_from_image(image)
+		_texture_cache[key] = made
+	return _texture_cache[key] as Texture2D
 
 
 static func _normalize_id(raw_id: String) -> String:

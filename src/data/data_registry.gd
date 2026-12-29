@@ -62,6 +62,8 @@ var _maps: Dictionary = {}
 var _raw_maps: Dictionary = {}
 ## Map id -> position of the pack that introduced it.
 var _map_pack_index: Dictionary = {}
+## Pack id -> how many new entries it brought into each category.
+var _pack_content: Dictionary = {}
 ## UI skin id -> its JSON object, with full texture and font paths.
 var _ui_skins: Dictionary = {}
 
@@ -124,8 +126,15 @@ func load_all(extra_pack_dirs: Array[String] = []) -> Array[String]:
 	var raw_skills: Dictionary = {}
 	var raw_maps: Dictionary = {}
 
+	var merged: Dictionary = {
+		"maps": raw_maps, "classes": raw_classes, "characters": raw_characters,
+		"items": raw_items, "skills": raw_skills, "terrains": raw_terrains,
+	}
 	for manifest: ManifestDef in _manifests:
 		var pdir: String = manifest.pack_dir
+		var added: Dictionary = {}
+		for category: String in merged:
+			added[category] = -(merged[category] as Dictionary).size()
 		_merge_ruleset_file(pdir + "/ruleset.json", raw_ruleset, errors)
 		_merge_collection_file(pdir + "/terrains.json", raw_terrains, errors)
 		_merge_collection_file(pdir + "/classes.json", raw_classes, errors)
@@ -137,6 +146,9 @@ func load_all(extra_pack_dirs: Array[String] = []) -> Array[String]:
 		for map_id: Variant in raw_maps.keys():
 			if not _map_pack_index.has(String(map_id)):
 				_map_pack_index[String(map_id)] = _manifests.find(manifest)
+		for category: String in merged:
+			added[category] = int(added[category]) + (merged[category] as Dictionary).size()
+		_pack_content[manifest.id] = added
 
 	# 5. Hydrate typed schema instances.
 	_ruleset = RulesetDef.from_dict(raw_ruleset)
@@ -297,6 +309,11 @@ func get_manifests() -> Array[ManifestDef]:
 	return copy
 
 
+## How many maps, classes, characters, items, skills and terrains a pack added, by category.
+func get_pack_content(pack_id: String) -> Dictionary:
+	return (_pack_content.get(pack_id, {}) as Dictionary).duplicate()
+
+
 func _clear() -> void:
 	_manifests.clear()
 	_ruleset = RulesetDef.new()
@@ -309,6 +326,7 @@ func _clear() -> void:
 	_maps.clear()
 	_raw_maps.clear()
 	_map_pack_index.clear()
+	_pack_content.clear()
 	_ui_skins.clear()
 
 

@@ -59,7 +59,7 @@ func _test_ward_tonic_use(t: TestContext) -> void:
 	unit.bag.append(ItemInstance.from_def(main._registry.get_item_def("ward_tonic")))
 	main._selected_unit_id = unit.unit_id
 	main._open_inventory_panel(unit.unit_id, false)
-	var btn: Button = _find_button(main._active_inventory_panel._bag_vbox, "Use (Ends Turn)")
+	var btn: Button = _find_button(main._active_inventory_panel._bag_vbox, "Use")
 	t.assert_not_null(btn, "Ward Tonic should be usable")
 	if btn != null:
 		btn.pressed.emit()
@@ -81,12 +81,12 @@ func _test_consumable_descriptions(t: TestContext) -> void:
 func _test_antidote_button(t: TestContext) -> void:
 	var registry: DataRegistry = _load_registry()
 	var panel: InventoryPanel = _make_inventory(registry, ["antidote"])
-	var btn: Button = _find_button(panel._bag_vbox, "Use (No Ailment)")
+	var btn: Button = _find_button(panel._bag_vbox, "Use (no ailment)")
 	t.assert_true(btn != null and btn.disabled and btn.tooltip_text != "", "Nothing to cure is explained")
 	var unit: UnitInstance = panel._unit
 	unit.add_status("poison", 3, 4)
 	panel.configure(unit, registry)
-	btn = _find_button(panel._bag_vbox, "Use (Ends Turn)")
+	btn = _find_button(panel._bag_vbox, "Use")
 	t.assert_true(btn != null and not btn.disabled, "A poisoned unit can use it")
 	panel.free()
 
@@ -94,7 +94,7 @@ func _test_antidote_button(t: TestContext) -> void:
 func _test_inventory_default_focus(t: TestContext) -> void:
 	var registry: DataRegistry = _load_registry()
 	var panel: InventoryPanel = _make_inventory(registry, ["steel_sword", "vulnerary"])
-	var unequip: Button = _find_button(panel._equip_vbox, "Unequip → Bag (Ends Turn)")
+	var unequip: Button = _find_button(panel._equip_vbox, "Unequip")
 	t.assert_not_null(unequip, "Rowan has an accessory to unequip")
 	t.assert_true(panel._bag_vbox.is_ancestor_of(panel._get_default_focus_control()), "Opens on the bag")
 	panel._unit.bag.clear()
@@ -115,14 +115,14 @@ func _test_panel_hints(t: TestContext) -> void:
 		var label_name: String = "_footer_hint_label" if panel == inventory else "_hint_label"
 		for device: String in [InputRouter.DEVICE_KEYBOARD, InputRouter.DEVICE_GAMEPAD]:
 			panel.call("update_control_hints", config, device)
-			var expected: String = "[%s]" % config.format_action_hint("cancel", device)
-			var text: String = (panel.get(label_name) as Label).text
+			var expected: String = config.format_action_hint("cancel", device) + " "
+			var text: String = (panel.get(label_name) as TacticalUiTheme.HintBar).text
 			t.assert_true(text.contains(expected), "%s hint on %s should show %s: %s" % [panel, device, expected, text])
 		panel.call("update_control_hints", config, InputRouter.DEVICE_MOUSE)
-		t.assert_true((panel.get(label_name) as Label).text.contains("RMB"), "Mouse hint names the mouse button")
+		t.assert_true((panel.get(label_name) as TacticalUiTheme.HintBar).text.contains("Right click"), "Mouse hint names the mouse button")
 	inventory.update_control_hints(config, InputRouter.DEVICE_KEYBOARD)
 	inventory.configure(inventory._unit, registry)
-	t.assert_true(inventory._footer_hint_label.text.contains("[K]"), "A refresh keeps the hint")
+	t.assert_true(inventory._footer_hint_label.text.contains("K Close"), "A refresh keeps the hint")
 	for panel: UiScreen in [campaign_panel, mods, formation, inventory] as Array[UiScreen]:
 		panel.free()
 

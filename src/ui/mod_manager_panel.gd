@@ -21,7 +21,7 @@ const COUNT_CATEGORIES: Array[Array] = [
 ]
 
 var _ui_built: bool = false
-var _hint_label: Label = null
+var _hint_label: TacticalUiTheme.HintBar = null
 var _registry: DataRegistry = null
 var _progress: ProgressManager = null
 var _enter_tween: Tween = null
@@ -35,6 +35,7 @@ var _count_labels: Dictionary = {}
 var _scrim: ColorRect = null
 var _panel: PanelContainer = null
 var _title_label: Label = null
+var _details_label: Label = null
 var _progress_label: Label = null
 var _scroll: ScrollContainer = null
 var _list_vbox: VBoxContainer = null
@@ -73,17 +74,11 @@ func _notification(what: int) -> void:
 ## Shows the bound buttons of the device in use. Call again when the device changes.
 func update_control_hints(config: InputConfig, active_device: String) -> void:
 	_ensure_ui_built()
-	if active_device == InputRouter.DEVICE_MOUSE:
-		_hint_label.text = "LMB Select  •  RMB Close"
-		return
-	var cfg: InputConfig = config if config != null else InputConfig.new()
-	var dev: String = active_device if active_device != "" else InputRouter.DEVICE_KEYBOARD
-	_hint_label.text = "[%s/%s] Scroll Packs  •  [%s] Confirm  •  [%s] Close" % [
-		cfg.format_action_hint("move_up", dev),
-		cfg.format_action_hint("move_down", dev),
-		cfg.format_action_hint("confirm", dev),
-		cfg.format_action_hint("cancel", dev),
-	]
+	_hint_label.set_actions(config, active_device, [
+		PackedStringArray(["move_up move_down", "Move"]),
+		PackedStringArray(["confirm", "Select"]),
+		PackedStringArray(["cancel", "Close"]),
+	] as Array[PackedStringArray])
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -121,14 +116,14 @@ func on_revealed() -> void:
 func on_skin_changed() -> void:
 	if not _ui_built:
 		return
-	var hint_text: String = _hint_label.text
+	var hints: Array[PackedStringArray] = _hint_label.get_hints()
 	var place: Dictionary = _get_focus_place()
 	var offset: Vector3 = _get_scroll_state(_scroll)
 	UiScreen.kill_tween(_enter_tween)
 	_enter_tween = null
 	_focused_control = null
 	_build_ui()
-	_hint_label.text = hint_text
+	_hint_label.set_hints(hints)
 	_rebuild_all()
 	_focused_control = _find_focus_place(place)
 	_set_scroll_state(_scroll, offset)
@@ -251,7 +246,7 @@ func _build_ui() -> void:
 
 	var root_column: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_M)
 	_panel.add_child(root_column)
-	_title_label = TacticalUiTheme.label("Data packs, codex & progress", TacticalUiTheme.TEXT_TITLE)
+	_title_label = TacticalUiTheme.label("Packs and replays", TacticalUiTheme.TEXT_TITLE)
 	root_column.add_child(_title_label)
 	root_column.add_child(_build_summary_panel())
 
@@ -267,14 +262,18 @@ func _build_ui() -> void:
 	_empty_label.visible = false
 	packs_section.add_child(_empty_label)
 	_list_vbox = TacticalUiTheme.column(0)
+	RowScroll.mark_rows(_list_vbox)
 	packs_section.add_child(_list_vbox)
 
 	var replays_section: VBoxContainer = _add_section(sections, "Saved replays", REPLAY_DIR_DISPLAY)
 	_replay_empty_label = TacticalUiTheme.paragraph(REPLAY_EMPTY_TEXT, TacticalUiTheme.TEXT_CAPTION)
 	replays_section.add_child(_replay_empty_label)
 	_replay_list_vbox = TacticalUiTheme.column(0)
+	RowScroll.mark_rows(_replay_list_vbox)
 	replays_section.add_child(_replay_list_vbox)
 
+	_details_label = _make_clipped_label("", TacticalUiTheme.TEXT_CAPTION)
+	root_column.add_child(_details_label)
 	_build_footer(root_column)
 
 
@@ -282,8 +281,7 @@ func _build_footer(parent: VBoxContainer) -> void:
 	var footer: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_L)
 	parent.add_child(footer)
 
-	_hint_label = TacticalUiTheme.paragraph("", TacticalUiTheme.TEXT_CAPTION)
-	_hint_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hint_label = TacticalUiTheme.hint_bar()
 	footer.add_child(_hint_label)
 	update_control_hints(null, "")
 
@@ -305,6 +303,7 @@ func _make_button(text: String, on_pressed: Callable, variation: StringName, wid
 ## A heading with a note at the right end of its line, a rule, and room for a list.
 func _add_section(parent: Container, heading: String, note: String) -> VBoxContainer:
 	var section: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_XS)
+	RowScroll.mark_rows(section)
 	parent.add_child(section)
 	section.add_child(_make_text_line(
 		heading, TacticalUiTheme.TEXT_HEADING, note, TacticalUiTheme.TEXT_CAPTION
@@ -342,7 +341,7 @@ func _build_summary_panel() -> Control:
 
 	var head: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
 	lines.add_child(head)
-	head.add_child(_make_clipped_label("Content codex", TacticalUiTheme.TEXT_STRONG))
+	head.add_child(_make_clipped_label("All packs together", TacticalUiTheme.TEXT_STRONG))
 	_progress_label = TacticalUiTheme.label("Cleared 0 / 0 maps", TacticalUiTheme.TEXT_NUMERIC_STRONG)
 	head.add_child(_progress_label)
 
@@ -367,16 +366,9 @@ func _rebuild_all() -> void:
 		for manifest: ManifestDef in _registry.get_manifests():
 			if manifest != null:
 				manifests.append(manifest)
-	var id_texts: Array[String] = []
-	var version_texts: Array[String] = []
-	for manifest: ManifestDef in manifests:
-		id_texts.append_array(["ID: %s" % manifest.id, "Author: %s" % _read_manifest_author(manifest)])
-		version_texts.append_array(["Version: %s" % manifest.version, "Load Order: %d" % manifest.load_order])
-	var id_width: float = _widest(id_texts, TacticalUiTheme.TEXT_CAPTION)
-	var version_width: float = _widest(version_texts, TacticalUiTheme.TEXT_CAPTION)
 	for manifest: ManifestDef in manifests:
 		_listed_pack_ids.append(manifest.id)
-		var row_btn: Button = _make_pack_row(manifest, id_width, version_width)
+		var row_btn: Button = _make_pack_row(manifest)
 		_list_vbox.add_child(row_btn)
 		_row_buttons_by_id[manifest.id] = row_btn
 
@@ -388,55 +380,57 @@ func _rebuild_all() -> void:
 	_rebuild_focus_ring()
 
 
-## Two lines in three columns: name and dependencies, id and author, version and load order.
-func _make_pack_row(manifest: ManifestDef, id_width: float, version_width: float) -> Button:
+## The name, and what the pack brings into the game.
+func _make_pack_row(manifest: ManifestDef) -> Button:
 	var btn: TacticalUiTheme.ListRow = TacticalUiTheme.list_row()
-	btn.tooltip_text = "%s — %s" % [manifest.id, manifest.name]
 	btn.pressed.connect(_on_pack_row_pressed.bind(manifest.id))
 	btn.focus_entered.connect(_on_control_focused.bind(btn))
+	btn.mouse_entered.connect(_show_details.bind(manifest))
 	UiScreen.wire_press_feedback(btn)
-
-	var deps_text: String = "None" if manifest.dependencies.is_empty() else ", ".join(manifest.dependencies)
-	var row_box: StyleBox = TacticalUiTheme.build_theme().get_stylebox("normal", TacticalUiTheme.BUTTON_LIST_ROW)
-	var pad: MarginContainer = TacticalUiTheme.padding(
-		int(row_box.get_margin(SIDE_LEFT)), 0, int(row_box.get_margin(SIDE_RIGHT)), 0
+	btn.add_cell(manifest.name if manifest.name != "" else manifest.id, 0.0, TacticalUiTheme.TEXT_STRONG)
+	btn.add_cell(
+		_format_content(manifest.id), _widest(_all_content_texts(), TacticalUiTheme.TEXT_CAPTION),
+		TacticalUiTheme.TEXT_CAPTION, HORIZONTAL_ALIGNMENT_RIGHT
 	)
-	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var lines: VBoxContainer = TacticalUiTheme.column(0)
-	lines.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pad.add_child(lines)
-	var line_height: float = 0.0
-	for texts: Array in [
-		[
-			manifest.name if manifest.name != "" else manifest.id, TacticalUiTheme.TEXT_STRONG,
-			"ID: %s" % manifest.id, "Version: %s" % manifest.version,
-		],
-		[
-			"Dependencies: %s" % deps_text, TacticalUiTheme.TEXT_CAPTION,
-			"Author: %s" % _read_manifest_author(manifest), "Load Order: %d" % manifest.load_order,
-		],
-	]:
-		var line: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_XL)
-		lines.add_child(line)
-		# The row recolours its cells on the focus plate; only their place changes.
-		for cell: Label in [
-			btn.add_cell(texts[0] as String, 0.0, texts[1] as StringName),
-			btn.add_cell(texts[2] as String, id_width, TacticalUiTheme.TEXT_CAPTION),
-			btn.add_cell(
-				texts[3] as String, version_width, TacticalUiTheme.TEXT_CAPTION, HORIZONTAL_ALIGNMENT_RIGHT
-			),
-		] as Array[Label]:
-			cell.get_parent().remove_child(cell)
-			line.add_child(cell)
-		line_height += _line_height(texts[1] as StringName)
-	btn.add_child(pad)
-	btn.custom_minimum_size.y = line_height + 2.0 * TacticalUiTheme.SPACE_S
 	return btn
 
 
-static func _line_height(variation: StringName) -> float:
-	var shared: Theme = TacticalUiTheme.build_theme()
-	return ceilf(shared.get_font("font", variation).get_height(shared.get_font_size("font_size", variation)))
+func _all_content_texts() -> Array[String]:
+	var texts: Array[String] = []
+	for manifest: ManifestDef in _registry.get_manifests():
+		texts.append(_format_content(manifest.id))
+	return texts
+
+
+## "3 maps, 5 classes, 12 items"
+func _format_content(pack_id: String) -> String:
+	var content: Dictionary = _registry.get_pack_content(pack_id)
+	var parts: PackedStringArray = PackedStringArray()
+	for pair: Array in [["maps", "map"], ["classes", "class"], ["characters", "character"], ["items", "item"]]:
+		var count: int = int(content.get(pair[0], 0))
+		if count > 0:
+			parts.append("%d %s" % [count, pair[1] if count == 1 else pair[0]])
+	return ", ".join(parts) if not parts.is_empty() else "Changes only"
+
+
+## The technical data of one pack, in the line below the list.
+func _show_details(manifest: ManifestDef) -> void:
+	var parts: PackedStringArray = PackedStringArray([
+		"ID: %s" % manifest.id, "Version: %s" % manifest.version, "Load order: %d" % manifest.load_order,
+	])
+	if not manifest.dependencies.is_empty():
+		parts.append("Needs: %s" % ", ".join(manifest.dependencies))
+	var author: String = _read_manifest_author(manifest)
+	if author != "Unknown":
+		parts.append("Author: %s" % author)
+	_details_label.text = "  •  ".join(parts)
+
+
+func _show_details_of_focus() -> void:
+	_details_label.text = ""
+	for manifest: ManifestDef in (_registry.get_manifests() if _registry != null else [] as Array[ManifestDef]):
+		if _row_buttons_by_id.get(manifest.id) == _focused_control and _focused_control != null:
+			_show_details(manifest)
 
 
 func _read_manifest_author(manifest: ManifestDef) -> String:
@@ -526,7 +520,7 @@ func _make_replay_row(entry: Dictionary) -> VBoxContainer:
 		map_name = map_id
 	if map_name == "":
 		var filename: String = String(entry.get("filename", "")).strip_edges()
-		map_name = filename if filename != "" else "Unknown Map"
+		map_name = filename if filename != "" else "Unknown map"
 
 	# Lines up with the text of the pack rows.
 	var row_box: StyleBox = TacticalUiTheme.build_theme().get_stylebox("normal", TacticalUiTheme.BUTTON_LIST_ROW)
@@ -618,9 +612,7 @@ static func _button_width(texts: Array[String], variation: StringName) -> float:
 
 ## A scroll area for the rest of its column, with a gap between the rows and the scroll bar.
 static func _make_scroll() -> ScrollContainer:
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var scroll: RowScroll = RowScroll.new()
 	scroll.follow_focus = true
 	var pad: MarginContainer = TacticalUiTheme.padding(0, 0, 0, 0)
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -782,6 +774,7 @@ func _activate_focused() -> void:
 
 func _on_control_focused(ctrl: Control) -> void:
 	_focused_control = ctrl
+	_show_details_of_focus()
 	_show_focused_row_soon()
 
 

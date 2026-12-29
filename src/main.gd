@@ -18,6 +18,7 @@ enum Mode {
 }
 
 const MAX_SAVED_REPLAYS: int = 20
+const UNIT_POINT_HEIGHTS: Array[float] = [0.0, 0.7, 1.3]
 
 var _registry: DataRegistry = null
 var _settings: GameSettings = null
@@ -187,6 +188,12 @@ func _update_camera_insets() -> void:
 	_board.get_camera().set_view_insets(
 		free_area.position.x, free_area.position.y, view.x - free_area.end.x, view.y - free_area.end.y
 	)
+
+
+## The first view of a battle: as many units as the free part of the screen can hold.
+func _frame_opening_view(immediate: bool) -> void:
+	_update_camera_insets()
+	_board.frame_units(_state, _hud.get_covered_rects(), immediate)
 
 
 ## Shows the UI theme from the settings, or the default one while its pack is not loaded.
@@ -414,7 +421,7 @@ func _resume_from_suspend(loaded: Dictionary) -> void:
 	_start_ambience_for_map(_current_map_id)
 	_play_music_track(_battle_music_track_for_map(_current_map_id))
 	_refresh_all_hud()
-	_update_camera_insets()
+	_frame_opening_view(true)
 	if _state.battle_over:
 		_handle_battle_over()
 		return
@@ -701,7 +708,7 @@ func _start_replay(replay_path: String) -> void:
 	if _hud.has_method("set_replay_banner"):
 		_hud.set_replay_banner(true, "REPLAY — Step 0/%d  •  Esc: Exit" % total_steps)
 	_refresh_all_hud()
-	_update_camera_insets()
+	_frame_opening_view(true)
 
 	for idx: int in range(total_steps):
 		if session != _battle_session_id or not _replay_active:
@@ -817,7 +824,7 @@ func _start_battle(map_id: String, instant_camera: bool = false) -> void:
 	_start_ambience_for_map(map_id)
 	_play_music_track(_battle_music_track_for_map(map_id))
 	_refresh_all_hud()
-	_update_camera_insets()
+	_frame_opening_view(instant_camera)
 	if _state.battle_over:
 		_handle_battle_over()
 		return
@@ -842,7 +849,8 @@ func _start_battle(map_id: String, instant_camera: bool = false) -> void:
 ## Shows the objective, returns to the squad, then announces the phase.
 func _open_player_phase() -> void:
 	var session: int = _battle_session_id
-	if _board.play_opening_pan(_state, _cursor_tile):
+	_frame_opening_view(false)
+	if _board.play_opening_pan(_state, _cursor_tile, _board.get_camera().get_target_focus()):
 		await _board.get_camera().opening_pan_finished
 		if session != _battle_session_id or _mode != Mode.BROWSE:
 			return
@@ -1745,6 +1753,10 @@ func _execute_move_then_open_menu(unit_id: String, dest: Vector2i) -> void:
 # Action Menu, Target Select, Combat Forecast, Inventory & Trade
 # ==============================================================================
 
+static func _count_text(count: int, one: String, many: String) -> String:
+	return "%d %s" % [count, one if count == 1 else many]
+
+
 func _open_action_menu(unit_id: String) -> void:
 	var unit: UnitInstance = _state.get_unit(unit_id)
 	if unit == null or not _state.can_unit_act(unit_id):
@@ -1765,7 +1777,7 @@ func _open_action_menu(unit_id: String) -> void:
 			"id": "attack",
 			"label": "Attack",
 			"enabled": not enemies_in_range.is_empty(),
-			"hint": "%d enemy target(s) in range" % enemies_in_range.size() if not enemies_in_range.is_empty() else "No enemy in weapon range",
+			"hint": _count_text(enemies_in_range.size(), "enemy", "enemies") + " in range" if not enemies_in_range.is_empty() else "No enemy in weapon range",
 		},
 	]
 	if not heal_targets.is_empty():
@@ -1773,14 +1785,14 @@ func _open_action_menu(unit_id: String) -> void:
 			"id": "heal",
 			"label": "Heal",
 			"enabled": true,
-			"hint": "Heal %d injured ally(ies) with staff" % heal_targets.size(),
+			"hint": "%s to heal in reach" % _count_text(heal_targets.size(), "ally", "allies"),
 		})
 	if not terrain_in_range.is_empty():
 		options.append({
 			"id": "attack_terrain",
-			"label": "Strike Terrain",
+			"label": "Strike terrain",
 			"enabled": true,
-			"hint": "Break or ignite terrain (%d tile(s) in range)" % terrain_in_range.size(),
+			"hint": "Break or burn %s in range" % _count_text(terrain_in_range.size(), "tile", "tiles"),
 		})
 	if _state.has_method("get_available_assists"):
 		for a: Dictionary in _state.get_available_assists(unit_id):
@@ -1789,19 +1801,19 @@ func _open_action_menu(unit_id: String) -> void:
 				"id": "assist:%s" % String(a["id"]),
 				"label": assist_label,
 				"enabled": true,
-				"hint": "%s (%d ally target(s))" % [assist_label, (a["targets"] as Array).size()],
+				"hint": _count_text((a["targets"] as Array).size(), "ally", "allies") + " in reach",
 			})
 	options.append({
 		"id": "inventory",
-		"label": "Items & Gear",
+		"label": "Items and gear",
 		"enabled": true,
-		"hint": "Swap weapons (free), manage gear & consumables",
+		"hint": "Change weapon (free), use or equip items",
 	})
 	options.append({
 		"id": "trade",
 		"label": "Trade",
 		"enabled": not adjacent_allies.is_empty(),
-		"hint": "Exchange bag items with adjacent ally" if not adjacent_allies.is_empty() else "Move adjacent to an ally to trade",
+		"hint": "Exchange items with an ally beside you" if not adjacent_allies.is_empty() else "Stand beside an ally to trade",
 	})
 	if (
 		_state.has_method("can_swap_formation")
@@ -1811,9 +1823,9 @@ func _open_action_menu(unit_id: String) -> void:
 	):
 		options.append({
 			"id": "formation",
-			"label": "Swap Formation",
+			"label": "Swap formation",
 			"enabled": true,
-			"hint": "Swap Turn-1 starting positions before acting",
+			"hint": "Swap starting tiles, on turn 1 only",
 		})
 	options.append({
 		"id": "wait",
@@ -1825,9 +1837,20 @@ func _open_action_menu(unit_id: String) -> void:
 	_active_action_menu = ActionMenu.new()
 	var anchor: Vector2 = _board.tile_to_screen_pos(unit.pos) + Vector2(36.0, -30.0)
 	_active_action_menu.configure(options, anchor, _moved_before_action_menu)
+	_active_action_menu.set_unit_points(_get_unit_screen_points(), _hud.get_covered_rects())
 	_active_action_menu.action_selected.connect(_on_action_menu_selected)
 	_active_action_menu.cancelled.connect(_on_action_menu_cancelled)
 	_ui_stack.push_screen(_active_action_menu)
+
+
+## The feet, the body and the health bar of every unit that can be seen.
+func _get_unit_screen_points() -> PackedVector2Array:
+	var points: PackedVector2Array = PackedVector2Array()
+	for unit: UnitInstance in _state.get_all_units():
+		if unit.alive and (_is_unit_visible_for_ui(unit)):
+			for height: float in UNIT_POINT_HEIGHTS:
+				points.append(_board.tile_to_screen_pos(unit.pos, height))
+	return points
 
 
 func _on_action_menu_selected(action_id: String) -> void:

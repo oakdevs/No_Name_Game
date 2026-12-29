@@ -23,6 +23,7 @@ func run_tests(t: TestContext) -> void:
 	_close()
 
 	_open("royal_gilt")
+	_menu._focus_control(_menu._skin_btn)
 	await tree.process_frame
 	t.run_case("other_ways_to_step", func() -> void: _test_ways_to_step(t))
 	t.run_case("up_and_down_leave_the_picker", func() -> void: _test_no_focus_trap(t))
@@ -30,6 +31,7 @@ func run_tests(t: TestContext) -> void:
 
 	for in_battle: bool in [true, false]:
 		_open("royal_gilt", in_battle)
+		_menu._focus_control(_menu._skin_btn)
 		await tree.process_frame
 		await _check_place(t, tree, "in battle" if in_battle else "from the title")
 		_close()
@@ -73,7 +75,6 @@ func _test_order(t: TestContext) -> void:
 	var ids: PackedStringArray = _registry.get_ui_skin_ids()
 	t.assert_gte(ids.size(), 8, "The base pack brings eight skins")
 	_menu._focus_control(_menu._skin_btn)
-	t.assert_eq(_menu._skin_count_label.text, "1 of %d" % ids.size(), "Count of the first skin")
 	for i: int in range(1, ids.size() + 1):
 		_menu.handle_semantic_action("move_right")
 		var id: String = ids[i % ids.size()]
@@ -82,7 +83,6 @@ func _test_order(t: TestContext) -> void:
 		t.assert_eq(TacticalUiTheme.skin_id(), id, "%s is on the interface at once" % id)
 		t.assert_eq(_shown_name(), _skin_name(id), "Name of %s" % id)
 		t.assert_eq(_menu._skin_description_label.text, String(_registry.get_ui_skin(id)["description"]), "Description of %s" % id)
-		t.assert_eq(_menu._skin_count_label.text, "%d of %d" % [i % ids.size() + 1, ids.size()], "Count of %s" % id)
 		t.assert_true(_menu._skin_btn.has_focus(), "%s: the picker keeps the focus" % id)
 	_menu.handle_semantic_action("move_left")
 	t.assert_eq(_chosen[-1], ids[-1], "Left from the first skin goes to the last")
@@ -113,7 +113,7 @@ func _test_no_focus_trap(t: TestContext) -> void:
 	_menu.handle_semantic_action("move_up")
 	t.assert_true(_menu._skin_btn.has_focus(), "Up comes back")
 	_menu.handle_semantic_action("move_up")
-	t.assert_true(_menu._reset_controls_btn.has_focus(), "Up again goes to the actions")
+	t.assert_true(_menu._tab_buttons[0].has_focus(), "Up again goes to the tabs")
 
 
 ## A mouse on an arrow must still be on it after every switch.
@@ -131,21 +131,16 @@ func _check_place(t: TestContext, tree: SceneTree, where: String) -> void:
 		)
 
 
-## Labels, values and buttons share their edges.
+## The arrows of all settings stand in one column, and the button ends with the rows.
 func _check_columns(t: TestContext) -> void:
-	var left_value: float = _right_of(_menu._value_labels[_menu._music_btn])
-	var right_value: float = _right_of(_menu._skin_count_label)
-	for pair: Array in _menu._setting_pairs():
-		t.assert_true(absf(_right_of(_menu._value_labels[pair[0]]) - left_value) <= 1.0, "Left values end on one line")
-		if pair.size() > 1:
-			t.assert_true(absf(_right_of(_menu._value_labels[pair[1]]) - right_value) <= 1.0, "Right values end on one line")
-			t.assert_true(absf((pair[0] as Control).size.x - (pair[1] as Control).size.x) <= 1.0, "Both columns are equally wide")
-	var keys_left: float = (_menu._binding_labels["confirm"] as Control).global_position.x
-	for action: String in InputConfig.ALL_ACTIONS:
-		t.assert_true(absf((_menu._binding_labels[action] as Control).global_position.x - keys_left) <= 1.0, "Keys start on one line")
-		t.assert_true(absf(_right_of(_menu._rebind_labels[action]) - right_value) <= 1.0, "Rebind ends with the values")
-	t.assert_true(absf(_right_of(_menu._quit_btn) - _right_of(_menu._skin_btn)) <= 1.0, "Actions and settings end on one line")
-	t.assert_true(absf(_menu._resume_btn.global_position.x - _menu._skin_btn.global_position.x) <= 1.0, "Actions and settings start on one line")
+	var arrow_x: float = _menu._skin_next_btn.global_position.x
+	for setting: Button in _menu._page_rows(PauseControlsMenu.PAGE_DISPLAY):
+		t.assert_true(absf(_right_of(setting) - _right_of(_menu._skin_btn)) <= 1.0, "Rows end on one line")
+		var next: Button = null
+		for child: Node in setting.find_children("*", "Button", true, false):
+			next = child as Button
+		t.assert_true(next != null and absf(next.global_position.x - arrow_x) <= 1.0, "Arrows stand in one column")
+	t.assert_true(absf(_right_of(_menu._back_btn) - _right_of(_menu._skin_btn)) <= 1.0, "Back ends with the rows")
 
 
 func _right_of(ctrl: Control) -> float:
@@ -201,12 +196,10 @@ func _test_mod_skin(t: TestContext) -> void:
 	for path: String in ["/ui_skins/mod_skin.json", "/ui_skins", "/manifest.json", ""]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(PACK_DIR + path))
 
-	var count: int = _registry.get_ui_skin_ids().size() + 1
 	_open("royal_gilt", true, modded)
 	_menu._step_ui_skin(-1)
 	t.assert_eq(_chosen, ["mod_skin"] as Array[String], "The mod's skin comes last")
 	t.assert_eq(_shown_name(), "Mod Skin", "With its own name")
-	t.assert_eq(_menu._skin_count_label.text, "%d of %d" % [count, count], "And is counted")
 	_menu._step_ui_skin(1)
 	t.assert_eq(_chosen[-1], "royal_gilt", "Then the first one again")
 	_close()
@@ -216,7 +209,7 @@ func _test_without_registry(t: TestContext) -> void:
 	_open("royal_gilt", true, null)
 	t.assert_false(_menu._skin_box.visible, "No skins: no picker")
 	t.assert_false(_menu._focus_ring.has(_menu._skin_btn), "And no stop for the focus")
-	_menu._focus_control(_menu._reset_controls_btn)
+	_menu._focus_control(_menu._tab_buttons[0])
 	_menu.handle_semantic_action("move_down")
 	t.assert_eq(_menu._get_current_focus(), _menu._fullscreen_btn, "Down skips it")
 	_close()

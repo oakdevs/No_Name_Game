@@ -161,8 +161,8 @@ func _test_cutscene_flow(t: TestContext) -> void:
 	)
 	t.assert_lt(screen._dialogue_root.modulate.a, 0.5, "Dialogue beat should begin a fade-in from transparent")
 	t.assert_true(screen._hint_label.visible, "Control hint should be visible while playing")
-	t.assert_true(screen._hint_label.text.contains("Enter/Space"), "Hint should mention Enter/Space advance")
-	t.assert_true(screen._hint_label.text.contains("Esc skip"), "Hint should mention Esc skip")
+	t.assert_true(screen._hint_label.text.contains("Enter / Space Next"), "Hint should mention Enter/Space advance")
+	t.assert_true(screen._hint_label.text.contains("Esc Skip"), "Hint should mention Esc skip")
 	t.assert_false(screen.is_text_fully_revealed(), "Dialogue text should begin unrevealed")
 
 	# First confirm completes the typewriter reveal without leaving the beat.
@@ -236,11 +236,7 @@ func _test_cutscene_typewriter(t: TestContext) -> void:
 	t.assert_true(screen._portrait_fallback.visible, "Missing portrait should fall back to monogram panel")
 	t.assert_false(screen._portrait_texture.visible, "Missing portrait texture should stay hidden")
 	t.assert_eq(screen._portrait_monogram_label.text, "L", "Monogram initial should derive from speaker")
-	t.assert_gt(
-		float(screen._portrait_frame.get_index()),
-		float(screen._dialogue_panel.get_index()),
-		"Right-side portrait should be laid out after dialogue panel"
-	)
+	t.assert_gt(screen._portrait_frame.offset_left, 0.0, "A speaker on the right stands in the right half")
 	t.assert_true(screen._backdrop_fallback.visible, "Missing backdrop should fall back to procedural backdrop")
 	t.assert_false(screen._backdrop_texture.visible, "Missing backdrop texture should stay hidden")
 
@@ -420,11 +416,7 @@ func _test_cutscene_steady_text_and_skin(t: TestContext) -> void:
 		t.assert_true(screen._hint_label.visible, "The hints should be kept")
 		t.assert_eq(screen._text_label.visible_characters, typed, "Typing should carry on at the same letter")
 		t.assert_false(screen.is_text_fully_revealed(), "Skin change must not complete the text")
-		t.assert_gt(
-			float(screen._portrait_frame.get_index()),
-			float(screen._dialogue_panel.get_index()),
-			"The portrait should stay on the right"
-		)
+		t.assert_gt(screen._portrait_frame.offset_left, 0.0, "The portrait should stay on the right")
 	t.assert_true(finishes.is_empty(), "Skin change must not emit finished")
 	screen._process(10.0)
 	t.assert_true(screen.is_text_fully_revealed(), "Typing should finish after a skin change")
@@ -857,7 +849,7 @@ func _test_hud_mouse_blocking_and_layout(t: TestContext) -> void:
 	cfg.set_primary_binding("rollback", { "type": "key", "code": int(KEY_HOME) })
 	cfg.set_primary_binding("pause", { "type": "key", "code": int(KEY_END) })
 	hud.update_control_hints(cfg, InputRouter.DEVICE_MOUSE)
-	t.assert_eq(hud._hints_flow.get_child_count(), 6, "Every key hint should be listed")
+	t.assert_eq(hud._hints_flow.get_child_count(), 3, "Every key hint should be listed")
 	t.assert_lte(
 		hud._hints_panel.offset_right - hud._hints_panel.offset_left,
 		hud._center_width() + 0.01,
@@ -1242,12 +1234,6 @@ func _test_pause_settings_expansion(t: TestContext) -> void:
 		t.assert_not_null(settings_btn, "Settings button should exist")
 		t.assert_true(menu._focus_ring.has(settings_btn), "Focus ring should include settings button '%s'" % _shown_setting(settings_btn))
 
-	# Layout: the settings stand in two columns of the same width.
-	for pair: Array in menu._setting_pairs():
-		t.assert_lte(pair.size(), 2, "A settings line holds at most two settings")
-		for setting: Button in pair:
-			t.assert_true(menu._settings_rows.is_ancestor_of(setting), "Setting '%s' stands in the settings list" % _shown_setting(setting))
-			t.assert_eq(setting.size_flags_horizontal, Control.SIZE_EXPAND_FILL, "Setting '%s' fills its column" % _shown_setting(setting))
 	var panel_min: Vector2 = menu._panel.get_combined_minimum_size()
 	t.assert_lte(panel_min.x, 1280.0 - 48.0, "Expanded pause/settings panel should fit 1280 width")
 	t.assert_lte(panel_min.y, 720.0 - 48.0, "Expanded pause/settings panel should fit 720 height")

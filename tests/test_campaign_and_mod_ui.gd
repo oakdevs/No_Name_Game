@@ -113,13 +113,6 @@ func _collect_label_texts(node: Node, out: Array[String]) -> void:
 		_collect_label_texts(child, out)
 
 
-func _has_label_prefix(labels: Array[String], prefix: String) -> bool:
-	for text: String in labels:
-		if text.begins_with(prefix):
-			return true
-	return false
-
-
 func _has_label_containing(labels: Array[String], needle: String) -> bool:
 	for text: String in labels:
 		if text.contains(needle):
@@ -169,11 +162,11 @@ func _test_campaign_configure_and_signals(t: TestContext) -> void:
 	panel.configure(campaign, registry)
 
 	t.assert_eq(panel._title_label.text, "Campaign, armory & convoy", "Header title text")
-	t.assert_eq(panel._gold_label.text, "1200 G", "Gold pill text")
+	t.assert_eq(panel._gold_label.text, "1200", "Gold pill text")
 	t.assert_eq(panel.get_displayed_gold(), 1200, "Displayed gold should match campaign")
-	t.assert_eq(panel._campaign_btn.text, "Campaign Mode: OFF", "Campaign toggle default text")
-	t.assert_eq(panel._defeat_btn.text, "Defeat Mode: Casual", "Defeat toggle default text")
-	t.assert_eq(panel._reset_btn.text, "Reset Campaign", "Reset button text")
+	t.assert_eq(panel._campaign_btn.text, "Campaign mode: Off", "Campaign toggle default text")
+	t.assert_eq(panel._defeat_btn.text, "Defeat mode: Casual", "Defeat toggle default text")
+	t.assert_eq(panel._reset_btn.text, "Reset campaign", "Reset button text")
 	t.assert_eq(panel._close_btn.text, "Close", "Footer Close button text")
 	t.assert_true(panel._shop_scroll.follow_focus, "Shop scroll should follow focus")
 	t.assert_true(panel._convoy_scroll.follow_focus, "Convoy/roster scroll should follow focus")
@@ -196,13 +189,13 @@ func _test_campaign_configure_and_signals(t: TestContext) -> void:
 	if iron_sword_btn != null:
 		t.assert_eq(
 			iron_sword_btn.text,
-			"Buy %dG" % expected_sword_price,
+			"Buy %d G" % expected_sword_price,
 			"iron_sword price should match ItemDef shop price"
 		)
 		t.assert_false(iron_sword_btn.disabled, "iron_sword should be affordable with 1200G")
 	t.assert_eq(panel._sell_buttons.size(), 2, "One Sell button should exist per convoy item")
 	if panel._sell_buttons.size() > 0:
-		t.assert_eq(panel._sell_buttons[0].text, "Sell (+50%)", "Convoy sell button label")
+		t.assert_eq(panel._sell_buttons[0].text, "Sell", "Convoy sell button label")
 
 	var labels: Array[String] = []
 	_collect_label_texts(panel, labels)
@@ -243,14 +236,14 @@ func _test_campaign_configure_and_signals(t: TestContext) -> void:
 
 	panel._campaign_btn.pressed.emit()
 	t.assert_eq(campaign_events, [true], "Campaign toggle should emit campaign_toggled(true)")
-	t.assert_eq(panel._campaign_btn.text, "Campaign Mode: ON", "Campaign toggle text should update")
+	t.assert_eq(panel._campaign_btn.text, "Campaign mode: On", "Campaign toggle text should update")
 	panel._campaign_btn.pressed.emit()
 	t.assert_eq(campaign_events, [true, false], "Second toggle should emit campaign_toggled(false)")
-	t.assert_eq(panel._campaign_btn.text, "Campaign Mode: OFF", "Campaign toggle text should toggle back")
+	t.assert_eq(panel._campaign_btn.text, "Campaign mode: Off", "Campaign toggle text should toggle back")
 
 	panel._defeat_btn.pressed.emit()
 	t.assert_eq(defeat_events, ["permadeath"], "Defeat toggle should emit permadeath")
-	t.assert_eq(panel._defeat_btn.text, "Defeat Mode: Permadeath", "Defeat toggle text should show Permadeath")
+	t.assert_eq(panel._defeat_btn.text, "Defeat mode: Permadeath", "Defeat toggle text should show Permadeath")
 	var labels_permadeath: Array[String] = []
 	_collect_label_texts(panel, labels_permadeath)
 	t.assert_true(labels_permadeath.has("Fallen"), "Permadeath mode should show fallen roster badge")
@@ -288,7 +281,7 @@ func _test_campaign_configure_and_signals(t: TestContext) -> void:
 	poor_campaign["gold"] = 100
 	panel.configure(poor_campaign, registry)
 	t.assert_eq(panel.get_displayed_gold(), 100, "Displayed gold should refresh on configure")
-	t.assert_eq(panel._gold_label.text, "100 G", "Gold pill should refresh on configure")
+	t.assert_eq(panel._gold_label.text, "100", "Gold pill should refresh on configure")
 	var poor_sword_btn: Button = panel._buy_buttons_by_id.get("iron_sword") as Button
 	t.assert_not_null(poor_sword_btn, "iron_sword button should exist after reconfigure")
 	if poor_sword_btn != null:
@@ -325,16 +318,16 @@ func _test_campaign_object_and_disabled_buy(t: TestContext) -> void:
 	panel.configure(mock, registry)
 
 	t.assert_eq(panel.get_displayed_gold(), 80, "Duck-typed object gold should be read")
-	t.assert_eq(panel._gold_label.text, "80 G", "Gold pill should render object gold")
-	t.assert_eq(panel._campaign_btn.text, "Campaign Mode: ON", "Object campaign mode should be read")
-	t.assert_eq(panel._defeat_btn.text, "Defeat Mode: Permadeath", "Object defeat mode should be read")
+	t.assert_eq(panel._gold_label.text, "80", "Gold pill should render object gold")
+	t.assert_eq(panel._campaign_btn.text, "Campaign mode: On", "Object campaign mode should be read")
+	t.assert_eq(panel._defeat_btn.text, "Defeat mode: Permadeath", "Object defeat mode should be read")
 	var shop_ids: Array[String] = panel.get_shop_item_ids()
 	t.assert_eq(shop_ids, ["steel_sword"], "Object shop list should be used")
 	t.assert_eq(panel.get_convoy_count(), 1, "Object convoy should be counted")
 	var steel_btn: Button = panel._buy_buttons_by_id.get("steel_sword") as Button
 	t.assert_not_null(steel_btn, "steel_sword button should exist")
 	if steel_btn != null:
-		t.assert_eq(steel_btn.text, "Buy 500G", "Object item price should be used")
+		t.assert_eq(steel_btn.text, "Buy 500 G", "Object item price should be used")
 		t.assert_true(steel_btn.disabled, "Un affordable item should be disabled")
 
 	var labels: Array[String] = []
@@ -743,7 +736,7 @@ func _test_mod_manager_lists_and_cancel(t: TestContext) -> void:
 	_mount(panel, t)
 	panel.configure(registry, progress)
 
-	t.assert_eq(panel._title_label.text, "Data packs, codex & progress", "Header title text")
+	t.assert_eq(panel._title_label.text, "Packs and replays", "Header title text")
 	t.assert_eq(panel._close_btn.text, "Close", "Footer Close button text")
 	t.assert_true(panel._scroll.follow_focus, "Pack list ScrollContainer should follow focus")
 	t.assert_lte(panel._panel.custom_minimum_size.x, 1280.0, "Modal width must fit inside 1280")
@@ -762,18 +755,13 @@ func _test_mod_manager_lists_and_cancel(t: TestContext) -> void:
 	_collect_label_texts(panel, labels)
 	for manifest: ManifestDef in manifests:
 		t.assert_true(labels.has(manifest.name), "Pack row should show manifest name %s" % manifest.name)
-		t.assert_true(labels.has("ID: %s" % manifest.id), "Pack row should show ID for %s" % manifest.id)
-		t.assert_true(labels.has("Version: %s" % manifest.version), "Pack row should show version for %s" % manifest.id)
-		t.assert_true(labels.has("Load Order: %d" % manifest.load_order), "Pack row should show load order for %s" % manifest.id)
-		t.assert_true(_has_label_prefix(labels, "Author: "), "Pack row should show author metadata")
-		t.assert_true(_has_label_prefix(labels, "Dependencies: "), "Pack row should show dependencies metadata")
+		(panel._row_buttons_by_id[manifest.id] as Button).mouse_entered.emit()
+		var details: String = panel._details_label.text
+		t.assert_true(details.contains("ID: %s" % manifest.id), "The line below names the ID: %s" % details)
+		t.assert_true(details.contains("Version: %s" % manifest.version), "And the version: %s" % details)
+		t.assert_true(details.contains("Load order: %d" % manifest.load_order), "And the load order: %s" % details)
 		for dep: String in manifest.dependencies:
-			var dep_found: bool = false
-			for text: String in labels:
-				if text.begins_with("Dependencies: ") and text.contains(dep):
-					dep_found = true
-					break
-			t.assert_true(dep_found, "Dependencies should mention %s for pack %s" % [dep, manifest.id])
+			t.assert_true(details.contains(dep), "And that it needs %s: %s" % [dep, details])
 
 	for pair: Array in [
 		["maps", "Maps"],

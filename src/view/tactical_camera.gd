@@ -16,6 +16,17 @@ const RAY_EPSILON: float = 0.0001
 const MIN_PITCH_SIN: float = 0.35
 const OPENING_PAN_HOLD: float = 0.9
 const OPENING_PAN_TRAVEL: float = 1.4
+## From a unit's feet to the upper edge of its health bar, and the air it needs on the screen.
+const FRAMING_UNIT_HEIGHT: float = 1.35
+const FRAMING_MARGIN: float = 20.0
+## The unit's base reaches this far below the middle of its tile, in units of the interface.
+const FRAMING_BASE_DEPTH: float = 20.0
+## The opening view may go this many steps further away than usual.
+const FRAMING_ZOOM_STEPS: int = 5
+const FRAMING_ZOOM_STEP: float = 0.06
+## One of the player's own units counts more than any number of others.
+const FRAMING_WANTED_WEIGHT: float = 100.0
+const FRAMING_STEP_COST: float = 0.7
 
 @export_group("Diorama Framing")
 @export var base_yaw_degrees: float = 45.0
@@ -255,6 +266,107 @@ func set_view_insets(left: float, top: float, right: float, bottom: float) -> vo
 
 func get_view_insets() -> Vector4:
 	return _view_insets
+
+
+## Looks for the view that shows as many units as possible beside
+## the HUD. wanted holds the feet of the units that matter most, others those of the rest; a
+## unit counts from its feet to its health bar. covered are the HUD's panels in viewport units.
+## Goes further away than now only for the sake of more units. Returns the focus in xyz and the
+## distance in w.
+func find_framing(
+	wanted: Array[Vector3], others: Array[Vector3], covered: Array[Rect2], view_size: Vector2
+) -> Vector4:
+	var nearest: float = _target_distance
+	var best: Vector4 = Vector4(_target_focus.x, _target_focus.y, _target_focus.z, nearest)
+	if not _has_bounds or wanted.is_empty() or view_size.x <= 0.0 or view_size.y <= 0.0:
+		return best
+	var to_view: Basis = (
+		Basis(Vector3.UP, _target_yaw) * Basis(Vector3.RIGHT, deg_to_rad(-pitch_degrees))
+	).inverse()
+	var points: PackedVector3Array = PackedVector3Array()
+	var low: Vector2 = Vector2(INF, INF)
+	var high: Vector2 = Vector2(-INF, -INF)
+	for foot: Vector3 in wanted + others:
+		points.append(to_view * foot)
+		low = low.min(Vector2(foot.x, foot.z))
+		high = high.max(Vector2(foot.x, foot.z))
+	var head: Vector3 = to_view * (Vector3.UP * FRAMING_UNIT_HEIGHT)
+	var middle: Vector3 = Vector3.ZERO
+	for i: int in range(wanted.size()):
+		middle += points[i] / float(wanted.size())
+	low = low.max(_bounds_min_xz)
+	high = high.min(_bounds_max_xz)
+
+	var free: Rect2 = Rect2(
+		Vector2(_view_insets.x, _view_insets.y),
+		view_size - Vector2(_view_insets.x + _view_insets.z, _view_insets.y + _view_insets.w)
+	)
+	var best_score: float = -INF
+	for step: int in range(FRAMING_ZOOM_STEPS + 1):
+		var distance: float = minf(
+			nearest * (1.0 + FRAMING_ZOOM_STEP * float(step)), maxf(nearest, max_zoom_distance)
+		)
+		var x: float = low.x
+		while x <= high.x + 0.01:
+			var z: float = low.y
+			while z <= high.y + 0.01:
+				var focus: Vector3 = Vector3(x, _target_focus.y, z)
+				var score: float = _score_framing(
+					to_view * focus, distance, points, wanted.size(), head, covered, view_size
+				)
+				score -= FRAMING_STEP_COST * float(step)
+				# Between equal views: the squad in the middle of the free area.
+				var squad: Vector2 = _project_view_point(middle - to_view * focus, distance, view_size)
+				score -= clampf(squad.distance_to(free.get_center()) / view_size.y, 0.0, 0.9)
+				if score > best_score:
+					best_score = score
+					best = Vector4(focus.x, focus.y, focus.z, distance)
+				z += _tile_size
+			x += _tile_size
+	return best
+
+
+func _score_framing(
+	focus: Vector3, distance: float, points: PackedVector3Array, wanted_count: int,
+	head: Vector3, covered: Array[Rect2], view_size: Vector2
+) -> float:
+	var score: float = 0.0
+	var inside: Rect2 = Rect2(Vector2.ZERO, view_size).grow(-FRAMING_MARGIN)
+	for i: int in range(points.size()):
+		var feet: Vector2 = _project_view_point(points[i] - focus, distance, view_size)
+		var top: Vector2 = _project_view_point(points[i] + head - focus, distance, view_size)
+		if not inside.has_point(feet) or not inside.has_point(top):
+			continue
+		var body: Rect2 = Rect2(top, Vector2.ZERO).expand(feet).grow_individual(
+			FRAMING_MARGIN, 0.0, FRAMING_MARGIN, FRAMING_BASE_DEPTH
+		)
+		var is_free: bool = true
+		for panel: Rect2 in covered:
+			if panel.intersects(body, true):
+				is_free = false
+				break
+		if is_free:
+			score += FRAMING_WANTED_WEIGHT if i < wanted_count else 1.0
+	return score
+
+
+## Where a point is drawn whose place is given from the focus, in the camera's directions.
+func _project_view_point(offset: Vector3, distance: float, view_size: Vector2) -> Vector2:
+	var scale_at_focus: float = view_size.y * 0.5 / tan(deg_to_rad(fov_degrees) * 0.5)
+	var half_unit: float = distance / scale_at_focus * 0.5
+	var from_camera: Vector3 = offset - Vector3(
+		(_view_insets.z - _view_insets.x) * half_unit, (_view_insets.y - _view_insets.w) * half_unit, distance
+	)
+	var depth: float = maxf(-from_camera.z, near_clip)
+	return view_size * 0.5 + Vector2(from_camera.x, -from_camera.y) * (scale_at_focus / depth)
+
+
+## Moves to a view from find_framing().
+func apply_framing(framing: Vector4, immediate: bool = false) -> void:
+	set_zoom_distance(framing.w)
+	if immediate:
+		_current_distance = _target_distance
+	focus_world_pos(Vector3(framing.x, framing.y, framing.z), immediate)
 
 
 ## Shows from_world for a moment, then glides to to_world. Any other focus or pan call ends it.

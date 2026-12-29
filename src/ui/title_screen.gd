@@ -20,7 +20,7 @@ const DIFFICULTY_DISPLAY_NAMES: Dictionary = {
 }
 const TEX_BACKDROP_TITLE: String = "res://assets/backdrops/backdrop_title.png"
 const GAME_TITLE: String = "Noname Tactics"
-const LOGO_TOP: float = 4.0
+const LOGO_TOP: float = 16.0
 const BRIEFING_PANEL_WIDTH: float = 344.0
 ## Free-standing panels keep a wider margin than the HUD when the logo is above them.
 const PAGE_MARGIN: int = 32
@@ -99,6 +99,9 @@ var _continue_button: Button = null
 var _continue_subtitle_label: Label = null
 var _start_button: Button = null
 var _controls_button: Button = null
+var _hint_bar: TacticalUiTheme.HintBar = null
+var _hint_config: InputConfig = null
+var _hint_device: String = InputRouter.DEVICE_KEYBOARD
 var _campaign_button: Button = null
 var _mod_manager_button: Button = null
 var _quit_button: Button = null
@@ -385,8 +388,8 @@ func _build() -> void:
 
 func _focusable_controls() -> Array[Control]:
 	return [
-		_map_selector, _continue_button, _start_button, _controls_button,
-		_campaign_button, _mod_manager_button, _quit_button,
+		_map_selector, _continue_button, _start_button, _campaign_button,
+		_mod_manager_button, _controls_button, _quit_button,
 	]
 
 
@@ -506,7 +509,7 @@ func _build_commands() -> void:
 	_mod_manager_button = _make_command("Packs" if is_console else "Packs and replays", _on_mod_manager_pressed)
 	_mod_manager_button.name = "ModManagerButton"
 	_quit_button = _make_command("Quit", _on_quit_pressed)
-	for btn: Button in [_start_button, _controls_button, _campaign_button, _mod_manager_button, _quit_button]:
+	for btn: Button in [_start_button, _campaign_button, _mod_manager_button, _controls_button, _quit_button]:
 		_command_box.add_child(btn)
 
 
@@ -600,17 +603,29 @@ func _make_map_selector() -> OptionButton:
 	return _map_selector
 
 
-func _make_hints() -> HBoxContainer:
-	var hints: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_L)
-	hints.alignment = BoxContainer.ALIGNMENT_CENTER
-	if _is_console():
-		hints.add_child(TacticalUiTheme.key_hint("← →", "Move"))
-		hints.add_child(TacticalUiTheme.key_hint("↑ ↓", "Choose map"))
-	else:
-		hints.add_child(TacticalUiTheme.key_hint("↑ ↓", "Move"))
-		hints.add_child(TacticalUiTheme.key_hint("← →", "Change map"))
-	hints.add_child(TacticalUiTheme.key_hint("Enter", "Select"))
-	return hints
+## Shows the bound buttons of the device in use. Call again when the device changes.
+func update_control_hints(config: InputConfig, active_device: String) -> void:
+	_hint_config = config
+	_hint_device = active_device
+	if _hint_bar != null and is_instance_valid(_hint_bar):
+		_show_hints()
+
+
+func _show_hints() -> void:
+	var is_console: bool = _is_console()
+	_hint_bar.set_actions(_hint_config, _hint_device, [
+		PackedStringArray(["move_left move_right" if is_console else "move_up move_down", "Move"]),
+		PackedStringArray(["move_up move_down" if is_console else "move_left move_right", "Change map"]),
+		PackedStringArray(["confirm", "Select"]),
+	] as Array[PackedStringArray])
+
+
+func _make_hints() -> TacticalUiTheme.HintBar:
+	_hint_bar = TacticalUiTheme.hint_bar()
+	_hint_bar.is_one_line = true
+	_hint_bar.alignment = FlowContainer.ALIGNMENT_CENTER
+	_show_hints()
+	return _hint_bar
 
 
 static func _make_gap(height: int) -> Control:

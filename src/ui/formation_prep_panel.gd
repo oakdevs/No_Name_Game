@@ -27,7 +27,7 @@ const RIGHT_ALIGNED_COLUMNS: Array[int] = [3, 4, 5, 6]
 const STATUS_COLUMN: int = 6
 
 var _ui_built: bool = false
-var _hint_label: Label = null
+var _hint_label: TacticalUiTheme.HintBar = null
 var _state: BattleState = null
 var _registry: DataRegistry = null
 var _listed_unit_ids: Array[String] = []
@@ -79,17 +79,11 @@ func _notification(what: int) -> void:
 ## Shows the bound buttons of the device in use. Call again when the device changes.
 func update_control_hints(config: InputConfig, active_device: String) -> void:
 	_ensure_ui_built()
-	if active_device == InputRouter.DEVICE_MOUSE:
-		_hint_label.text = "LMB Select / Confirm  •  RMB Clear / Close"
-		return
-	var cfg: InputConfig = config if config != null else InputConfig.new()
-	var dev: String = active_device if active_device != "" else InputRouter.DEVICE_KEYBOARD
-	_hint_label.text = "[%s/%s] Navigate  •  [%s] Select / Confirm  •  [%s] Clear / Close" % [
-		cfg.format_action_hint("move_up", dev),
-		cfg.format_action_hint("move_down", dev),
-		cfg.format_action_hint("confirm", dev),
-		cfg.format_action_hint("cancel", dev),
-	]
+	_hint_label.set_actions(config, active_device, [
+		PackedStringArray(["move_up move_down", "Move"]),
+		PackedStringArray(["confirm", "Select"]),
+		PackedStringArray(["cancel", "Back"]),
+	] as Array[PackedStringArray])
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -127,14 +121,14 @@ func on_revealed() -> void:
 func on_skin_changed() -> void:
 	if not _ui_built:
 		return
-	var hint_text: String = _hint_label.text
+	var hints: Array[PackedStringArray] = _hint_label.get_hints()
 	var focus_index: int = _focus_ring.find(_focused_control)
 	var offset: Vector3 = _get_scroll_state(_scroll)
 	UiScreen.kill_tween(_enter_tween)
 	_enter_tween = null
 	_focused_control = null
 	_build_ui()
-	_hint_label.text = hint_text
+	_hint_label.set_hints(hints)
 	_rebuild_list()
 	if focus_index >= 0 and focus_index < _focus_ring.size():
 		_focused_control = _focus_ring[focus_index]
@@ -307,6 +301,7 @@ func _build_ui() -> void:
 	_empty_label.visible = false
 	content.add_child(_empty_label)
 	_list_vbox = TacticalUiTheme.column(0)
+	RowScroll.mark_rows(_list_vbox)
 	content.add_child(_list_vbox)
 
 	_build_footer(root_column)
@@ -316,14 +311,13 @@ func _build_footer(parent: VBoxContainer) -> void:
 	var footer: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
 	parent.add_child(footer)
 
-	_hint_label = TacticalUiTheme.paragraph("", TacticalUiTheme.TEXT_CAPTION)
-	_hint_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hint_label = TacticalUiTheme.hint_bar()
 	footer.add_child(_hint_label)
 	update_control_hints(null, "")
 
-	_inspect_btn = _make_footer_button("Inspect Selected", TacticalUiTheme.BUTTON_SECONDARY, _on_inspect_pressed)
+	_inspect_btn = _make_footer_button("Inspect", TacticalUiTheme.BUTTON_SECONDARY, _on_inspect_pressed)
 	footer.add_child(_inspect_btn)
-	_close_btn = _make_footer_button("Begin Battle / Close", TacticalUiTheme.BUTTON_PRIMARY, _on_close_pressed)
+	_close_btn = _make_footer_button("Begin battle", TacticalUiTheme.BUTTON_PRIMARY, _on_close_pressed)
 	footer.add_child(_close_btn)
 
 
@@ -332,7 +326,7 @@ func _make_footer_button(text: String, variation: StringName, on_pressed: Callab
 	btn.size_flags_horizontal = Control.SIZE_FILL
 	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	btn.custom_minimum_size.x = _button_width(
-		["Inspect Selected", "Begin Battle / Close"], TacticalUiTheme.BUTTON_PRIMARY
+		["Inspect", "Begin battle"], TacticalUiTheme.BUTTON_PRIMARY
 	)
 	btn.pressed.connect(on_pressed)
 	btn.focus_entered.connect(_on_control_focused.bind(btn))
@@ -482,11 +476,11 @@ func _add_portrait(btn: TacticalUiTheme.ListRow, unit: UnitInstance) -> void:
 	if picture == null:
 		return
 	var is_portrait: bool = unit.portrait_id.strip_edges() != ""
-	if is_portrait:
-		var pad: Vector4 = TacticalUiTheme.box_padding("portrait")
-		picture = TacticalUiTheme.portrait_picture(picture, PORTRAIT_SIZE - pad.x - pad.z)
 	var rect: TextureRect = TextureRect.new()
 	rect.texture = picture
+	if is_portrait:
+		var pad: Vector4 = TacticalUiTheme.box_padding("portrait")
+		TacticalUiTheme.show_portrait(rect, picture, PORTRAIT_SIZE - pad.x - pad.z)
 	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -726,9 +720,7 @@ static func _button_width(texts: Array[String], variation: StringName) -> float:
 
 ## A scroll area for the rest of its column, with a gap between the rows and the scroll bar.
 static func _make_scroll() -> ScrollContainer:
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var scroll: RowScroll = RowScroll.new()
 	scroll.follow_focus = true
 	var pad: MarginContainer = TacticalUiTheme.padding(0, 0, 0, 0)
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL

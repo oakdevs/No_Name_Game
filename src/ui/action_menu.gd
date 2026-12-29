@@ -10,8 +10,11 @@ signal cancelled()
 const MENU_MIN_WIDTH: float = 224.0
 const OPTION_HEIGHT: float = 36.0
 const ICON_WIDTH: int = 24
+const PLACE_STEPS: int = 8
 const VIEWPORT_MARGIN: float = 16.0
 const ANCHOR_OFFSET: Vector2 = Vector2(28.0, -24.0)
+## Room for the unit itself when the menu opens to its left; the anchor is right of it.
+const UNIT_WIDTH: float = 72.0
 
 var _ui_built: bool = false
 var _options: Array[Dictionary] = []
@@ -22,9 +25,11 @@ var _panel: PanelContainer = null
 var _panel_target_pos: Vector2 = Vector2.ZERO
 var _options_box: GridContainer = null
 var _hint_label: Label = null
-var _footer_hint_label: Label = null
+var _footer_hint_label: TacticalUiTheme.HintBar = null
 var _can_undo_move: bool = false
-var _cancel_hint: String = "Esc / RMB"
+var _unit_points: PackedVector2Array = PackedVector2Array()
+var _hud_panels: Array[Rect2] = []
+var _cancel_hint: String = "Esc / Right click"
 var _marker: TextureRect = null
 
 var _buttons: Array[Button] = []
@@ -70,6 +75,13 @@ func _gui_input(event: InputEvent) -> void:
 				cancelled.emit()
 
 
+## Where the other units stand on the screen; the menu opens where it covers the fewest.
+func set_unit_points(points: PackedVector2Array, panels: Array[Rect2] = []) -> void:
+	_unit_points = points
+	_hud_panels = panels
+	_schedule_reposition()
+
+
 func configure(
 	options: Array[Dictionary],
 	screen_anchor: Vector2 = Vector2(-1.0, -1.0),
@@ -94,7 +106,7 @@ func set_undo_move_hint(can_undo: bool) -> void:
 
 
 func get_undo_move_hint_text() -> String:
-	return "%s: %s" % [_cancel_hint, "Undo Move" if _can_undo_move else "Cancel"]
+	return "%s %s" % [_cancel_hint, "Undo move" if _can_undo_move else "Cancel"]
 
 
 ## Shows the bound buttons of the device in use. Call again when the device changes.
@@ -166,14 +178,15 @@ func _ensure_ui_built() -> void:
 	content.add_child(_options_box)
 
 	_hint_label = TacticalUiTheme.paragraph("Choose an action", TacticalUiTheme.TEXT_CAPTION)
-	_footer_hint_label = TacticalUiTheme.label(get_undo_move_hint_text(), TacticalUiTheme.TEXT_CAPTION)
+	_footer_hint_label = TacticalUiTheme.hint_bar()
+	_refresh_footer_hint()
 	if _is_bar():
 		var line: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_XL)
 		content.add_child(line)
 		line.add_child(_hint_label)
 		line.add_child(_footer_hint_label)
 	else:
-		var lines: VBoxContainer = TacticalUiTheme.column(0)
+		var lines: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
 		content.add_child(lines)
 		lines.add_child(_hint_label)
 		lines.add_child(_footer_hint_label)
@@ -215,6 +228,18 @@ static func _has_cursor() -> bool:
 	return _is_bar() or TacticalUiTheme.layout("menu_align") != "center" or not _has_icons()
 
 
+## A badge as large as the skin's own command pictures.
+static func _badge_icon(badge_id: String) -> Texture2D:
+	var width: int = mini(ICON_WIDTH, TacticalUiTheme.picture("icon_attack").get_width())
+	var icon: Texture2D = IconLibrary.get_shown_icon(IconLibrary.get_badge_icon(badge_id), width)
+	if icon == null or not TacticalUiTheme.is_pixel_skin():
+		return icon
+	# Buttons do not enlarge pictures.
+	var image: Image = icon.get_image()
+	image.resize(width, width, Image.INTERPOLATE_NEAREST)
+	return ImageTexture.create_from_image(image)
+
+
 ## The skin's picture for a command, or null. Only skins with action icons show any.
 static func _action_icon(action_id: String) -> Texture2D:
 	if not _has_icons():
@@ -224,12 +249,14 @@ static func _action_icon(action_id: String) -> Texture2D:
 			return TacticalUiTheme.picture("icon_attack")
 		"inventory":
 			return TacticalUiTheme.picture("icon_items")
-		"trade", "formation":
+		"trade":
 			return TacticalUiTheme.picture("icon_swap")
+		"formation":
+			return _badge_icon("formation")
 		"wait":
 			return TacticalUiTheme.picture("icon_wait")
 		"heal":
-			return IconLibrary.get_badge_icon("hp_heart")
+			return _badge_icon("hp_heart")
 	return null
 
 
@@ -472,12 +499,9 @@ func _position_panel() -> void:
 	elif _screen_anchor.x < 0.0 or _screen_anchor.y < 0.0:
 		target_pos = (view - panel_size) * 0.5
 	else:
-		target_pos = _screen_anchor + ANCHOR_OFFSET
-		if target_pos.x + panel_size.x > view.x - VIEWPORT_MARGIN:
-			target_pos.x = _screen_anchor.x - panel_size.x - ANCHOR_OFFSET.x
+		target_pos = _find_popup_place(view, panel_size)
 
-	target_pos.x = clampf(target_pos.x, VIEWPORT_MARGIN, maxf(VIEWPORT_MARGIN, view.x - panel_size.x - VIEWPORT_MARGIN))
-	target_pos.y = clampf(target_pos.y, VIEWPORT_MARGIN, maxf(VIEWPORT_MARGIN, view.y - panel_size.y - VIEWPORT_MARGIN))
+	target_pos = _keep_in_view(target_pos, view, panel_size)
 	var unit: float = 2.0 if TacticalUiTheme.is_pixel_skin() else 1.0
 	_panel_target_pos = target_pos.snapped(Vector2(unit, unit))
 	_panel.position = _panel_target_pos
@@ -485,6 +509,39 @@ func _position_panel() -> void:
 	UiScreen.center_pivot(_panel)
 	_motion_root.pivot_offset = _panel_target_pos + panel_size * 0.5
 	_update_marker(true)
+
+
+## Beside the unit: right or left, level with it, higher or lower, wherever the menu hides
+## the fewest units, and then the least of the HUD. The first place wins a tie.
+func _find_popup_place(view: Vector2, panel_size: Vector2) -> Vector2:
+	var right: float = _screen_anchor.x + ANCHOR_OFFSET.x
+	var left: float = _screen_anchor.x - panel_size.x - ANCHOR_OFFSET.x - UNIT_WIDTH
+	var best: Vector2 = Vector2(right, _screen_anchor.y + ANCHOR_OFFSET.y)
+	var fewest: float = -1.0
+	for x: float in [right, left]:
+		if x < VIEWPORT_MARGIN or x + panel_size.x > view.x - VIEWPORT_MARGIN:
+			continue
+		# From below the unit's middle to wholly above it.
+		for step: int in range(PLACE_STEPS + 1):
+			var y: float = lerpf(ANCHOR_OFFSET.y, -panel_size.y - ANCHOR_OFFSET.y, float(step) / PLACE_STEPS)
+			var place: Vector2 = _keep_in_view(Vector2(x, _screen_anchor.y + y), view, panel_size)
+			var covered: Rect2 = Rect2(place, panel_size)
+			var hidden: float = 0.0
+			for point: Vector2 in _unit_points:
+				hidden += 1.0 if covered.has_point(point) else 0.0
+			for hud_panel: Rect2 in _hud_panels:
+				hidden += 0.9 * covered.intersection(hud_panel).get_area() / covered.get_area()
+			if fewest < 0.0 or hidden < fewest - 0.01:
+				fewest = hidden
+				best = place
+	return best
+
+
+static func _keep_in_view(place: Vector2, view: Vector2, panel_size: Vector2) -> Vector2:
+	return Vector2(
+		clampf(place.x, VIEWPORT_MARGIN, maxf(VIEWPORT_MARGIN, view.x - panel_size.x - VIEWPORT_MARGIN)),
+		clampf(place.y, VIEWPORT_MARGIN, maxf(VIEWPORT_MARGIN, view.y - panel_size.y - VIEWPORT_MARGIN))
+	)
 
 
 func _update_marker(instant: bool, pulse: bool = false) -> void:
@@ -632,7 +689,9 @@ func _update_hint_for_button(btn: Button) -> void:
 func _refresh_footer_hint() -> void:
 	if _footer_hint_label == null:
 		return
-	_footer_hint_label.text = get_undo_move_hint_text()
+	_footer_hint_label.set_hints(
+		[PackedStringArray([_cancel_hint, "Undo move" if _can_undo_move else "Cancel"])] as Array[PackedStringArray]
+	)
 
 
 func _on_resized() -> void:

@@ -11,8 +11,9 @@ const COLUMN_WIDTH: float = 360.0
 ## Below this height the columns no longer shrink to fit the screen.
 const MIN_BODY_HEIGHT: float = 160.0
 const PORTRAIT_SIZE: float = 96.0
-const ITEM_ICON_SIZE: float = 24.0
+const ITEM_ICON_SIZE: float = 32.0
 const SMALL_ICON_SIZE: float = 16.0
+const CLOSE_WIDTH: float = 160.0
 const SPRITE_DIR: String = "res://assets/sprites"
 const PORTRAIT_DIR: String = "res://assets/portraits"
 const RESTRICTED_CLASS_IDS: PackedStringArray = [
@@ -119,18 +120,18 @@ var _load_summary_label: Label = null
 # Items
 var _items_content: MarginContainer = null
 var _equip_vbox: VBoxContainer = null
-var _bag_header_label: Label = null
+var _bag_count_label: Label = null
 var _bag_vbox: VBoxContainer = null
 
 # Skills and class change
-var _skills_header_label: Label = null
+var _skills_count_label: Label = null
 var _skills_vbox: VBoxContainer = null
 var _class_change_panel: VBoxContainer = null
 var _class_option: OptionButton = null
 var _switch_class_btn: Button = null
 var _class_preview_label: Label = null
 
-var _hint_label: Label = null
+var _hint_label: TacticalUiTheme.HintBar = null
 var _close_btn: Button = null
 
 var _focus_ring: Array[Control] = []
@@ -217,16 +218,12 @@ func update_control_hints(config: InputConfig, active_device: String) -> void:
 
 
 func _refresh_control_hints() -> void:
-	if _input_device == InputRouter.DEVICE_MOUSE:
-		_hint_label.text = "%s: Close" % _input_config.format_action_hint("cancel", _input_device)
-		return
-	_hint_label.text = "%s / %s: Close  •  %s/%s: Navigate  •  %s: Confirm" % [
-		_input_config.format_action_hint("cancel", _input_device),
-		_input_config.format_action_hint("inspect", _input_device),
-		_input_config.format_action_hint("move_up", _input_device),
-		_input_config.format_action_hint("move_down", _input_device),
-		_input_config.format_action_hint("confirm", _input_device),
-	]
+	var entries: Array[PackedStringArray] = []
+	if _input_device != InputRouter.DEVICE_MOUSE and _focus_ring.size() > 1:
+		entries.append(PackedStringArray(["move_up move_down", "Move"]))
+		entries.append(PackedStringArray(["confirm", "Select"]))
+	entries.append(PackedStringArray(["cancel", "Close"]))
+	_hint_label.set_actions(_input_config, _input_device, entries)
 
 
 ## The shared theme has another look now: build the same content again with its colours.
@@ -333,14 +330,12 @@ func _ensure_ui_built() -> void:
 	# --- Footer ---
 	var footer: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
 	root.add_child(footer)
-	_hint_label = TacticalUiTheme.paragraph("", TacticalUiTheme.TEXT_CAPTION)
-	_hint_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hint_label = TacticalUiTheme.hint_bar()
 	footer.add_child(_hint_label)
 	_refresh_control_hints()
 	_close_btn = TacticalUiTheme.button("Close", TacticalUiTheme.BUTTON_SECONDARY)
 	_close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
-	# As wide as the column above it.
-	_close_btn.custom_minimum_size.x = COLUMN_WIDTH
+	_close_btn.custom_minimum_size.x = CLOSE_WIDTH
 	_close_btn.pressed.connect(_on_close_pressed)
 	_close_btn.focus_entered.connect(_on_control_focused.bind(_close_btn))
 	footer.add_child(_close_btn)
@@ -528,8 +523,7 @@ func _build_items_column(parent: HBoxContainer) -> void:
 
 	var bag: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_XS)
 	column.add_child(bag)
-	_bag_header_label = TacticalUiTheme.label("Bag  (0 / 6)", TacticalUiTheme.TEXT_SUBHEADING)
-	bag.add_child(_bag_header_label)
+	_bag_count_label = _add_counted_heading(bag, "Bag")
 	_load_summary_label = TacticalUiTheme.paragraph("Load -- / --", TacticalUiTheme.TEXT_CAPTION)
 	_load_summary_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	bag.add_child(_load_summary_label)
@@ -543,8 +537,7 @@ func _build_skills_column(parent: HBoxContainer) -> void:
 	side.custom_minimum_size.x = COLUMN_WIDTH
 	parent.add_child(side)
 	var column: VBoxContainer = _add_scroll_column(side, TacticalUiTheme.SPACE_S)
-	_skills_header_label = TacticalUiTheme.label("Active skills", TacticalUiTheme.TEXT_SUBHEADING)
-	column.add_child(_skills_header_label)
+	_skills_count_label = _add_counted_heading(column, "Active skills")
 	_skills_vbox = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
 	column.add_child(_skills_vbox)
 
@@ -561,7 +554,7 @@ func _build_skills_column(parent: HBoxContainer) -> void:
 	_class_option.item_selected.connect(_on_class_option_selected)
 	_class_option.focus_entered.connect(_on_control_focused.bind(_class_option))
 	line.add_child(_class_option)
-	_switch_class_btn = TacticalUiTheme.button("Switch Class", TacticalUiTheme.BUTTON_SECONDARY)
+	_switch_class_btn = TacticalUiTheme.button("Switch class", TacticalUiTheme.BUTTON_SECONDARY)
 	_switch_class_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_switch_class_btn.focus_mode = Control.FOCUS_NONE
 	_switch_class_btn.pressed.connect(_on_switch_class_pressed)
@@ -600,6 +593,18 @@ func _add_section_heading(parent: VBoxContainer, text: String) -> HBoxContainer:
 	return line
 
 
+## A title with a number behind it. The number is in the text face: the display face has none
+## that can be told from letters. Returns its label.
+func _add_counted_heading(parent: VBoxContainer, text: String) -> Label:
+	var line: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_S)
+	parent.add_child(line)
+	line.add_child(TacticalUiTheme.label(text, TacticalUiTheme.TEXT_SUBHEADING))
+	var count: Label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_NUMERIC_STRONG)
+	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(count)
+	return count
+
+
 func _make_flow() -> HFlowContainer:
 	var flow: HFlowContainer = HFlowContainer.new()
 	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -619,18 +624,6 @@ func _trimmed(lbl: Label) -> Label:
 
 func _tint(lbl: Label, color: Color) -> void:
 	lbl.add_theme_color_override("font_color", color)
-
-
-func _make_icon(icon: Texture2D, icon_px: float) -> TextureRect:
-	var rect: TextureRect = TextureRect.new()
-	rect.texture = icon
-	rect.custom_minimum_size = Vector2(icon_px, icon_px)
-	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return rect
 
 
 func _queue_fit() -> void:
@@ -708,7 +701,7 @@ func _refresh_all() -> void:
 
 
 func _refresh_empty() -> void:
-	_name_label.text = "No Unit Selected"
+	_name_label.text = "No unit selected"
 	_level_badge_label.text = "Lv --"
 	_clear_children(_mark_holder)
 	for lbl: Label in [_faction_badge_label, _class_badge_label, _move_type_label, _status_badge_label]:
@@ -740,8 +733,8 @@ func _refresh_empty() -> void:
 		_tags_hbox, _weapons_hbox, _status_effects_flow, _bonds_flow, _stats_grid, _equip_vbox, _bag_vbox, _skills_vbox,
 	]:
 		_clear_children(list)
-	_bag_header_label.text = "Bag"
-	_skills_header_label.text = "Active skills"
+	_bag_count_label.text = ""
+	_skills_count_label.text = ""
 	_hide_class_change()
 	_last_class_id_shown = ""
 	_rebuild_focus_ring()
@@ -768,10 +761,7 @@ func _refresh_header() -> void:
 	# Portrait art if there is some, else the unit's sprite from the board, else its initials.
 	var portrait_tex: Texture2D = _resolve_unit_portrait_texture()
 	if portrait_tex != null:
-		_sprite_rect.texture = TacticalUiTheme.portrait_picture(portrait_tex, PORTRAIT_SIZE)
-		_sprite_rect.texture_filter = (
-			CanvasItem.TEXTURE_FILTER_NEAREST if TacticalUiTheme.is_pixel_skin() else CanvasItem.TEXTURE_FILTER_LINEAR
-		)
+		TacticalUiTheme.show_portrait(_sprite_rect, portrait_tex, PORTRAIT_SIZE)
 	else:
 		_sprite_rect.texture = _resolve_unit_sprite_texture(class_def)
 		_sprite_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -807,7 +797,9 @@ func _refresh_header() -> void:
 	_clear_children(_tags_hbox)
 	var tags: PackedStringArray = PackedStringArray()
 	for tag: String in _unit.get_tags(_registry):
-		tags.append(tag.capitalize())
+		var shown_tag: String = tag.capitalize()
+		if shown_tag != _move_type_label.text and shown_tag != _class_badge_label.text:
+			tags.append(shown_tag)
 	_tags_hbox.visible = not tags.is_empty()
 	_tags_hbox.add_child(TacticalUiTheme.label("Tags", TacticalUiTheme.TEXT_CAPTION))
 	_tags_hbox.add_child(_make_remark(", ".join(tags)))
@@ -850,7 +842,7 @@ func _refresh_stats_grid() -> void:
 				eff_val = _unit.get_effective_mov(_registry)
 
 			if level_val + gear_val != 0:
-				_stats_legend_label.text = "+ from levels and gear"
+				_stats_legend_label.text = "incl. levels and gear"
 			_stats_grid.add_child(
 				_make_stat_row(key, eff_val, base_val, personal_val, level_val, gear_val, key == "mov" and encumbered)
 			)
@@ -998,45 +990,20 @@ func _refresh_derived_stats() -> void:
 				empty_lbl.text = "--"
 		return
 
-	var stats: Dictionary = _unit.get_effective_stats(_registry)
-	var weapon_def: ItemDef = null
-	var weapon_inst: ItemInstance = _unit.get_equipped_weapon()
-	if weapon_inst != null and not weapon_inst.is_broken():
-		var candidate_def: ItemDef = _registry.get_item_def(weapon_inst.item_id)
-		if (
-			candidate_def != null
-			and candidate_def.is_weapon()
-			and _unit.can_equip_item(candidate_def, "weapon", _registry)
-		):
-			weapon_def = candidate_def
-
-	var str_val: int = int(stats.get("str", 0))
-	var mag_val: int = int(stats.get("mag", 0))
-	var spd_val: int = int(stats.get("spd", 0))
-	var dex_val: int = int(stats.get("dex", 0))
-	var lck_val: int = int(stats.get("lck", 0))
-	var weapon_might: int = weapon_def.might if weapon_def != null else 0
-	var weapon_hit: int = weapon_def.hit if weapon_def != null else 0
-	var weapon_crit: int = weapon_def.crit if weapon_def != null else 0
-	var is_magical: bool = weapon_def != null and weapon_def.damage_type == "magical"
-	var atk_val: int = maxi(0, (mag_val if is_magical else str_val) + weapon_might)
-	var hit_val: int = maxi(0, weapon_hit + dex_val * 2 + int(floorf(float(lck_val) / 2.0)))
-	var as_val: int = maxi(0, spd_val - _unit.get_weight_speed_penalty(_registry))
-	var avo_val: int = maxi(0, as_val * 2 + lck_val)
-	var crit_val: int = maxi(0, weapon_crit + int(floorf(float(dex_val) / 2.0)))
-	var rng_str: String = "--"
+	var numbers: Dictionary = UnitNumbers.in_battle(_unit, _registry)
+	var weapon_def: ItemDef = numbers["weapon"] as ItemDef
+	var rng_str: String = "–"
 	if weapon_def != null:
-		if weapon_def.min_range == weapon_def.max_range:
-			rng_str = "%d" % weapon_def.min_range
-		else:
-			rng_str = "%d-%d" % [weapon_def.min_range, weapon_def.max_range]
-
+		rng_str = (
+			"%d" % weapon_def.min_range if weapon_def.min_range == weapon_def.max_range
+			else "%d–%d" % [weapon_def.min_range, weapon_def.max_range]
+		)
 	var values: Dictionary = {
-		"ATK": str(atk_val),
-		"HIT": str(hit_val),
-		"AVO": str(avo_val),
-		"CRIT": str(crit_val),
-		"AS": str(as_val),
+		"ATK": str(numbers["atk"]),
+		"HIT": str(numbers["hit"]),
+		"AVO": str(numbers["avo"]),
+		"CRIT": str(numbers["crit"]),
+		"AS": str(numbers["as"]),
 		"RNG": rng_str,
 	}
 	for key: String in DERIVED_STAT_KEYS:
@@ -1155,7 +1122,7 @@ func _refresh_equipment_and_bag() -> void:
 
 	var ruleset: RulesetDef = _registry.get_ruleset() if _registry != null else null
 	var bag_cap: int = ruleset.bag_capacity if ruleset != null else 6
-	_bag_header_label.text = "Bag  (%d / %d)" % [_unit.bag.size(), bag_cap]
+	_bag_count_label.text = "%d / %d" % [_unit.bag.size(), bag_cap]
 
 	if _unit.bag.is_empty():
 		_bag_vbox.add_child(TacticalUiTheme.label("The bag is empty.", TacticalUiTheme.TEXT_CAPTION))
@@ -1188,7 +1155,7 @@ func _get_ordered_equipment_slots() -> Array[String]:
 func _make_item_row(slot_id: String, item_inst: ItemInstance) -> HBoxContainer:
 	var item_row: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_S)
 	var item_def: ItemDef = _registry.get_item_def(item_inst.item_id) if item_inst != null and _registry != null else null
-	item_row.add_child(_make_icon(IconLibrary.get_item_icon(item_def) if item_def != null else null, ITEM_ICON_SIZE))
+	item_row.add_child(TacticalUiTheme.icon_rect(IconLibrary.get_item_icon(item_def), ITEM_ICON_SIZE))
 	var texts: VBoxContainer = TacticalUiTheme.column(0)
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	item_row.add_child(texts)
@@ -1209,7 +1176,7 @@ func _make_item_row(slot_id: String, item_inst: ItemInstance) -> HBoxContainer:
 		uses_label.text = "Broken"
 		_tint(uses_label, TacticalUiTheme.RED)
 	elif item_inst.is_infinite():
-		uses_label.text = "∞"
+		uses_label.text = ""
 	elif item_def != null and item_def.max_uses > 0:
 		uses_label.text = "%d / %d" % [item_inst.uses, item_def.max_uses]
 		if item_def.max_uses > 1 and item_inst.uses <= maxi(1, ceili(float(item_def.max_uses) * 0.25)):
@@ -1283,7 +1250,7 @@ func _refresh_progression_and_skills() -> void:
 
 	_clear_children(_skills_vbox)
 	var skill_ids: Array[String] = _unit.get_active_skill_ids(_registry)
-	_skills_header_label.text = "Active skills (%d)" % skill_ids.size()
+	_skills_count_label.text = str(skill_ids.size())
 	if skill_ids.is_empty():
 		_skills_vbox.add_child(TacticalUiTheme.label("No skills unlocked yet.", TacticalUiTheme.TEXT_CAPTION))
 	for sid: String in skill_ids:
@@ -1584,7 +1551,7 @@ func _make_weapon_category(category_id: String) -> HBoxContainer:
 	var pair: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_XS)
 	var icon: Texture2D = IconLibrary.get_category_icon(category_id)
 	if icon != null:
-		pair.add_child(_make_icon(icon, SMALL_ICON_SIZE))
+		pair.add_child(TacticalUiTheme.icon_rect(icon, SMALL_ICON_SIZE))
 	pair.add_child(_make_remark(category_id.capitalize()))
 	return pair
 
@@ -1738,6 +1705,7 @@ func _rebuild_focus_ring() -> void:
 		var next_ctrl: Control = _focus_ring[(i + 1) % count]
 		ctrl.focus_neighbor_top = ctrl.get_path_to(prev_ctrl)
 		ctrl.focus_neighbor_bottom = ctrl.get_path_to(next_ctrl)
+	_refresh_control_hints()
 
 
 func _focus_default() -> void:
