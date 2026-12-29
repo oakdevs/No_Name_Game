@@ -23,7 +23,9 @@ A fighter is one short script of descriptions. `cedric.py` (human, plate, cowl, 
 | `parts_witch.py` | `WitchHat` (`pin` finds places for charms on crown and brim), bird's skull, bones, flower, lavender, chain; `sprig` of leaves stitched on cloth, `ruffle`, `coil` of hair, hanging lantern and `fist_round_ring` |
 | `parts_hood.py` | raised hood with a golden border |
 | `parts_staff.py` | shaft, ferrule, crystal head, closed book |
+| `parts_layers.py` | `fold_layer`: cloth in layers round neck and shoulders with crisp edges running to a point in front and behind (lowered hood, scarf, shoulder cape) |
 | `parts_bow.py`, `arrows.py` | bow with a string that can be drawn, quiver, arrows; `arrows.py` writes `arrow_<key>.glb` |
+| `parts_crossbow.py` | siege crossbow with drum, cogwheel and crank, and its bricks: `crossbow_table`, `siege_crossbow`, `cogwheel`, `brick` |
 | `parts_orc.py` | `Orc` (a `Fighter`): orc head with tusks, bare trunk and arms, big fists, big boots, fur shawl, sash, skull buckle, slabs, spikes, leg rings; `mark` paints a sharp sign on any part |
 | `parts_fur.py` | soft thick fur in a few big rows: `collar` round neck and shoulders, `cuff` round a limb, `strokes` paints its picture. For all new fur; `Orc.shawl` stays for the finished ones |
 | `parts_goblin.py` | `goblin_head` (after the drawn outline, also with a long nose), `goblin_ears`, `tone_skin`, `on_cap`, `patch` and `stitch` for sewn caps, `lacing` for quivers |
@@ -153,6 +155,8 @@ Front projected heads (`face_rowan.py`, `face_brigand_1.py`) use the same painte
 
 **Bow, staff, long skirt**
 
+* A crossbow sits in the right hand: `"weapon": crossbow_table(muzzle, string, span)`, +Y to the muzzle, +Z down. Its bone
+  `weapon_string` draws string and limbs when moved towards -Y (not -Z as with a bow), up to about 0.18 m.
 * A bow sits in the left hand: `"weapon": bow_table(LIMB, brace)`. It adds the bone `weapon_string` at the nock; moved
   towards -Z it draws the string and bends the limbs, up to about 0.35 m. Everything on the limbs needs the region `bow`,
   also golden tips, or they stay behind in the air.

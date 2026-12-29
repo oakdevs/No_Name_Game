@@ -72,3 +72,30 @@ class OnSkin:
         for s in (1, -1) if both else (1,):
             pts = [self.at(self.eye + (self.eyes - v) * self.k, up, x=(self.m - u) * self.k) * [s, 1, 1] for u, v, up in way]
             L.add(pts, w, w * h, center=(0, 0.885, -0.012), **k)
+
+
+class FrontSkin:
+    """Points on the finished skin of the head as the face sheet shows them, looked at from the front. Call it after H.build()."""
+    def __init__(self, H):
+        off = H.place(np.zeros((1, 3)))[0]
+        self.k = (H.place(np.ones((1, 3)))[0] - off)[0]
+        self.P = np.concatenate([p["P"] for p in H.F.M.parts if p["name"] == "head"]).astype(float)
+        self.P = (self.P - off) / self.k
+
+    def at(self, x, y, up=0.0):
+        """The skin at x, y, and `up` in front of it (away from the middle of the head)."""
+        A, B, C = (self.P[:, i] for i in range(3))
+        u, v, w = B - A, C - A, np.array([x, y, 0.0]) - A
+        den = u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
+        den = np.where(np.abs(den) < 1e-14, 1e-14, den)
+        s, t = (w[:, 0] * v[:, 1] - w[:, 1] * v[:, 0]) / den, (u[:, 0] * w[:, 1] - u[:, 1] * w[:, 0]) / den
+        hit = (s > -1e-6) & (t > -1e-6) & (s + t < 1 + 1e-6)
+        z = (A[:, 2] + s * u[:, 2] + t * v[:, 2])[hit]
+        if len(z):
+            q = np.array([x, y, z.max()])
+        else:  # beside the head: the outermost corner at this height
+            near = self.P.reshape(-1, 3)
+            near = near[(np.abs(near[:, 1] - y) < 0.006) & (near[:, 0] * x > 0)]
+            q = near[np.argmax(np.abs(near[:, 0]) + 0.3 * near[:, 2])].copy()
+            q[1] = y
+        return q + unit(q - v3(0, y, -0.012)) * up

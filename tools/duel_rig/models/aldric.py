@@ -1,11 +1,8 @@
 """Aldric, the knight of the sun: white plate with gold arcs, blue enamel with suns, golden hair with a winged circlet, lance and
 sun shield. He rides (horse_aldric.py), so his cape ends above the croup."""
 from beast import Rider
-from face_drawn import drawn_face
-from hair_paint import ribbons
+from head_aldric import build_head
 from parts import *
-from parts_hair import Mane
-from parts_woman import lady
 
 SWORD = globals().get("SWORD", False)  # set by aldric_sword.py, the same rider with another weapon
 SKELETON = {
@@ -29,74 +26,7 @@ F = Rider("aldric", SKELETON, {
 SKIN = "#fcb57c"
 
 # ---------------------------------------------------------------- head
-# Outline of the drawn face: height, half width. The face picture is the drawing itself (face_drawn.py).
-FACE = ((0.7745, 0.0110), (0.7760, 0.0140), (0.7843, 0.0275), (0.7920, 0.0390), (0.7998, 0.0490), (0.8062, 0.0560), (0.8127, 0.0600), (0.8256, 0.0637), (0.8385, 0.0662), (0.8643, 0.0684), (0.8790, 0.0692), (0.9000, 0.0692), (0.9200, 0.0680), (0.9500, 0.0625))
-H = F.head(scale=1.04, **lady(FACE, width=0.84, nose={"y": 0.8395, "z": 0.1010, "tip": 0.0056, "bridge": 0.0042}, neck=(0.049, 0.043), soft=0.65))
-drawn_face(H, "aldric_face.png", "faces_aldric.png", marks=(195, 421, 554), outline=FACE, hide=[
-    [(-0.024, 0.965), (-0.024, 0.921), (0.000, 0.8955), (0.024, 0.921), (0.024, 0.965)],  # gem
-    [(-0.10, 0.965), (-0.10, 0.9200), (0.10, 0.9200), (0.10, 0.965)],  # circlet
-    [(-0.075, 0.930), (-0.075, 0.9105), (-0.044, 0.9105), (-0.044, 0.930)], [(0.075, 0.930), (0.075, 0.9105), (0.044, 0.9105), (0.044, 0.930)],  # its studs
-    [(0.036, 0.965), (0.0385, 0.8975), (0.0480, 0.8990), (0.0560, 0.9080), (0.075, 0.915), (0.066, 0.965)],  # the strand over the brow
-    [(-0.10, 0.965), (-0.050, 0.925), (-0.0560, 0.9085), (-0.0640, 0.9030), (-0.0655, 0.884), (-0.0615, 0.861), (-0.0515, 0.839), (-0.0540, 0.834), (-0.10, 0.834)],
-    [(0.10, 0.965), (0.050, 0.925), (0.0560, 0.9085), (0.0640, 0.9030), (0.0665, 0.884), (0.0630, 0.862), (0.0575, 0.841), (0.0600, 0.834), (0.10, 0.834)]])
-H.build(tris=2260, hide=lambda c: c[:, 1] > 0.968 - 0.28 * (0.05 - c[:, 2]))
-G1, G2 = ("#6e3a0c", "#c07a22", "#ffd07a", "#d9942f"), ("#5f310a", "#b06c1c", "#f7c066", "#c98527")
-ribbons(F.picture("aldric_hair.png"), [G1, G2, G1, G2, G1, G2, G1, G2], shine=0.75, dark=0.5)
-H.hair_cap(tint=0.85, uv=(0.06, 0.12), cut=(0.957, 0.062, 0.76, 0.62), radii=(0.106, 0.114, 0.112), center=(0, 0.921, -0.026))
-M = Mane(H, seed=8)
-
-
-def seen(way, w, h=None, near=0.0, **k):
-    """One strand by its place in the drawing: (column, row, distance forward), the columns and rows of the face sheet enlarged three times."""
-    pts = np.array([v3((x - 585) * 0.000258, 0.879 + (693 - y) * 0.000258, z) for x, y, z in way])
-    if near:  # lies on the forehead, over the circlet, instead of standing out before it
-        o = np.abs(pts[:, 0]) < 0.074
-        skin = reach(H.field, pts[o] * [1, 1, 0], np.broadcast_to(v3(0, 0, 1), (o.sum(), 3)))[0][:, 2]
-        pts[o, 2] = np.minimum(pts[o, 2], skin + near + 0.014 * smoothstep(0.942, 0.972, pts[o, 1]))
-    M.raw(pts, w, h or w * 0.62, **{**dict(steps=13, sides=6, root=0.55, belly=0.45, point=2.6), **k})
-
-
-# Nape and back: layers that fall from the crown and swing outwards at the ends.
-for az, y in ((104, .806), (130, .794), (156, .788), (180, .786), (204, .788), (230, .794), (256, .806)):
-    M.flow([(az, .905, .092), (az, .862, .106), (az, .826, .104), (az + (4 if az > 180 else -4), y - .008, .116)], .029, steps=7, sides=5, root=.8, point=2.4)
-for i, (az, y, r) in enumerate(((98, .826, .120), (118, .815, .119), (141, .808, .125), (167, .803, .128), (193, .803, .128), (219, .808, .125), (242, .815, .119), (262, .826, .120))):
-    s = -1 if i % 2 else 1
-    M.swoop((az * .5 + 90 + 14 * s, 64, .002), (az + 7 * s, y, r), .008, bow=.010 * s, w=.031, h=.018, steps=10, sides=5, point=2.4)
-for i, (az, y, r) in enumerate(((122, .850, .116), (146, .846, .132), (167, .852, .143), (195, .843, .143), (216, .852, .132), (239, .850, .116))):
-    s = -1 if i % 2 else 1
-    M.swoop((az * .6 + 72 - 16 * s, 76, .002), (az + 7 * s, y, r), .013, bow=.014 * s, w=.031, h=.018, steps=10, sides=5, point=2.2)
-# The two sides of the drawing, from behind forwards.
-for side in (1, -1):
-    X = (lambda x: x) if side > 0 else (lambda x: 1170 - x)
-    q = lambda *w: [(X(x), y, z) for x, y, z in w]
-    L_ = dict(steps=11, sides=5)
-    seen(q((800, 210, -.040), (940, 330, -.045), (1000, 540, -.045), (1060, 740, -.040), (1085, 880, -.035), (1045, 975, -.030)), .023, **L_)
-    seen(q((790, 215, -.020), (930, 340, -.012), (990, 520, -.005), (1060, 640, .000), (1122, 760, .000)) if side > 0 else q((790, 215, -.020), (925, 350, -.012), (985, 520, -.005), (1070, 640, .000), (1128, 745, .000), (1112, 825, .004)), .019, **L_)
-    seen(q((775, 235, .010), (905, 370, .018), (950, 560, .024), (1040, 730, .024), (1082, 850, .022), (1035, 948, .022)), .021, **L_)
-    seen(q((750, 250, .020), (875, 420, .028), (905, 640, .034), (985, 800, .032), (1005, 910, .028), (945, 1012, .026)), .020, **L_)
-    seen(q((740, 270, .030), (860, 440, .042), (882, 660, .046), (925, 840, .036), (910, 960, .026), (840, 1046, .020)), .018, **L_)
-# Over the forehead: on his left the high wave with a second one below it, on his right three flat ones.
-seen([(510, 300, .030), (505, 185, .036), (585, 112, .030), (720, 110, .014), (850, 215, -.004), (945, 350, -.014)], .0230, .017, root=.5, belly=.40, near=0.013, steps=14)
-seen([(528, 375, .074), (532, 285, .084), (620, 215, .086), (760, 255, .076), (875, 350, .060), (955, 455, .048)], .0200, .015, root=.5, belly=.42, near=0.013, steps=14)
-seen([(545, 372, .088), (600, 268, .102), (705, 245, .104), (812, 340, .094), (872, 500, .081), (878, 660, .074), (860, 765, .072), (822, 838, .0735)], .0140, .010, root=.5, near=0.013, steps=15)
-seen([(640, 262, .104), (715, 285, .110), (768, 390, .108), (786, 500, .103), (752, 606, .0965)], .0085, .006, near=0.013, steps=11, sides=5, point=1.9)
-seen([(505, 260, .036), (450, 205, .040), (320, 215, .032), (215, 330, .014), (170, 440, .004)], .0190, .014, near=0.013, steps=12)
-seen([(515, 335, .066), (455, 262, .078), (330, 288, .074), (240, 400, .058), (210, 490, .046)], .0175, .012, near=0.013, steps=12)
-seen([(526, 400, .086), (470, 318, .100), (385, 320, .100), (318, 405, .091), (290, 520, .083), (286, 640, .076), (315, 750, .0725), (374, 838, .0745)], .0125, .009, root=.5, near=0.013, steps=15)
-seen([(498, 205, .030), (420, 134, .034), (300, 152, .030), (212, 268, .026)], .0085, .006, near=0.013, steps=10, sides=5, point=1.7)  # the loose strand
-M.done()
-BAND = 0.9296
-H.band(BAND, 0.0035, 0.0095, 0.0065, "Gold", arc=(-60, 60), count=19)
-H.gem("circlet_gem", "Sapphire", 0, BAND, 0.0148, 0.0235, 0.0090, off=0.0075, setting_w=0.0056)
-for s in (1, -1):
-    p = [v3(0.0605 * s, BAND, 0.0885)]
-    c, nn = H.place(p[0]), unit(v3(0.45 * s, 0, 0.9))
-    F.disc("circlet_stud", "head", "Sapphire", c, nn, 0.0118, 0.0090, ring="Gold")
-    # Wing: three feathers beside the stud, the lowest one longest.
-    a = p[0] * [s, 1, 1]
-    for ln, w in ((((.100, .9130, .066), (.1190, .9240, .050), (.1300, .9430, .040)), .0100), (((.098, .9215, .070), (.1180, .9400, .054), (.1260, .9640, .044)), .0100), (((.082, .9280, .074), (.0980, .9420, .066), (.1040, .9560, .060)), .0085)):
-        path = H.place(spline(np.array([a, *ln]) * [s, 1, 1], np.linspace(0, 1, 9)))
-        F.add("circlet_wing", "head", "Ivory", *sweep(path, half_round(1.0, 0.42, 5, 0.42), unit(v3(s * 0.45, 0.1, 0.9)), scale=w * np.interp(np.linspace(0, 1, 9), [0, .3, .7, 1], [.70, 1.15, .85, .06]) * 1.35, crease=60), ao=0.6)
+build_head(F, F.head(scale=1.04))
 
 # ---------------------------------------------------------------- trunk
 F.trunk([(0.558, 0.102, 0.090, 0.082), (0.620, 0.100, 0.092, 0.082), (0.690, 0.110, 0.104, 0.088), (0.762, 0.122, 0.114, 0.094), (0.822, 0.112, 0.092, 0.088), (0.862, 0.076, 0.060, 0.066)])

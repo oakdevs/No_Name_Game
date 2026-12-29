@@ -1,14 +1,9 @@
 """Leona, the sword lord: wild dark hair with a golden laurel, studded green cuirass, silver shoulder guard, lion cloak, greatsword."""
-from face_drawn import drawn_face
-from hair_paint import ribbons
 from parts import *
 from parts_cloak import cape_picture, drape, field_texture, short_sleeve
 from parts_finery import buckle, small_leaf
 from parts_greatsword import greatsword
-from parts_hair import Mane, plait
-from parts_props import tassel, turned_piece
 from parts_robe import collar, leave_away
-from parts_woman import lady
 
 SKELETON = {
     "hip": (0.068, 0.555, 0.000), "knee": (0.092, 0.340, 0.006), "ankle": (0.124, 0.105, -0.012),
@@ -26,103 +21,9 @@ F = Fighter("leona", SKELETON, {
 })
 
 # ---------------------------------------------------------------- head
-# Outline of the drawn face: height, half width.
-FACE = ((0.7735, 0.0080), (0.7800, 0.0250), (0.7900, 0.0360), (0.8000, 0.0440), (0.8100, 0.0520), (0.8200, 0.0580), (0.8300, 0.0615), (0.8450, 0.0660), (0.8600, 0.0690), (0.8800, 0.0705), (0.9000, 0.0705), (0.9200, 0.0680), (0.9500, 0.0600))
-H = F.head(scale=0.80, **lady(FACE))
-drawn_face(H, "leona_face.png", "faces_leona.png", marks=(219, 381, 497.5), outline=FACE, gain=0.94, warm=1.18, rose=0.30, hide=[
-    [(-0.10, 0.975), (-0.022, 0.975), (-0.026, 0.930), (-0.022, 0.916), (-0.008, 0.9045), (-0.010, 0.9000), (-0.030, 0.9080), (-0.045, 0.9200), (-0.052, 0.9240), (-0.062, 0.926), (-0.10, 0.920)],  # forelock
-    [(-0.018, 0.975), (-0.018, 0.930), (-0.009, 0.915), (-0.004, 0.919), (-0.005, 0.940), (0.004, 0.955), (0.018, 0.950), (0.026, 0.955), (0.040, 0.950), (0.033, 0.928), (0.038, 0.922), (0.052, 0.940), (0.060, 0.975)],
-    [(-0.10, 0.890), (-0.0725, 0.888), (-0.068, 0.868), (-0.050, 0.850), (-0.052, 0.843), (-0.072, 0.845), (-0.10, 0.845)],
-    [(0.10, 0.890), (0.0720, 0.888), (0.069, 0.868), (0.056, 0.850), (0.056, 0.843), (0.072, 0.845), (0.10, 0.845)]])
-H.build(2000, hide=lambda c: (c[:, 1] > 0.957 - 0.30 * np.maximum(0.05 - c[:, 2], 0)) | ((c[:, 2] < -0.040) & (c[:, 1] > 0.80)))
-C1, C2 = ("#0f120e", "#2b2f27", "#6a7064", "#363b31"), ("#0c0e0b", "#23271f", "#565c50", "#2e332a")
-ribbons(F.picture("leona_hair.png"), [C1, C2, C1, C2, C1, C2, C1[:3] + ("#4a5045",), C2[:3] + ("#40463b",)], shine=0.62)
+from head_leona import build_head
 
-H.hair_cap(tint=0.8, uv=(0.06, 0.30), cut=(0.955, 0.066, 0.76, 0.65), radii=(0.104, 0.112, 0.112), center=(0, 0.920, -0.026))
-M = Mane(H, seed=9)
-rng = np.random.default_rng(3)
-PLAIN, TIPS = (0, 1, 2, 3, 4, 5), (6, 7)
-C = dict(steps=13, sides=5, root=0.6, belly=0.42, point=1.8)
-T_ = dict(steps=16, sides=5, normals=v3(-0.15, 0.45, 1), root=0.7, belly=0.45, point=1.7)
-U_ = {**T_, "normals": v3(0.15, 0.45, 1)}
-for w, tip, way in (
-        # From a point above her left brow to her right: three big locks that end in hooks, the forelock, wisps.
-        (.0230, 0, ((.020, .952, .002), (.016, .985, .018), (-.008, 1.002, .026), (-.036, .985, .026), (-.045, .950, .022), (-.034, .922, .018), (-.012, .904, .010))),
-        (.0240, 0, ((.024, .960, .002), (.010, 1.004, .022), (-.034, 1.004, .030), (-.066, .966, .028), (-.085, .925, None, .050), (-.112, .897, None, .044), (-.140, .893, None, .036), (-.153, .910, None, .034))),
-        (.0230, 1, ((.028, .968, .004), (.014, 1.016, .024), (-.034, 1.026, .036), (-.080, 1.006, None, .044), (-.112, .998, None, .034), (-.140, 1.008, None, .028), (-.137, 1.030, None, .028))),
-        (.0230, 1, ((.032, .976, .004), (.026, 1.032, .026), (-.016, 1.056, .034), (-.056, 1.046, None, .010), (-.084, 1.038, None, .006), (-.102, 1.046, None, .004), (-.098, 1.066, None, .004))),
-        (.0200, 1, ((-.060, .985, .010), (-.098, .966, None, .020), (-.134, .955, None, .012), (-.162, .964, None, .008), (-.170, .985, None, .008))),
-        (.0060, 0, ((.006, .957, .002), (-.006, .953, .007), (-.0125, .940, .007), (-.008, .918, .003))),
-        (.0060, 0, ((.040, .955, .002), (.049, .948, .006), (.048, .937, .006), (.038, .926, .003))),
-        # To her left.
-        (.0230, 0, ((.024, .952, .002), (.042, .974, .016), (.062, .950, .022), (.082, .915, None, .046), (.110, .895, None, .036), (.134, .880, None, .030), (.136, .862, None, .030))),
-        (.0210, 1, ((.028, .960, .002), (.052, .988, .018), (.082, .970, None, .040), (.104, .938, None, .030), (.124, .930, None, .024), (.140, .940, None, .022), (.140, .952, None, .022))),
-        (.0220, 0, ((.032, .970, .004), (.062, 1.004, .018), (.092, .990, None, .010), (.112, .962, None, .004), (.116, .930, None, .004))),
-        (.0180, 1, ((.034, .985, .004), (.060, 1.008, .012), (.073, 1.034, None, .012), (.060, 1.060, None, .010), (.020, 1.066, None, .008))),
-        (.0240, 0, ((.036, .985, .008), (.080, 1.016, None, -.016), (.112, .988, None, -.026), (.124, .945, None, -.030), (.118, .900, None, -.030))),
-        (.0150, 0, ((-.044, .972, .012), (-.063, .946, .016), (-.075, .918, .016), (-.088, .893, None, .044))),
-        # Beside the cheeks, down to the jaw.
-        (.0130, 0, ((-.070, .910, .006), (-.078, .885, .010), (-.076, .864, .010), (-.054, .847, .006))),
-        (.0120, 0, ((.070, .915, .006), (.080, .888, .010), (.077, .864, .010), (.059, .847, .006))),
-        (.0190, 0, ((-.084, .905, None, .024), (-.104, .872, None, .024), (-.104, .840, None, .024), (-.070, .809, None, .034))),
-        (.0220, 0, ((-.088, .900, None, .004), (-.130, .872, None, .004), (-.152, .845, None, .002), (-.134, .802, None, .006))),
-        (.0200, 0, ((-.088, .880, None, -.020), (-.112, .840, None, -.016), (-.114, .795, None, -.012), (-.084, .770, None, -.006))),
-        (.0190, 0, ((-.080, .860, None, -.030), (-.082, .815, None, -.026), (-.058, .772, None, -.018))),
-        (.0170, 0, ((-.066, .845, None, -.044), (-.062, .800, None, -.040), (-.040, .770, None, -.032))),
-        (.0200, 0, ((.088, .905, None, .000), (.118, .880, None, .000), (.124, .845, None, .000), (.096, .802, None, .006))),
-        (.0190, 0, ((.084, .880, None, -.022), (.100, .835, None, -.018), (.090, .795, None, -.014), (.048, .772, None, -.012))),
-        (.0170, 0, ((.066, .845, None, -.044), (.060, .800, None, -.040), (.038, .770, None, -.032)))):
-    M.front(way, w, w * 0.62, strip=TIPS if tip else PLAIN, **(T_ if way[-1][0] < 0.01 else U_) if tip else {**C, **(dict(normals=unit(v3(3.2 * way[-1][0], 0.30, 1))) if w > .015 and abs(way[-1][0]) > .06 else {})})
-# The back: three layers of locks combed from the crown; their tips turn outwards, away from the middle.
-for lay, row in enumerate((((100, .806), (124, .788), (150, .776), (178, .772), (206, .776), (234, .788), (260, .806)),
-                           ((98, .862), (126, .840), (156, .826), (188, .824), (220, .834), (246, .850), (266, .868)),
-                           ((106, .925), (136, .905), (166, .895), (198, .897), (230, .908), (256, .928)))):
-    for i, (az, y) in enumerate(row):
-        s = -1 if az < 178 else 1
-        side = min(1, abs(az - 180) / 80)  # wide at the sides, flatter behind
-        r = (0.098, 0.120, 0.134)[lay] + 0.012 * side
-        y, turn = y + rng.uniform(-.006, .006), 14 + 12 * (1 - side) + rng.uniform(-3, 3)
-        a0 = 180 + (az - 180) * 0.80 - s * 6
-        on = lambda a, h, q: v3(math.sin(D(a)) * q, h, math.cos(D(a)) * q - 0.020)
-        path = [H.point(a0, (34, 56, 76)[lay], .008), H.point(180 + (az - 180) * 0.92 - s * 5, (8, 20, 44)[lay], (.030, .036, .036)[lay]),
-                on(az - s * 4, y + 0.052, r + 0.004), on(az + s * turn * 0.25, y + 0.010, r + 0.004), on(az + s * turn * 0.90, y - 0.002, r + 0.014), on(az + s * turn * 1.7, y + 0.010, r + 0.030), on(az + s * turn * 2.3, y + 0.034, r + 0.040)]
-        n = unit(v3(math.sin(D(az)), 0.35, math.cos(D(az))))
-        M.raw(path, 0.034 - 0.004 * (lay == 0), 0.020, strip=PLAIN, steps=11, sides=5, root=0.6, belly=0.36, point=1.35, normals=n)
-M.body([(0.900, 0.088, 0.092), (0.850, 0.088, 0.096), (0.805, 0.078, 0.088), (0.780, 0.070, 0.078)], arc=(80, 280), tint=0.6, count=12)
-# The crown, combed back from the point above the brow.
-for az, el, w in ((-62, 66, .024), (-24, 80, .024), (150, 78, .024), (74, 62, .024)):
-    M.raw([H.point(18, 52, .002), H.point(20 + (az - 20) * 0.3, 78, .024), H.point(az, el, .036), H.point(az, el - 34, .034), H.point(az, el - 52, .038)], w, w * 0.6, strip=PLAIN, steps=10, sides=5, root=0.5, belly=0.45, point=1.8)
-M.raw([v3(.058, .990, .052), v3(.080, .957, .044), v3(.091, .925, .032), v3(.090, .890, .022)], .0360, .0170, steps=7, sides=4, root=0.7, belly=0.4, point=2.5, normals=unit(v3(1, 0.1, 0.4)))  # over the temple
-M.done()
-
-# Thin braid in front of her left ear, with a golden tassel.
-on_braid = (H.local(v3(0, 0.945, 0))[1], H.local(v3(0, 0.900, 0))[1])
-way = [v3(.084, .892, .020), v3(.083, .850, .030), v3(.080, .815, .040), v3(.077, .778, .056)]
-plait(H, way, 0.0185, count=4, region="dyn:hairbraid0", fall=on_braid, taper=0.86, tail=0, strip=PLAIN, steps=6, sides=6, front=(0.5, 0, 1))
-c, d = H.place(v3(.0765, .7785, .056)), unit(v3(0, -1, 0.14))
-turned_piece(F, "tassel_knob", "dyn:hairbraid0", "Gold", [(0.004, 0), (0.0095, 0.002), (0.0125, 0.008), (0.0100, 0.0155), (0.0060, 0.018)], c, d, 12, crease=60)
-tassel(F, "tassel", "dyn:hairbraid0", "Gold", c + d * 0.015, d, 0.052, 0.0165)
-
-# Laurel over the right temple: a stem with four pairs of leaves, on top of the hair.
-def on_hair(x, y):
-    q = M_top[np.argmin((M_top[:, 0] - x) ** 2 + (M_top[:, 1] - y) ** 2 - 0.35 * np.maximum(M_top[:, 2], 0) ** 2)]
-    return v3(x, y, q[2])
-
-
-M_top = np.concatenate([p["P"].reshape(-1, 3) for p in F.M.parts if p["name"] == "hair"])
-M_top = np.array([H.local(q) for q in M_top[M_top[:, 2] > 0]])
-STEM = [(-.116, .900), (-.104, .928), (-.086, .957), (-.064, .985)]
-xy = spline(np.array(STEM), np.linspace(0, 1, 9))
-z = np.array([on_hair(*q)[2] for q in xy])
-z = np.maximum(np.interp(np.arange(9), [0, 8], [z[:3].max(), z[-3:].max()]), 0) + 0.010
-stem = np.column_stack([xy, z])
-n = unit(v3(-0.55, 0.30, 1))
-F.add("laurel_stem", "head", "Gold", *sweep(H.place(stem), round_profile(5) * 0.0024, n), ao=0.5)
-for t, s, ln, turn in ((0.10, 1, .040, 52), (0.10, -1, .040, -30), (0.34, 1, .044, 48), (0.34, -1, .043, -30), (0.60, 1, .046, 42), (0.60, -1, .044, -28), (0.90, 1, .044, 36), (0.96, -1, .040, -4)):
-    e = (t * 8, min(int(t * 8), 7))
-    p = stem[e[1]] + (stem[e[1] + 1] - stem[e[1]]) * (e[0] - e[1])
-    d = rot(n, -turn) @ unit(stem[min(e[1] + 1, 8)] - stem[max(e[1] - 1, 0)])
-    small_leaf(F, H.place(p + n * 0.001), d + n * 0.12, n, ln * 0.8, 0.0092 * 0.8, region="head", bend=-0.10 * np.sign(turn), name="laurel", ao=0.5)
+build_head(F, F.head(scale=0.80))
 
 # ---------------------------------------------------------------- body
 F.trunk([(0.500, 0.110, 0.092, 0.092), (0.560, 0.098, 0.082, 0.082), (0.640, 0.075, 0.066, 0.064), (0.710, 0.084, 0.080, 0.072), (0.765, 0.093, 0.084, 0.080), (0.820, 0.084, 0.060, 0.070), (0.860, 0.050, 0.044, 0.046)])

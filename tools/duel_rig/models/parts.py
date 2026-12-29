@@ -106,8 +106,8 @@ class Fighter(Arms):
         a = np.linspace(0, 2 * np.pi, 15, endpoint=False)[:, None]
         self.add(name + "_rim", region, ring or mat, *sweep(c + (x * np.cos(a) + y * np.sin(a)) * r * 0.94 + n * h * 0.3, round_profile(5) * r * 0.17, n, closed=True, crease=70), **k)
 
-    def gem(self, name, region, mat, c, n, up, w, h, depth, setting=None, setting_w=0.006, **k):
-        """Faceted diamond, with a raised metal frame if `setting` names a material."""
+    def gem(self, name, region, mat, c, n, up, w, h, depth, setting=None, setting_w=0.006, setting_h=None, **k):
+        """Faceted diamond, with a raised metal frame if `setting` names a material. setting_h: how far the frame stands up, else 0.75 of the depth."""
         n = unit(n)
         y = unit(np.asarray(up, float) - n * (np.asarray(up, float) @ n))
         x = np.cross(y, n)
@@ -127,7 +127,7 @@ class Fighter(Arms):
             for i in range(4):
                 a, b = unit(ring[(i + 1) % 4] - ring[i]), unit(ring[(i - 1) % 4] - ring[i])
                 into[i] = (a + b) / max(np.linalg.norm(np.cross(a, b)), 0.3)
-            self.add(name + "_frame", region, setting, *rim(path, into, np.broadcast_to(n, path.shape), setting_w, depth * 0.75, closed=True, crease=25), **k)
+            self.add(name + "_frame", region, setting, *rim(path, into, np.broadcast_to(n, path.shape), setting_w, depth * 0.75 if setting_h is None else setting_h, closed=True, crease=25), **k)
 
     def cloth(self, name, region, mat, G, thick=0.005, crease=75, center=(0, 0.5, 0), trim=None, **k):
         """Hanging cloth with both faces; trim as in plate()."""
@@ -307,8 +307,9 @@ class Fighter(Arms):
             self.gem("tabard_gem", "dyn:" + chain, gem[0], c, v3(0, 0, front), v3(0, 1, 0), gem[2], gem[3], 0.014)
         return G
 
-    def skirt(self, name, y0, y1, r0, r1, mat, folds=12, fold=0.024, z=0.0, a0=0, a1=360, region="robe", trim=None, nu=57, nv=12, flare=1.0, side_drop=0.0, thick=0.005):
-        """Robe or coat skirt: a cone from (rx, rz) r0 at height y0 to r1 at y1, all round or open in front. trim as in plate(), edges "b" or, open in front, "blr"."""
+    def skirt(self, name, y0, y1, r0, r1, mat, folds=12, fold=0.024, z=0.0, a0=0, a1=360, region="robe", trim=None, nu=57, nv=12, flare=1.0, side_drop=0.0, thick=0.005, point=0.0):
+        """Robe or coat skirt: a cone from (rx, rz) r0 at height y0 to r1 at y1, all round or open in front. trim as in plate(), edges "b" or, open in front, "blr".
+        point: how much lower the hem runs to a V behind."""
         full = a1 - a0 >= 360
         q = np.radians(np.linspace(a0, a1, nu, endpoint=not full))
         G = []
@@ -316,7 +317,7 @@ class Fighter(Arms):
             f = v ** flare
             ridge = np.sqrt(np.sin(q * folds / 2) ** 2 + 0.02) - 0.62
             rx, rz = (r0[i] + (r1[i] - r0[i]) * f + ridge * fold * v for i in (0, 1))
-            G.append(np.stack([rx * np.sin(q), y0 + (y1 - y0) * v - side_drop * v * np.abs(np.sin(q)) ** 2, rz * np.cos(q) + z], -1))
+            G.append(np.stack([rx * np.sin(q), y0 + (y1 - y0) * v - side_drop * v * np.abs(np.sin(q)) ** 2 - point * v * np.clip(1 - np.abs(np.pi - q) / 1.2, 0, 1), rz * np.cos(q) + z], -1))
         G = np.array(G)
         if full:
             G = np.concatenate([G, G[:, :1]], 1)

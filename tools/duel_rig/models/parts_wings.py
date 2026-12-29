@@ -56,13 +56,15 @@ def tufts(F, name, region, ways, strips=(5, 6), of=8, mat="Hair", steps=9, thick
         F.add(name, region, mat, P, N, uv, **k)
 
 
-def ram_horn(H, points, r, mat="Ivory", name="horn", rings=7, steps=30, sides=10, dark=0.62, body=(1.0, 1.04, 0.98, 0.72, 0.42, 0.05)):
-    """Thick horn with cut rings along a curve. body: share of r along it, from the root to the tip."""
-    t = np.linspace(0, 1, steps)
+def ram_horn(H, points, r, mat="Ivory", lines="HornLine", name="horn", rings=(0.02, 0.15, 0.29, 0.43, 0.56, 0.68, 0.79), steps=12, sides=11, line=0.0055, body=(1.0, 1.02, 0.98, 0.86, 0.64, 0.38, 0.03)):
+    """Thick horn with narrow dark rings at these places along the curve (0 root .. 1 tip). body: share of r along it."""
+    cuts = np.array([[q, q + line] for q in rings])
+    even_ = np.array([q for q in np.linspace(0, 1, steps) if np.abs(cuts - q).min() > 0.022])
+    t = np.sort(np.concatenate([[0.0], even_[even_ > 0], cuts.ravel()]))
     c = spline(np.array(points, float), t)
-    u = t * (rings + 0.35)
-    cut = np.exp(-(((u + 0.5) % 1.0 - 0.5) / 0.13) ** 2) * (u > 0.5) * (t < 0.94)
-    w = r * np.interp(t, np.linspace(0, 1, len(body)), body) * (1 - 0.10 * cut + 0.05 * np.sin(np.pi * (u % 1.0)))
+    w = r * np.interp(t, np.linspace(0, 1, len(body)), body)
     P, N = sweep(c, round_profile(sides), scale=np.stack([w, w], 1), crease=80)
-    at = np.linalg.norm(P[..., None, :] - c, axis=-1).argmin(-1)
-    H.add(name, mat, P, N, col=np.repeat((1 - (1 - dark) * cut[at])[..., None], 3, -1), ao=0.6)
+    row = np.linalg.norm(P[..., None, :] - c, axis=-1).argmin(-1)
+    dark = np.isin(row.min(1), np.searchsorted(t, cuts[:, 0])) & (np.ptp(row, axis=1) == 1)
+    for sel, m, n in ((~dark, mat, name), (dark, lines, name + "_ring")):
+        H.add(n, m, P[sel], N[sel], ao=0.6)

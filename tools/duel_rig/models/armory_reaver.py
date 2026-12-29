@@ -1,6 +1,7 @@
 """Armory Reaver: green orc with a spiked headband, a shoulder plate like an axe blade, fur collar and a long axe."""
 from hair_paint import columns
 from parts_orc import *
+from parts_tufts import tufts
 
 SKELETON = orc_table(shoulder=(0.200, 0.750, -0.012), elbow=(0.264, 0.602, -0.030), hand=(0.300, 0.436, 0.010), neck=(0, 0.810, 0.004), waist=0.545, tip=(0.385, 0.132), base=(0.100, 0.122),
                      chains={"tabard0": ("hips", 4, [(0, 0.535, 0.178), (0, 0.400, 0.186), (0, 0.225, 0.186)])})
@@ -12,41 +13,46 @@ F = Orc("armory_reaver", SKELETON, {
 SKIN = "#8d922d"
 
 # ---------------------------------------------------------------- head
-H = F.orc_head({"jaw": 0.106, "jaw_out": 0.137, "lip_w": 0.080, "lip": 1.35, "lip_drop": 0.044, "nose": 1.18, "neck": (0.092, 0.080)}, up=0.045, ahead=0.035)
-H.paint_orc("armory_reaver_face.png", skin=SKIN, lines=1.0,
-            eyes=dict(shape="glare", x=0.0225, y=0.9335, width=0.039, height=0.0118, r=0.0070, iris=("#1c0f06", "#3c2410", "#6b4520"), line="#1d1a08", lid=0.0050, look=0.42, rise=0.45),
-            brows=dict(points=[(0.0120, 0.9480), (0.030, 0.9530), (0.050, 0.9590), (0.073, 0.9600)], width=[0.0075, 0.0105, 0.0085, 0.0020], color="#33220f", frown=0.9),
-            mouth=dict(kind="line", y=0.8790, width=0.070, line="#1f1d08", folds=False),
-            faces={"effort": {"mouth": dict(y=0.8850, width=0.104, height=0.031)}, "hurt": {"mouth": dict(y=0.8800, width=0.098, height=0.050)}})
-H.build(2700, hide=lambda c: (c[:, 1] > 0.990) | (c[:, 1] < 0.775) & (c[:, 2] < -0.04))
-H.pointed_ears(length=0.090, half=0.034, way=(0.92, 0.46, -0.36), root=(0.080, 0.910, -0.026), inner=(0.70, 0.62, 0.55))
-H.tusks([(0.060, 0.846, 0.108), (0.0695, 0.868, 0.122), (0.0700, 0.888, 0.126), (0.0590, 0.916, 0.124)], 0.0136)
-for s in (1, -1):
-    H.tusk([(0.0370 * s, 0.865, 0.126), (0.0390 * s, 0.876, 0.1315), (0.0365 * s, 0.888, 0.1300)], 0.0068, sides=6, steps=6, name="tooth")
-    H.hoop((0.106 * s, 0.874, -0.030), 0.0125, 0.0042, axis=(0.35 * s, 0, 1))
-H.band(0.979, 0.007, 0.050, 0.0115, "Iron", tilt=0.005, name="band", count=32)
-for az in (0, 36, -36, 72, -72):
-    p, n = H.ring(np.array([0.979 + 0.005 * math.cos(D(az))]), np.array([D(az)]), 0.018)
-    F.pyramid("band_stud", "head", "Steel", H.place(p[0]), unit(n[0] * [1, 0.2, 1]), 0.0150, 0.0180, 0.0110)
+def head():
+    """Everything above the neck. The body below does not depend on it."""
+    H = F.orc_head({"jaw": 0.106, "jaw_out": 0.137, "lip_w": 0.080, "lip": 1.35, "lip_drop": 0.044, "nose": 1.18, "neck": (0.092, 0.080)}, up=0.045, ahead=0.035)
+    H.paint_orc("armory_reaver_face.png", skin=SKIN, lines=1.0,
+                eyes=dict(shape="glare", x=0.0225, y=0.9335, width=0.039, height=0.0118, r=0.0070, iris=("#1c0f06", "#3c2410", "#6b4520"), line="#1d1a08", lid=0.0050, look=0.42, rise=0.45),
+                brows=dict(points=[(0.0120, 0.9480), (0.030, 0.9530), (0.050, 0.9590), (0.073, 0.9600)], width=[0.0075, 0.0105, 0.0085, 0.0020], color="#33220f", frown=0.9),
+                mouth=dict(kind="line", y=0.8790, width=0.070, line="#1f1d08", folds=False),
+                faces={"effort": {"mouth": dict(y=0.8850, width=0.104, height=0.031)}, "hurt": {"mouth": dict(y=0.8800, width=0.098, height=0.050)}})
+    H.build(2700, hide=lambda c: (c[:, 1] > 0.990) | (c[:, 1] < 0.775) & (c[:, 2] < -0.04))
+    H.pointed_ears(length=0.090, half=0.034, way=(0.92, 0.46, -0.36), root=(0.080, 0.910, -0.026), inner=(0.70, 0.62, 0.55))
+    H.tusks([(0.060, 0.846, 0.108), (0.0695, 0.868, 0.122), (0.0700, 0.888, 0.126), (0.0590, 0.916, 0.124)], 0.0136)
+    for s in (1, -1):
+        H.tusk([(0.0370 * s, 0.865, 0.126), (0.0390 * s, 0.876, 0.1315), (0.0365 * s, 0.888, 0.1300)], 0.0068, sides=6, steps=6, name="tooth")
+        H.hoop((0.106 * s, 0.874, -0.030), 0.0125, 0.0042, axis=(0.35 * s, 0, 1))
+    H.band(0.979, 0.007, 0.050, 0.0115, "Iron", tilt=0.005, name="band", count=32)
+    for az in (0, 36, -36, 72, -72):
+        p, n = H.ring(np.array([0.979 + 0.005 * math.cos(D(az))]), np.array([D(az)]), 0.018)
+        F.pyramid("band_stud", "head", "Steel", H.place(p[0]), unit(n[0] * [1, 0.2, 1]), 0.0150, 0.0180, 0.0110)
 
-R1, R2 = ("#6a1408", "#b83a20", "#d9603c", "#a52c18"), ("#5c1006", "#a8321c", "#cf5434", "#8f2412")
-columns(F.picture("armory_reaver_hair.png"), [R1, R2] * 4)
-T1, T2, T3 = ("#7a5b40", "#b8926c", "#d9b890", "#c9a47c"), ("#6e5038", "#ad8762", "#d0ad86", "#bd9770"), ("#80624a", "#c29c76", "#e0c29c", "#d2ae88")
-columns(F.picture("armory_reaver_fur.png"), [T1, T2, T3, T1, T2, T3, T2, T1], contrast=0.20, lines=7)
-# Combed back and to the left, in rows from the nape to the brow so that the front lies on top.
-H.hair_cap(radii=(0.094, 0.090, 0.104), center=(0, 0.950, -0.010), cut=(0.992, 0.090, 0.95, 0.30), tint=0.75, ears=False, tris=360)
-L = Locks(seed=11)
-for z, count, wide, up, back in ((-0.092, 4, 0.060, 0.012, 0.050), (-0.070, 5, 0.076, 0.036, 0.056), (-0.044, 5, 0.082, 0.056, 0.054), (-0.014, 6, 0.086, 0.070, 0.046), (0.018, 6, 0.084, 0.074, 0.036), (0.048, 6, 0.074, 0.072, 0.022), (0.072, 5, 0.056, 0.060, 0.010)):
-    for i in range(count):
-        x = wide * (2 * (i + 0.5) / count - 1) + L.rng.uniform(-0.006, 0.006)
-        y = 0.950 + 0.086 * math.sqrt(max(0.02, 1 - (x / 0.098) ** 2 - (z / 0.106) ** 2))
-        q = L.rng.uniform(0.80, 1.20)
-        r = v3(x * 0.92, y - 0.014, z)
-        side = 0.030 + x * 0.42
-        L.add([r, r + v3(side * 0.02 - 0.004, up * 0.50 * q, back * 0.05), r + v3(side * 0.30, up * 0.90 * q, -back * 0.35), r + v3(side * 1.45, up * 1.16 * q, -back * 1.30 * q)], 0.0215, 0.0150, center=(x * 0.6, 0.94, z * 0.6), steps=8, root=0.72, belly=0.32, point=1.45)
-for x, y1, z1 in ((0.052, 0.905, -0.140), (0.020, 0.880, -0.150), (-0.016, 0.892, -0.146), (-0.048, 0.912, -0.136), (0.036, 0.935, -0.150), (-0.032, 0.940, -0.148), (0.0, 0.925, -0.156)):  # over the band at the back
-    L.add([(x * 0.5, 1.030, -0.040), (x * 0.9, 1.022, -0.108), (x, 0.965, -0.143), (x * 1.10 + 0.004, y1, z1)], 0.0215, 0.0140, center=(0, 0.95, -0.03), steps=8, root=0.7, belly=0.35, point=1.7)
-H.locks(L, hide=False)
+    R1, R2 = ("#6a1408", "#b83a20", "#d9603c", "#a52c18"), ("#5c1006", "#a8321c", "#cf5434", "#8f2412")
+    columns(F.picture("armory_reaver_hair.png"), [R1, R2] * 4)
+    T1, T2, T3 = ("#7a5b40", "#b8926c", "#d9b890", "#c9a47c"), ("#6e5038", "#ad8762", "#d0ad86", "#bd9770"), ("#80624a", "#c29c76", "#e0c29c", "#d2ae88")
+    columns(F.picture("armory_reaver_fur.png"), [T1, T2, T3, T1, T2, T3, T2, T1], contrast=0.20, lines=7)
+    # Combed back and to the left, in rows from the nape to the brow so that the front lies on top.
+    H.hair_cap(radii=(0.094, 0.090, 0.104), center=(0, 0.950, -0.010), cut=(0.992, 0.090, 0.95, 0.30), tint=0.75, ears=False, tris=360)
+    L = Locks(seed=11)
+    for z, count, wide, up, back in ((-0.092, 4, 0.060, 0.012, 0.050), (-0.070, 5, 0.076, 0.036, 0.056), (-0.044, 5, 0.082, 0.056, 0.054), (-0.014, 6, 0.086, 0.070, 0.046), (0.018, 6, 0.084, 0.074, 0.036), (0.048, 6, 0.074, 0.072, 0.022), (0.072, 5, 0.056, 0.060, 0.010)):
+        for i in range(count):
+            x = wide * (2 * (i + 0.5) / count - 1) + L.rng.uniform(-0.006, 0.006)
+            y = 0.950 + 0.086 * math.sqrt(max(0.02, 1 - (x / 0.098) ** 2 - (z / 0.106) ** 2))
+            q = L.rng.uniform(0.80, 1.20)
+            r = v3(x * 0.92, y - 0.014, z)
+            side = 0.030 + x * 0.42
+            L.add([r, r + v3(side * 0.02 - 0.004, up * 0.50 * q, back * 0.05), r + v3(side * 0.30, up * 0.90 * q, -back * 0.35), r + v3(side * 1.45, up * 1.16 * q, -back * 1.30 * q)], 0.0215, 0.0150, center=(x * 0.6, 0.94, z * 0.6), steps=8, root=0.72, belly=0.32, point=1.45)
+    for x, y1, z1 in ((0.052, 0.905, -0.140), (0.020, 0.880, -0.150), (-0.016, 0.892, -0.146), (-0.048, 0.912, -0.136), (0.036, 0.935, -0.150), (-0.032, 0.940, -0.148), (0.0, 0.925, -0.156)):  # over the band at the back
+        L.add([(x * 0.5, 1.030, -0.040), (x * 0.9, 1.022, -0.108), (x, 0.965, -0.143), (x * 1.10 + 0.004, y1, z1)], 0.0215, 0.0140, center=(0, 0.95, -0.03), steps=8, root=0.7, belly=0.35, point=1.7)
+    H.locks(L, hide=False)
+
+
+head()
 
 # ---------------------------------------------------------------- trunk
 F.trunk([(0.480, 0.150, 0.150, 0.118), (0.560, 0.158, 0.172, 0.126), (0.640, 0.170, 0.178, 0.134), (0.705, 0.182, 0.170, 0.138), (0.765, 0.180, 0.146, 0.132), (0.820, 0.140, 0.110, 0.112), (0.862, 0.090, 0.080, 0.085)], power=2.25)
@@ -82,10 +88,10 @@ F.pyramid("belt_stud", "torso", "Steel", p[1], n[1], 0.0270, 0.0330, 0.0190)
 
 # ---------------------------------------------------------------- fur collar
 KEYS = [(9, (0.022, 0.790, 0.136), (0.046, 0.736, 0.186)), (38, (0.072, 0.812, 0.116), (0.140, 0.786, 0.150)), (66, (0.092, 0.848, 0.066), (0.190, 0.852, 0.078)), (95, (0.100, 0.880, 0.002), (0.206, 0.882, -0.010)),
-        (135, (0.076, 0.905, -0.062), (0.170, 0.822, -0.124)), (180, (0.0, 0.910, -0.074), (0.0, 0.752, -0.158))]
+        (135, (0.076, 0.905, -0.062), (0.186, 0.800, -0.138)), (180, (0.0, 0.910, -0.074), (0.0, 0.742, -0.170))]
 KEYS += [(360 - a, tuple(v3(*p) * [-1, 1, 1]), tuple(v3(*q) * [-1, 1, 1])) for a, p, q in KEYS[-2::-1]]
 KEYS[0], KEYS[1] = (9, (0.030, 0.800, 0.134), (0.046, 0.772, 0.156)), (38, (0.080, 0.832, 0.108), (0.142, 0.822, 0.128))  # room for the buckle on the left
-F.shawl("collar_fur", KEYS, [(0.42, 1.10, 20, 0.0265), (0.18, 0.90, 20, 0.0265), (-0.04, 0.66, 18, 0.0255), (-0.22, 0.40, 14, 0.0225)], bulge=0.026, lean=16, curl=0.5)
+tufts(F, "collar_fur", KEYS, ((0.52, 0.56, 21), (0.28, 0.54, 19), (0.04, 0.50, 16), (-0.12, 0.40, 11)), w=0.0360, bulge=0.034, thick=0.28, lift=0.014, lean=24, longest=(180, 1.16, 28), base=0.90, steps=7, point=1.2, hook=0.35, jitter=0.20, seed=6, region="chest")
 
 # ---------------------------------------------------------------- shoulders
 # Right: a red dome with a dark band, two spikes and a cream sign.
@@ -143,15 +149,15 @@ for u in (0.060, 0.142):
 # ---------------------------------------------------------------- arms
 for s in (1, -1):
     sh, el, wr = (F.j(b + TAG[s]) for b in ("uarm_", "farm_", "hand_"))
-    F.bare_arm(s, r=(0.074, 0.061, 0.064, 0.050), tris=460, to=0.95)
-    F.limb_wrap(s, sh, el, 0.30, 0.62, (0.079, 0.076), "Cream", "uarm", folds=2, h=0.006, name="sleeve_wrap")
-    F.limb_wrap(s, el, wr, 0.02, 0.26, (0.069, 0.067), "Cream", "farm", folds=3, h=0.006, tilt=0.004)
-    F.vambrace(s, r=(0.070, 0.070, 0.067, 0.066), start=0.24, end=0.72, crest=0.0, notch=0.0, trims=(("Dark", 0.018, 0.0090), ("Dark", 0.020, 0.0100)), mat="Red")
+    F.bare_arm(s, r=(0.084, 0.076, 0.075, 0.056), tris=460, to=0.95)
+    F.limb_wrap(s, sh, el, 0.30, 0.62, (0.091, 0.088), "Cream", "uarm", folds=2, h=0.006, name="sleeve_wrap")
+    F.limb_wrap(s, el, wr, 0.02, 0.26, (0.081, 0.079), "Cream", "farm", folds=3, h=0.006, tilt=0.004)
+    F.vambrace(s, r=(0.081, 0.081, 0.077, 0.073), start=0.24, end=0.72, crest=0.0, notch=0.0, trims=(("Dark", 0.018, 0.0090), ("Dark", 0.020, 0.0100)), mat="Red")
     _, _, fa, o, side = F.forearm_frame(s)
     L_ = np.linalg.norm(wr - el)
     for g, kind in ((-20, 1), (30, 1), (78, 0), (-72, 0), (130, 1), (-125, 1)):
         d = o * math.cos(D(g)) + side * math.sin(D(g))
-        p = el + fa * L_ * 0.485 + d * 0.0695
+        p = el + fa * L_ * 0.485 + d * 0.0800
         if kind:
             F.pyramid("bracer_stud", "farm", "Steel", p, d, 0.0130, 0.0150, 0.0105, up=-fa, side=TAG[s])
         else:
@@ -159,16 +165,16 @@ for s in (1, -1):
     F.big_fist(s, 1.13)
 
 # ---------------------------------------------------------------- hips and legs
-F.trousers("Dark", hip_r=(0.148, 0.070, 0.126), r=(0.078, 0.078, 0.080, 0.068), tris=900, folds=0.0045)
+F.trousers("Dark", hip_r=(0.148, 0.070, 0.126), r=(0.082, 0.080, 0.084, 0.078), tris=900, folds=0.0045)
 for s in (1, -1):
-    for name, y0, low, a0, a1, off, y, w in (("flap_low", 0.520, 0.338, 24, 126, 0.026, 0.392, 0.020), ("flap_top", 0.532, 0.456, 30, 132, 0.040, 0.492, 0.0165)):
-        G = F.tasset(name, s, y0, lambda u, low=low: low + 0.014 * (2 * u - 1) ** 6 - 0.012 * np.sin(np.pi * u), a0, a1, r=(0.148, 0.146), flare=0.24, off=off, mat="Leather", trim=("Leather", "lbr", 0.0100, 0.0038), nu=13, nv=5)
+    for name, y0, low, a0, a1, off, y, w in (("flap_low", 0.520, 0.338, 24, 146, 0.030, 0.392, 0.020), ("flap_top", 0.532, 0.456, 30, 150, 0.040, 0.492, 0.0165)):
+        G = F.tasset(name, s, y0, lambda u, low=low: low + 0.014 * (2 * u - 1) ** 6 - 0.012 * np.sin(np.pi * u), a0, a1, r=(0.152, 0.146), flare=0.21, off=off, mat="Leather", trim=("Leather", "lbr", 0.0100, 0.0038), nu=13, nv=5)
         for u in (0.24, 0.62, 0.90):
             v = (y0 - y) / (y0 - low)
             p, n = at(G, u, v), at(surface_normals(G, (0, 0.45, 0)), u, v)
             F.pyramid(name + "_stud", "tasset", "Steel", p, n, w, w * 1.1, 0.012, side=TAG[s])
-    F.leg_ring("cuff", s, "Leather", ((0.080, 0.250), (0.088, 0.262), (0.098, 0.262), (0.103, 0.250), (0.106, 0.215), (0.111, 0.172), (0.106, 0.164), (0.090, 0.170)), notch=0.052, low=(0.212, 0.168), width=0.20)
-    F.stomper(s, mat="Dark", toe="Steel", sole="Iron")
+    F.leg_ring("cuff", s, "Leather", ((0.088, 0.250), (0.097, 0.263), (0.107, 0.263), (0.113, 0.250), (0.116, 0.215), (0.120, 0.172), (0.114, 0.164), (0.096, 0.170)), notch=0.052, low=(0.212, 0.168), width=0.20)
+    F.stomper(s, mat="Wood", toe="Steel", sole="Iron")
 
 # Red cloth in front.
 v, u = np.linspace(0, 1, 9), np.linspace(-1, 1, 7)

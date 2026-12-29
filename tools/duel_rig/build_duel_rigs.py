@@ -406,7 +406,8 @@ def rig_from_table(table):
             J[f"{joint}_{s}"] = rig.pos[rig.id(f"{bone}_{s}")]
     if "string" in table.get("weapon", {}):
         i, w = rig.id("weapon"), table["weapon"]
-        J["bow"] = (rig.pos[i], rig.rot[i], [y - w.get("held", 0.0) for y in w["string"]["ends"]])
+        across = w["string"].get("across", False)  # a crossbow: the limbs reach to both sides of the stock (+X, -X), "ends" are their tips
+        J["bow"] = (rig.pos[i], rig.rot[i][:, [1, 0, 2]] if across else rig.rot[i], [y - (0.0 if across else w.get("held", 0.0)) for y in w["string"]["ends"]])
     # A skirt that hides the legs must keep up with them: "skirt": {"follow": share of the thigh's turn, "swing": share of a gown that hangs loose}.
     J["skirt"] = {"follow": 0.85, "swing": GOWN_SWING, **table.get("skirt", {})}
     return rig, J

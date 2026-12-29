@@ -1,9 +1,6 @@
 """Maren, the sorceress: long violet waves under a silver circlet, indigo robe with a pointed mantle, crystal staff, book at the belt."""
-from face_drawn import drawn_face
-from hair_paint import ribbons
 from parts import *
-from parts_finery import circlet, drops, lens_brooch, open_diamonds
-from parts_hair import Mane, ring_point
+from parts_finery import lens_brooch, open_diamonds
 from parts_robe import bell_sleeve, cape_border, collar, gown_chains, leave_away, mantle
 from parts_woman import lady
 from parts_staff import crystal_head, ferrule, shaft, tome
@@ -29,71 +26,13 @@ F = Fighter("maren", SKELETON, {
     "Gold": GOLD, "Silver": metal("#c9c2d2", 0.28), "Amethyst": metal("#9a34f0", 0.14, 0.2, glow=0.35),
     "Leather": matte("#5c3626", 0.60), "Boot": matte("#4c2d23", 0.56), "Sole": matte("#4a2c22", 0.75), "Paper": matte("#f0dcb8", 0.8),
 })
-SKIN = "#f9b285"
 
 # ---------------------------------------------------------------- head
 # Outline of the drawn face: height, half width.
 FACE = ((0.7735, 0.0080), (0.7800, 0.0265), (0.7900, 0.0400), (0.8000, 0.0480), (0.8100, 0.0545), (0.8200, 0.0590), (0.8300, 0.0625), (0.8450, 0.0665), (0.8600, 0.0690), (0.8800, 0.0710), (0.9000, 0.0705), (0.9200, 0.0680), (0.9500, 0.0600))
 H = F.head(scale=0.80, **lady(FACE))
-drawn_face(H, "maren_face.png", "faces_maren.png", marks=(214, 387.5, 514), outline=FACE, hide=[[(-0.012, 0.970), (0.012, 0.970), (0.0035, 0.919), (-0.0035, 0.919)]] + [both_ for s in (1, -1) for both_ in ([(0.0685 * s, 0.896), (0.0685 * s, 0.940), (0.09 * s, 0.940), (0.09 * s, 0.896)], [(0.0705 * s, 0.897), (0.0690 * s, 0.888), (0.0690 * s, 0.868), (0.09 * s, 0.868), (0.09 * s, 0.897)])], gain=0.90, warm=1.22, rose=0.30)
-H.build(2700, hide=lambda c: c[:, 1] > 0.968 - 0.30 * (0.05 - c[:, 2]))
-V1, V2 = ("#26072f", "#4c165f", "#9a49b2", "#5e2074"), ("#1d052a", "#3d1150", "#82389b", "#4c1862")
-ribbons(F.picture("maren_hair.png"), [V1, V2, V1, V2, V1, V2, V1, V2])
-
-H.hair_cap(ears=True, tint=1.0, uv=(0.06, 0.30), cut=(0.952, 0.070, 0.76, 0.65), radii=(0.104, 0.116, 0.112), center=(0, 0.922, -0.026))
-M = Mane(H, seed=11)
-rng = np.random.default_rng(4)
-BAND = [(0, 0.950), (22, 0.950), (55, 0.932), (90, 0.904), (130, 0.898), (180, 0.896)]
-band_y = lambda az: np.interp(abs((az + 180) % 360 - 180), *zip(*BAND))
-band_r = lambda az: np.interp(abs((az + 180) % 360 - 180), [60, 90, 130, 180], [0.094, 0.102, 0.112, 0.114])
-# Combed from a parting on her left over to both sides and back; every strand ends below the circlet.
-B = lambda az, d=0.0: (az, band_y(az) - 0.004, band_r(az) + d)
-for e, root, lift, w in ((180, (10, 66, .004), .036, .036), (158, (30, 80, .004), .038, .034), (202, (60, 84, .004), .042, .034), (136, (26, 74, .002), .036, .033), (224, (20, 82, .004), .046, .034),
-                         (114, (23, 66, .000), .034, .032), (246, (16, 74, .002), .048, .034),):
-    M.swoop(root, B(e), lift * (0.45 if abs(e) > 130 else 0.12) + rng.uniform(-.003, .003), bow=0.012, w=w, h=w * 0.6)
-# The front as it is drawn: big rolls that rise at the diadem and fall to both sides over the circlet.
-R_ = dict(steps=12, sides=6, root=0.62, belly=0.45, point=3.0)
-for w, way in ((0.0230, ((0.004, 0.962, .002), (-0.022, 0.982, .010), (-0.058, 0.970, .014), (-0.090, 0.935, .018), (-0.108, 0.900, .026))),
-               (0.0250, ((0.008, 0.968, .002), (-0.018, 1.003, .012), (-0.062, 0.996, .022), (-0.098, 0.962, .028), (-0.122, 0.925, .040))),
-               (0.0270, ((0.012, 0.975, .002), (0.002, 1.022, .020), (-0.045, 1.028, .030), (-0.088, 1.000, .034), (-0.110, 0.950, .034), (-0.112, 0.910, .034))),
-               (0.0260, ((0.030, 0.985, .004), (0.022, 1.020, .018), (-0.018, 1.036, .028), (-0.066, 1.020, .036), (-0.104, 0.988, .042), (-0.114, 0.940, .040))),
-               (0.0220, ((0.016, 0.962, .002), (0.042, 0.974, .010), (0.066, 0.960, .012), (0.084, 0.930, .014), (0.094, 0.898, .018))),
-               (0.0250, ((0.022, 0.968, .002), (0.048, 0.990, .012), (0.074, 0.974, .016), (0.092, 0.940, .018), (0.097, 0.903, .022))),
-               (0.0260, ((0.032, 0.985, .004), (0.044, 1.014, .018), (0.068, 1.004, .024), (0.090, 0.970, .026), (0.097, 0.925, .026)))):
-    M.front(way, w, w * 0.70, **R_)
-# Below the circlet: a dark ground, then combed waves in two layers down the back.
-M.body([(0.905, 0.098, 0.104), (0.850, 0.112, 0.134), (0.760, 0.130, 0.160), (0.660, 0.118, 0.166), (0.590, 0.080, 0.160)], chain="hair1", arc=(92, 268), tint=0.8)
-chain = lambda az: "hair0" if az < 146 else "hair2" if az > 214 else "hair1"
-K = dict(steps=18, h=0.026, root=0.80, belly=0.5, point=2.0, lift=0.6)
-K = {**K, "steps": 15}
-for s in (1, -1):  # two halves that mirror each other, longest in the middle
-    g = lambda *w: [w[0]] + [(180 - (180 - a) * s, y, r) for a, y, r in w[1:]]
-    m = lambda a: 180 - (180 - a) * s
-    M.sheaf(g(B(m(88)), (92, 0.850, 0.138), (100, 0.745, 0.178), (118, 0.650, 0.200), (146, 0.585, 0.208)), g(B(m(176)), (174, 0.850, 0.150), (168, 0.745, 0.188), (180, 0.610, 0.204), (188, 0.462, 0.212)),
-            5, 0.0450, chain, wave=0.027 * s, phase=0.3, step=0.10, turns=1.35, uneven=0.25, **K)
-    M.sheaf(g(B(m(112), .006), (114, 0.850, 0.154), (122, 0.750, 0.198), (142, 0.670, 0.214), (158, 0.590, 0.224)), g(B(m(160), .006), (158, 0.850, 0.162), (148, 0.745, 0.204), (166, 0.640, 0.218), (176, 0.520, 0.224)),
-            3, 0.0400, chain, wave=0.030 * s, phase=0.9, step=0.15, turns=1.30, uneven=0.3, **K)
-# Curls that leave the outline.
-for az, d, c in ((104, 0, "hair0"), (256, 1, "hair2"), (118, 1, "hair0"), (240, 0, "hair2")):
-    s = 1 if az < 180 else -1
-    M.flow([B(az), (az - 4 * s, 0.850, 0.150), (az - 8 * s, 0.760 - 0.03 * d, 0.196), (az - 2 * s, 0.690 - 0.05 * d, 0.206), (az - 22 * s, 0.655 - 0.06 * d, 0.232), (az - 30 * s, 0.690 - 0.06 * d, 0.250)], 0.030, wave=0.014, turns=1.2, phase=1.0 + d, chain=c, **K)
-# Behind the ears and forward over the shoulders, more of it on the right.
-for s, ch, more in ((1, "hair3", 0), (-1, "hair4", 1)):
-    q = 0.93 if s > 0 else 1.0  # narrower on her left
-    fl = lambda *w: [(a * s, y, r) for a, y, r in w]
-    M.sheaf(fl(B(100), (100, 0.870, 0.140), (100, 0.780, 0.166), (88, 0.690, 0.186), (70, 0.620 - 0.04 * more, 0.190)), fl(B(112), (110, 0.870, 0.146), (108, 0.780, 0.180), (96, 0.690, 0.206 + .010 * more), (80, 0.600 - 0.05 * more, 0.222 + .026 * more)),
-            2 + more, 0.0290, ch, wave=0.024, phase=1.2 if s > 0 else 4.0, step=0.35, turns=1.8, start=-0.10, fall=(0.89, 0.76), **K)
-    # Two full waves close beside the cheek, as drawn, and the short strand in front of the ear.
-    S = dict(chain=ch, steps=16, sides=5, root=0.60, belly=0.32, point=2.4, fall=(0.88, 0.74))
-    M.front([(0.080 * s, 0.920, None, .026), (0.089 * s, 0.893, None, .028), (0.114 * s * q, 0.862, None, .024), (0.127 * s * q, 0.825, None, .018), (0.108 * s * q, 0.782, None, .026), (0.090 * s, 0.742, None, .056), (0.100 * s * q, 0.700, None, .104), (0.124 * s * q, 0.664 - .02 * more, None, .110), (0.116 * s * q, 0.626 - .03 * more, None, .112)], 0.0285, 0.0180, **S)
-    M.front([(0.090 * s, 0.915, None, -.008), (0.112 * s * q, 0.888, None, -.014), (0.143 * s * q, 0.852, None, -.020), (0.146 * s * q, 0.812, None, -.016), (0.124 * s * q, 0.768, None, .008), (0.122 * s * q, 0.725, None, .056), (0.150 * s * q, 0.684, None, .070), (0.150 * s * q, 0.645 - .03 * more, None, .070)], 0.0290, 0.0185, **S)
-    M.front([(0.084 * s, 0.905, None, -.022), (0.096 * s, 0.860, None, -.022), (0.098 * s, 0.815, None, -.018), (0.082 * s, 0.772, None, -.008)], 0.0300, 0.0160, chain=ch, strip=1, steps=9, sides=5, root=0.7, belly=0.4, point=2.5, fall=(0.88, 0.74))
-    M.front([(0.060 * s, 0.950, .004), (0.0715 * s, 0.925, .004), (0.0765 * s, 0.895, .004), (0.0755 * s, 0.868, .003), (0.0685 * s, 0.843, .001)], 0.0105, 0.006, steps=9, sides=5, root=0.8, belly=0.3, point=1.6)
-on = circlet(H, BAND, w=0.0125, h=0.0080, over=M, dip=0.012, limit=lambda a: band_r(a) + np.interp(abs(a), [60, 100, 135, 180], [0.013, 0.016, 0.032, 0.050]))
-M.done()
-p, n = on(0)
-F.gem("brow_gem", "head", "Amethyst", H.place(p + n * 0.009 + v3(0, 0.002, 0)), n, v3(0, 1, 0), 0.0132, 0.0212, 0.009, "Silver", 0.0040, ao=0.4)
-drops(H, on, 45, r=0.0085, link=0.017)
+from head_maren import maren
+maren(F, H)
 
 # ---------------------------------------------------------------- body
 F.trunk([(0.540, 0.104, 0.084, 0.084), (0.600, 0.096, 0.078, 0.076), (0.655, 0.076, 0.068, 0.064), (0.720, 0.090, 0.086, 0.076), (0.775, 0.100, 0.088, 0.082), (0.825, 0.086, 0.062, 0.070), (0.860, 0.050, 0.044, 0.046)])

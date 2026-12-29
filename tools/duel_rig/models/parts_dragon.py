@@ -153,8 +153,8 @@ def claws(F, s, mat="Ivory", scale=1.0, grip=0.0145, size=0.0062, length=0.024, 
         F.add("claw", "hand", mat, *sweep(c, round_profile(6), scale=np.array([1.0, 0.95, 0.72, 0.40, 0.04]) * size * r * scale, crease=70), side=t)
 
 
-def paw(F, s, r, size=(0.078, 0.055, 0.115), toes=3, turn=8, mat="Skin", claw="Ivory", tris=760, uv=0.004):
-    """Bare foot with toes and claws. r: radius of the leg at the ankle; size: half width, height, how far it reaches forward."""
+def paw(F, s, r, size=(0.078, 0.055, 0.115), toes=3, turn=8, mat="Skin", claw="Ivory", tris=760, uv=0.004, top=1.0):
+    """Bare foot with toes and claws. r: radius of the leg at the ankle, top: how far it narrows upwards; size: half width, height, how far it reaches forward."""
     an = F.j("foot_" + TAG[s])
     ground = an * v3(1, 0, 1)
     m = rot((0, 1, 0), turn * s)
@@ -164,48 +164,59 @@ def paw(F, s, r, size=(0.078, 0.055, 0.115), toes=3, turn=8, mat="Skin", claw="I
 
     def f(p):
         q = (p - ground) @ m
-        d = join(bone(q, (0, h * 0.72, -0.030), (0, h * 0.62, ln * 0.45), w * 0.80, w * 0.86), bone(q, (0, h, -0.006), (0, an[1] + 0.05, -0.004), r * 1.04, r), 0.040)
+        d = join(bone(q, (0, h * 0.72, -0.030), (0, h * 0.62, ln * 0.45), w * 0.80, w * 0.86), bone(q, (0, h, -0.006), (0, an[1] + 0.05, -0.004), r * 1.04, r * top), 0.032)
         for x in xs:
             d = join(d, ball(q, tip(x) * [1, 1, 0.80] + v3(0, h * 0.52, 0), (w * 0.36, h * 0.52, ln * 0.34)), 0.008)
         return common(d, -q[..., 1] + 0.001, 0.008)
     P, N = field_mesh(f, ground + v3(-w * 1.5, -0.002, -0.13), ground + v3(w * 1.5, an[1] + 0.045, ln + 0.05), 0.0055, tris)
     F.add("paw", "boot", mat, P, N, np.full(P.shape[:2] + (2,), uv), side=TAG[s])
     for x in xs:
-        a = np.linspace(-np.pi / 2, np.pi / 2, 7)
+        a = np.linspace(-np.pi / 2, np.pi / 2, 9)
         c = tip(x)
         rows = []
-        for v in np.linspace(0, 1, 6):  # a blunt half shell round the toe
-            q = math.sqrt(max(1 - v ** 2.2, 0.0)) * 0.98 + 0.02
-            rows.append(np.stack([c[0] + np.sin(a) * w * 0.335 * q, 0.002 + np.cos(a) * h * 0.86 * q, 0 * a + c[2] * 0.93 + v * ln * 0.30], -1))
+        for v, k in ((0.0, 0.86), (0.0, 1.0), (0.22, 1.0), (0.45, 1.0), (0.66, 1.0), (0.84, 1.0), (0.95, 1.0), (1.0, 1.0)):  # a blunt half shell over the toe
+            q = math.sqrt(max(1 - v ** 2.4, 0.0)) * 0.98 + 0.02
+            rows.append(np.stack([c[0] + np.sin(a) * w * 0.385 * q * k, 0.002 + np.cos(a) * h * 1.12 * q * k, c[2] * 0.86 + (1 - np.cos(a)) * ln * 0.10 * (1 - v) + v * ln * 0.38], -1))
         P, N = sheet(np.array(rows) @ m.T + ground, 0.003, crease=60, back=False, center=(v3(c[0], 0.0, c[2] * 0.9)) @ m.T + ground)
         F.add("foot_claw", "foot", claw, P, N, side=TAG[s])
 
 
-def tail(F, chain_, path, r, mat="Skin", belly="Belly", plates=6, rows=24, sides=14, uv=0.004, flat=0.9):
-    """Tail along points, on a chain of the skeleton: overlapping plates on top, a lighter band below. r: radii along it."""
-    t = np.linspace(0, 1, rows)
-    c = spline(np.array(path, float), t)
+def tail(F, chain_, path, r, mat="Skin", belly="Belly", top=None, plates=6, rows=24, sides=16, uv=0.004, flat=0.9):
+    """Tail along points, on a chain of the skeleton: overlapping pointed plates on top, a lighter band below. r: radii along it."""
+    c = spline(np.array(path, float), np.linspace(0, 1, 200))
+    far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))])
+    c = np.stack([np.interp(np.linspace(0, far[-1], 200), far, c[:, i]) for i in range(3)], -1)
     d = unit(np.gradient(c, axis=0))
-    x = unit(np.cross(np.broadcast_to(v3(0, 1, 0), d.shape), d))
+    x = np.broadcast_to(v3(1, 0, 0), d.shape)
     up = np.cross(d, x)
-    a = np.linspace(0, 2 * np.pi, sides, endpoint=False)
-    rad = np.interp(t, np.linspace(0, 1, len(r)), r)
-    G = []
-    for i in range(rows):
-        top = np.clip(np.cos(a), 0, 1)
-        phase = t[i] * (plates + 0.5) - 0.22 * (1 - np.abs(np.sin(a)))
-        step = (phase % 1.0) * 0.11 * smoothstep(0.1, 0.5, np.cos(a)) * (1 - t[i] ** 3)
-        ridge_ = 0.05 * np.exp(-(np.angle(np.exp(1j * a)) / 0.25) ** 2)
-        q = rad[i] * (1 + step + ridge_)
-        G.append(c[i] + x[i] * (np.sin(a) * q)[:, None] + up[i] * (np.cos(a) * q * flat)[:, None])
-    G = np.array(G)
-    P = grid_tris(G, wrap_u=True)
-    mid = grid_tris(np.broadcast_to(c[:, None], G.shape), wrap_u=True)
-    if (np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]) * (P.mean(1) - mid.mean(1))).sum() < 0:
-        P, mid = P[:, ::-1], mid[:, ::-1]
-    N = corner_normals(P, 32)
-    near = np.linalg.norm(mid.mean(1)[:, None] - c, axis=-1).argmin(-1)
-    under = ((P.mean(1) - c[near]) * up[near]).sum(-1) / rad[near] < -0.42
-    share = np.linalg.norm(mid[:, :, None] - c, axis=-1).argmin(-1) / (rows - 1.0)
-    for sel, m in ((~under, mat), (under, belly)):
-        F.add("tail", chain_, m, P[sel], N[sel], np.full(P[sel].shape[:2] + (2,), uv) if m == mat else None, share=share[sel])
+    up = up * np.where(up[:1] @ v3(0, 0, -1) < 0, -1, 1)[:, None]
+
+    def skin(t, a, off=0.0):
+        f = np.clip(t, 0, 1) * 199
+        q = np.interp(t, np.linspace(0, 1, len(r)), r)
+        pick = lambda m: np.stack([np.interp(f, np.arange(200), m[:, i]) for i in range(3)], -1)
+        out = pick(x) * np.sin(a)[..., None] + pick(unit(up)) * (np.cos(a) * flat)[..., None]
+        return pick(c) + out * (q + off)[..., None]
+
+    def put(name, m, P, N):
+        f = np.linalg.norm(P[:, :, None] - c[::4], axis=-1).argmin(-1) * 4 / 199.0
+        F.add(name, chain_, m, P, N, np.full(P.shape[:2] + (2,), uv) if m == "Skin" else None, share=np.clip(f, 0, 1))
+    half = 2 * np.pi * 0.30
+    t = np.linspace(0, 1, rows)
+    for m, a in ((mat, np.linspace(-half, half, sides - 4)), (belly, np.linspace(half, 2 * np.pi - half, 7))):
+        G = skin(*np.meshgrid(t, a, indexing="ij"))
+        P = grid_tris(G)
+        out = grid_tris(G - np.stack([np.interp(t * 199, np.arange(200), c[:, i]) for i in range(3)], -1)[:, None])
+        P = facing(P, out)
+        put("tail", m, P, corner_normals(P, 60))
+    edge = np.linspace(0.03, 0.93, plates + 1)
+    a = np.linspace(-1, 1, 9)
+    for t0, t1 in zip(edge, edge[1:]):
+        rad = np.interp(t1, np.linspace(0, 1, len(r)), r)
+        G = []
+        for v, off in ((0.0, 0.0), (0.45, 0.055), (0.90, 0.13), (1.0, 0.11), (1.0, -0.03)):
+            low = t1 + (t1 - t0) * (0.34 - 0.62 * np.abs(a))
+            G.append(skin(t0 + (low - t0) * v, a * np.radians(74), rad * off * (1 - 0.35 * np.abs(a) ** 3) + 0.001))
+        G = np.array(G)
+        P = facing(grid_tris(G), grid_tris(G - np.interp((t0 + t1) / 2 * 199, np.arange(200), c[:, 1]) * v3(0, 1, 0) - np.interp((t0 + t1) / 2 * 199, np.arange(200), c[:, 2]) * v3(0, 0, 1)))
+        put("tail_plate", top or mat, P, corner_normals(P, 40))

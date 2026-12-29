@@ -20,54 +20,9 @@ F = Orc("archer_1", SKELETON, {
 })
 
 # ---------------------------------------------------------------- head
-FACE = ((0.7735, 0.0070), (0.7820, 0.0170), (0.7940, 0.0300), (0.8070, 0.0430), (0.8200, 0.0530), (0.8455, 0.0640), (0.8790, 0.0690), (0.9060, 0.0690), (0.9500, 0.0630))
-H = goblin_head(F, FACE, scale=1.20, nose=[((0.893, 0.079), 0.0070), ((0.879, 0.101), 0.0115), ((0.864, 0.127), 0.0100), ((0.846, 0.149), 0.0028)], width=0.84, neck=(0.036, 0.031))
-drawn_face(H, "archer_1_face.png", "faces_enemy_archer.png", marks=(197, 431, 551), outline=FACE, rose=0.0, gain=0.92, warm=1.05)
-tone_skin(F.picture("archer_1_face.png"), (0.90, 0.95, 0.95))
-H.build(2900, hide=lambda c: (c[:, 1] > np.minimum(0.938, 0.950 - 0.40 * (0.05 - c[:, 2]))))
-goblin_ears(H, length=0.140, half=0.044, way=(0.92, 0.30, -0.30), root=(0.076, 0.856, -0.010), curl=0.016)
-for s in (1, -1):
-    OrcHead.hoop(H, (0.0930 * s, 0.8200, 0.0020), 0.0145, 0.0034, axis=(0.55 * s, 0, 1), mat="Gold", count=14)
-    for g, y, r in ((52, 0.868, 0.0052), (47, 0.854, 0.0066), (57, 0.848, 0.0048)):  # warts
-        p, n = H.ring(np.array([y]), np.array([D(g * s)]))
-        q = dome(H.place(p[0]), n[0], r * 1.2, r * 0.85, 9, 3)
-        F.add("wart", "head", "Skin", *q, np.full(q[0].shape[:2] + (2,), 0.004), 0.86)
+from head_archer_1 import build_head
 
-# Hood: smooth over the skull, down to the neck behind, a curled point on top that leans to the left.
-
-
-def hood(p):
-    d = ball(p, (0, 0.930, -0.022), (0.104, 0.092, 0.121))
-    d = join(d, ball(p, (0, 0.868, -0.060), (0.074, 0.070, 0.066)), 0.030)
-    d = join(d, chain(p, [v3(-0.010, 1.000, -0.022), v3(0.002, 1.034, -0.024), v3(0.026, 1.057, -0.026), v3(0.056, 1.050, -0.028), v3(0.068, 1.036, -0.028)], [0.048, 0.030, 0.0190, 0.0095, 0.002], 0.006), 0.030)
-    e = p[..., 1] * 0.9 + 0.55 * p[..., 0] + 0.35 * p[..., 2]
-    d = d - 0.0030 * np.sin(e * 2 * np.pi / 0.036) * smoothstep(0.985, 1.010, p[..., 1])
-    x = np.abs(p[..., 0])
-    edge = 0.9265 - 2.0 * np.maximum(x - 0.012, 0) ** 1.75  # arch over the brow
-    cheek = np.interp(p[..., 1], [0.79, 0.83, 0.862, 0.90], [-0.070, -0.020, 0.018, 0.024])
-    return np.maximum(np.maximum(d, np.minimum(edge - p[..., 1], p[..., 2] - cheek)), 0.806 - p[..., 1])
-
-
-P, N = field_mesh(hood, (-0.120, 0.795, -0.150), (0.120, 1.090, 0.110), 0.0042, 2300)
-inside = ball(P.mean(1), (0, 0.900, -0.015), (0.074, 0.120, 0.090)) < 0
-H.add("hood", "Hood", P[~inside], N[~inside], ao=0.8)
-rim_a = np.linspace(-62, 62, 23)
-pts = np.array([on_cap(H, hood, g, 0.9320 - 2.0 * max(abs(0.094 * math.sin(D(g))) - 0.012, 0) ** 1.75, 0.0002) for g in rim_a])
-H.add("hood_rim", "Hood", *sweep(pts[:, 0], half_round(0.0080, 0.0036, 4), pts[:, 1], crease=60), ao=0.4)
-p = np.array([on_cap(H, hood, 180, y, 0.0002) for y in np.linspace(0.830, 1.000, 9)])
-H.add("hood_seam", "Hood", *sweep(p[:, 0], half_round(0.0045, 0.0028, 3), p[:, 1], crease=70), ao=0.4)
-patch(H, hood, [(14, 0.995), (54, 0.990), (56, 0.950), (17, 0.953)])
-for y, row in ((0.992, (18, 29, 40, 51)), (0.952, (22, 35, 48))):
-    for g in row:
-        a, n = on_cap(H, hood, g, y - 0.0085)
-        b, _ = on_cap(H, hood, g + 1, y + 0.0085)
-        stitch(H, a + n * 0.004, b + n * 0.003, n, r=0.0021, h=0.0042)
-for s in (1, -1):
-    for g, y in ((76, 0.912), (72, 0.888)):
-        a, n = on_cap(H, hood, g * s, y - 0.0090)
-        b, _ = on_cap(H, hood, (g + 9) * s, y + 0.0110)
-        stitch(H, a, b, n, r=0.0026, h=0.0060)
-OrcHead.tusk(H, [(-0.074, 0.952, 0.042), (-0.103, 0.978, 0.044), (-0.114, 1.006, 0.042), (-0.108, 1.036, 0.038)], 0.0225, sides=9, steps=9, name="horn", mat="Horn")
+build_head(F, F.head(scale=1.20))
 
 # ---------------------------------------------------------------- body
 F.trunk([(0.400, 0.096, 0.080, 0.080), (0.450, 0.100, 0.084, 0.084), (0.500, 0.100, 0.084, 0.080), (0.570, 0.102, 0.086, 0.080), (0.640, 0.108, 0.082, 0.080), (0.695, 0.092, 0.066, 0.070), (0.745, 0.052, 0.048, 0.052)])
