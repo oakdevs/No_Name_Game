@@ -86,7 +86,7 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 	if outcome == "block":
 		_fit_block()
 	else:
-		brace = DuelClips.caught(target.style)
+		brace = _giving_way(DuelClips.caught(target.style))
 		_fit_attack(_body_front(), ["head", "chest", "hips"], LEEWAY * target.rig.height)
 	contact = attack.time_of(&"contact")
 	_attacker_line.add(0.0, attack)
@@ -97,7 +97,7 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 			brace_at = contact - DuelClips.BLOCK_LEAD
 		"miss":
 			brace_at = contact - DuelClips.DODGE_LEAD
-			brace = DuelClips.dodge(_room_to_dodge(), target.style)
+			brace = _giving_way(DuelClips.dodge(_room_to_dodge(), target.style))
 			if crit and (DuelStyles.is_pole(attacker.style) or DuelStyles.is_pole(target.style)):
 				# A long weapon is slow to go: whoever got out of its way comes back when it does.
 				brace.pause(DuelClips.DODGED, attack.time_of(&"free") - contact - DODGED_LONG_ENOUGH)
@@ -108,7 +108,7 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 			if lethal:
 				reaction = DuelClips.death(crit, target.style)
 			else:
-				reaction = DuelClips.heavy_hit(target.style) if crit else DuelClips.flinch(target.style)
+				reaction = _giving_way(DuelClips.heavy_hit(target.style) if crit else DuelClips.flinch(target.style))
 	if DuelStyles.is_pole(target.style) and not DuelStyles.is_pole(attacker.style) and not lethal and not DuelStyles.is_mounted(target.style):
 		# A long weapon would sweep whoever stands close: it comes back when the other one is away.
 		if outcome == "block":
@@ -123,17 +123,24 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 	target.restore()
 
 
+## A horse steps out of the way of another one: a rider with a sword comes by on the far side, all others on the near one.
+func _giving_way(clip: DuelClip) -> DuelClip:
+	if attacker.style == DuelStyles.RIDER_SWORD and DuelStyles.is_mounted(target.style):
+		DuelMountClips.other_side(clip)
+	return clip
+
+
 ## The arm lifts the shield and the chest turns it to where the blow comes in, as far as they can; the blow is tipped
 ## for the rest.
 func _fit_block() -> void:
 	if not target.rig.has_shield:
-		brace = DuelClips.block(false, target.style)
+		brace = _giving_way(DuelClips.block(false, target.style))
 		attack = attacker.fitted_attack(crit, _guard_front(), false, false, LEEWAY * target.rig.height)
 		return
 	var up: float = 0.0
 	var across: float = 0.0
 	for _pass: int in range(6):
-		brace = DuelClips.block(true, target.style, up, across)
+		brace = _giving_way(DuelClips.block(true, target.style, up, across))
 		var stop: Vector3 = _guard_front()
 		attack = attacker.fitted_attack(crit, stop, true, false)
 		attacker.solve_clip(attack, attack.time_of(&"contact"))
@@ -144,7 +151,7 @@ func _fit_block() -> void:
 			break
 		up = clampf(up + missing.y / target.rig.arm_length(), -MAX_RAISE, MAX_RAISE)
 		across = clampf(across - missing.x / (target.rig.arm_length() * 0.8), -0.5, 1.5)
-	brace = DuelClips.block(true, target.style, up, across)
+	brace = _giving_way(DuelClips.block(true, target.style, up, across))
 	_fit_attack(_guard_front(), ["shield"], _shield_leeway().y)
 
 
@@ -232,6 +239,9 @@ func _room_to_dodge() -> float:
 	var forward: Vector3 = Vector3(cos(angle), 0.0, -sin(angle)) * side
 	var near: Vector3 = Vector3(sin(angle), 0.0, cos(angle))
 	var wanted: float = clampf(attacker.rig.blade_width, DAYLIGHT, 0.20) + (0.05 if crit else 0.02) + (0.05 if DuelStyles.is_pole(attacker.style) else 0.0)
+	if attacker.style == DuelStyles.RIDER_SWORD and DuelStyles.is_mounted(target.style):
+		# The level cut ends right before the nose of the other horse.
+		wanted += 0.06
 	var reaches: PackedFloat32Array = PackedFloat32Array()
 	for i: int in range(-6, 13):
 		attacker.solve_clip(attack, contact + float(i) / 60.0)
@@ -241,7 +251,7 @@ func _room_to_dodge() -> float:
 		reaches.append(reach)
 	var more: float = 0.0
 	for _pass: int in range(3):
-		var clip: DuelClip = DuelClips.dodge(more, target.style)
+		var clip: DuelClip = _giving_way(DuelClips.dodge(more, target.style))
 		var gap: float = INF
 		for i: int in range(-6, 13):
 			target.solve_clip(clip, contact + float(i) / 60.0 - brace_at)

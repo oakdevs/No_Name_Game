@@ -10,7 +10,13 @@ const MODEL_DIR: String = DuelRig.MODEL_DIR
 ## Model of the rider -> model of the animal.
 const BEASTS: Dictionary = {
 	"aldric": "horse_aldric",
+	"cavalier_1": "horse_cavalier",
+	"paladin": "horse_paladin",
 }
+## The same rider with a sword in the hand is a model of its own under this name, on the same animal.
+const WITH_SWORD: String = "_sword"
+## A weapon that reaches further than this is a lance.
+const LANCE: float = 0.70
 ## Further from the middle of the stage than a fighter on foot: room for the animal and for a run-up.
 const HOME: float = 1.70
 ## Metres covered by one stride, and by the body while one hoof is on the ground.
@@ -77,7 +83,7 @@ class _Strand:
 
 
 static func beast_of(key: String) -> String:
-	var beast: String = String(BEASTS.get(key, ""))
+	var beast: String = String(BEASTS.get(key.trim_suffix(WITH_SWORD), ""))
 	return beast if beast != "" and ResourceLoader.exists("%sbeast_%s.glb" % [MODEL_DIR, beast]) else ""
 
 

@@ -18,6 +18,12 @@ const DUELS: Array[Array] = [
 	["vargan:dragoon", "aldric:rider", [[true, "hit", false, false], [false, "miss", false, false], [true, "miss", false, false], [false, "hit", false, false]]],
 	["aldric:rider", "aldric:rider", [[true, "hit", false, false], [false, "miss", false, false], [true, "block", false, false], [false, "hit", true, true]]],
 	["aldric:rider", "aldric:rider", [[true, "miss", true, false], [false, "block", true, false], [true, "hit", false, true]]],
+	["cavalier_1:rider", "brigand_1", [[true, "hit", false, false], [false, "block", false, false], [true, "hit", true, true]]],
+	["cavalier_1:rider", "paladin:rider", [[true, "hit", false, false], [false, "block", false, false], [true, "miss", false, false], [false, "hit", true, true]]],
+	["aldric_sword:rider_sword", "brigand_1", [[true, "hit", false, false], [false, "hit", false, false], [true, "miss", false, false], [true, "hit", true, true]]],
+	["rowan", "aldric_sword:rider_sword", [[false, "block", false, false], [true, "hit", false, false], [false, "miss", true, false], [false, "hit", false, true]]],
+	["paladin_sword:rider_sword", "cavalier_1:rider", [[true, "hit", false, false], [false, "hit", false, false], [true, "miss", false, false], [true, "block", false, false], [true, "hit", true, true]]],
+	["cavalier_1_sword:rider_sword", "paladin_sword:rider_sword", [[true, "miss", true, false], [false, "block", true, false], [true, "hit", false, true]]],
 ]
 
 
@@ -217,6 +223,7 @@ func _duels() -> Array[Array]:
 
 func run_tests(t: TestContext) -> void:
 	t.run_case("mounts_are_complete", func() -> void: _test_models(t))
+	t.run_case("riders_take_the_weapon_of_the_battle", func() -> void: _test_casting(t))
 	t.run_case("mounted_clips_end_in_the_guard", func() -> void: _test_clips(t))
 	t.run_case("mounted_blows_arrive_and_only_then", func() -> void: _test_contact(t))
 	t.run_case("mounted_miss_shows_daylight", func() -> void: _test_daylight(t))
@@ -234,8 +241,11 @@ func run_tests(t: TestContext) -> void:
 func _keys() -> Array[String]:
 	var out: Array[String] = []
 	for key: String in DuelMount.BEASTS:
-		if DuelMount.beast_of(key) != "":
-			out.append(key)
+		if DuelMount.beast_of(key) == "":
+			continue
+		for each: String in [key, key + DuelMount.WITH_SWORD]:
+			if DuelRig.has_model(each):
+				out.append(each)
 	return out
 
 
@@ -244,6 +254,7 @@ func _test_models(t: TestContext) -> void:
 	for key: String in _keys():
 		var actor: DuelActor = DuelActor.new()
 		t.assert_true(actor.setup(key, "player", DuelStyles.RIDER, true, DuelMount.HOME) and actor.rig.mount != null, "%s has an animal" % key)
+		t.assert_eq(actor.style, DuelStyles.RIDER_SWORD if key.ends_with(DuelMount.WITH_SWORD) else DuelStyles.RIDER, "%s fights with what is in the hand" % key)
 		var rig: DuelRig = actor.rig
 		for bone: String in ["body", "hips", "chest", "head", "jaw", "tail_0", "saddle", "fhoof_l", "fhoof_r", "hhoof_l", "hhoof_r"]:
 			t.assert_true(rig.mount._id.has(bone), "%s: the animal has %s" % [key, bone])
@@ -255,12 +266,35 @@ func _test_models(t: TestContext) -> void:
 		actor.free()
 
 
+## Who rides in a duel, and with the lance or the sword, follows from the unit and its weapon.
+func _test_casting(t: TestContext) -> void:
+	var reg: DataRegistry = DataRegistry.new()
+	t.assert_empty(reg.load_all(), "The data load")
+	for id: String in ["aldric_lancer", "aldric", "cavalier_1"]:
+		var unit: UnitInstance = UnitInstance.create_from_spawn({"unit_id": "a", "character_id": id}, reg)
+		var key: String = "cavalier_1" if id == "cavalier_1" else "aldric"
+		for with: Array in [["lance", key, DuelStyles.RIDER], ["sword", key + DuelMount.WITH_SWORD, DuelStyles.RIDER_SWORD]]:
+			var cast: Dictionary = DuelCasting.fighter(unit, reg, with[0], "plains")
+			t.assert_eq(cast.get("model", ""), with[1], "%s with a %s" % [id, with[0]])
+			t.assert_eq(cast.get("style", ""), with[2], "%s fights with a %s" % [id, with[0]])
+	var captain: UnitInstance = UnitInstance.create_from_spawn({"unit_id": "b", "character_id": "garrison_captain"}, reg)
+	t.assert_true(not DuelStyles.is_mounted(DuelCasting.fighter(captain, reg, "sword", "plains").get("style", "")), "The captain of the garrison fights on foot")
+
+
 func _test_clips(t: TestContext) -> void:
-	var style: String = DuelStyles.RIDER
+	for style: String in [DuelStyles.RIDER, DuelStyles.RIDER_SWORD]:
+		_test_clips_of(t, style)
+
+
+func _test_clips_of(t: TestContext, style: String) -> void:
 	var clips: Dictionary = {
 		"attack": DuelClips.attack(style, false, 1.4), "critical": DuelClips.attack(style, true, 1.4), "rebound": DuelClips.rebound(style, 1.4), "flinch": DuelClips.flinch(style),
 		"heavy_hit": DuelClips.heavy_hit(style), "block": DuelClips.block(true, style), "dodge": DuelClips.dodge(0.1, style), "victory": DuelClips.victory(style),
+		"flinch to the other side": DuelClips.flinch(style), "dodge to the other side": DuelClips.dodge(0.1, style),
 	}
+	for name: String in clips:
+		if name.ends_with("other side"):
+			DuelMountClips.other_side(clips[name])
 	for name: String in clips:
 		var clip: DuelClip = clips[name]
 		var guard: DuelRidePose = DuelRidePose.new()
@@ -276,8 +310,8 @@ func _test_clips(t: TestContext) -> void:
 			if gap > off:
 				off = gap
 				what = channel
-		t.assert_true(off < 0.02, "%s ends in the guard (%s is off by %.3f)" % [name, what, off])
-		t.assert_true(end.gait < 0.001, "%s does not end in a gallop" % name)
+		t.assert_true(off < 0.02, "%s: %s ends in the guard (%s is off by %.3f)" % [style, name, what, off])
+		t.assert_true(end.gait < 0.001, "%s: %s does not end in a gallop" % [style, name])
 
 
 static func _gap(a: Variant, b: Variant) -> float:
@@ -295,7 +329,7 @@ func _test_contact(t: TestContext) -> void:
 		for b: int in range(blows.size()):
 			var from: int = 0 if blows[b][0] else 1
 			var what: String = blows[b][1]
-			var parts: Array[String] = RIGS._Play.BODY if DuelStyles.is_pole(play.styles[1 - from]) and what != "block" else RIGS._Play.PARTS
+			var parts: Array[String] = RIGS._Play.BODY if (DuelStyles.is_pole(play.styles[1 - from]) or DuelStyles.is_mounted(play.styles[1 - from])) and what != "block" else RIGS._Play.PARTS
 			var early: float = 0.0
 			var where: String = ""
 			var met: bool = false

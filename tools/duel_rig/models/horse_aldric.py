@@ -13,7 +13,7 @@ def covered(p):  # skin under neck plates, saddle and cloth
     return np.where(((p[..., 2] < 0.14) & (p[..., 2] > -0.19) & (p[..., 1] > 0.52)) | ((p[..., 2] > 0.20) & (p[..., 1] > 0.80) & (p[..., 1] < 0.885)), -1.0, 1.0)
 
 
-B.body(feather=(1.0, 1.0, 1.0), legs=(0.95, 0.94, 0.96), hidden=covered)
+B.body(tris=(3360, 2970, 700), feather=(1.0, 1.0, 1.0), legs=(0.95, 0.94, 0.96), hidden=covered)
 B.mane(off=0.020, fringe=(0.9, -0.022))
 B.tail()
 B.bridle(brow=False)

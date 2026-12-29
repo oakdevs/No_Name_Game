@@ -328,7 +328,9 @@ func run_tests(t: TestContext) -> void:
 func _test_model_keys(t: TestContext) -> void:
 	var registry: DataRegistry = DataRegistry.new()
 	registry.load_all()
-	for key: String in _keys():
+	for file_key: String in _keys():
+		# A rider with a sword is the same unit with another weapon.
+		var key: String = file_key.trim_suffix(DuelMount.WITH_SWORD)
 		var known: bool = registry.get_character_def(key) != null or registry.get_class_def(key) != null
 		known = known or ResourceLoader.exists("res://assets/models/units/mini_%s.glb" % key)
 		t.assert_true(known, "duel_%s.glb belongs to a character, a class or a figure of the board" % key)

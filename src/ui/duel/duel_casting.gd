@@ -10,6 +10,7 @@ const CLASS_FALLBACKS: Dictionary = {
 	"orc_chieftain": "brigand",
 	"goblin_shaman": "dark_mage",
 	"frost_warden": "knight",
+	"cavalier": "cavalier_1",
 }
 ## Riders have no moves in 3D yet, unless a `duel_style` says how they fight on their own feet.
 const NOT_ON_FOOT: Array[String] = ["cavalry", "flier"]
@@ -30,6 +31,9 @@ static func fighter(unit: UnitInstance, registry: DataRegistry, category: String
 	var rides: bool = now != null and NOT_ON_FOOT.has(now.movement_type) and not DuelStyles.TABLE.has(wish)
 	if style != "" and DuelMount.beast_of(model) != "":
 		style = DuelStyles.RIDER
+		if category == "sword" and DuelRig.has_model(model + DuelMount.WITH_SWORD):
+			model += DuelMount.WITH_SWORD
+			style = DuelStyles.RIDER_SWORD
 		rides = false
 	if model == "" or style == "" or rides:
 		return {}

@@ -50,7 +50,7 @@ func setup(key: String, faction: String, weapon_style: String, on_left: bool, x:
 		rig.add_child(rig.mount)
 		if not rig.mount.setup(key, rig):
 			return false
-		style = DuelStyles.RIDER
+		style = DuelStyles.RIDER if rig.reach > DuelMount.LANCE else DuelStyles.RIDER_SWORD
 		_start = DuelRidePose.new()
 		_guard = DuelRidePose.new()
 		_pose = DuelRidePose.new()
