@@ -505,6 +505,13 @@ func _is_visible_for_presentation(state: BattleState, unit_id: String) -> bool:
 	return state.is_unit_visible_to_player(unit_id)
 
 
+## True when the player can see the acting unit or the tile it acts on.
+func _is_action_visible_for_presentation(state: BattleState, unit_id: String, tile: Vector2i) -> bool:
+	if state == null or not state.is_fog_enabled():
+		return true
+	return state.is_tile_visible(tile, "player") or _is_visible_for_presentation(state, unit_id)
+
+
 static func _status_accent_color(status_id: String) -> Color:
 	match status_id.strip_edges().to_lower():
 		"poison":
@@ -982,6 +989,9 @@ func _handle_terrain_damage(
 	var uv: UnitView = board.get_unit_view(unit_id)
 	if uv == null:
 		return
+	if unit != null and not _is_action_visible_for_presentation(state, unit_id, unit.pos):
+		_set_unit_visual_hp(uv, unit, state.registry, int(event.get("hp_after", unit.hp)))
+		return
 
 	var cam: TacticalCamera = board.get_camera()
 	if cam != null:
@@ -1007,6 +1017,8 @@ func _handle_terrain_attacked(
 	var attacker_id: String = String(event.get("attacker_id", event.get("unit_id", "")))
 	var target_pos: Vector2i = _extract_tile_pos(event, PackedStringArray(["target_pos", "pos", "tile", "tile_pos"]))
 	if target_pos == BoardView.INVALID_TILE:
+		return
+	if not _is_action_visible_for_presentation(state, attacker_id, target_pos):
 		return
 
 	var dmg: int = int(event.get("damage", event.get("amount", 0)))
@@ -1089,6 +1101,8 @@ func _handle_terrain_changed(
 		to_terrain = state.grid.get_terrain_id(pos)
 
 	board.rebuild_tile(pos, state)
+	if not _is_action_visible_for_presentation(state, String(event.get("actor_id", "")), pos):
+		return
 
 	var is_fire: bool = (to_terrain == "burning_forest" or to_terrain == "scorched_earth")
 	if sfx != null:

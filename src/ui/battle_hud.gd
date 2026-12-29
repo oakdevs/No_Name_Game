@@ -2838,6 +2838,7 @@ class _MinimapCanvas extends Control:
 	var _units_snapshot: Array[Dictionary] = []
 	var _objective_type: String = ""
 	var _boss_unit_id: String = ""
+	var _wave_tiles: Array[Vector2i] = []
 	var _seize_tile: Vector2i = Vector2i(-1, -1)
 	var _cursor_tile: Vector2i = Vector2i(-1, -1)
 	var _is_dragging: bool = false
@@ -2936,6 +2937,7 @@ class _MinimapCanvas extends Control:
 			if not grid.is_in_bounds(_seize_tile):
 				_seize_tile = Vector2i(-1, -1)
 
+		_wave_tiles = BoardView.get_incoming_wave_tiles(state)
 		_units_snapshot.clear()
 		var living_units: Array[UnitInstance] = state.get_all_units(true)
 		for unit: UnitInstance in living_units:
@@ -2954,7 +2956,7 @@ class _MinimapCanvas extends Control:
 				"pos": unit.pos,
 				"faction": faction_lower,
 				"unit_id": unit.unit_id,
-				"acted": unit.has_acted,
+				"acted": unit.has_acted and faction_lower == state.get_current_faction(),
 				"is_boss": is_boss,
 			})
 
@@ -3130,6 +3132,11 @@ class _MinimapCanvas extends Control:
 		# Seize objective tile marker (bright gold diamond/frame)
 		if _seize_tile.x >= 0 and _seize_tile.x < _grid_width and _seize_tile.y >= 0 and _seize_tile.y < _grid_height:
 			_draw_seize_marker(_seize_tile, tile_w, tile_h)
+
+		for wave_tile: Vector2i in _wave_tiles:
+			var wave_rect: Rect2 = Rect2(float(wave_tile.x) * tile_w, float(wave_tile.y) * tile_h, tile_w, tile_h).grow(1.0)
+			draw_rect(wave_rect, Color("#111722"), true)
+			draw_rect(wave_rect, Color(BoardView.COLOR_WAVE_OVERLAY, 1.0), false, 2.0)
 
 		for entry: Dictionary in _units_snapshot:
 			var pos: Vector2i = entry["pos"] as Vector2i

@@ -15,6 +15,9 @@ const COMBAT_ANIM_DIR: String = "res://assets/animations/combat/"
 ## The strips show one generic fighter per weapon type, not the unit that is attacking, so drawing
 ## them makes every attacker turn into someone else mid-swing. Off: the unit's own body attacks.
 const DRAW_COMBAT_ANIM_STRIPS: bool = false
+## How far cloth and cape move from the class colours towards the side's colour.
+const FACTION_CLOTH_TINT: float = 0.80
+const FACTION_CAPE_TINT: float = 0.80
 const COMBAT_ANIM_STYLES: PackedStringArray = [
 	"slash", "thrust", "heavy", "claw", "bow_release", "cast",
 ]
@@ -201,6 +204,7 @@ func configure(unit: UnitInstance, registry: DataRegistry, p_is_left: bool) -> v
 		hair_color = _pick_character_hair(id_hash, body_style)
 	eye_color = spec.get("eye", Color("#fef3c7")) as Color
 	class_color = base_trim.lerp(primary_color, 0.35)
+	_tint_cloth_by_faction()
 
 	_configure_metrics()
 
@@ -236,6 +240,23 @@ func configure(unit: UnitInstance, registry: DataRegistry, p_is_left: bool) -> v
 	}
 
 	reset_pose()
+
+
+func _tint_cloth_by_faction() -> void:
+	var side_color: Color
+	match faction:
+		"player":
+			side_color = TacticalUiTheme.COLOR_PLAYER_BLUE
+		"enemy":
+			side_color = TacticalUiTheme.COLOR_ENEMY_CRIMSON
+		"ally":
+			side_color = TacticalUiTheme.COLOR_ALLY_GREEN
+		_:
+			return
+	cape_color = cape_color.lerp(side_color.darkened(0.30), FACTION_CAPE_TINT)
+	# A skeleton's primary colour is its bones, not cloth.
+	if body_style != "skeleton":
+		primary_color = primary_color.lerp(side_color.darkened(0.15), FACTION_CLOTH_TINT)
 
 
 func copy_appearance_from(other: CombatantRig) -> void:
@@ -1708,7 +1729,7 @@ func _draw_legs(pose: Dictionary, alpha: float) -> void:
 		_limb(back_knee, back_foot, leg_w * 0.85, secondary_color, alpha * 0.9, 1.5)
 		draw_circle(back_knee, 4.5, _col(primary_color, alpha * 0.9))
 	else:
-		var back_pants: Color = primary_color.darkened(0.20) if armor_style != "fur" else leather_color.darkened(0.15)
+		var back_pants: Color = primary_color.darkened(0.20)
 		_limb(hip + Vector2(-4.0, 0.0), back_knee, leg_w, back_pants, alpha * 0.92)
 		_limb(back_knee, back_foot + Vector2(0.0, -8.0), leg_w * 0.88, metal_color.darkened(0.25) if armor_style == "plate" else leather_color.darkened(0.20), alpha * 0.92)
 		draw_circle(back_knee, leg_w * 0.55, _col(OUTLINE_COLOR, alpha))
@@ -1721,7 +1742,7 @@ func _draw_legs(pose: Dictionary, alpha: float) -> void:
 		_limb(front_knee, front_foot, leg_w * 0.85, secondary_color, alpha, 1.5)
 		draw_circle(front_knee, 4.5, _col(primary_color, alpha))
 	else:
-		var front_pants: Color = primary_color if armor_style != "fur" else leather_color
+		var front_pants: Color = primary_color
 		_limb(hip + Vector2(4.0, 0.0), front_knee, leg_w, front_pants, alpha)
 		_limb(front_knee, front_foot + Vector2(0.0, -8.0), leg_w * 0.88, metal_color if armor_style == "plate" else leather_color.lightened(0.08), alpha)
 		if armor_style == "plate":
@@ -1785,7 +1806,7 @@ func _draw_rider_leg(pose: Dictionary, alpha: float) -> void:
 	var hip: Vector2 = pose["hip"] as Vector2
 	var knee: Vector2 = hip + Vector2(18.0, 22.0)
 	var foot: Vector2 = hip + Vector2(14.0, 44.0)
-	var pants: Color = primary_color.darkened(0.15) if armor_style != "fur" else leather_color
+	var pants: Color = primary_color.darkened(0.15)
 	_limb(hip + Vector2(2.0, 0.0), knee, 12.0, pants, alpha)
 	_limb(knee, foot, 10.0, metal_color.darkened(0.1) if armor_style == "plate" else leather_color, alpha)
 	draw_circle(knee, 7.0, _col(metal_color, alpha))
@@ -1886,7 +1907,7 @@ func armor_style_to_color() -> Color:
 		"robe":
 			return primary_color
 		"fur":
-			return leather_color.lerp(secondary_color, 0.35)
+			return leather_color.lerp(primary_color, 0.35)
 		"bone":
 			return primary_color
 		_:

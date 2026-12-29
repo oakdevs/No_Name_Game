@@ -97,17 +97,6 @@ const COLOR_HP_TROUGH: Color = Color("#151923")
 const COLOR_HP_TROUGH_SHADOW: Color = Color("#0e1118")
 const COLOR_HP_NOTCH_DARK: Color = Color(0.03, 0.04, 0.08, 1.0)
 
-const COLOR_HP_HIGH: Color = Color("#2ecc71")
-const COLOR_HP_HIGH_GLOSS: Color = Color("#6ee7a8")
-const COLOR_HP_HIGH_SHADE: Color = Color("#1b9e52")
-
-const COLOR_HP_MID: Color = Color("#f59e0b")
-const COLOR_HP_MID_GLOSS: Color = Color("#fde047")
-const COLOR_HP_MID_SHADE: Color = Color("#b45309")
-
-const COLOR_HP_LOW: Color = Color("#ef4444")
-const COLOR_HP_LOW_GLOSS: Color = Color("#fca5a5")
-const COLOR_HP_LOW_SHADE: Color = Color("#991b1b")
 
 const COLOR_POPUP_DAMAGE: Color = Color("#f87171")
 const COLOR_POPUP_CRIT: Color = Color("#fbbf24")
@@ -250,7 +239,10 @@ var _hp_bar_texture: ImageTexture = null
 var tile_pos: Vector2i = Vector2i(-1, -1)
 var _faction: String = "player"
 var _is_alive: bool = true
+## Drives the spent look. True only while the unit's own faction is moving (see _acted_display).
 var _has_acted: bool = false
+var _unit_has_acted: bool = false
+var _acted_display: bool = true
 var _selected: bool = false
 var _hovered: bool = false
 var _is_animating: bool = false
@@ -485,7 +477,8 @@ func sync_from_unit(
 
 	_faction = unit.faction
 	_is_alive = unit.alive
-	_has_acted = unit.has_acted
+	_unit_has_acted = unit.has_acted
+	_has_acted = _unit_has_acted and _acted_display
 	tile_pos = unit.pos
 
 	# Resolve appearance & class identity; starting class is part of the key so
@@ -1341,6 +1334,17 @@ func _refresh_3d_mini_state() -> void:
 	if _model_node != null and is_instance_valid(_model_node):
 		_model_node.visible = _is_alive and not _fog_hidden
 		_apply_mini_acted_overlay()
+
+
+## Turns the spent look on or off. The board turns it on only for the faction that is moving,
+## because a unit's acted flag is not cleared until its own next phase.
+func set_acted_display(enabled: bool) -> void:
+	_acted_display = enabled
+	var shown: bool = _unit_has_acted and enabled
+	if shown == _has_acted:
+		return
+	_has_acted = shown
+	_apply_faction_and_acted_style()
 
 
 func _update_3d_mini_visibility() -> void:
@@ -3810,28 +3814,21 @@ func _update_ring_visibility() -> void:
 		_hover_ring.visible = _is_alive and _hovered and not _selected and not _fog_hidden
 
 
-func _update_hp_bar(current_hp: int, max_hp: int, _faction_unused: String = "") -> void:
+func _update_hp_bar(current_hp: int, max_hp: int, faction: String = "") -> void:
 	var safe_max: int = maxi(1, max_hp)
 	var safe_hp: int = clampi(current_hp, 0, safe_max)
-	if safe_hp == _last_hp and safe_max == _last_max_hp:
+	if safe_hp == _last_hp and safe_max == _last_max_hp and faction == _last_hp_faction:
 		return
 
 	_last_hp = safe_hp
 	_last_max_hp = safe_max
-	_last_hp_faction = _faction_unused
+	_last_hp_faction = faction
 
 	var ratio: float = clampf(float(safe_hp) / float(safe_max), 0.0, 1.0)
-	var fill_base: Color = COLOR_HP_LOW
-	var fill_gloss: Color = COLOR_HP_LOW_GLOSS
-	var fill_shade: Color = COLOR_HP_LOW_SHADE
-	if ratio > 0.55:
-		fill_base = COLOR_HP_HIGH
-		fill_gloss = COLOR_HP_HIGH_GLOSS
-		fill_shade = COLOR_HP_HIGH_SHADE
-	elif ratio > 0.25:
-		fill_base = COLOR_HP_MID
-		fill_gloss = COLOR_HP_MID_GLOSS
-		fill_shade = COLOR_HP_MID_SHADE
+	# The colour names the side; the length of the fill shows how much HP is left.
+	var fill_base: Color = _get_hp_faction_color(faction)
+	var fill_gloss: Color = fill_base.lightened(0.45)
+	var fill_shade: Color = fill_base.darkened(0.35)
 
 	# 1. Outer 1px obsidian border across entire 104x14 canvas.
 	_hp_bar_image.fill(COLOR_HP_BORDER)
@@ -3974,12 +3971,16 @@ static func _get_faction_color(faction: String) -> Color:
 			return COLOR_FACTION_NEUTRAL
 
 
-static func _get_hp_ratio_color(ratio: float) -> Color:
-	if ratio > 0.55:
-		return COLOR_HP_HIGH
-	if ratio > 0.25:
-		return COLOR_HP_MID
-	return COLOR_HP_LOW
+static func _get_hp_faction_color(faction: String) -> Color:
+	match faction:
+		"player":
+			return TacticalUiTheme.COLOR_PLAYER_BLUE
+		"enemy":
+			return TacticalUiTheme.COLOR_ENEMY_CRIMSON
+		"ally":
+			return TacticalUiTheme.COLOR_ALLY_GREEN
+		_:
+			return COLOR_FACTION_NEUTRAL
 
 
 static func _resolve_unit_texture(

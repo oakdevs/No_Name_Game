@@ -6,12 +6,16 @@ extends Node3D
 
 signal yaw_quarter_changed(quarter: int)
 signal zoom_changed(distance: float)
+## The opening pan ran to its end or was cut short.
+signal opening_pan_finished
 
 const INVALID_TILE: Vector2i = Vector2i(-1, -1)
 const QUARTER_COUNT: int = 4
 const HALF_PI: float = PI * 0.5
 const RAY_EPSILON: float = 0.0001
 const MIN_PITCH_SIN: float = 0.35
+const OPENING_PAN_HOLD: float = 0.9
+const OPENING_PAN_TRAVEL: float = 1.4
 
 @export_group("Diorama Framing")
 @export var base_yaw_degrees: float = 45.0
@@ -49,6 +53,14 @@ var _bounds_max_xz: Vector2 = Vector2.ZERO
 var _has_explicit_focus: bool = false
 var _current_focus: Vector3 = Vector3.ZERO
 var _target_focus: Vector3 = Vector3.ZERO
+
+## Pixels covered by the HUD on each side: x = left, y = top, z = right, w = bottom.
+var _view_insets: Vector4 = Vector4.ZERO
+
+var _opening_pan_active: bool = false
+var _opening_pan_elapsed: float = 0.0
+var _opening_pan_from: Vector3 = Vector3.ZERO
+var _opening_pan_to: Vector3 = Vector3.ZERO
 
 var _yaw_steps: int = 0
 var _yaw_quarter: int = 0
@@ -98,6 +110,8 @@ func _process(delta: float) -> void:
 	var yaw_weight: float = 1.0 - exp(-yaw_smooth_speed * dt)
 	var zoom_weight: float = 1.0 - exp(-zoom_smooth_speed * dt)
 
+	if _opening_pan_active:
+		_advance_opening_pan(dt)
 	_current_focus = _current_focus.lerp(_target_focus, focus_weight)
 	if _current_focus.distance_squared_to(_target_focus) < 0.000001:
 		_current_focus = _target_focus
@@ -220,6 +234,7 @@ func focus_tile(tile: Vector2i, immediate: bool = false) -> void:
 
 
 func focus_world_pos(world_pos: Vector3, immediate: bool = false) -> void:
+	_end_opening_pan()
 	_has_explicit_focus = true
 	_target_focus = _clamp_focus(world_pos)
 	if immediate:
@@ -231,21 +246,48 @@ func get_target_focus() -> Vector3:
 	return _target_focus
 
 
+## Tells the camera how many viewport pixels the HUD covers on each side. The focus point is then
+## shown in the middle of the uncovered area. Focus, picking and pan limits stay the same.
+func set_view_insets(left: float, top: float, right: float, bottom: float) -> void:
+	_view_insets = Vector4(maxf(left, 0.0), maxf(top, 0.0), maxf(right, 0.0), maxf(bottom, 0.0))
+	_apply_rig_transforms()
+
+
+func get_view_insets() -> Vector4:
+	return _view_insets
+
+
+## Shows from_world for a moment, then glides to to_world. Any other focus or pan call ends it.
+## Returns false, and goes straight to to_world, when there is no screen or nowhere to pan from.
+func start_opening_pan(from_world: Vector3, to_world: Vector3) -> bool:
+	if (
+		DisplayServer.get_name() == "headless"
+		or _clamp_focus(from_world).distance_to(_clamp_focus(to_world)) < _tile_size
+	):
+		focus_world_pos(to_world, true)
+		return false
+	_begin_opening_pan(from_world, to_world)
+	return true
+
+
+## Ends the opening pan early and heads for its end point. Returns true if one was running.
+func skip_opening_pan() -> bool:
+	if not _opening_pan_active:
+		return false
+	focus_world_pos(_opening_pan_to, false)
+	return true
+
+
+func is_opening_pan_active() -> bool:
+	return _opening_pan_active
+
+
 func pan_by_screen_delta(delta: Vector2) -> void:
 	if delta == Vector2.ZERO:
 		return
+	_end_opening_pan()
 
-	var viewport_height: float = 720.0
-	if is_inside_tree():
-		var vp: Viewport = get_viewport()
-		if vp != null:
-			var visible_rect: Rect2 = vp.get_visible_rect()
-			if visible_rect.size.y > 0.0:
-				viewport_height = visible_rect.size.y
-
-	var half_fov_rad: float = deg_to_rad(fov_degrees) * 0.5
-	var world_per_pixel: float = (2.0 * _current_distance * tan(half_fov_rad)) / maxf(viewport_height, 1.0)
-	world_per_pixel *= pan_sensitivity
+	var world_per_pixel: float = _get_world_per_pixel() * pan_sensitivity
 
 	var pitch_sin: float = maxf(sin(deg_to_rad(pitch_degrees)), MIN_PITCH_SIN)
 	var cos_y: float = cos(_current_yaw)
@@ -367,6 +409,42 @@ func _apply_camera_settings() -> void:
 	_camera.far = far_clip
 
 
+## World units covered by one viewport pixel at the focus point.
+func _get_world_per_pixel() -> float:
+	var viewport_height: float = 720.0
+	if is_inside_tree():
+		var vp: Viewport = get_viewport()
+		if vp != null:
+			var visible_rect: Rect2 = vp.get_visible_rect()
+			if visible_rect.size.y > 0.0:
+				viewport_height = visible_rect.size.y
+	var half_fov_rad: float = deg_to_rad(fov_degrees) * 0.5
+	return (2.0 * _current_distance * tan(half_fov_rad)) / maxf(viewport_height, 1.0)
+
+
+func _begin_opening_pan(from_world: Vector3, to_world: Vector3) -> void:
+	focus_world_pos(from_world, true)
+	_opening_pan_from = _target_focus
+	_opening_pan_to = _clamp_focus(to_world)
+	_opening_pan_elapsed = 0.0
+	_opening_pan_active = true
+
+
+func _advance_opening_pan(delta: float) -> void:
+	_opening_pan_elapsed += delta
+	var progress: float = clampf((_opening_pan_elapsed - OPENING_PAN_HOLD) / OPENING_PAN_TRAVEL, 0.0, 1.0)
+	_target_focus = _opening_pan_from.lerp(_opening_pan_to, smoothstep(0.0, 1.0, progress))
+	_current_focus = _target_focus
+	if progress >= 1.0:
+		_end_opening_pan()
+
+
+func _end_opening_pan() -> void:
+	if _opening_pan_active:
+		_opening_pan_active = false
+		opening_pan_finished.emit()
+
+
 func _apply_rig_transforms() -> void:
 	position = _current_focus
 	if _yaw_pivot != null:
@@ -374,7 +452,12 @@ func _apply_rig_transforms() -> void:
 	if _pitch_pivot != null:
 		_pitch_pivot.rotation = Vector3(deg_to_rad(-pitch_degrees), 0.0, 0.0)
 	if _camera != null:
-		_camera.position = Vector3(_shake_offset.x, _shake_offset.y, _current_distance)
+		var half_pixel: float = _get_world_per_pixel() * 0.5
+		_camera.position = Vector3(
+			_shake_offset.x + (_view_insets.z - _view_insets.x) * half_pixel,
+			_shake_offset.y + (_view_insets.y - _view_insets.w) * half_pixel,
+			_current_distance
+		)
 
 
 func _compute_yaw_for_steps(steps: int) -> float:
