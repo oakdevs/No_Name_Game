@@ -55,9 +55,12 @@ class Canvas:
     def paint(self, colour, m, strength=1.0):
         self.img.paste(Image.new("RGB", (self.n, self.n), colour), (0, 0), m if strength >= 1 else m.point(lambda v: int(v * strength)))
 
-    def save(self, path):
+    def picture(self):
         """The outermost pixels are plain skin: whatever does not face the front points there."""
         img = self.img.resize((self.size, self.size), Image.LANCZOS)
         ImageDraw.Draw(img).rectangle([0, 0, self.size - 1, self.size - 1], outline=self.skin, width=6)
-        img.save(path)
+        return img
+
+    def save(self, path):
+        self.picture().save(path)
         print(path)

@@ -1,0 +1,126 @@
+# Fighters for the 3D duel
+
+A fighter is one short script of descriptions. `cedric.py` (human, plate, cowl, cape, sword) and `thrain.py`
+(dwarf, beard, helmet, axe, shield) are the examples to copy from.
+
+| File | What it holds |
+| --- | --- |
+| `parts.py` | `Fighter`: plates, trunk, cape, cowl, belt, skirt, arms, hands, legs, boots, fur |
+| `parts_head.py` | `Head`: skull and face shape, ears, locks, beard, braid, band, helmet, horn, hood |
+| `parts_arms.py` | weapons and shields |
+| `face.py` | paints the picture with the four faces: eyes, brows, mouth, stubble, scars, war paint, wrinkles |
+| `hair_paint.py` | `columns(...)`: the picture on the locks, one colour set per column |
+| `surfaces.py` | materials (`metal`, `matte`, `painted`, `GOLD`), borders, one lock, one fist |
+| `kit.py` | raw tools: fields, meshes, sweeps |
+| `../skeleton.py` | turns the joint table into the bones the duel code expects |
+| `../build_duel_rigs.py` | bone weights, soft shadows, writes the `.glb` |
+| `rowan.py`, `brigand_1.py` | the first two fighters. They have their own builders and joints from the old miniatures |
+
+## Build
+
+```
+<blender python> tools/duel_rig/models/cedric.py -- /tmp/cedric.npz
+<python with numpy, scipy> tools/duel_rig/build_duel_rigs.py cedric --detail=/tmp/cedric.npz --out=assets/models/duel/duel_cedric.glb
+<godot> --headless --import
+```
+
+The key is the character id; `DuelCasting.model_key` finds the model by it. The first step also writes
+`<key>_face.png` and `<key>_hair.png` next to the script. `PARTS=head,hair` in front of the first command builds only
+parts whose names start like that, to look at the mesh; the second step needs the whole model.
+
+`rowan.py` and `brigand_1.py` still take the old route: `parts.json <key>` for the build script and a joints file as
+first argument of the model script.
+
+## Step by step
+
+1. **Measure the drawing.** Pick the metres per pixel from the height (Cedric 1.13 m, Thrain 0.97 m with horns) and
+   note heights and half widths: chin, eyes, shoulder, elbow, middle of the fist, belt, hip, knee, ankle, hem.
+   Sheets are not drawn true from view to view; the front view wins, the side view gives the depths.
+2. **Skeleton table** (`SKELETON`, see `../skeleton.py`). Only the left side; `"<joint>_r"` where the right one differs.
+3. **Palette.** Take colours from the drawing, not from a render. `side_colour=True` on at most one or two cloths: the
+   duel paints them in the colour of the side.
+4. **Head.** All heads are described in the same space (chin 0.778, mouth 0.820, eyes 0.884, brows 0.905, skull top
+   1.012); `scale` and the `neck` joint put it on the body. Start from `HUMAN` in `parts_head.py`, change what the
+   drawing changes, paint the face with `H.paint`; it makes all four expressions (see below).
+5. **Hair.** A dark `hair_cap`, then locks in rows from the nape upwards: `H.lay(L, width, (azimuth, elevation,
+   height), ...)` from root to tip. Vary lean and length from lock to lock, or it looks like roof tiles. A beard is the
+   same around its own body (`beard_body`, `about=`).
+6. **Body**, from inside to outside: `trunk`, `cuirass`, plates, belt, cape, cowl, arms, legs, boots, weapon, shield.
+7. **Look**: neutral light next to the drawing first (proportions), then the duel light, from the duel's side first.
+   The duel camera sees the fighter's right side at three quarters.
+8. **Count**: 20,000 to 35,000 triangles. Hair, head, cape and hands take most.
+9. **Test**: add the fighter to `DUELS` and `STYLES` in `tests/test_duel_rigs.gd`, run
+   `test_runner.gd -- --suite test_duel_rigs`, then play whole duels and look at the frames.
+
+## Four faces
+
+A duel shows a fighter calm, straining, hurt and with closed eyes. All four are in one picture, side by side:
+
+| Field | 0 | 1 | 2 | 3 |
+| --- | --- | --- | --- | --- |
+| Face | `normal` | `effort` | `hurt` | `closed` |
+
+* **Material**: `painted("<key>_face.png", ..., faces=4)` makes the build script name it `Skin_faces4` (`<name>_faces<number>`).
+  `DuelRig` finds the material by this ending; without it a model has one face and `set_face()` does nothing.
+* **UVs** are those of a single picture (0 to 1 over one field). The `.glb` holds the scale 1/4 in
+  `KHR_texture_transform`, which Godot reads into `uv1_scale`. So the first field shows without any code, and the code
+  only sets `uv1_offset.x = field / 4`. The glow uses the same picture and moves along.
+* **Plain skin**: neck, ears and hands use the same material. They point at the upper left corner, which is plain skin in
+  every field, so they never change.
+* **Size**: 1024 x 682 per field, 4096 x 682 in all: as many pixels as one 2048 x 1365 face.
+
+`H.paint` describes the normal face. `express()` in `face.py` derives the others: brows pulled down or lifted at the
+inner end, narrowed or shut eyes, bared teeth or an open mouth. `faces=` corrects single values:
+
+```
+H.paint("thrain_face.png", skin=..., eyes=..., brows=..., mouth=...,
+        faces={"effort": {"mouth": dict(y=0.8125, width=0.086)}, "hurt": {"mouth": dict(y=0.8085, height=0.050)}})
+```
+
+The keys per face are `eyes`, `brows`, `mouth`, `blush` and `extras` (more painters, for example tears). Brows have to be
+painted to move: modelled brows (the raider's) stay where they are. Compare with `faces_<id>.png`, the drawing of the four.
+Front projected heads (`face_rowan.py`, `face_brigand_1.py`) use the same painters through `OnCanvas`.
+
+## Traps
+
+**Skeleton and weapon**
+
+* The fist is stiff on the weapon. In the resting pose the forearm must meet the shaft at about a right angle, with the
+  edge on the far side. So a hanging arm points its weapon forward (`way` (0, 0.1, 1), `edge` (0, -1, 0)).
+* A swung axe slips through the hand by up to 0.30 m, one-handed as well. Rest the hand right below the head (`held`)
+  and leave that much shaft below it, or the fist closes on air and the axe creeps while it is stuck in the ground.
+* Body travel in the clips is in metres, arm travel in arm lengths. Small fighters have the least slack: with arms that
+  are too short a stuck axe is dragged along; with big hands on low shoulders the fist dips into the ground.
+* `tip` and `base` mark the cutting part. For an axe give the distance towards the edge too: `(height, distance)`.
+* `hip` is the hidden joint inside the hip plates. Put it as high as the belly allows (Cedric 0.555 with the belt at 0.608):
+  a leg that is too short to reach its mark in a lunge drags the foot over the ground.
+* The toe of the boot should end 0.14 to 0.16 in front of the ankle joint; the duel rolls the foot over that length.
+* The shield arm rests bent, with the forearm pointing at the back of the shield.
+
+**Shape**
+
+* `rim` borders keep their width round corners, but a grid whose corner has less than about 60 degrees still gets a thin border.
+* Hip plates need room (`off`) for a deep crouch, and stop at about 130 degrees or they come through the cape.
+* The kneecap moves with the shin (region `kneecap`). Leave its lower half without a border, or draw it well inside the
+  dip of the greave, or the two borders cross.
+* A cowl is a handful of rolls that melt together. If the `base` is too big it swallows the folds.
+* Lock tips are only sharp if the last step of the path is not doubled back; `even()` spaces the points by length.
+* `open_=True` leaves out the underside of locks that lie on something solid. Never for locks that stick out.
+* Under a robe (`skirt`) leave the trousers away, or give the robe 3 cm more than the legs.
+* The cape's grid and the `cape` line of the skeleton must agree, above all at the hem.
+* The cape hangs heavily and is pushed out of the body in a fall. Put the second point of its line high (about 0.23 m
+  below the first for a human) and 3 cm further back than the straight line. With the point half-way down, Cedric's cape
+  lay up to 8 cm inside the chest while falling; now it is 4 cm for a few frames. Thrain needed a third point (four in all).
+
+**Colour**
+
+* The duel lowers the shine of metals (`DuelRig._prepare_materials`) and its sky is blue: dark steel turns navy. Use a
+  greyer colour than the drawing. Light hair and skin turn pale in the sun: go a step darker.
+* A material name must not end in `_cloth`; that ending is what `side_colour=True` adds.
+* Neck, ears and hands with `uv=0.004` point at the upper left corner of the face picture, which is plain skin.
+* Lines on the face that are thinner than 0.0015 vanish at duel size.
+
+**Regions** decide the bone weights: `torso`, `chest`, `capelet`, `cape`, `dyn:<chain>`, `pauldron`, `lame`, `sleeve`,
+`farm`, `hand`, `leg`, `tasset`, `robe`, `kneecap`, `shin`, `boot`, `foot`, `head`, `neck`, `weapon`, `shield`. Paired
+regions take `side="l"` or `"r"`. Chains with `hair` in the name swing like hair, `bandana` like ribbons, the rest like
+cloth.

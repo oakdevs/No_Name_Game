@@ -12,7 +12,7 @@ from kit import *  # noqa: E402,F403
 args = sys.argv[sys.argv.index("--") + 1:]
 RIG = {k: (np.array(v["pos"]), np.array(v["rot"])) for k, v in json.load(open(args[0])).items()}
 M = Model()
-M.material("Skin", [1, 1, 1], 0.0, 0.62, texture="rowan_face.png", glow=0.16)
+M.material("Skin", [1, 1, 1], 0.0, 0.62, texture="rowan_face.png", faces=4, glow=0.16)
 M.material("Hair", [1, 1, 1], 0.0, 0.46, texture="rowan_hair.png", glow=0.07)
 M.material("Steel", [0.60, 0.64, 0.74], 0.88, 0.25)
 M.material("Gold", [1.0, 0.54, 0.075], 0.45, 0.30, glow=0.06)

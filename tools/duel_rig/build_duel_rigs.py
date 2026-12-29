@@ -9,7 +9,13 @@ Fighters with a detailed model (tools/duel_rig/models/<key>.py) take three steps
     blender --background --factory-startup --python tools/duel_rig/models/<key>.py -- <key>_rig.json <key>.npz
     python tools/duel_rig/build_duel_rigs.py parts.json <key> --detail=<key>.npz
 
-The skeleton always comes from the miniature, so poses and timing are the same for both looks.
+Newer fighters bring their own skeleton as a short table in the model script (skeleton.py, models/README.md) and need
+neither the miniature nor parts.json:
+
+    blender --background --factory-startup --python tools/duel_rig/models/<key>.py -- <key>.npz
+    python tools/duel_rig/build_duel_rigs.py <key> --detail=<key>.npz
+
+Otherwise the skeleton comes from the miniature, so poses and timing are the same for both looks.
 
 The input is assets/models/units/mini_<key>.glb plus the named parts found by recover_parts.js.
 Every connected piece of the mesh is matched to its named part, the name picks the bone, and joint
@@ -32,6 +38,8 @@ import sys
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
+
+import skeleton as skeleton_table
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 SRC = os.path.join(ROOT, "assets", "models", "units")
@@ -113,7 +121,7 @@ class Piece:
         self.region = None
         self.side = ""
 
-        self.uv = self.col = None
+        self.uv = self.col = self.share = None
         self.ao_share = self.loose = 1.0
 
     @property
@@ -162,18 +170,23 @@ def split_pieces(prims, parts):
 
 
 def load_detail(path, texture_dir):
-    """Named parts written by tools/duel_rig/models/kit.py: (materials, pieces, chain guides)."""
+    """Named parts written by tools/duel_rig/models/kit.py: (materials, pieces, chain guides, skeleton table)."""
     z = np.load(path)
     meta = json.loads(z["meta"].tobytes().decode())
     prims, slot = [], {}
     for name, m in meta["materials"].items():
         r, g, b = m["color"]
-        mat = {"name": name, "pbrMetallicRoughness": {"baseColorFactor": [r, g, b, 1.0], "metallicFactor": m["metallic"], "roughnessFactor": m["roughness"]}}
+        # Materials that carry the colour of the side are painted over by the duel (DuelRig.FACTION_CLOTH).
+        mat = {"name": name + ("_cloth" if m.get("side_colour") else ""), "pbrMetallicRoughness": {"baseColorFactor": [r, g, b, 1.0], "metallicFactor": m["metallic"], "roughnessFactor": m["roughness"]}}
         if m.get("glow"):
             # A little light of its own lifts the shadows of skin and cloth.
             mat["emissiveFactor"] = [min(1.0, c * m["glow"]) for c in m.get("glow_color", m["color"])]
         if "texture" in m:
             mat["picture"] = os.path.join(texture_dir, m["texture"])
+            if m.get("faces", 1) > 1:
+                # Several faces side by side in one picture: DuelRig.set_face() knows them by the name and shifts the picture.
+                mat["name"] += "_faces%d" % m["faces"]
+                mat["faces"] = m["faces"]
         slot[name] = len(prims)
         prims.append((mat,))
     out = []
@@ -185,8 +198,9 @@ def load_detail(path, texture_dir):
         p.col = z[f"C{i}"] if f"C{i}" in z else None
         p.ao_share = q.get("ao", 1.0)
         p.loose = q.get("loose", 1.0)
+        p.share = z[f"S{i}"].reshape(-1).astype(float) if f"S{i}" in z else None
         out.append(p)
-    return prims, out, {k: np.array(v, float) for k, v in meta["guides"].items()}
+    return prims, out, {k: np.array(v, float) for k, v in meta["guides"].items()}, meta.get("skeleton")
 
 
 # ---------------------------------------------------------------- geometry helpers
@@ -381,6 +395,54 @@ def build_rig(key, pieces):
     return rig, J
 
 
+def rig_from_table(table):
+    """Rig and joints of a fighter that brings its own skeleton (see skeleton.py)."""
+    rig = Rig()
+    for name, parent, pos, rot in skeleton_table.bones(table):
+        rig.add(name, parent, pos, rot)
+    J = {}
+    for s in "lr":
+        for joint, bone in (("shoulder", "uarm"), ("elbow", "farm"), ("hand", "hand"), ("hip", "thigh"), ("knee", "shin"), ("ankle", "foot")):
+            J[f"{joint}_{s}"] = rig.pos[rig.id(f"{bone}_{s}")]
+    return rig, J
+
+
+def rig_chains(rig):
+    """{chain name: weight function} for the hanging chains a rig already has."""
+    chains = {}
+    for n in rig.names:
+        m = re.match(r"(?:dyn_)?(.+)_(\d+)$", n)
+        if m and n.startswith(("dyn_", "cape_")):
+            chains.setdefault(m.group(1), []).append(n)
+    out = {}
+    for tag, names in chains.items():
+        if tag in ("cape_l", "cape_r"):
+            continue
+        nodes = np.array([rig.pos[rig.id(n)] for n in names])
+
+        def along(p, nodes=nodes, names=names):
+            v = polyline_param(nodes, p)
+            i = min(int(v), len(nodes) - 2)
+            return {names[i]: 1 - (v - i), names[i + 1]: v - i}
+
+        out[tag] = along
+    if "cape_l" in chains:
+        nl, nr = (np.array([rig.pos[rig.id(n)] for n in chains[q]]) for q in ("cape_l", "cape_r"))
+        mid = (nl + nr) / 2
+
+        def cape(p):
+            # A cape wraps round the body, so height counts for the row and the side for the edge.
+            v = polyline_param(mid * [0, 1, 0], p * [0, 1, 0])
+            i = min(int(v), len(mid) - 2)
+            f = v - i
+            a, b = nr[i] + f * (nr[i + 1] - nr[i]), nl[i] + f * (nl[i + 1] - nl[i])
+            u = float(smoothstep(-0.12, 1.12, np.dot(p - a, b - a) / np.dot(b - a, b - a)))
+            return {f"cape_l_{i}": u * (1 - f), f"cape_l_{i + 1}": u * f, f"cape_r_{i}": (1 - u) * (1 - f), f"cape_r_{i + 1}": (1 - u) * f}
+
+        out["cape"] = cape
+    return out
+
+
 # ---------------------------------------------------------------- skin weights and cloth
 
 def dynamic_chains(rig, pieces, J, guides=None):
@@ -562,7 +624,9 @@ def bind_detail(rig, pieces, J, dyn):
         if r.startswith("dyn:") or r == "cape":
             name = r[4:] if r != "cape" else r
             fn = dyn[name]
-            if p.loose < 1:
+            if p.share is not None:
+                fn = None  # every corner has its own share, see below
+            elif p.loose < 1:
                 # Hair that moves only a little: the rest of the weight stays on the bone the chain hangs from.
                 root = rig.names[rig.parent[rig.id(f"dyn_{name}_0")]]
                 fn = lambda q, swing=dyn[name], root=root, part=p.loose: {root: 1 - part, **{b: v * part for b, v in swing(q).items()}}
@@ -604,6 +668,27 @@ def bind_detail(rig, pieces, J, dyn):
                 return {"shin_" + s: f, "foot_" + s: 1 - f}
         elif r == "knee":
             fn = lambda q, s=s: {"thigh_" + s: 0.5, "shin_" + s: 0.5}
+        elif r == "kneecap":
+            # Stays with the greave below it, so that their trims never cross; the thigh only tips it a little.
+            def fn(q, s=s):
+                f = 0.32 * float(smoothstep(J["knee_" + s][1] - 0.03, J["knee_" + s][1] + 0.07, q[1]))
+                return {"thigh_" + s: f, "shin_" + s: 1 - f}
+        elif r == "capelet":
+            # Cloth over both shoulders: the chest carries it, a raised arm lifts its side.
+            wide = abs(J["shoulder_l"][0])
+
+            def fn(q):
+                f = 0.55 * float(smoothstep(0.62, 1.35, abs(q[0]) / wide))
+                return {"chest": 1 - f, "uarm_" + ("l" if q[0] > 0 else "r"): f}
+        elif r == "robe":
+            # A long skirt: hangs from the hips, opens with the thighs, and its hem follows the shins a little.
+            top, knee = J["hip_l"][1], J["knee_l"][1]
+
+            def fn(q):
+                f = 0.85 * float(smoothstep(top + 0.02, top - 0.16, q[1]))
+                low = 0.45 * float(smoothstep(knee + 0.04, knee - 0.16, q[1]))
+                left = float(smoothstep(-0.13, 0.13, q[0]))
+                return {"hips": 1 - f, "thigh_l": f * (1 - low) * left, "thigh_r": f * (1 - low) * (1 - left), "shin_l": f * low * left, "shin_r": f * low * (1 - left)}
         elif r == "lame":
             fn = lambda q, s=s: {"pauldron_" + s: 0.55, "uarm_" + s: 0.45}
         elif r == "tasset":
@@ -617,6 +702,16 @@ def bind_detail(rig, pieces, J, dyn):
             fn = lambda q, b=r: {b: 1.0}
         else:
             fn = lambda q, b=f"{r}_{s}": {b: 1.0}
+        if p.share is not None:
+            # Shape memory per corner: the share of the chain, the rest stays on the bone the chain hangs from.
+            name = r[4:] if r != "cape" else r
+            root = rig.names[rig.parent[rig.id(f"dyn_{name}_0" if r != "cape" else "cape_l_0")]]
+            p.weights = []
+            for q, part in zip(p.pts, p.share):
+                w = {b: v * part for b, v in dyn[name](q).items()}
+                w[root] = w.get(root, 0.0) + 1 - part
+                p.weights.append(w)
+            continue
         # Corners at the same spot get the same weights, so nothing tears.
         spots, inv = np.unique(np.round(p.pts, 5), axis=0, return_inverse=True)
         w = [fn(q) for q in spots]
@@ -693,7 +788,12 @@ def write_glb(path, name, prims, pieces, rig, cloth):
             m["pbrMetallicRoughness"]["baseColorTexture"] = {"index": len(images)}
             if "emissiveFactor" in m:
                 m["emissiveTexture"] = {"index": len(images)}
-            images.append({"name": base_name(m["name"]).lower(), "mimeType": "image/png", "bufferView": len(views) - 1})
+            if "faces" in m:
+                # The UVs are those of a single picture; this shows the first one, also without any help from the game.
+                for t in (m["pbrMetallicRoughness"]["baseColorTexture"], m.get("emissiveTexture", {})):
+                    t["extensions"] = {"KHR_texture_transform": {"offset": [0, 0], "scale": [1.0 / m["faces"], 1]}}
+                del m["faces"]
+            images.append({"name": re.sub(r"_faces\d+$", "", base_name(m["name"])).lower(), "mimeType": "image/png", "bufferView": len(views) - 1})
         if base_name(m["name"]) in cloth:
             m["name"] = base_name(m["name"]) + "_cloth"
         mats.append(m)
@@ -744,6 +844,8 @@ def write_glb(path, name, prims, pieces, rig, cloth):
         "meshes": [{"name": name, "primitives": out}],
         "skins": [{"joints": list(range(len(rig.names))), "inverseBindMatrices": ib, "skeleton": 0}],
         "accessors": accs, "bufferViews": views, "buffers": [{"byteLength": len(blob)}]}
+    if any("_faces" in m["name"] for m in mats):
+        j["extensionsUsed"].append("KHR_texture_transform")
     if images:
         j["images"], j["textures"] = images, [{"source": i, "sampler": 0} for i in range(len(images))]
         j["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}]
@@ -753,6 +855,19 @@ def write_glb(path, name, prims, pieces, rig, cloth):
     with open(path, "wb") as f:
         f.write(struct.pack("<III", 0x46546C67, 2, 28 + len(js) + len(blob)))
         f.write(struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(blob), 0x004E4942) + bytes(blob))
+
+
+def build_from_table(key, detail, out_path):
+    """A fighter whose model file holds everything, skeleton included."""
+    prims, pieces, _, table = load_detail(detail, os.path.join(os.path.dirname(os.path.abspath(__file__)), "models"))
+    if table is None:
+        raise ValueError(f"{detail} has no skeleton table")
+    rig, J = rig_from_table(table)
+    bind_detail(rig, pieces, J, rig_chains(rig))
+    bake_ao(pieces, 0.0075)
+    os.makedirs(DST, exist_ok=True)
+    write_glb(out_path or os.path.join(DST, f"duel_{key}.glb"), f"duel_{key}", prims, pieces, rig, [])
+    print(f"{key}: {len(pieces)} pieces, {len(rig.names)} bones, {sum(len(p.pos) for p in pieces)} triangles")
 
 
 def build(key, parts, verbose, skeleton=None, detail=None, out_path=None):
@@ -768,7 +883,7 @@ def build(key, parts, verbose, skeleton=None, detail=None, out_path=None):
     rig, J = build_rig(key, pieces)
     guides = None
     if detail:
-        prims, detailed, guides = load_detail(detail, os.path.join(os.path.dirname(os.path.abspath(__file__)), "models"))
+        prims, detailed, guides, _ = load_detail(detail, os.path.join(os.path.dirname(os.path.abspath(__file__)), "models"))
     dyn = dynamic_chains(rig, pieces, J, guides)
     if skeleton:
         with open(skeleton, "w") as f:
@@ -789,8 +904,11 @@ def build(key, parts, verbose, skeleton=None, detail=None, out_path=None):
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
-    data = json.load(open(args[0]))
     options = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--") and "=" in a)
+    if len(args) == 1 and not args[0].endswith(".json"):
+        build_from_table(args[0], options["detail"], options.get("out"))
+        sys.exit(0)
+    data = json.load(open(args[0]))
     if options and len(args) != 2:
         sys.exit("--skeleton, --detail and --out work on one fighter at a time")
     failed = []

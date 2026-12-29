@@ -177,19 +177,24 @@ class Model:
     def __init__(self):
         self.parts = []
         self.guides = {}
+        self.skeleton = None  # table of tools/duel_rig/skeleton.py; without one the joints come from the miniature
         self.materials = {}
 
     def material(self, name, color, metallic, roughness, **extra):
-        """Linear base colour; `texture` names a picture next to the model script."""
+        """Linear base colour; `texture` names a picture next to the model script; `faces`: how many faces it holds side by side."""
         self.materials[name] = {"color": color, "metallic": metallic, "roughness": roughness, **extra}
 
-    def add(self, name, region, mat, P, N, uv=None, col=None, **extra):
-        """P, N: (triangles, 3, 3). col: tint per corner, multiplied with the baked shading."""
+    def add(self, name, region, mat, P, N, uv=None, col=None, share=None, **extra):
+        """P, N: (triangles, 3, 3). col: tint per corner, multiplied with the baked shading.
+
+        share: for parts on a hanging chain, how much of it each corner follows (0 stiff, 1 loose).
+        """
         P, N = np.asarray(P, np.float32), np.asarray(N, np.float32)
         good = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) > 1e-10
         part = {"name": name, "region": region, "mat": mat, "P": P[good], "N": unit(N[good]).astype(np.float32),
                 "uv": None if uv is None else np.asarray(uv, np.float32)[good],
-                "col": None if col is None else np.asarray(col, np.float32)[good], "extra": extra}
+                "col": None if col is None else np.asarray(col, np.float32)[good], "extra": extra,
+                "share": None if share is None else np.asarray(share, np.float32)[good]}
         self.parts.append(part)
         return part
 
@@ -204,9 +209,11 @@ class Model:
                 arrays[f"U{i}"] = p["uv"]
             if p["col"] is not None:
                 arrays[f"C{i}"] = p["col"]
+            if p["share"] is not None:
+                arrays[f"S{i}"] = p["share"]
             meta.append({"name": p["name"], "region": p["region"], "mat": p["mat"], **p["extra"]})
         guides = {k: np.asarray(v, float).tolist() for k, v in self.guides.items()}
-        arrays["meta"] = np.frombuffer(json.dumps({"parts": meta, "guides": guides, "materials": self.materials}).encode(), np.uint8)
+        arrays["meta"] = np.frombuffer(json.dumps({"parts": meta, "guides": guides, "materials": self.materials, **({"skeleton": self.skeleton} if self.skeleton else {})}).encode(), np.uint8)
         np.savez_compressed(path, **arrays)
         groups = {}
         for p in self.parts:

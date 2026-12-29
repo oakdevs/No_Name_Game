@@ -48,7 +48,31 @@ def clumps(path, root, body, light, tip, seed, tip_plain=0.0, lines=9, contrast=
         c = c * np.exp(contrast * shade - 0.40 * np.abs(u) ** 5)[..., None]
         out.append(c)
     img = np.clip(np.concatenate(out, 1), 0, 1) ** (1 / 2.2)
+    if path is None:
+        return img * 255
     Image.fromarray((img * 255).astype(np.uint8)).save(path)
+    print(path)
+
+
+def columns(path, specs, seed=3, lines=9, contrast=0.35):
+    """One clump per column, each with its own colours: (root, body, light, tip) or with a fifth entry, a bright
+    streak that starts and ends in a zigzag. The number of columns is free; Clumps and locks need the same `strips`."""
+    global STRIPS
+    keep, STRIPS = STRIPS, 1
+    parts = []
+    for i, spec in enumerate(specs):
+        tmp = clumps(None, *[tuple(int(c.lstrip("#")[k:k + 2], 16) for k in (0, 2, 4)) if isinstance(c, str) else c for c in spec[:4]], seed + i, tip_plain=1.0, lines=lines, contrast=contrast, tip_from=0.55)
+        if len(spec) > 4:
+            v, u = np.meshgrid(np.linspace(0, 1, H), np.linspace(-1, 1, W), indexing="ij")
+            c = spec[4]
+            c = np.array(tuple(int(c.lstrip("#")[k:k + 2], 16) for k in (0, 2, 4)) if isinstance(c, str) else c, float)
+            teeth = 0.16 * np.abs(((u * 2.1 + 0.3 * i) % 1.0) - 0.5)
+            on = smooth(0.0, 0.012, v - 0.26 - teeth * 1.6) * (1 - smooth(0.0, 0.012, v - 0.84 + teeth * 1.6))
+            on = on * (np.abs(u + 0.12 * (-1) ** i) < 0.50)
+            tmp = tmp + (c * (0.86 + 0.14 * (tmp.mean(2, keepdims=True) / max(tmp.mean(), 1))).clip(0, 1.05) - tmp) * on[..., None]
+        parts.append(tmp)
+    STRIPS = keep
+    Image.fromarray(np.clip(np.concatenate(parts, 1), 0, 255).astype(np.uint8)).save(path, optimize=True)
     print(path)
 
 
