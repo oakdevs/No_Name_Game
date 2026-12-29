@@ -247,7 +247,7 @@ func _play_screen_entrance(screen: UiScreen) -> void:
 	if screen == null or not is_instance_valid(screen):
 		return
 	_cleanup_screen_tween(screen)
-	if not is_inside_tree() or not screen.is_inside_tree():
+	if screen.fills_screen or not is_inside_tree() or not screen.is_inside_tree():
 		return
 	var col: Color = screen.modulate
 	col.a = 0.0

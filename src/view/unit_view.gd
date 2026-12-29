@@ -26,6 +26,11 @@ const HP_BAR_TEX_WIDTH: int = 104
 const HP_BAR_TEX_HEIGHT: int = 14
 const HP_BAR_PIXEL_SIZE: float = 0.0068
 const HP_BAR_EDGE: int = 2
+## The fill takes this long to its new length. What was lost stays pale a little longer, then
+## goes as well.
+const HP_RUN_TIME: float = 0.25
+const HP_REST_HOLD: float = 0.2
+const HP_REST_TIME: float = 0.2
 
 ## Legacy vertical idle-bob amplitude. Kept at 0.0 so unit feet stay planted;
 ## idle life now comes from a tiny scale-only breathing sway.
@@ -95,6 +100,7 @@ const COLOR_HP_PLAYER: Color = Color("#2f7dff")
 const COLOR_HP_ENEMY: Color = Color("#ee2f2f")
 const COLOR_HP_ALLY: Color = Color("#2fc060")
 const COLOR_HP_BORDER: Color = Color("#090c14")
+const COLOR_HP_REST: Color = Color("#f6ead0")
 const COLOR_HP_TROUGH: Color = Color("#151923")
 const COLOR_HP_TROUGH_SHADOW: Color = Color("#0e1118")
 const COLOR_HP_NOTCH_DARK: Color = Color(0.03, 0.04, 0.08, 1.0)
@@ -321,6 +327,14 @@ var _cached_sprite_key: String = ""
 var _last_hp: int = -1
 var _last_max_hp: int = -1
 var _last_hp_faction: String = ""
+## What the bar shows now, as shares of the whole bar: the fill and the end of the pale rest.
+## Both end at _last_hp / _last_max_hp.
+var _hp_fill: float = 0.0
+var _hp_rest: float = 0.0
+var _hp_run_from: float = 0.0
+var _hp_run_elapsed: float = 0.0
+var _hp_rest_from: float = 0.0
+var _hp_bar_running: bool = false
 
 
 func _ready() -> void:
@@ -379,6 +393,9 @@ func get_resolved_mini_key() -> String:
 func _process(delta: float) -> void:
 	if not _built or not is_visible_in_tree():
 		return
+
+	if _hp_bar_running:
+		_advance_hp_bar(delta)
 
 	_update_camera_locked_offsets()
 	_update_facing_for_camera_change()
@@ -3823,13 +3840,49 @@ func _update_hp_bar(current_hp: int, max_hp: int, faction: String = "") -> void:
 	if safe_hp == _last_hp and safe_max == _last_max_hp and faction == _last_hp_faction:
 		return
 
+	var was_shown: bool = _last_hp >= 0 and faction == _last_hp_faction
 	_last_hp = safe_hp
 	_last_max_hp = safe_max
 	_last_hp_faction = faction
+	if was_shown and is_inside_tree() and is_visible_in_tree() and not _fog_hidden:
+		_hp_run_from = _hp_fill
+		_hp_run_elapsed = 0.0
+		_hp_rest = maxf(_hp_rest, _hp_fill)
+		_hp_rest_from = _hp_rest
+		_hp_bar_running = true
+	else:
+		_hp_fill = _get_hp_share()
+		_hp_rest = _hp_fill
+		_hp_bar_running = false
+	_paint_hp_bar()
 
-	var ratio: float = clampf(float(safe_hp) / float(safe_max), 0.0, 1.0)
+
+## HP the bar stands for, or is running to.
+func get_display_hp() -> int:
+	return _last_hp
+
+
+func _get_hp_share() -> float:
+	return clampf(float(_last_hp) / float(maxi(1, _last_max_hp)), 0.0, 1.0)
+
+
+func _advance_hp_bar(delta: float) -> void:
+	_hp_run_elapsed += maxf(delta, 0.0) * _animation_speed_scale
+	var goal: float = _get_hp_share()
+	var run: float = clampf(_hp_run_elapsed / HP_RUN_TIME, 0.0, 1.0)
+	_hp_fill = lerpf(_hp_run_from, goal, _ease_out_quad(run))
+	var fading: float = clampf((_hp_run_elapsed - HP_RUN_TIME - HP_REST_HOLD) / HP_REST_TIME, 0.0, 1.0)
+	_hp_rest = lerpf(_hp_rest_from, goal, fading)
+	if fading >= 1.0:
+		_hp_fill = goal
+		_hp_rest = goal
+		_hp_bar_running = false
+	_paint_hp_bar()
+
+
+func _paint_hp_bar() -> void:
 	# The colour names the side; the length of the fill shows how much HP is left.
-	var fill_base: Color = _get_hp_faction_color(faction)
+	var fill_base: Color = _get_hp_faction_color(_last_hp_faction)
 	var fill_gloss: Color = fill_base.lightened(0.25)
 	var fill_shade: Color = fill_base.darkened(0.25)
 
@@ -3842,16 +3895,18 @@ func _update_hp_bar(current_hp: int, max_hp: int, faction: String = "") -> void:
 	var gauge_width: int = gauge_end_x - gauge_start_x
 	var gauge_height: int = gauge_end_y - gauge_start_y
 
-	var filled_px: int = int(round(ratio * float(gauge_width)))
-	if safe_hp > 0 and filled_px == 0:
+	var filled_px: int = int(round(_hp_fill * float(gauge_width)))
+	if _hp_fill > 0.0 and filled_px == 0:
 		filled_px = 1
+	# Lost health behind the fill, or health on its way back in front of it.
+	var rest_px: int = int(round(maxf(_hp_rest, _get_hp_share()) * float(gauge_width)))
 
 	# Precompute vertical HP segment notch x-offsets (every 5 HP if max <= 35, else every 10 HP).
 	var notch_offsets: Dictionary = {}
-	var hp_step: int = 5 if safe_max <= 35 else 10
+	var hp_step: int = 5 if _last_max_hp <= 35 else 10
 	var mark_hp: int = hp_step
-	while mark_hp < safe_max:
-		var notch_rel_x: int = int(round((float(mark_hp) / float(safe_max)) * float(gauge_width)))
+	while mark_hp < _last_max_hp:
+		var notch_rel_x: int = int(round((float(mark_hp) / float(_last_max_hp)) * float(gauge_width)))
 		if notch_rel_x > 0 and notch_rel_x < gauge_width:
 			notch_offsets[notch_rel_x] = true
 		mark_hp += hp_step
@@ -3869,6 +3924,8 @@ func _update_hp_bar(current_hp: int, max_hp: int, faction: String = "") -> void:
 					_hp_bar_image.set_pixel(x, y, row_notch_col)
 				else:
 					_hp_bar_image.set_pixel(x, y, row_fill_col)
+			elif rel_x < rest_px:
+				_hp_bar_image.set_pixel(x, y, COLOR_HP_REST)
 			else:
 				_hp_bar_image.set_pixel(x, y, row_empty_col)
 

@@ -13,6 +13,9 @@ const MOTION_PULSE: float = 0.16
 
 var blocks_board_input: bool = true
 var blocks_underlying_focus: bool = true
+## True for screens with a picture of their own from edge to edge. They do not fade in, because
+## what lies behind them would show through.
+var fills_screen: bool = false
 
 
 func _init() -> void:

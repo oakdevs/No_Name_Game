@@ -39,6 +39,19 @@ const RESULT_WIDTH: float = 560.0
 const RESULT_FACT_NAME_WIDTH: float = 96.0
 ## Confirm presses left over from skipping the ending must not press a result button.
 const RESULT_INPUT_DELAY_MSEC: int = 500
+const PHASE_BANNER_FADE_IN: float = 0.22
+const PHASE_BANNER_HOLD: float = 1.15
+const PHASE_BANNER_FADE_OUT: float = 0.32
+## While others move, messages are kept short: nobody has to choose anything yet.
+const PHASE_BANNER_BRIEF_HOLD: float = 0.45
+const XP_BRIEF_FILL: float = 0.34
+const XP_BRIEF_HOLD: float = 0.5
+const MESSAGE_CLEAR_TIME: float = 0.12
+## The same times as the bars on the board (UnitView.HP_RUN_TIME and so on).
+const CARD_HEALTH_RUN: float = 0.25
+const CARD_HEALTH_REST_HOLD: float = 0.2
+const CARD_HEALTH_REST_TIME: float = 0.2
+const CARD_HEALTH_REST_COLOR: Color = Color("#f6ead0")
 const DEFAULT_REPLAY_BANNER_TEXT: String = "REPLAY MODE • Esc: Exit"
 
 static var _portrait_texture_cache: Dictionary = {}
@@ -104,6 +117,11 @@ var _unit_weight_label: Label = null
 var _unit_weight_name: Label = null
 var _unit_status_pills_flow: HFlowContainer = null
 var _last_unit_movement_type: String = ""
+var _card_unit_id: String = ""
+## Health the card shows or is running to, and the pale rest behind the fill while it runs.
+var _card_health: int = 0
+var _card_health_rest: float = 0.0
+var _card_health_tween: Tween = null
 
 # Terrain card. The *_label members of the facts are their value cells.
 var _terrain_card_panel: PanelContainer = null
@@ -129,6 +147,8 @@ var _hints_flow: HFlowContainer = null
 
 # Messages at the top centre. Each is placed below the ones already showing.
 var _top_messages: Array[Control] = []
+## Those of them that are fading out early. New ones may take their place at once.
+var _leaving_messages: Array[Control] = []
 var _toast_panel: PanelContainer = null
 var _toast_label: Label = null
 var _toast_tween: Tween = null
@@ -149,6 +169,8 @@ var _phase_banner_panel: PanelContainer = null
 var _phase_banner_title: Label = null
 var _phase_banner_subtitle: Label = null
 var _phase_tween: Tween = null
+var _phase_banner_time: float = 0.0
+var _phase_banner_speed: float = 1.0
 
 # Objective
 var _objective_panel: PanelContainer = null
@@ -218,8 +240,12 @@ func _ready() -> void:
 func _rebuild_for_skin() -> void:
 	if not _ui_built:
 		return
-	for tween: Tween in [_toast_tween, _xp_banner_tween, _level_up_tween, _phase_tween, _reinforcements_tween] as Array[Tween]:
+	for tween: Tween in [
+		_toast_tween, _xp_banner_tween, _level_up_tween, _phase_tween, _reinforcements_tween, _card_health_tween,
+	] as Array[Tween]:
 		UiScreen.kill_tween(tween)
+	_leaving_messages.clear()
+	_card_unit_id = ""
 	var result_focus: int = _result_focus_index
 	var result_shown_msec: int = _result_shown_msec
 	UiScreen.remove_children(self)
@@ -359,12 +385,16 @@ func _minimap_max_height() -> float:
 	return clampf(MINIMAP_PANEL_HEIGHT - around.y - around.w - buttons, MINIMAP_MIN_HEIGHT, MINIMAP_MAX_SIZE.y)
 
 
-func update_unit_card(unit: UnitInstance, registry: DataRegistry) -> void:
+## before holds values from before the fight that is being shown, which has already changed the
+## unit: "hp", "xp" and "level"; "hp_gain" is the maximum health a level-up in that fight added.
+## run_card_health() then lets the health follow the fight.
+func update_unit_card(unit: UnitInstance, registry: DataRegistry, before: Dictionary = {}) -> void:
 	_ensure_ui_built()
-	_shown[&"update_unit_card"] = [unit, registry]
+	_shown[&"update_unit_card"] = [unit, registry, before]
 	_inspect_btn.disabled = unit == null
 	if unit == null:
 		_unit_card_panel.visible = false
+		_card_unit_id = ""
 		_last_unit_movement_type = ""
 		_update_unit_status_pills(null)
 		return
@@ -377,7 +407,7 @@ func update_unit_card(unit: UnitInstance, registry: DataRegistry) -> void:
 
 	_unit_name_label.text = unit.display_name if unit.display_name != "" else unit.unit_id
 	_fit_unit_name()
-	_unit_level_label.text = "Lv %d" % maxi(1, unit.level)
+	_unit_level_label.text = "Lv %d" % maxi(1, int(before.get("level", unit.level)))
 
 	var class_name_text: String = unit.active_class_id
 	if registry != null:
@@ -389,21 +419,29 @@ func update_unit_card(unit: UnitInstance, registry: DataRegistry) -> void:
 	# has_acted is only reset when a faction's own phase starts, so it says nothing about
 	# the factions that are waiting.
 	var is_moving_faction: bool = unit.faction.strip_edges().to_lower() == _last_turn_faction
-	_unit_status_label.visible = is_moving_faction or not unit.alive
-	if not unit.alive:
+	var is_fallen: bool = not unit.alive and int(before.get("hp", 0)) <= 0
+	_unit_status_label.visible = is_moving_faction or is_fallen
+	if is_fallen:
 		_unit_status_label.text = "Defeated"
 	else:
 		_unit_status_label.text = "Acted" if unit.has_acted else "Ready"
 
-	var max_hp: int = maxi(1, unit.get_max_hp(registry))
-	var cur_hp: int = clampi(unit.hp, 0, max_hp)
-	_unit_hp_bar.max_value = float(max_hp)
-	_unit_hp_bar.value = float(cur_hp)
-	_unit_hp_value_label.text = "%d/%d" % [cur_hp, max_hp]
-	TacticalUiTheme.set_gauge_color(_unit_hp_bar, TacticalUiTheme.health_color(float(cur_hp) / float(max_hp)))
+	var max_hp: int = maxi(1, unit.get_max_hp(registry) - int(before.get("hp_gain", 0)))
+	var cur_hp: int = clampi(int(before.get("hp", unit.hp)), 0, max_hp)
+	var is_running_there: bool = (
+		_card_unit_id == unit.unit_id and _card_health == cur_hp and _unit_hp_bar.max_value == float(max_hp)
+		and _card_health_tween != null and _card_health_tween.is_valid()
+	)
+	_card_unit_id = unit.unit_id
+	if not is_running_there:
+		UiScreen.kill_tween(_card_health_tween)
+		_unit_hp_bar.max_value = float(max_hp)
+		_card_health = cur_hp
+		_set_card_health_rest(0.0)
+		_show_card_health(float(cur_hp))
 
 	_unit_xp_row.visible = unit.faction.strip_edges().to_lower() == "player"
-	var cur_xp: int = clampi(unit.xp, 0, 100)
+	var cur_xp: int = clampi(int(before.get("xp", unit.xp)), 0, 100)
 	_unit_xp_bar.value = float(cur_xp)
 	_unit_xp_value_label.text = "%d/100" % cur_xp
 
@@ -429,6 +467,60 @@ func update_unit_card(unit: UnitInstance, registry: DataRegistry) -> void:
 	)
 
 	_update_unit_status_pills(unit)
+
+
+## Unit on the card, or "" while there is none.
+func get_card_unit_id() -> String:
+	return _card_unit_id
+
+
+## Lets the health on the card run to a new value, together with the bar on the board.
+func run_card_health(hp: int, speed: float = 1.0) -> void:
+	if _card_unit_id == "" or not _unit_card_panel.visible:
+		return
+	var goal: int = clampi(hp, 0, int(_unit_hp_bar.max_value))
+	if goal == _card_health:
+		return
+	_card_health = goal
+	UiScreen.kill_tween(_card_health_tween)
+	if not UiScreen.can_animate(self):
+		_set_card_health_rest(0.0)
+		_show_card_health(float(goal))
+		return
+	_set_card_health_rest(maxf(_card_health_rest, _unit_hp_bar.value))
+	_card_health_tween = create_tween()
+	_card_health_tween.set_speed_scale(maxf(speed, 0.01))
+	_card_health_tween.tween_method(_show_card_health, _unit_hp_bar.value, float(goal), CARD_HEALTH_RUN) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_card_health_tween.tween_interval(CARD_HEALTH_REST_HOLD)
+	_card_health_tween.tween_method(_set_card_health_rest, _card_health_rest, float(goal), CARD_HEALTH_REST_TIME)
+
+
+func _show_card_health(hp: float) -> void:
+	_unit_hp_bar.value = hp
+	_unit_hp_value_label.text = "%d/%d" % [roundi(hp), int(_unit_hp_bar.max_value)]
+	TacticalUiTheme.set_gauge_color(_unit_hp_bar, TacticalUiTheme.health_color(hp / _unit_hp_bar.max_value))
+	if hp <= 0.0:
+		_unit_status_label.text = "Defeated"
+		_unit_status_label.visible = true
+
+
+func _set_card_health_rest(hp: float) -> void:
+	_card_health_rest = hp
+	_unit_hp_bar.queue_redraw()
+
+
+## Drawn over the gauge: the health just lost, between the fill and where it was before.
+func _draw_card_health_rest() -> void:
+	if _card_health_rest <= _unit_hp_bar.value:
+		return
+	var frame: Vector4 = TacticalUiTheme.box_padding("gauge")
+	var width: float = _unit_hp_bar.size.x - frame.x - frame.z
+	var from: float = width * _unit_hp_bar.value / _unit_hp_bar.max_value
+	var to: float = width * _card_health_rest / _unit_hp_bar.max_value
+	_unit_hp_bar.draw_rect(
+		Rect2(frame.x + from, frame.y, to - from, _unit_hp_bar.size.y - frame.y - frame.w), CARD_HEALTH_REST_COLOR
+	)
 
 
 func _update_unit_portrait(unit: UnitInstance, registry: DataRegistry) -> void:
@@ -810,7 +902,8 @@ func show_xp_gain_banner(
 	level: int,
 	xp_before: int,
 	xp_after: int,
-	gained: int
+	gained: int,
+	brief: bool = false
 ) -> void:
 	_ensure_ui_built()
 	if _xp_banner_tween != null and _xp_banner_tween.is_valid():
@@ -843,9 +936,9 @@ func show_xp_gain_banner(
 		)
 		_xp_banner_tween.tween_property(_xp_banner_bar, "value", float(clamped_after), 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	else:
-		_xp_banner_tween.tween_property(_xp_banner_bar, "value", float(clamped_after), 0.56).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_xp_banner_tween.tween_property(_xp_banner_bar, "value", float(clamped_after), XP_BRIEF_FILL if brief else 0.56).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
-	_xp_banner_tween.tween_interval(0.82)
+	_xp_banner_tween.tween_interval(XP_BRIEF_HOLD if brief else 0.82)
 	_xp_banner_tween.tween_property(_xp_banner_panel, "modulate:a", 0.0, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_xp_banner_tween.tween_callback(_hide_xp_gain_banner)
 
@@ -904,10 +997,47 @@ func show_level_up_banner(
 	_level_up_tween.tween_callback(_hide_level_up_banner)
 
 
-func show_phase_banner(faction: String, turn_number: int) -> void:
+## Takes away what the last fight gained, so that it does not hang over the next one.
+func clear_fight_messages() -> void:
+	if not _ui_built:
+		return
+	for panel: Control in [_xp_banner_panel, _level_up_panel] as Array[Control]:
+		if not panel.visible or _leaving_messages.has(panel):
+			continue
+		UiScreen.kill_tween(_xp_banner_tween if panel == _xp_banner_panel else _level_up_tween)
+		if not UiScreen.can_animate(panel):
+			panel.visible = false
+			continue
+		_leaving_messages.append(panel)
+		var tween: Tween = create_tween()
+		tween.tween_property(panel, "modulate:a", 0.0, MESSAGE_CLEAR_TIME)
+		if panel == _xp_banner_panel:
+			tween.tween_callback(_hide_xp_gain_banner)
+			_xp_banner_tween = tween
+		else:
+			tween.tween_callback(_hide_level_up_banner)
+			_level_up_tween = tween
+
+
+func is_level_up_showing() -> bool:
+	return _level_up_panel != null and _level_up_panel.visible and not _leaving_messages.has(_level_up_panel)
+
+
+## Seconds until the phase banner is gone.
+func get_phase_banner_time_left() -> float:
+	if _phase_banner_panel == null or not _phase_banner_panel.visible or _phase_tween == null or not _phase_tween.is_valid():
+		return 0.0
+	return maxf(0.0, _phase_banner_time - _phase_tween.get_total_elapsed_time()) / _phase_banner_speed
+
+
+func show_phase_banner(faction: String, turn_number: int, brief: bool = false, speed: float = 1.0) -> void:
 	_ensure_ui_built()
+	clear_fight_messages()
 	if _phase_tween != null and _phase_tween.is_valid():
 		_phase_tween.kill()
+	var hold: float = PHASE_BANNER_BRIEF_HOLD if brief else PHASE_BANNER_HOLD
+	_phase_banner_time = PHASE_BANNER_FADE_IN + hold + PHASE_BANNER_FADE_OUT
+	_phase_banner_speed = maxf(speed, 0.01)
 
 	_phase_banner_title.text = "%s phase" % _get_faction_display_name(faction)
 	_phase_banner_subtitle.text = "Turn %d" % maxi(1, turn_number)
@@ -920,9 +1050,10 @@ func show_phase_banner(faction: String, turn_number: int) -> void:
 
 	_phase_banner_panel.modulate.a = 0.0
 	_phase_tween = create_tween()
-	_phase_tween.tween_property(_phase_banner_panel, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_phase_tween.tween_interval(1.15)
-	_phase_tween.tween_property(_phase_banner_panel, "modulate:a", 0.0, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_phase_tween.set_speed_scale(_phase_banner_speed)
+	_phase_tween.tween_property(_phase_banner_panel, "modulate:a", 1.0, PHASE_BANNER_FADE_IN).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_phase_tween.tween_interval(hold)
+	_phase_tween.tween_property(_phase_banner_panel, "modulate:a", 0.0, PHASE_BANNER_FADE_OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_phase_tween.tween_callback(_hide_phase_banner)
 
 
@@ -1508,6 +1639,7 @@ func _add_top_message(panel: Control, width: float = 0.0) -> void:
 ## Shows a top-centre message in the first free space from the top, so messages never
 ## cover each other and ones already on screen stay put.
 func _show_top_message(panel: Control) -> void:
+	_leaving_messages.erase(panel)
 	var gap: float = TacticalUiTheme.PANEL_GAP
 	var height: float = panel.get_combined_minimum_size().y
 	var top: float = float(TacticalUiTheme.screen_margin())
@@ -1515,7 +1647,7 @@ func _show_top_message(panel: Control) -> void:
 	while moved:
 		moved = false
 		for other: Control in _top_messages:
-			if other == panel or not other.visible:
+			if other == panel or not other.visible or _leaving_messages.has(other):
 				continue
 			var other_end: float = other.offset_top + other.get_combined_minimum_size().y
 			if top < other_end + gap and other.offset_top < top + height + gap:
@@ -1794,6 +1926,7 @@ func _build_unit_card() -> void:
 	var hp_row: HBoxContainer = _make_gauge_row("HP")
 	info.add_child(hp_row)
 	_unit_hp_bar = hp_row.get_child(1) as ProgressBar
+	_unit_hp_bar.draw.connect(_draw_card_health_rest)
 	_unit_hp_value_label = hp_row.get_child(2) as Label
 	_unit_xp_row = _make_gauge_row("XP")
 	info.add_child(_unit_xp_row)
@@ -2339,11 +2472,13 @@ func _hide_status_toast() -> void:
 func _hide_xp_gain_banner() -> void:
 	if _xp_banner_panel != null:
 		_xp_banner_panel.visible = false
+		_leaving_messages.erase(_xp_banner_panel)
 
 
 func _hide_level_up_banner() -> void:
 	if _level_up_panel != null:
 		_level_up_panel.visible = false
+		_leaving_messages.erase(_level_up_panel)
 
 
 func _hide_reinforcements_banner() -> void:

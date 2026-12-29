@@ -9,6 +9,8 @@ extends Node3D
 
 const TILE_SIZE: float = 1.0
 const INVALID_TILE: Vector2i = Vector2i(-1, -1)
+## From a unit's feet to just above its health bar.
+const UNIT_VIEW_HEIGHT: float = 1.35
 const SEIZE_SHRINE_GLB_PATH: String = "res://assets/models/props/prop_seize_shrine.glb"
 
 const OVERLAY_Y_OFFSET: float = 0.016
@@ -416,6 +418,29 @@ func _get_opening_pan_start(state: BattleState) -> Vector2i:
 			sum += unit.pos
 			count += 1
 	return sum / count if count > 0 else INVALID_TILE
+
+
+## Brings the units standing on these tiles comfortably into view, from the feet to the health
+## bar, with one smooth camera move. Returns its seconds, 0 when all of them are in view already.
+func show_tiles(tiles: Array[Vector2i], speed_scale: float = 1.0) -> float:
+	return get_camera().show_points(_get_unit_points(tiles), speed_scale)
+
+
+func are_tiles_in_view(tiles: Array[Vector2i]) -> bool:
+	return get_camera().are_points_in_view(_get_unit_points(tiles))
+
+
+func can_show_tiles_together(tiles: Array[Vector2i]) -> bool:
+	return get_camera().can_show_together(_get_unit_points(tiles))
+
+
+func _get_unit_points(tiles: Array[Vector2i]) -> Array[Vector3]:
+	var points: Array[Vector3] = []
+	for tile: Vector2i in tiles:
+		var feet: Vector3 = get_tile_surface_world_pos(tile)
+		points.append(feet)
+		points.append(feet + Vector3.UP * UNIT_VIEW_HEIGHT)
+	return points
 
 
 func get_unit_view(unit_id: String) -> UnitView:
