@@ -1361,7 +1361,7 @@ func _test_combat_cinematic(t: TestContext) -> void:
 	t.assert_false(screen._versus_layer.visible, "Headless versus intro should finish/hide promptly")
 	screen._play_finishing_beat(events, state, null)
 	t.assert_true(screen._outro_layer.visible, "Lethal finishing beat should present outro overlay")
-	t.assert_eq(screen._outro_label.text, "VICTORY", "Player defeating enemy should present VICTORY outro")
+	t.assert_true(screen._outro_label.text.ends_with(" defeated"), "A kill names the fallen enemy, not VICTORY")
 	screen._hide_outro_overlay()
 	screen.request_skip()
 

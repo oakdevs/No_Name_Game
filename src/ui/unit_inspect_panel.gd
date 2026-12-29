@@ -126,6 +126,7 @@ var _class_option: OptionButton = null
 var _switch_class_btn: Button = null
 var _class_preview_label: Label = null
 
+var _hint_label: Label = null
 var _close_btn: Button = null
 
 var _focus_ring: Array[Control] = []
@@ -199,6 +200,21 @@ func on_pushed() -> void:
 
 func on_revealed() -> void:
 	_focus_default()
+
+
+## Shows the bound buttons of the device in use. Call again when the device changes.
+func update_control_hints(config: InputConfig, active_device: String) -> void:
+	_ensure_ui_built()
+	if active_device == InputRouter.DEVICE_MOUSE:
+		_hint_label.text = "%s: Close" % config.format_action_hint("cancel", active_device)
+		return
+	_hint_label.text = "%s / %s: Close  •  %s/%s: Navigate  •  %s: Confirm" % [
+		config.format_action_hint("cancel", active_device),
+		config.format_action_hint("inspect", active_device),
+		config.format_action_hint("move_up", active_device),
+		config.format_action_hint("move_down", active_device),
+		config.format_action_hint("confirm", active_device),
+	]
 
 
 func handle_semantic_action(action: String) -> bool:
@@ -294,13 +310,13 @@ func _ensure_ui_built() -> void:
 	footer_hbox.add_theme_constant_override("separation", 10)
 	root_vbox.add_child(footer_hbox)
 
-	var hint_label: Label = Label.new()
-	hint_label.text = "Esc / Inspect / Right-Click: Close  •  Up/Down: Navigate  •  Enter: Confirm"
-	hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hint_label.add_theme_font_size_override("font_size", 12)
-	hint_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	footer_hbox.add_child(hint_label)
+	_hint_label = Label.new()
+	_hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hint_label.add_theme_font_size_override("font_size", 12)
+	_hint_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
+	footer_hbox.add_child(_hint_label)
+	update_control_hints(InputConfig.new(), InputRouter.DEVICE_KEYBOARD)
 
 	_close_btn = Button.new()
 	_close_btn.text = "Close"

@@ -3,8 +3,22 @@ extends RefCounted
 ## Pure RefCounted semantic action binding configuration for Mouse, Keyboard, and Gamepad.
 ## Serializable to/from JSON (default: user://controls.json) and applicable to Godot's InputMap.
 
+const SafeFile := preload("res://src/data/safe_file.gd")
 const DEFAULT_PATH: String = "user://controls.json"
-const SCHEMA_VERSION: int = 1
+const SCHEMA_VERSION: int = 2
+
+## Bound gamepad buttons work on every pad, not only the first one connected.
+const ALL_DEVICES: int = -1
+
+## Godot's built-in menu actions and the game action that does the same job.
+const _MENU_ACTIONS: Dictionary = {
+	"ui_accept": "confirm",
+	"ui_cancel": "cancel",
+	"ui_up": "move_up",
+	"ui_down": "move_down",
+	"ui_left": "move_left",
+	"ui_right": "move_right",
+}
 
 const TYPE_KEY: String = "key"
 const TYPE_JOY_BUTTON: String = "joy_button"
@@ -59,6 +73,7 @@ func reset_defaults() -> void:
 		_key(KEY_ENTER),
 		_key(KEY_SPACE),
 		_key(KEY_Z),
+		_key(KEY_KP_ENTER),
 		_joy(JOY_BUTTON_A),
 	])
 	_bindings["cancel"] = _make_binding_array([
@@ -280,6 +295,21 @@ func format_action_hint(action: String, preferred_device: String = "") -> String
 	return format_binding(list[0])
 
 
+## Up to max_count distinct names bound on this device, e.g. "Enter/Space".
+func format_action_hints(action: String, device: String, max_count: int) -> String:
+	var wanted_type: String = TYPE_KEY
+	if device == "gamepad":
+		wanted_type = TYPE_JOY_BUTTON
+	elif device == "mouse":
+		wanted_type = TYPE_MOUSE_BUTTON
+	var names: PackedStringArray = PackedStringArray()
+	for binding: Dictionary in get_bindings(action):
+		var label: String = format_binding(binding)
+		if String(binding["type"]) == wanted_type and not names.has(label) and names.size() < max_count:
+			names.append(label)
+	return "/".join(names) if not names.is_empty() else format_action_hint(action, device)
+
+
 func get_action_label(action: String) -> String:
 	if ACTION_LABELS.has(action):
 		return String(ACTION_LABELS[action])
@@ -299,6 +329,33 @@ func apply_to_input_map() -> void:
 			var ev: InputEvent = binding_to_input_event(binding)
 			if ev != null:
 				InputMap.action_add_event(action, ev)
+	set_dropdown_navigation(false)
+
+
+## Every screen does its own navigation from the game actions. Godot's built-in menu actions
+## would press and move a second time, so they only have bindings while a dropdown list is open:
+## that is a separate window which the game actions do not reach.
+func set_dropdown_navigation(enabled: bool) -> void:
+	for ui_action_variant: Variant in _MENU_ACTIONS.keys():
+		var ui_action: String = String(ui_action_variant)
+		if not InputMap.has_action(ui_action) or (ui_action == "ui_cancel" and not enabled):
+			continue
+		InputMap.action_erase_events(ui_action)
+		if not enabled:
+			continue
+		for binding: Dictionary in get_bindings(String(_MENU_ACTIONS[ui_action])):
+			InputMap.action_add_event(ui_action, binding_to_input_event(binding))
+	if enabled:
+		_add_stick_event("ui_up", JOY_AXIS_LEFT_Y, -1.0)
+		_add_stick_event("ui_down", JOY_AXIS_LEFT_Y, 1.0)
+
+
+static func _add_stick_event(ui_action: String, axis: JoyAxis, value: float) -> void:
+	var ev: InputEventJoypadMotion = InputEventJoypadMotion.new()
+	ev.axis = axis
+	ev.axis_value = value
+	ev.device = ALL_DEVICES
+	InputMap.action_add_event(ui_action, ev)
 
 
 func save_to_file(path: String = DEFAULT_PATH) -> Error:
@@ -309,17 +366,11 @@ func save_to_file(path: String = DEFAULT_PATH) -> Error:
 		if dir_err != OK and dir_err != ERR_ALREADY_EXISTS:
 			return dir_err
 
-	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		return FileAccess.get_open_error()
-
-	var json_text: String = JSON.stringify(serialize(), "\t")
-	file.store_string(json_text)
-	file.close()
-	return OK
+	return SafeFile.write_text(path, JSON.stringify(serialize(), "\t"))
 
 
 func load_from_file(path: String = DEFAULT_PATH) -> Error:
+	SafeFile.recover(path)
 	if not FileAccess.file_exists(path):
 		reset_defaults()
 		return ERR_FILE_NOT_FOUND
@@ -382,6 +433,10 @@ func deserialize(data: Dictionary) -> void:
 		if not normalized_list.is_empty():
 			_bindings[action] = normalized_list
 
+	# Files saved before version 2 predate keypad Enter as a confirm key.
+	if int(data.get("version", 1)) < 2:
+		add_binding("confirm", _key(KEY_KP_ENTER))
+
 
 static func normalize_binding(binding: Dictionary) -> Dictionary:
 	if not binding.has("type") or not binding.has("code"):
@@ -419,6 +474,7 @@ static func binding_to_input_event(binding: Dictionary) -> InputEvent:
 		TYPE_JOY_BUTTON:
 			var ev_joy: InputEventJoypadButton = InputEventJoypadButton.new()
 			ev_joy.button_index = code as JoyButton
+			ev_joy.device = ALL_DEVICES
 			return ev_joy
 		TYPE_MOUSE_BUTTON:
 			var ev_mouse: InputEventMouseButton = InputEventMouseButton.new()

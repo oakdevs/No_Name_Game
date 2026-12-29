@@ -14,7 +14,6 @@ const DIALOGUE_ROW_SIDE_MARGIN: float = 72.0
 const BACKDROP_TEXTURE_DIR: String = "res://assets/backdrops/"
 const PORTRAIT_TEXTURE_DIR: String = "res://assets/portraits/"
 const SPRITE_TEXTURE_DIR: String = "res://assets/sprites/"
-const HINT_TEXT: String = "Enter/Space advance • Esc skip"
 const DEFAULT_SPEAKER: String = "Narrator"
 const DEFAULT_TITLE: String = "Chapter"
 
@@ -84,6 +83,7 @@ var _title_divider: ColorRect = null
 var _title_subtitle_label: Label = null
 
 var _hint_label: Label = null
+var _hint_text: String = "Enter/Space advance • Esc skip"
 var _next_indicator: Label = null
 
 
@@ -121,7 +121,7 @@ func configure(beats: Array[Dictionary], opts: Dictionary = {}) -> void:
 	_refresh_static_chrome()
 	_set_letterbox_height(LETTERBOX_BAR_HEIGHT)
 	if _hint_label != null:
-		_hint_label.text = HINT_TEXT
+		_hint_label.text = _hint_text
 		_hint_label.visible = false
 	if _next_indicator != null:
 		_next_indicator.visible = false
@@ -131,6 +131,16 @@ func configure(beats: Array[Dictionary], opts: Dictionary = {}) -> void:
 		_update_beat_counter()
 	else:
 		_apply_beat(0, false)
+
+
+## Shows the bound buttons of the device in use. Call again when the device changes.
+func update_control_hints(config: InputConfig, active_device: String) -> void:
+	_hint_text = "%s advance • %s skip" % [
+		"LMB" if active_device == InputRouter.DEVICE_MOUSE else config.format_action_hints("confirm", active_device, 2),
+		config.format_action_hint("cancel", active_device),
+	]
+	if _hint_label != null:
+		_hint_label.text = _hint_text
 
 
 func play() -> void:
@@ -146,7 +156,7 @@ func play() -> void:
 	_update_dialogue_row_layout()
 	_set_letterbox_height(LETTERBOX_BAR_HEIGHT)
 	if _hint_label != null:
-		_hint_label.text = HINT_TEXT
+		_hint_label.text = _hint_text
 		_hint_label.visible = true
 		_hint_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	if _next_indicator != null:
@@ -816,7 +826,7 @@ func _ensure_ui_built() -> void:
 	_hint_label.offset_bottom = -17.0
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_hint_label.text = HINT_TEXT
+	_hint_label.text = _hint_text
 	_hint_label.add_theme_font_size_override("font_size", 13)
 	_hint_label.add_theme_color_override("font_color", Color("#d8c9a3"))
 	_hint_label.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.05, 0.95))

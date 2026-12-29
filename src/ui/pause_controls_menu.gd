@@ -883,6 +883,11 @@ func _is_capturing() -> bool:
 	return false
 
 
+## While true, the next input is the new binding, so UiStack must not act on it.
+func is_capturing_input() -> bool:
+	return _is_capturing()
+
+
 func _set_status_text(text: String, highlight: bool) -> void:
 	if _status_label == null:
 		return
@@ -1210,7 +1215,9 @@ func _on_rebind_pressed(action: String) -> void:
 	_capturing_action = action
 	_refresh_all_bindings()
 	var label: String = _get_action_display_label(action)
-	_set_status_text("Rebinding '%s': Press any key / button (Esc or RMB cancels)..." % label, true)
+	# Esc and RMB can be chosen for Cancel itself, so there they do not back out.
+	var back_out: String = "" if action == "cancel" else " (Esc or RMB cancels)"
+	_set_status_text("Rebinding '%s': Press any key / button%s..." % [label, back_out], true)
 	_input_router.capture_next_binding_for(action, _on_binding_captured)
 
 

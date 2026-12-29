@@ -17,6 +17,40 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+func _ready() -> void:
+	var router: InputRouter = _get_input_router()
+	if router != null:
+		router.device_changed.connect(_on_input_device_changed)
+
+
+## Cancels with the mouse here because panels and buttons stop clicks before the screen sees them.
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton) or not is_blocking_board_input():
+		return
+	var top: UiScreen = top_screen()
+	if top.has_method("is_capturing_input") and bool(top.call("is_capturing_input")):
+		return
+	if event.is_action_pressed("cancel"):
+		get_viewport().set_input_as_handled()
+		dispatch_action("cancel")
+
+
+func _get_input_router() -> InputRouter:
+	return get_tree().get_first_node_in_group(InputRouter.GROUP) as InputRouter if is_inside_tree() else null
+
+
+func _on_input_device_changed(_device: String) -> void:
+	for screen: UiScreen in _screens:
+		_update_screen_hints(screen)
+
+
+## Screens that show button names implement update_control_hints(config, active_device).
+func _update_screen_hints(screen: UiScreen) -> void:
+	var router: InputRouter = _get_input_router()
+	if router != null and screen.has_method("update_control_hints"):
+		screen.call("update_control_hints", router.get_config(), router.get_active_device())
+
+
 func push_screen(screen: UiScreen) -> void:
 	if screen == null:
 		return
@@ -42,6 +76,7 @@ func push_screen(screen: UiScreen) -> void:
 	screen.visible = true
 	_screens.append(screen)
 	_sync_focus_locks()
+	_update_screen_hints(screen)
 	screen.on_pushed()
 	_play_screen_entrance(screen)
 	stack_changed.emit(_screens.size())
@@ -63,6 +98,7 @@ func pop_screen(free_popped: bool = false) -> UiScreen:
 	_sync_focus_locks()
 	var revealed: UiScreen = top_screen()
 	if revealed != null:
+		_update_screen_hints(revealed)
 		revealed.on_revealed()
 
 	stack_changed.emit(_screens.size())
@@ -100,6 +136,7 @@ func replace_screen(screen: UiScreen, free_old: bool = true) -> void:
 	screen.visible = true
 	_screens.append(screen)
 	_sync_focus_locks()
+	_update_screen_hints(screen)
 	screen.on_pushed()
 	_play_screen_entrance(screen)
 	stack_changed.emit(_screens.size())

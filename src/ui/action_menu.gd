@@ -21,6 +21,7 @@ var _options_vbox: VBoxContainer = null
 var _hint_label: Label = null
 var _footer_hint_label: Label = null
 var _can_undo_move: bool = false
+var _cancel_hint: String = "Esc / RMB"
 var _marker: TextureRect = null
 
 var _buttons: Array[Button] = []
@@ -91,7 +92,14 @@ func set_undo_move_hint(can_undo: bool) -> void:
 
 
 func get_undo_move_hint_text() -> String:
-	return "Esc / RMB: Undo Move" if _can_undo_move else "Esc / RMB: Cancel"
+	return "%s: %s" % [_cancel_hint, "Undo Move" if _can_undo_move else "Cancel"]
+
+
+## Shows the bound buttons of the device in use. Call again when the device changes.
+func update_control_hints(config: InputConfig, active_device: String) -> void:
+	_cancel_hint = config.format_action_hint("cancel", active_device)
+	_ensure_ui_built()
+	_refresh_footer_hint()
 
 
 func on_pushed() -> void:

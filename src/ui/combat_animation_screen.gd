@@ -171,7 +171,6 @@ var _versus_vs_label: Label = null
 var _outro_layer: Control = null
 var _outro_dim: ColorRect = null
 var _outro_label: Label = null
-var _outro_sub_label: Label = null
 
 # Bottom Duel HUD controls (Left)
 var _left_card: PanelContainer = null
@@ -319,6 +318,12 @@ func _gui_input(event: InputEvent) -> void:
 					request_skip()
 
 
+## Shows the bound buttons of the device in use. Call again when the device changes.
+func update_control_hints(config: InputConfig, active_device: String) -> void:
+	_ensure_ui_built()
+	_footer_hint_label.text = "%s: Skip Animation" % config.format_action_hint("cancel", active_device)
+
+
 func handle_semantic_action(action: String) -> bool:
 	var elapsed_msec: int = Time.get_ticks_msec() - _sequence_start_msec
 	if action == "cancel":
@@ -450,7 +455,7 @@ func play_combat_sequence(
 	if not played_xp_strip:
 		await _wait_seconds(0.24)
 
-	# Finishing beat ("VICTORY" / "DEFEAT" pose) before returning
+	# Finishing beat (who fell, winner pose) before returning
 	await _play_finishing_beat(events, state, sfx)
 
 	_is_playing = false
@@ -876,24 +881,17 @@ func _play_finishing_beat(events: Array[Dictionary], _state: BattleState, sfx: S
 		winner_is_left = _left_is_player_side
 		victory = false
 
-	var winner_name: String = _left_display_name if winner_is_left else _right_display_name
+	var loser_faction: String = _right_faction if winner_is_left else _left_faction
 	var loser_name: String = _right_display_name if winner_is_left else _left_display_name
 
-	_outro_label.text = "VICTORY" if victory else "DEFEAT"
+	# VICTORY and DEFEAT are reserved for the battle result; this is only one unit falling.
+	var is_friendly_loss: bool = loser_faction == "player" or loser_faction == "ally"
+	_outro_label.text = ("%s has fallen" if is_friendly_loss else "%s defeated") % loser_name
 	_outro_label.add_theme_color_override("font_color", COLOR_XP_BRIGHT if victory else COLOR_HP_CRIMSON)
-	if _outro_sub_label != null:
-		_outro_sub_label.text = (
-			"%s claims the field!" % winner_name
-			if victory
-			else "%s has fallen..." % loser_name
-		)
-		_outro_sub_label.add_theme_color_override("font_color", Color("#fde68a") if victory else Color("#fecaca"))
 	_outro_layer.visible = true
 	_outro_layer.modulate = Color.WHITE
 	_outro_label.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	_outro_label.scale = Vector2(0.78, 0.78)
-	if _outro_sub_label != null:
-		_outro_sub_label.modulate = Color(1.0, 1.0, 1.0, 0.0)
 
 	if victory:
 		_play_sfx_fallback(sfx, ["victory_stinger", "level_up"], 0.03)
@@ -922,8 +920,6 @@ func _play_finishing_beat(events: Array[Dictionary], _state: BattleState, sfx: S
 		if _outro_label != null:
 			_outro_label.modulate = Color(1.0, 1.0, 1.0, k)
 			_outro_label.scale = Vector2.ONE * (0.78 + 0.22 * k)
-		if _outro_sub_label != null:
-			_outro_sub_label.modulate = Color(1.0, 1.0, 1.0, k)
 	)
 	if _skip_requested:
 		_hide_outro_overlay()
@@ -941,8 +937,6 @@ func _hide_outro_overlay() -> void:
 	if _outro_label != null:
 		_outro_label.modulate = Color.WHITE
 		_outro_label.scale = Vector2.ONE
-	if _outro_sub_label != null:
-		_outro_sub_label.modulate = Color.WHITE
 
 
 func _populate_versus_overlay() -> void:
@@ -2660,7 +2654,7 @@ func _ensure_ui_built() -> void:
 
 	# 5. Footer Hint
 	_footer_hint_label = Label.new()
-	_footer_hint_label.text = "Esc / Right-Click: Skip Animation"
+	_footer_hint_label.text = "Esc: Skip Animation"
 	_footer_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_footer_hint_label.add_theme_font_size_override("font_size", 11)
 	_footer_hint_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
@@ -2884,32 +2878,18 @@ func _build_outro_overlay() -> void:
 
 	_outro_label = Label.new()
 	_outro_label.name = "OutroLabel"
-	_outro_label.text = "VICTORY"
+	_outro_label.text = ""
 	_outro_label.position = Vector2(0.0, 78.0)
 	_outro_label.size = Vector2(STAGE_WIDTH, 76.0)
 	_outro_label.pivot_offset = Vector2(STAGE_WIDTH * 0.5, 38.0)
 	_outro_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_outro_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_outro_label.add_theme_font_size_override("font_size", 48)
+	_outro_label.add_theme_font_size_override("font_size", 36)
 	_outro_label.add_theme_color_override("font_color", COLOR_XP_BRIGHT)
 	_outro_label.add_theme_color_override("font_outline_color", Color(0.06, 0.03, 0.01, 0.98))
 	_outro_label.add_theme_constant_override("outline_size", 9)
 	_outro_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_outro_layer.add_child(_outro_label)
-
-	_outro_sub_label = Label.new()
-	_outro_sub_label.name = "OutroSubLabel"
-	_outro_sub_label.text = ""
-	_outro_sub_label.position = Vector2(0.0, 150.0)
-	_outro_sub_label.size = Vector2(STAGE_WIDTH, 30.0)
-	_outro_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_outro_sub_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_outro_sub_label.add_theme_font_size_override("font_size", 15)
-	_outro_sub_label.add_theme_color_override("font_color", Color("#fde68a"))
-	_outro_sub_label.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.02, 0.96))
-	_outro_sub_label.add_theme_constant_override("outline_size", 4)
-	_outro_sub_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_outro_layer.add_child(_outro_sub_label)
 
 
 func _build_unit_hud_card(is_left: bool) -> PanelContainer:

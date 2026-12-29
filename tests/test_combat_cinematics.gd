@@ -371,7 +371,8 @@ func _test_rig_dancer_spec(t: TestContext) -> void:
 		return
 	t.assert_true(CombatantRig.KNOWN_CLASSES.has("dancer"), "Dancer should be in CombatantRig.KNOWN_CLASSES")
 
-	var dancer_unit: UnitInstance = _spawn_unit(reg, "u_dancer", "", "player", "dancer")
+	# Neutral units keep the plain class palette; the other sides tint the cloth.
+	var dancer_unit: UnitInstance = _spawn_unit(reg, "u_dancer", "", "neutral", "dancer")
 	t.assert_not_null(dancer_unit, "Synthetic dancer unit should spawn")
 	if dancer_unit == null:
 		return
@@ -393,6 +394,15 @@ func _test_rig_dancer_spec(t: TestContext) -> void:
 		rig.primary_color.r > rig.primary_color.g and rig.primary_color.r > rig.primary_color.b,
 		"Dancer primary color should be crimson-dominant"
 	)
+	for side: String in ["player", "enemy"]:
+		var side_rig: CombatantRig = CombatantRig.new()
+		side_rig.configure(_spawn_unit(reg, "u_dancer_%s" % side, "", side, "dancer"), reg, side == "player")
+		var cloth: Color = side_rig.primary_color
+		if side == "player":
+			t.assert_true(cloth.b > cloth.r and cloth.b > cloth.g, "Player dancer cloth should be blue: %s" % cloth)
+		else:
+			t.assert_true(cloth.r > cloth.g and cloth.r > cloth.b, "Enemy dancer cloth should be red: %s" % cloth)
+		side_rig.free()
 	t.assert_true(
 		rig.secondary_color.r > rig.secondary_color.b and rig.secondary_color.g > rig.secondary_color.b,
 		"Dancer secondary color should be gold-dominant"
@@ -1020,10 +1030,15 @@ func _test_animation_choreography_skip_and_reset(t: TestContext) -> void:
 	t.assert_true(screen._right_fighter_pivot.visible, "Non-skip defeat leaves collapsed rig visible on stage")
 	screen._play_finishing_beat(events_lethal, state, null)
 	t.assert_true(screen._outro_layer.visible, "Non-skip finishing beat presents outro overlay")
-	t.assert_eq(screen._outro_label.text, "VICTORY", "Player victory outro title")
+	t.assert_true(screen._outro_label.text.ends_with(" defeated"), "A kill names the fallen enemy, not VICTORY")
 	t.assert_eq(screen._left_rig.get_state(), "victory", "Winner rig holds victory pose")
 	t.assert_eq(screen._right_rig.get_state(), "ko", "Loser rig stays collapsed")
 	t.assert_false(screen._skip_requested, "Non-skip finishing beat should not mark skipped")
+	var events_fallen: Array[Dictionary] = [{"type": "unit_defeated", "unit_id": "player_1"}]
+	screen._reset_combat_state()
+	screen._prepare_duel_stage(events, state)
+	screen._play_finishing_beat(events_fallen, state, null)
+	t.assert_true(screen._outro_label.text.ends_with(" has fallen"), "A lost player unit is named, not DEFEAT")
 
 	screen._play_versus_intro(state)
 	t.assert_false(screen._versus_layer.visible, "Headless versus intro completes/hides promptly")

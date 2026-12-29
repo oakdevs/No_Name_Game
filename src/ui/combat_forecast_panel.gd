@@ -91,6 +91,8 @@ var _def_skills_flow: HFlowContainer = null
 var _confirm_btn: Button = null
 var _cancel_btn: Button = null
 var _footer_hint_label: Label = null
+var _input_config: InputConfig = InputConfig.new()
+var _input_device: String = InputRouter.DEVICE_KEYBOARD
 
 
 func _init() -> void:
@@ -305,13 +307,37 @@ func configure(
 	_confirm_btn.disabled = not _can_attack or _defender_id == ""
 	_confirm_btn.tooltip_text = "" if not _confirm_btn.disabled else "Equipped weapon cannot attack at this range."
 
-	if _swappable_bag_indices.is_empty():
-		_footer_hint_label.text = "Confirm: Attack   •   ↑/↓: Select   •   ←/→: Confirm / Cancel   •   Cancel: Back"
-	else:
-		_footer_hint_label.text = "Confirm: Attack   •   ↑/↓: Select   •   ←/→ or Q/E: Swap Weapon (Free)   •   Cancel: Back"
+	_refresh_control_hints()
 
 	_focus_default_button()
 	_pulse_odds_labels()
+
+
+## Shows the bound buttons of the device in use. Call again when the device changes.
+func update_control_hints(config: InputConfig, active_device: String) -> void:
+	_input_config = config
+	_input_device = active_device
+	_ensure_ui_built()
+	_refresh_control_hints()
+
+
+func _refresh_control_hints() -> void:
+	var parts: PackedStringArray = PackedStringArray()
+	var cancel_hint: String = _input_config.format_action_hint("cancel", _input_device)
+	if _input_device == InputRouter.DEVICE_MOUSE:
+		parts.append("LMB: Select")
+	else:
+		parts.append("%s: Attack" % _input_config.format_action_hint("confirm", _input_device))
+		parts.append("↑/↓: Select")
+		if _swappable_bag_indices.is_empty():
+			parts.append("←/→: Confirm / Cancel")
+		else:
+			parts.append("←/→ or %s/%s: Swap Weapon (Free)" % [
+				_input_config.format_action_hint("camera_rot_left", _input_device),
+				_input_config.format_action_hint("camera_rot_right", _input_device),
+			])
+	parts.append("%s: Back" % cancel_hint)
+	_footer_hint_label.text = "   •   ".join(parts)
 
 
 func handle_semantic_action(action: String) -> bool:
@@ -889,11 +915,11 @@ func _ensure_ui_built() -> void:
 	UiScreen.wire_press_feedback(_atk_next_weapon_btn)
 
 	_footer_hint_label = Label.new()
-	_footer_hint_label.text = "Confirm: Attack   •   Cancel: Back"
 	_footer_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_footer_hint_label.add_theme_font_size_override("font_size", 12)
 	_footer_hint_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
 	root_vbox.add_child(_footer_hint_label)
+	_refresh_control_hints()
 
 
 func _populate_empty_state() -> void:
