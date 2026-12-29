@@ -2018,7 +2018,8 @@
       "character_id": "boneguard",
       "faction": "enemy",
       "x": 10,
-      "y": 8
+      "y": 4,
+      "ai_profile": "aggressive"
     },
     {
       "unit_id": "enemy_3",
@@ -2049,13 +2050,6 @@
       "faction": "enemy",
       "x": 5,
       "y": 6
-    },
-    {
-      "unit_id": "enemy_7",
-      "character_id": "crag",
-      "faction": "enemy",
-      "x": 11,
-      "y": 7
     },
     {
       "unit_id": "enemy_8",

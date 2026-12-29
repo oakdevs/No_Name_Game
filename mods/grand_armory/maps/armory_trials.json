@@ -643,11 +643,11 @@
     },
     {
       "unit_id": "enemy_3",
-      "character_id": "archer_1",
+      "character_id": "armory_acolyte",
       "faction": "enemy",
-      "x": 15,
-      "y": 5,
-      "display_name": "Wall Marksman"
+      "x": 11,
+      "y": 8,
+      "display_name": "Bridge Acolyte"
     },
     {
       "unit_id": "enemy_4",
@@ -672,14 +672,6 @@
       "x": 11,
       "y": 2,
       "display_name": "Vault Acolyte"
-    },
-    {
-      "unit_id": "enemy_7",
-      "character_id": "armory_acolyte",
-      "faction": "enemy",
-      "x": 11,
-      "y": 8,
-      "display_name": "Bridge Acolyte"
     }
   ],
   "objective": {
@@ -703,11 +695,11 @@
         },
         {
           "unit_id": "armory_reinf_2",
-          "character_id": "brigand_1",
+          "character_id": "armory_acolyte",
           "faction": "enemy",
-          "x": 17,
-          "y": 7,
-          "display_name": "East Gate Raider"
+          "x": 3,
+          "y": 9,
+          "display_name": "West Road Acolyte"
         }
       ]
     },
@@ -731,14 +723,6 @@
           "x": 1,
           "y": 10,
           "display_name": "Rearguard Outrider"
-        },
-        {
-          "unit_id": "armory_reinf_5",
-          "character_id": "brigand_1",
-          "faction": "enemy",
-          "x": 0,
-          "y": 9,
-          "display_name": "West Road Reaver"
         }
       ]
     }

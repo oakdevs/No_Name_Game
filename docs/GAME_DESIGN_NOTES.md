@@ -124,7 +124,7 @@ briefings, cutscenes, a reinforcement clock, and no fog of war.
 - **Waves:** initial archer + Dolgrim, who comes up behind the raiders and shoots
   the cracked wall open; turn-1 `cavalier_1`; turn-2 mage
   "Highland Hexer" (bypasses physical DEF); turn-3 escalation of
-  `trial_reaver` + two riders. All defense-fantasy classes
+  `trial_reaver`, a marksman on the cliff and a raider. All defense-fantasy classes
   (axe/lance/bow/magic) appear. Earlier initial-3 + 1+2+2 waves gave only 1/8
   auto wins; trimming early waves keeps the 4-turn hold tense but winnable.
 - **Failure modes:** blocking only one gate tile, ignoring the mage, failing to
@@ -241,10 +241,10 @@ briefings, cutscenes, a reinforcement clock, and no fog of war.
   - `nightwatch_campaign` (load_order 50, depends only on `base`) adds two fog
     `defeat_boss` maps and new content:
     - `dusk_marsh` (18x14): 5 players (Seren, Draven, Rowan, Maren, Corvin) vs.
-      7 initial enemies + 8 reinforcements on enemy turns 2 and 3 (15 total);
+      8 initial enemies + 8 reinforcements on enemy turns 2 and 3 (16 total);
       boss `marsh_boss` ("Dusk Warden Vael", `knight_boss` class).
-    - `shadow_citadel` (20x16): 5 players vs. 8 initial + 3 reinforcements on
-      turns 2 and 3 (11 total); boss `citadel_veil_queen` ("Veil Queen").
+    - `shadow_citadel` (20x16): 5 players vs. 7 initial + 3 reinforcements on
+      turns 2 and 3 (10 total); boss `citadel_veil_queen` ("Veil Queen").
     - New classes: `night_ranger` (bow/sword, MOV 6, SPD 11),
       `lantern_warden` (lance/tome), `veil_queen` (tome/sword). New characters:
       `seren`, `draven`, `veil_queen`, `neris`. New skills: `night_stalker`,
@@ -357,6 +357,8 @@ Each has one job on the board that no other class has:
 - **Beast tamer** (Torgal, enemy, `desert_canyon`): each hit adds a bite that armor does not stop.
 - **Siege engineer** (Dolgrim, enemy, `trial_last_stand`): breaks walls from 3-4 tiles away and digs in on the rubble.
 
-No map holds more units than before: on `dusk_marsh` Corvin takes the slot of one raider, on
-`demo_skirmish`, `trial_blitz` and `trial_vanguard_seize` the recruit stands in for Talia or Lyra, who
-play on the other maps.
+No map holds more than one unit more than before, the recruit: on `dusk_marsh`, `ember_vale`,
+`desert_canyon`, `highland_fortress`, `glacier_keep`, `border_citadel`, `armory_trials` and
+`shadow_citadel` one joins, and one or two enemies who were there anyway got a stronger kind, a better
+post or orders to attack, so that the map stays as hard as it was. On `demo_skirmish`, `trial_blitz` and
+`trial_vanguard_seize` the recruit stands in for Talia or Lyra, who play on the other maps.

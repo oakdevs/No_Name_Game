@@ -12,15 +12,25 @@ const HEROINES: Dictionary = {
 	"leona": ["sword_lord", "ember_vale", "player_7"],
 	"sigrun": ["frost_warden", "glacier_keep", "player_5"],
 }
-## The enemies who came with them, so that no map got easier: map -> unit ids
+## The enemies who got stronger with them, so that no map got easier: map -> unit id -> character
 const COUNTERWEIGHTS: Dictionary = {
-	"armory_trials": ["enemy_7", "armory_reinf_5"],
-	"shadow_citadel": ["citadel_archer_3"],
-	"highland_fortress": ["enemy_7"],
-	"desert_canyon": ["enemy_9", "desert_reinf_3"],
-	"border_citadel": ["enemy_11"],
-	"ember_vale": ["ember_reinf_3"],
-	"glacier_keep": ["enemy_8"],
+	"armory_trials": {"enemy_3": "armory_acolyte", "armory_reinf_2": "armory_acolyte"},
+	"shadow_citadel": {"citadel_brigand_1": "cavalier_1", "citadel_reinf_brigand": "cavalier_1"},
+	"highland_fortress": {"enemy_2": "boneguard"},
+	"desert_canyon": {"enemy_8": "orc_warlord", "desert_reinf_2": "cavalier_1"},
+	"border_citadel": {"enemy_2": "highland_scaleblade"},
+	"ember_vale": {"enemy_4": "cavalier_1", "ember_reinf_1": "cavalier_1"},
+	"glacier_keep": {"enemy_6": "frost_caster"},
+}
+## Everybody on the map, later waves included: one more than before the heroine came, never two
+const MOST_UNITS: Dictionary = {
+	"armory_trials": 16,
+	"shadow_citadel": 15,
+	"highland_fortress": 16,
+	"desert_canyon": 16,
+	"border_citadel": 24,
+	"ember_vale": 19,
+	"glacier_keep": 14,
 }
 const NEW_CLASSES: PackedStringArray = ["sword_lord", "halberdier", "shrine_guardian"]
 
@@ -107,16 +117,18 @@ func _test_maps(t: TestContext) -> void:
 				for spawn: Dictionary in wave["spawns"]:
 					t.assert_ne(String(spawn["character_id"]), id, "%s is there from the first turn" % id)
 
-		var enemy_ids: Array[String] = []
+		var characters: Dictionary = {}
 		var own_def: MapDef = reg.get_map_def(map_id)
 		var all_spawns: Array = own_def.spawns.duplicate()
 		for wave: Dictionary in own_def.reinforcements:
 			all_spawns.append_array(wave["spawns"])
 		for spawn: Dictionary in all_spawns:
 			if String(spawn["faction"]) == "enemy":
-				enemy_ids.append(String(spawn["unit_id"]))
-		for enemy_id: String in COUNTERWEIGHTS[map_id]:
-			t.assert_true(enemy_ids.has(enemy_id), "%s: '%s' makes up for %s" % [map_id, enemy_id, id])
+				characters[String(spawn["unit_id"])] = String(spawn["character_id"])
+		var stronger: Dictionary = COUNTERWEIGHTS[map_id]
+		for enemy_id: String in stronger.keys():
+			t.assert_eq(String(characters.get(enemy_id, "")), String(stronger[enemy_id]), "%s: '%s' makes up for %s" % [map_id, enemy_id, id])
+		t.assert_true(all_spawns.size() <= int(MOST_UNITS[map_id]), "%s is not more crowded than one recruit makes it (%d units)" % [map_id, all_spawns.size()])
 
 		var state: BattleState = BattleState.new()
 		state.setup(reg, map_id, 4711)

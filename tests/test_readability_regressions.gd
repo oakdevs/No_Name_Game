@@ -160,7 +160,7 @@ func _marked_wave_tiles(board: BoardView) -> Array[Vector2i]:
 func _test_wave_tiles(t: TestContext) -> void:
 	var state: BattleState = _make_state(_load_registry(t), "ember_vale")
 	var board: BoardView = _make_board(state)
-	var wave: Array[Vector2i] = [Vector2i(1, 7), Vector2i(2, 12), Vector2i(21, 10)]
+	var wave: Array[Vector2i] = [Vector2i(2, 12), Vector2i(21, 10)]
 	var none: Array[Vector2i] = []
 	t.assert_eq(_marked_wave_tiles(board), none, "A turn 3 wave is not marked on turn 1")
 	for turn: int in [2, 3]:

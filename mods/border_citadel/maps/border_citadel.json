@@ -1476,10 +1476,11 @@
     },
     {
       "unit_id": "enemy_2",
-      "character_id": "brigand_1",
+      "character_id": "highland_scaleblade",
       "faction": "enemy",
       "x": 10,
-      "y": 4
+      "y": 4,
+      "display_name": "Siege Scaleblade"
     },
     {
       "unit_id": "enemy_3",
@@ -1538,14 +1539,6 @@
       "x": 8,
       "y": 3,
       "display_name": "Black Outrider"
-    },
-    {
-      "unit_id": "enemy_11",
-      "character_id": "highland_scaleblade",
-      "faction": "enemy",
-      "x": 11,
-      "y": 3,
-      "display_name": "Siege Scaleblade"
     }
   ],
   "objective": {

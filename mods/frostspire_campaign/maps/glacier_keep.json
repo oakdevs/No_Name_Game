@@ -1800,7 +1800,7 @@
       "unit_id": "enemy_2",
       "character_id": "frost_caster",
       "faction": "enemy",
-      "x": 14,
+      "x": 13,
       "y": 4,
       "display_name": "Rime Chanter"
     },
@@ -1833,11 +1833,11 @@
     },
     {
       "unit_id": "enemy_6",
-      "character_id": "brigand_1",
+      "character_id": "frost_caster",
       "faction": "enemy",
-      "x": 4,
-      "y": 12,
-      "display_name": "Snow Brigand"
+      "x": 11,
+      "y": 3,
+      "display_name": "Gate Chanter"
     },
     {
       "unit_id": "enemy_7",
@@ -1846,14 +1846,6 @@
       "x": 20,
       "y": 12,
       "display_name": "Icefield Lancer"
-    },
-    {
-      "unit_id": "enemy_8",
-      "character_id": "frost_caster",
-      "faction": "enemy",
-      "x": 11,
-      "y": 3,
-      "display_name": "Gate Chanter"
     }
   ],
   "objective": {

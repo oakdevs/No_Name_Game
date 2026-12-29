@@ -1489,15 +1489,8 @@
       "faction": "enemy",
       "x": 10,
       "y": 4,
-      "display_name": "Sand Bruiser"
-    },
-    {
-      "unit_id": "enemy_9",
-      "character_id": "orc_warlord",
-      "faction": "enemy",
-      "x": 8,
-      "y": 5,
-      "display_name": "Gate Bruiser"
+      "display_name": "Sand Bruiser",
+      "ai_profile": "aggressive"
     }
   ],
   "objective": {
@@ -1520,19 +1513,11 @@
         },
         {
           "unit_id": "desert_reinf_2",
-          "character_id": "brigand_1",
+          "character_id": "cavalier_1",
           "faction": "enemy",
           "x": 2,
           "y": 9,
-          "display_name": "Dune Raider"
-        },
-        {
-          "unit_id": "desert_reinf_3",
-          "character_id": "archer_1",
-          "faction": "enemy",
-          "x": 17,
-          "y": 9,
-          "display_name": "Canyon Lookout"
+          "display_name": "Dune Rider"
         }
       ]
     }

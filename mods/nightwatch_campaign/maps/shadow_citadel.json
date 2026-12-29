@@ -822,14 +822,6 @@
       "display_name": "Bridge Watch"
     },
     {
-      "unit_id": "citadel_archer_3",
-      "character_id": "archer_1",
-      "faction": "enemy",
-      "x": 11,
-      "y": 11,
-      "display_name": "Gate Marksman"
-    },
-    {
       "unit_id": "citadel_cavalier",
       "character_id": "cavalier_1",
       "faction": "enemy",
@@ -839,11 +831,11 @@
     },
     {
       "unit_id": "citadel_brigand_1",
-      "character_id": "brigand_1",
+      "character_id": "cavalier_1",
       "faction": "enemy",
       "x": 10,
       "y": 10,
-      "display_name": "Gate Bruiser"
+      "display_name": "Gate Rider"
     },
     {
       "unit_id": "citadel_brigand_2",
@@ -875,11 +867,11 @@
         },
         {
           "unit_id": "citadel_reinf_brigand",
-          "character_id": "brigand_1",
+          "character_id": "cavalier_1",
           "faction": "enemy",
           "x": 9,
           "y": 1,
-          "display_name": "North Wall Reaver"
+          "display_name": "North Wall Rider"
         }
       ]
     },

@@ -1759,11 +1759,11 @@
     },
     {
       "unit_id": "enemy_4",
-      "character_id": "brigand_1",
+      "character_id": "cavalier_1",
       "faction": "enemy",
       "x": 6,
       "y": 8,
-      "display_name": "Stream Brigand"
+      "display_name": "Stream Rider"
     },
     {
       "unit_id": "enemy_5",
@@ -1826,11 +1826,11 @@
       "spawns": [
         {
           "unit_id": "ember_reinf_1",
-          "character_id": "brigand_1",
+          "character_id": "cavalier_1",
           "faction": "enemy",
-          "x": 1,
-          "y": 7,
-          "display_name": "Ashen Flanker"
+          "x": 21,
+          "y": 10,
+          "display_name": "Cinder Outrider"
         },
         {
           "unit_id": "ember_reinf_2",
@@ -1839,14 +1839,6 @@
           "x": 2,
           "y": 12,
           "display_name": "Ember Rearguard"
-        },
-        {
-          "unit_id": "ember_reinf_3",
-          "character_id": "cavalier_1",
-          "faction": "enemy",
-          "x": 21,
-          "y": 10,
-          "display_name": "Cinder Outrider"
         }
       ]
     }

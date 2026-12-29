@@ -361,18 +361,18 @@ Terrains can carry `max_hp`, `destroyed_terrain`, `destroyed_elevation`, and tag
 | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
 | `demo_skirmish` | Border Crossing | 20×16 | player 5, enemy 8 | `rout` | No | 0 | `base` |
 | `ember_vale` | Ember Vale Bastion | 24×18 | player 7, enemy 10 | `defeat_boss` (Captain Vael) | No | 1 | `base` |
-| `desert_canyon` | Sunscorched Canyon | 20×16 | player 6, enemy 9 | `rout` | No | 1 | `desert_frontier` |
-| `highland_fortress` | Highland Fortress | 22×18 | player 7, enemy 10 | `survive_turns` (6) | No | 0 | `fantasy_bestiary` |
+| `desert_canyon` | Sunscorched Canyon | 20×16 | player 6, enemy 8 | `rout` | No | 1 | `desert_frontier` |
+| `highland_fortress` | Highland Fortress | 22×18 | player 7, enemy 9 | `survive_turns` (6) | No | 0 | `fantasy_bestiary` |
 | `frostspire_pass` | Frostspire Pass | 22×18 | player 4, enemy 7 | `defeat_boss` (Ice King) | No | 2 | `frostspire_campaign` |
-| `glacier_keep` | Glacier Keep | 24×18 | player 5, enemy 8 | `seize` (12, 4) | No | 1 | `frostspire_campaign` |
-| `border_citadel` | Citadel of the Three Bridges | 22×18 | player 7, ally 5, enemy 11 | `rout` | No | 1 | `border_citadel` |
-| `armory_trials` | Armory Trials | 20×16 | player 5, enemy 8 | `defeat_boss` (Captain Vael) | No | 2 | `grand_armory` |
+| `glacier_keep` | Glacier Keep | 24×18 | player 5, enemy 7 | `seize` (12, 4) | No | 1 | `frostspire_campaign` |
+| `border_citadel` | Citadel of the Three Bridges | 22×18 | player 7, ally 5, enemy 10 | `rout` | No | 1 | `border_citadel` |
+| `armory_trials` | Armory Trials | 20×16 | player 5, enemy 7 | `defeat_boss` (Captain Vael) | No | 2 | `grand_armory` |
 | `trial_blitz` | Trial I - Blitz at the Crossing | 14×12 | player 3, enemy 4 | `defeat_boss` (Commander Thorne) | No | 1 | `tactical_trials` |
 | `trial_last_stand` | Trial II - The Last Stand | 16×12 | player 3, enemy 2 | `survive_turns` (4) | No | 3 | `tactical_trials` |
 | `trial_vanguard_seize` | Trial III - Vanguard Seize | 18×14 | player 4, enemy 5 | `seize` (14, 6) | No | 2 | `tactical_trials` |
 | `trial_iron_gauntlet` | Trial IV - Iron Gauntlet | 20×16 | player 5, enemy 7 | `rout` | No | 2 | `tactical_trials` |
-| `dusk_marsh` | Dusk Marsh | 18×14 | player 4, enemy 8 | `defeat_boss` (Dusk Warden) | **Yes** | 2 | `nightwatch_campaign` |
-| `shadow_citadel` | Shadow Citadel | 20×16 | player 5, enemy 8 | `defeat_boss` (Veil Queen) | **Yes** | 2 | `nightwatch_campaign` |
+| `dusk_marsh` | Dusk Marsh | 18×14 | player 5, enemy 8 | `defeat_boss` (Dusk Warden) | **Yes** | 2 | `nightwatch_campaign` |
+| `shadow_citadel` | Shadow Citadel | 20×16 | player 5, enemy 7 | `defeat_boss` (Veil Queen) | **Yes** | 2 | `nightwatch_campaign` |
 
 All 14 maps define a `backdrop_id`, objective, intro cutscene, victory/defeat outros, and 12 of them include reinforcement waves. Backdrop keys map to the 10 images in `assets/backdrops/` (`border_crossing`, `ember_vale`, `desert_canyon`, `highland_fortress`, `frostspire_pass`, `glacier_keep`, `border_citadel`, `dusk_marsh`, `shadow_citadel`, plus `title` for the title screen); trial maps reuse existing backdrops.
 

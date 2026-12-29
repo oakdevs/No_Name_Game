@@ -311,7 +311,7 @@
       "unit_id": "stand_dolgrim",
       "character_id": "dolgrim",
       "faction": "enemy",
-      "x": 14,
+      "x": 13,
       "y": 4
     },
     {
@@ -373,20 +373,20 @@
           "display_name": "Highland Executioner"
         },
         {
-          "unit_id": "stand_wave3_rider",
-          "character_id": "cavalier_1",
+          "unit_id": "stand_wave3_archer",
+          "character_id": "archer_1",
           "faction": "enemy",
           "x": 11,
           "y": 3,
-          "display_name": "Highland Outrider"
+          "display_name": "Cliff Marksman"
         },
         {
-          "unit_id": "stand_wave3_cav",
-          "character_id": "cavalier_1",
+          "unit_id": "stand_wave3_raider",
+          "character_id": "brigand_1",
           "faction": "enemy",
           "x": 12,
           "y": 8,
-          "display_name": "Highland Rearguard"
+          "display_name": "Highland Raider"
         }
       ]
     }

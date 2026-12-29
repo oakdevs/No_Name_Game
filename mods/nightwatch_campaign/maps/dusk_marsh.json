@@ -680,7 +680,7 @@
       "unit_id": "marsh_corvin",
       "character_id": "corvin",
       "faction": "player",
-      "x": 3,
+      "x": 1,
       "y": 11
     },
     {
@@ -730,6 +730,14 @@
       "x": 11,
       "y": 9,
       "display_name": "Bridge Outrider"
+    },
+    {
+      "unit_id": "marsh_brigand_1",
+      "character_id": "brigand_1",
+      "faction": "enemy",
+      "x": 6,
+      "y": 6,
+      "display_name": "Marsh Raider"
     },
     {
       "unit_id": "marsh_brigand_2",

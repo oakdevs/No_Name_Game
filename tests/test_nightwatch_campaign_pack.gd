@@ -66,11 +66,11 @@ const EXPECTED_ITEMS: Dictionary = {
 const EXPECTED_MAPS: Dictionary = {
 	"dusk_marsh": {
 		"width": 18, "height": 14, "objective_type": "defeat_boss", "boss_id": "marsh_boss",
-		"player_count": 5, "enemy_count": 7, "reinforcement_turns": [2, 3],
+		"player_count": 5, "enemy_count": 8, "reinforcement_turns": [2, 3],
 	},
 	"shadow_citadel": {
 		"width": 20, "height": 16, "objective_type": "defeat_boss", "boss_id": "citadel_veil_queen",
-		"player_count": 5, "enemy_count": 8, "reinforcement_turns": [2, 3],
+		"player_count": 5, "enemy_count": 7, "reinforcement_turns": [2, 3],
 	},
 }
 
