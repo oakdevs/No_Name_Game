@@ -20,22 +20,22 @@ SKELETON = {
     "cape": [(0.130, 0.830, -0.095), (0.180, 0.585, -0.135), (0.282, 0.165, -0.125)],
     "chains": {"tabard0": ("hips", 4, [(0, 0.590, 0.134), (0, 0.45, 0.156), (0, 0.290, 0.162)])},
 }
-F = Fighter("commander_thorne", SKELETON, {
-    "Skin": painted("commander_thorne_face.png", 0.62, faces=4), "Hair": painted("commander_thorne_hair.png", 0.52, 0.05),
+F = Fighter("trial_commander", SKELETON, {
+    "Skin": painted("trial_commander_face.png", 0.62, faces=4), "Hair": painted("trial_commander_hair.png", 0.52, 0.05),
     "Dark": metal("#3a3240", 0.42, 0.35), "Cloth": matte("#2b2530", 0.80), "Gold": GOLD, "Emerald": metal("#58b81c", 0.15, 0.2, glow=0.25),
     "Cloak": matte("#24503a", 0.80), "Boot": matte("#352e3a", 0.46), "Sole": matte("#4a342c", 0.70), "Wood": matte("#4a3026", 0.58), "Leather": matte("#4a2c20", 0.62),
 })
 # ---------------------------------------------------------------- head
 FACE = ((0.7730, 0.0150), (0.7780, 0.0310), (0.7850, 0.0415), (0.7900, 0.0480), (0.8000, 0.0585), (0.8100, 0.0632), (0.8200, 0.0642), (0.8400, 0.0642), (0.8600, 0.0640), (0.8800, 0.0635), (0.9000, 0.0620), (0.9200, 0.0575), (0.9400, 0.0470))
 H = F.head(scale=0.95, **man(FACE, chin=0.008, width=0.78, ear=1.20, ear_low=0.012, socket=1.7, soft=0.45, under=0.55, neck=(0.062, 0.060), nose={"y": 0.8520, "z": 0.1060, "tip": 0.0082, "bridge": 0.0066, "wing": 0.0078, "wing_x": 0.0125}))
-drawn_face(H, "commander_thorne_face.png", "faces_commander_thorne.png", marks=(213, 399, 551), outline=FACE, hide=[[(-0.062, 0.955), (-0.016, 0.955), (-0.023, 0.920), (-0.030, 0.911), (-0.0470, 0.902), (-0.062, 0.912)]]
+drawn_face(H, "trial_commander_face.png", "faces_commander_thorne.png", marks=(213, 399, 551), outline=FACE, hide=[[(-0.062, 0.955), (-0.016, 0.955), (-0.023, 0.920), (-0.030, 0.911), (-0.0470, 0.902), (-0.062, 0.912)]]
            + [[(0.0615 * s, 0.930), (0.0615 * s, 0.862), (0.080 * s, 0.862), (0.080 * s, 0.930)] for s in (1, -1)],
            keep=[[(-0.018, 0.885), (-0.018, 0.922), (0.026, 0.922), (0.026, 0.885)]] + [[(0.022 * s, 0.860), (0.032 * s, 0.862), (0.046 * s, 0.835), (0.044 * s, 0.808), (0.034 * s, 0.808)] for s in (1, -1)])
 H.build(2080, hide=lambda c: (c[:, 1] > 0.965) | (c[:, 2] < -0.045) & (c[:, 1] > 0.83))
 fit_hair(H, 0.869, 0.0057, 0.99, 0.90)
 G1, G2 = ("#453c48", "#7c707e", "#b6a9b8", "#9a8c9c"), ("#3d3540", "#6e6270", "#a497a6", "#8a7d8c")
 S1, S2 = ("#7c727a", "#bdb2b8", "#ece4e6", "#d8ced2"), ("#6e646c", "#aca1a8", "#ded5d8", "#c8bdc2")
-ribbons(F.picture("commander_thorne_hair.png"), [G1, G2, G1, G2, G1, S1, S2, ("#2c2630", "#4a414c", "#6e6270", "#564c58")], dark=0.45)
+ribbons(F.picture("trial_commander_hair.png"), [G1, G2, G1, G2, G1, S1, S2, ("#2c2630", "#4a414c", "#6e6270", "#564c58")], dark=0.45)
 H.hair_cap(tint=0.8, radii=(0.108, 0.116, 0.118), cut=(0.958, 0.064, 0.76, 0.65), tris=420, uv=(0.94, 0.35))
 # Side view: five times the sheet from (640, 80), columns less 0; front view: three times the first face from (0, 180).
 class Mane(Curls):

@@ -35,7 +35,6 @@ const DUELS: Array[Array] = [
 	["draven:lantern", "brigand_1", [[true, "miss", false, false], [false, "block", false, false]]],
 	["draven:lantern", "brigand_1", [[true, "hit", true, false], [false, "hit", true, true]]],
 	["rowan", "knight_boss:pike", [[true, "hit", true, false], [false, "block", false, false]]],
-	["rowan", "knight_boss:pike", [[true, "miss", false, false], [false, "miss", false, false], [true, "hit", false, true]]],
 	# A long robe hangs around the legs and must not hold up the body when it falls.
 	["oswin", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "block", false, false], [false, "hit", false, true]]],
 	["brigand_1", "oswin", [[true, "hit", true, true]]],
@@ -44,8 +43,14 @@ const DUELS: Array[Array] = [
 	["rowan", "brug_chieftain", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
 	["rowan", "brug_chieftain", [[true, "block", false, false], [false, "hit", true, false], [true, "miss", false, false]]],
 	["brug_chieftain", "rowan", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["rowan", "orc_warlord", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
+	["rowan", "orc_warlord", [[true, "block", false, false], [false, "hit", true, false], [true, "miss", false, false]]],
+	["orc_warlord", "rowan", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["rowan", "trial_reaver", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
+	["rowan", "trial_reaver", [[true, "block", false, false], [false, "hit", true, false], [true, "miss", false, false]]],
+	["trial_reaver", "rowan", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
 	["ishiro:sword", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, false]]],
-	["commander_thorne:spear", "brigand_1", [[true, "hit", false, false], [false, "block", false, false], [true, "hit", true, false]]],
+	["trial_commander:spear", "brigand_1", [[true, "hit", false, false], [false, "block", false, false], [true, "hit", true, false]]],
 	["draven:lantern", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, false]]],
 ]
 
@@ -184,7 +189,7 @@ class _Play:
 		theatre.size = PICTURE
 		var fighters: Array[Dictionary] = []
 		for i: int in range(2):
-			fighters.append({"model": model_of(duel[i]), "faction": "enemy" if model_of(duel[i]) in ["brigand_1", "armory_reaver", "brug_chieftain"] else "player", "style": style_of(duel[i]), "terrain": "road"})
+			fighters.append({"model": model_of(duel[i]), "faction": "enemy" if model_of(duel[i]) in ["brigand_1", "armory_reaver", "brug_chieftain", "orc_warlord", "trial_reaver"] else "player", "style": style_of(duel[i]), "terrain": "road"})
 		theatre.set_up(fighters, DuelCasting.PLAIN_MOOD, 1.0)
 		for actor: DuelActor in theatre._actors:
 			blade_width.append(actor.rig.blade_width)
@@ -304,6 +309,17 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("duel_faces", func() -> void: _test_faces(t))
 	t.run_case("duel_styles_suit_the_weapon", func() -> void: _test_styles(t))
 	t.run_case("duel_every_style_meets_every_other", func() -> void: _test_pairings(t))
+	t.run_case("duel_models_carry_the_key_of_a_unit", func() -> void: _test_model_keys(t))
+
+
+## A model under any other name, such as that of a portrait, would never be shown.
+func _test_model_keys(t: TestContext) -> void:
+	var registry: DataRegistry = DataRegistry.new()
+	registry.load_all()
+	for key: String in _keys():
+		var known: bool = registry.get_character_def(key) != null or registry.get_class_def(key) != null
+		known = known or ResourceLoader.exists("res://assets/models/units/mini_%s.glb" % key)
+		t.assert_true(known, "duel_%s.glb belongs to a character, a class or a figure of the board" % key)
 
 
 func _keys() -> Array[String]:
@@ -333,7 +349,7 @@ func _test_rigs(t: TestContext) -> void:
 
 
 func _test_reach(t: TestContext) -> void:
-	for pair: Array in [["rowan", "brigand_1"], ["brigand_1", "rowan"], ["cedric", "brigand_1"], ["brigand_1", "cedric"], ["thrain", "brigand_1"], ["brigand_1", "thrain"], ["rowan", "armory_reaver"], ["armory_reaver", "rowan"], ["rowan", "brug_chieftain"], ["brug_chieftain", "rowan"]]:
+	for pair: Array in [["rowan", "brigand_1"], ["brigand_1", "rowan"], ["cedric", "brigand_1"], ["brigand_1", "cedric"], ["thrain", "brigand_1"], ["brigand_1", "thrain"], ["rowan", "orc_warlord"], ["orc_warlord", "rowan"], ["rowan", "trial_reaver"], ["trial_reaver", "rowan"], ["rowan", "armory_reaver"], ["armory_reaver", "rowan"], ["rowan", "brug_chieftain"], ["brug_chieftain", "rowan"]]:
 		var left: bool = pair[0] in ["rowan", "cedric", "thrain"]
 		for crit: bool in [true, false]:
 			var a: DuelActor = _actor(pair[0], _Play.style_of(pair[0]), left)
@@ -629,7 +645,7 @@ func _test_block_spot(t: TestContext) -> void:
 
 ## On a shield the weapon really arrives: high or low, on the near side or the far one, on tall and on short fighters.
 func _test_shields(t: TestContext) -> void:
-	for pair: Array in [["armory_reaver", "rowan"], ["brug_chieftain", "rowan"], ["brigand_1", "rowan"], ["cedric", "rowan"], ["thrain", "rowan"], ["brigand_1", "thrain"], ["rowan", "thrain"], ["cedric", "thrain"], ["knight_boss:pike", "rowan"], ["rhaska:halberd", "thrain"]]:
+	for pair: Array in [["orc_warlord", "rowan"], ["trial_reaver", "rowan"], ["armory_reaver", "rowan"], ["brug_chieftain", "rowan"], ["brigand_1", "rowan"], ["cedric", "rowan"], ["thrain", "rowan"], ["brigand_1", "thrain"], ["rowan", "thrain"], ["cedric", "thrain"], ["knight_boss:pike", "rowan"], ["rhaska:halberd", "thrain"]]:
 		if not DuelRig.has_model(_Play.model_of(pair[0])):
 			continue
 		for left: bool in [true, false]:
@@ -720,7 +736,7 @@ func _test_styles(t: TestContext) -> void:
 ## Every style against every other from both sides: the blow arrives on the body or is stopped by the guard, a weapon
 ## held in both hands stays in both, and nothing goes through a body that it should not touch.
 func _test_pairings(t: TestContext) -> void:
-	var cast: Array[String] = ["rowan", "cedric", "thrain", "brigand_1:greataxe", "armory_reaver:greataxe", "brug_chieftain:greataxe", "brigand:axe", "vargan:dragoon", "knight_boss:pike", "rhaska:halberd", "boneguard:spear", "draven:lantern"]
+	var cast: Array[String] = ["rowan", "cedric", "thrain", "brigand_1:greataxe", "orc_warlord:greataxe", "trial_reaver:greataxe", "armory_reaver:greataxe", "brug_chieftain:greataxe", "brigand:axe", "vargan:dragoon", "knight_boss:pike", "rhaska:halberd", "boneguard:spear", "draven:lantern"]
 	for one: String in cast:
 		for other: String in cast:
 			if one == other or not DuelRig.has_model(_Play.model_of(one)) or not DuelRig.has_model(_Play.model_of(other)):

@@ -126,6 +126,8 @@ class _Solid:
 	var inverse: Transform3D = Transform3D.IDENTITY
 	## Arms and shield: cloth stays between them and the body, so it never hides a hand.
 	var is_arm: bool = false
+	## An arm that lies against the body: cloth goes round both, there is no room for it between them.
+	var pressed: bool = false
 
 
 ## A spot on the cloth that is kept out of the body. It lies between two rows and, on a cape, between the two edges.
@@ -875,6 +877,8 @@ func _keep_cloth_out() -> void:
 	for s: _Solid in _solids:
 		s.at = _xf[s.bone] * s.middle
 		s.inverse = _xf[s.bone].affine_inverse()
+	for s: _Solid in _solids:
+		s.pressed = s.is_arm and minf(distance_to("chest", s.at), distance_to("hips", s.at)) < s.radius
 	var body: Basis = _xf[_id["hips"]].basis
 	_chest = _id["chest"]
 	var core: float = _xf[_chest].origin.x
@@ -891,12 +895,12 @@ func _keep_cloth_out() -> void:
 			for k: int in range(_solids.size()):
 				var s: _Solid = _solids[k]
 				var closest: Vector3 = s.at.clamp(bounds.position, bounds.end)
-				if s.is_arm:
+				if s.is_arm and not s.pressed:
 					closest.x = s.at.x
 				var enough: float = s.radius + CLOTH_ROOM + NEAR
 				if closest.distance_squared_to(s.at) >= enough * enough:
 					continue
-				if s.is_arm:
+				if s.is_arm and not s.pressed:
 					# See _keep_out(): an arm in front of the body, or on the far side of the cloth, does nothing.
 					var side: float = s.at.x - core
 					var outermost: float = bounds.end.x - s.at.x if side > 0.0 else s.at.x - bounds.position.x
@@ -997,7 +1001,7 @@ func _keep_out(probe: _Probe) -> bool:
 	for k: int in c.near[probe.row]:
 		var s: _Solid = _solids[k]
 		var aim: Vector3 = c.aim
-		if s.is_arm:
+		if s.is_arm and not s.pressed:
 			var core: float = _xf[_chest].origin.x
 			# Cloth beside an arm belongs on the side of the body, however far out it is.
 			var side: float = s.at.x - core
@@ -1009,12 +1013,12 @@ func _keep_out(probe: _Probe) -> bool:
 		elif at.distance_squared_to(s.at) > (s.radius + CLOTH_ROOM) * (s.radius + CLOTH_ROOM):
 			continue
 		var q: Vector3 = s.inverse * at
-		if not s.is_arm and not s.box.has_point(q):
+		if (not s.is_arm or s.pressed) and not s.box.has_point(q):
 			continue
 		var room: float = probe.room[k] + (maxf(_spare, CAPE_ROOM) if c.is_cape else 0.0)
 		var last: int = probe.clear[k]
 		var still_clear: bool = room - q.dot(_directions[last]) + s.reach[last] < 0.0015
-		if still_clear and not s.is_arm:
+		if still_clear and (not s.is_arm or s.pressed):
 			continue
 		aim = aim * _xf[s.bone].basis
 		if still_clear and _directions[last].dot(aim) >= -0.3:
@@ -1025,7 +1029,7 @@ func _keep_out(probe: _Probe) -> bool:
 		for d: int in range(_directions.size()):
 			var dir: Vector3 = _directions[d]
 			var facing: float = dir.dot(aim)
-			if s.is_arm and facing < -0.3:
+			if s.is_arm and not s.pressed and facing < -0.3:
 				continue
 			var gap: float = room - q.dot(dir) + s.reach[d]
 			if gap < 0.0015:

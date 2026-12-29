@@ -139,6 +139,57 @@ class OnFace:
         self.paint(color, face_paint.stroke(points, widths), strength, blur, inside)
 
 
+def round_mouth(o, spec, skin):
+    """Bared or open mouth with single teeth instead of a band. spec as in face.paint_mouth, and teeth: (above, below), how many;
+    fangs: their numbers from the fighter's right that are pointed, above and below; gum: colour behind the teeth."""
+    w, h, y, k = spec["width"] / 2, spec["height"], spec["y"], spec.get("corner", 0.0)
+    line, shade, shut = spec.get("line", "#2a1208"), deep(skin, 0.50), spec["kind"] == "clench"
+    if shut:
+        top = [(-w, y - h * 0.16 + k), (-w * 0.82, y + h * 0.34 + k * 0.5), (-w * 0.40, y + h * 0.49), (0, y + h * 0.44), (w * 0.40, y + h * 0.49), (w * 0.82, y + h * 0.34 + k * 0.5), (w, y - h * 0.16 + k)]
+        low = [top[-1], (w * 0.90, y - h * 0.47), (w * 0.45, y - h * 0.50), (0, y - h * 0.46), (-w * 0.45, y - h * 0.50), (-w * 0.90, y - h * 0.47), top[0]]
+    else:
+        top = [(-w * 0.80, y + h * 0.16 + k), (-w * 0.50, y + h * 0.44), (0, y + h * 0.50), (w * 0.50, y + h * 0.44), (w * 0.80, y + h * 0.16 + k)]
+        low = [top[-1], (w, y - h * 0.26), (w * 0.86, y - h * 0.46), (w * 0.45, y - h * 0.50), (0, y - h * 0.47), (-w * 0.45, y - h * 0.50), (-w * 0.86, y - h * 0.46), (-w, y - h * 0.26), top[0]]
+    a, b = curve(top, 90), curve(low, 120)
+    hole = np.concatenate([a, b])
+    o.paint(shade, (hole - [0, y]) * [1.12, 1.24] + [0, y], 0.55, 0.0018)
+    o.paint(spec.get("gum", "#7c2f28") if shut else "#3a0b0c", hole)
+    if not shut:
+        o.paint("#b9443f", oval((0, y - h * 0.40), w * 0.74, h * 0.34), 1, 0.0005, hole)
+        o.paint("#df746a", oval((0, y - h * 0.26), w * 0.52, h * 0.15), 0.8, 0.0018, hole)
+        o.line("#8a2c30", [(0, y - h * 0.12), (0, y - h * 0.46)], [0.0004, 0.0013], 0.6, 0.0005, hole)
+    b = b[np.argsort(b[:, 0])]
+    fangs = spec.get("fangs", ((), ()))
+    seam = lambda x: y - h * (0.02 + 0.10 * (x / w) ** 2) + k * (x / w) ** 2
+    for row, count in enumerate(spec["teeth"]):
+        reach_ = w * (0.96 if shut else 0.76 if row == 0 else 0.88)
+        e = np.linspace(-1, 1, count + 1)
+        e = np.sign(e) * np.abs(e) ** 0.90 * reach_  # those in front are the widest
+        for i in range(count):
+            x0, x1 = e[i], e[i + 1]
+            x, half = (x0 + x1) / 2, (x1 - x0) / 2 * 0.94
+            edge = np.interp(x, a[:, 0], a[:, 1]) if row == 0 else np.interp(x, b[:, 0], b[:, 1])
+            end = (seam(x) + (0.0003 if row == 0 else -0.0003)) if shut else edge + (-1 if row == 0 else 1) * h * (0.24 if row == 0 else 0.17)
+            root = edge + (0.0010 if row == 0 else -0.0010) if shut else edge + (0.003 if row == 0 else -0.003)
+            point = i in fangs[row]
+            if point and not shut:
+                end += (end - edge) * 0.5
+            t = np.linspace(-np.pi / 2, np.pi / 2, 13)
+            n = 0.95 if point else 0.42
+            tip = np.stack([np.sign(np.sin(t)) * np.abs(np.sin(t)) ** n * half, np.cos(t) ** (1.0 if point else n)], 1)
+            deep_ = abs(end - root)
+            r = min(half * 1.1, deep_ * 0.45) if not point else deep_ * 0.9
+            d = np.sign(end - root)
+            outline = [(x + u, end - d * r * (1 - v)) for u, v in tip]
+            back = [(x + u, root + d * r * 0.8 * (1 - v)) for u, v in tip[::-1]] if shut else [(x + half, root), (x - half, root)]
+            shape = np.array(outline + back)
+            o.paint("#a98f78", (shape - [x, 0]) * [1.10, 1] + [x, 0], 0.75, 0.0003, hole)
+            o.paint("#f4e6cb", shape, 1, 0.0001, hole)
+            o.paint("#fffaf0", oval((x - half * 0.15, (root * 0.45 + end * 0.55)), half * 0.50, deep_ * 0.24), 0.75, 0.0008, shape)
+    o.line(line, top, [0.0008] + [0.0020] * (len(top) - 2) + [0.0008])
+    o.line(line, low, [0.0008] + [0.0016] * (len(low) - 2) + [0.0008], 0.9)
+
+
 def orc_face(path, field, skin, eyes, brows=None, mouth=None, under=(), extras=(), raw=(), faces=None, lines=1.0, lip=0.030, wide=0.076, white="#f3e6cc", width=1024):
     """The picture with the four faces. under/extras: painters below and above eyes and mouth, in front projection; raw: painters that
     use the label itself (way round the head, height), for the sides of the skull. lines: strength of folds and wrinkles."""
@@ -191,7 +242,9 @@ def orc_face(path, field, skin, eyes, brows=None, mouth=None, under=(), extras=(
                 if look["brows"].get("frown"):
                     a = np.array(look["brows"]["points"][0])
                     o.line(deeper, both([(0.0040, a[1] + 0.014), (0.0068, a[1] + 0.005), (0.0062, a[1] - 0.004)], s), [0.0002, 0.0020, 0.0004], look["brows"]["frown"], 0.0004)
-        if tense or look["mouth"].get("kind", "line") != "line":
+        if look["mouth"].get("teeth") is not None and look["mouth"].get("kind") in ("clench", "cry"):
+            round_mouth(o, look["mouth"], skin)
+        elif tense or look["mouth"].get("kind", "line") != "line":
             paint_mouth(o, look["mouth"], skin)
         for f in (*extras, *own.get("extras", ())):
             f(o)
@@ -369,8 +422,9 @@ class Orc(Fighter):
         f = lambda p: big_fist((p - wr) @ H / scale, b, grip / scale, not own) * scale
         self.add("fist", "hand", mat, P, N, np.full(P.shape[:2] + (2,), uv) if mat == "Skin" else None, crease(f, P, N, 0.0065, 0.75), side=TAG[s], ao=0.9)
 
-    def bare_arm(self, s, r=(0.076, 0.062, 0.064, 0.050), mat="Skin", tris=520, to=0.86, muscle=0.010, uv=0.004, wrinkles=0.0):
-        """Thick arm with deltoid and biceps. r: shoulder, elbow, forearm, wrist."""
+    def bare_arm(self, s, r=(0.076, 0.062, 0.064, 0.050), mat="Skin", tris=520, to=0.86, muscle=0.010, uv=0.004, wrinkles=0.0, top=None):
+        """Thick arm with deltoid and biceps. r: shoulder, elbow, forearm, wrist. top: (share of the upper arm, material, uv or None) of what
+        covers the shoulder itself: a short sleeve, or the fur that lies on it."""
         t = TAG[s]
         sh, el, wr = self.j("uarm_" + t), self.j("farm_" + t), self.j("hand_" + t)
         ua, L = unit(el - sh), np.linalg.norm(el - sh)
@@ -386,11 +440,16 @@ class Orc(Fighter):
             return d
         pad = max(r) + 0.025
         P, N = field_mesh(f, np.minimum(np.minimum(sh, el), wr) - pad, np.maximum(np.maximum(sh, el), wr) + pad, 0.0055, tris)
+        if top:
+            high = ((P.mean(1) - sh) @ ua < L * top[0]) & (np.linalg.norm(P.mean(1) - sh, axis=1) < L * 0.8)
+            self.add("arm_top", "sleeve", top[1], P[high], N[high], None if top[2] is None else np.full(P[high].shape[:2] + (2,), top[2]), side=t)
+            P, N = P[~high], N[~high]
         self.add("arm", "sleeve", mat, P, N, np.full(P.shape[:2] + (2,), uv) if mat == "Skin" else None, side=t)
         return f
 
-    def limb_wrap(self, s, a, b, y0, y1, r, mat, region, folds=3, h=0.005, tilt=0.0, count=20, name="wrap", crease=75):
-        """Cloth or leather wound round a limb from joint a to joint b, between the shares y0 and y1 of its length. r: radii at both ends."""
+    def limb_wrap(self, s, a, b, y0, y1, r, mat, region, folds=3, h=0.005, tilt=0.0, count=20, name="wrap", crease=75, phase=0.6):
+        """Cloth or leather wound round a limb from joint a to joint b, between the shares y0 and y1 of its length. r: radii at both ends.
+        tilt: metres by which it hangs askew; phase 0: lowest on the inner or outer side."""
         a, b = np.asarray(a, float), np.asarray(b, float)
         d = unit(b - a)
         x = unit(np.cross(d, v3(0, 0, 1)))
@@ -404,7 +463,7 @@ class Orc(Fighter):
         G = []
         for t, o in rows:
             c = a + (b - a) * (y0 + (y1 - y0) * t)
-            G.append(c + way * (r[0] + (r[1] - r[0]) * t + o) + d * (tilt * np.cos(q + 0.6))[:, None])
+            G.append(c + way * (r[0] + (r[1] - r[0]) * t + o) + d * (tilt * np.cos(q + phase))[:, None])
         P = outward(grid_tris(np.array(G), wrap_u=True), a + (b - a) * (y0 + y1) / 2)
         self.add(name, region, mat, P, corner_normals(P, crease), side=TAG[s])
 

@@ -19,21 +19,21 @@ SKELETON = {
     "chains": {"tabard0": ("hips", 4, [(0, 0.590, 0.118), (0, 0.45, 0.138), (0, 0.330, 0.146)]),
                "tail0": ("head", 5, [AT(0, 1.055, -0.150), AT(0.036, 0.960, -0.225), AT(0.044, 0.830, -0.232), AT(0.028, 0.680, -0.200)])},
 }
-F = Fighter("captain_vael", SKELETON, {
-    "Skin": painted("captain_vael_face.png", 0.62, faces=4), "Hair": painted("captain_vael_hair.png", 0.52, 0.05),
+F = Fighter("knight_boss", SKELETON, {
+    "Skin": painted("knight_boss_face.png", 0.62, faces=4), "Hair": painted("knight_boss_hair.png", 0.52, 0.05),
     "Dark": metal("#34303c", 0.42, 0.35), "Cloth": matte("#25222c", 0.80), "Silver": metal("#cfc3c4", 0.34, 0.75), "Cord": matte("#d9cbc8", 0.55), "Ruby": metal("#d81a16", 0.15, 0.2, glow=0.25), "Gold": GOLD,
     "Cloak": matte("#a81a26", 0.80), "Glove": matte("#2c2934", 0.62), "Boot": matte("#2a2731", 0.50), "Sole": metal("#a89da1", 0.40, 0.5), "Steel": metal("#c6c2cc", 0.22),
 })
 # ---------------------------------------------------------------- head
 FACE = ((0.7745, 0.0060), (0.7800, 0.0170), (0.7850, 0.0240), (0.7900, 0.0300), (0.8000, 0.0420), (0.8100, 0.0505), (0.8200, 0.0560), (0.8300, 0.0588), (0.8400, 0.0608), (0.8600, 0.0625), (0.8800, 0.0635), (0.9000, 0.0640), (0.9200, 0.0610), (0.9400, 0.0540))
 H = F.head(scale=SCALE, **man(FACE, width=0.77, ear=1.12, ear_low=0.006, neck=(0.048, 0.044), nose={"y": 0.8420, "z": 0.1010, "tip": 0.0050, "bridge": 0.0040, "wing": 0.0042, "wing_x": 0.0085}))
-drawn_face(H, "captain_vael_face.png", "faces_captain_vael.png", marks=(205, 448, 592), outline=FACE,
+drawn_face(H, "knight_boss_face.png", "faces_captain_vael.png", marks=(205, 448, 592), outline=FACE,
            hide=[[(-0.050, 0.945), (-0.075, 0.945), (-0.075, 0.845), (-0.0605, 0.850), (-0.0640, 0.905), (-0.058, 0.920)]],
            keep=[[(0.0640, 0.872), (0.0560, 0.868), (0.0420, 0.848), (0.0430, 0.828), (0.0330, 0.815), (0.0250, 0.795), (0.0200, 0.784), (0.0300, 0.784), (0.0700, 0.820)]], spread=[(1, 0.792, 0.868, 0.012)])
 H.build(2600, hide=lambda c: (c[:, 1] > 0.975) | (c[:, 2] < -0.045) & (c[:, 1] > 0.84))
 fit_hair(H, 0.945, 0.0064, 0.90)
 V1, V2 = ("#544458", "#947f9c", "#d6c4d8", "#b8a4bc"), ("#4a3c50", "#836f8c", "#c0acc6", "#a591ac")
-ribbons(F.picture("captain_vael_hair.png"), [V1, V2, V1, V2, V1, V2, V1, ("#362e42", "#54486a", "#7a6c90", "#5e5274")], dark=0.45)
+ribbons(F.picture("knight_boss_hair.png"), [V1, V2, V1, V2, V1, V2, V1, ("#362e42", "#54486a", "#7a6c90", "#5e5274")], dark=0.45)
 H.hair_cap(tint=0.9, radii=(0.106, 0.112, 0.113), cut=(0.962, 0.066, 0.76, 0.65), tris=460, uv=(0.94, 0.35))
 C = Curls(H, seed=4, pixel=0.000757, middle=205, eyes=450, sheet=(0.00172, ((673, 752, 805), (.108, -.014, -.118)), ((165, 255, 320), (1.034, .884, .776))))
 FAT = dict(point=2.8, root=.62, belly=.45, h=.66, steps=9)

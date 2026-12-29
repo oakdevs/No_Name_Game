@@ -22,6 +22,12 @@ ARROWS = {
     # Cream vanes, dark binding, steel head.
     "talia": dict(length=0.475, fletch=(("Fletch", 0), ("Fletch", 120), ("Fletch", 240)), size=(0.072, 0.0195), head=("Steel", 0.040, 0.0115), ring="Dark",
                   mats={"Wood": matte("#87481f", 0.50), "Fletch": matte("#ecdcc0", 0.8), "Dark": matte("#3a2820", 0.75), "Steel": metal("#8d939c", 0.30)}),
+    # Orange vanes, beige binding, steel head.
+    "goblin_raider": dict(length=0.450, fletch=(("Cloth", 0), ("Cloth", 120), ("Cloth", 240)), size=(0.066, 0.0200), head=("Steel", 0.042, 0.0125), ring="Beige",
+                          mats={"Wood": matte("#5a3324", 0.60), "Cloth": matte("#d0560f", 0.80), "Beige": matte("#b98a56", 0.82), "Steel": metal("#aca2a4", 0.34, 0.72)}),
+    # Red vanes, pale binding, steel head.
+    "archer_1": dict(length=0.450, fletch=(("Cloth", 0), ("Cloth", 120), ("Cloth", 240)), size=(0.078, 0.0215), head=("Steel", 0.048, 0.0140), ring="Beige",
+                     mats={"Wood": matte("#7d4527", 0.52), "Cloth": matte("#b03218", 0.80), "Beige": matte("#d2a878", 0.72), "Steel": metal("#b8b2b0", 0.30, 0.75)}),
 }
 
 

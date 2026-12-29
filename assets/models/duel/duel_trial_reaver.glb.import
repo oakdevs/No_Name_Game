@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ex0qqmtqw1me"
-path="res://.godot/imported/duel_captain_vael.glb-5975ff01006b44532454716fa10945d5.scn"
+uid="uid://dc8eaw6oc5sdf"
+path="res://.godot/imported/duel_trial_reaver.glb-725eb5675ce643fdf89a3df4b5d8966c.scn"
 
 [deps]
 
-source_file="res://assets/models/duel/duel_captain_vael.glb"
-dest_files=["res://.godot/imported/duel_captain_vael.glb-5975ff01006b44532454716fa10945d5.scn"]
+source_file="res://assets/models/duel/duel_trial_reaver.glb"
+dest_files=["res://.godot/imported/duel_trial_reaver.glb-725eb5675ce643fdf89a3df4b5d8966c.scn"]
 
 [params]
 
@@ -43,4 +43,4 @@ materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
 gltf/embedded_image_handling=3
-gltf/texture_map_mode=0
+gltf/texture_map_mode=1
