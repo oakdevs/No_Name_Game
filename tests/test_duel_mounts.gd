@@ -275,6 +275,9 @@ func _test_models(t: TestContext) -> void:
 	for key: String in _keys():
 		var actor: DuelActor = DuelActor.new()
 		t.assert_true(actor.setup(key, "player", DuelStyles.RIDER, true, DuelMount.HOME) and actor.rig.mount != null, "%s has an animal" % key)
+		if actor.rig.mount is DuelWyvern:  # two legs and wings: see test_duel_wyverns
+			actor.free()
+			continue
 		t.assert_eq(actor.style, DuelStyles.RIDER_SWORD if key.ends_with(DuelMount.WITH_SWORD) else DuelStyles.RIDER, "%s fights with what is in the hand" % key)
 		var rig: DuelRig = actor.rig
 		for bone: String in ["body", "hips", "chest", "head", "jaw", "tail_0", "saddle", "fhoof_l", "fhoof_r", "hhoof_l", "hhoof_r"]:

@@ -426,13 +426,14 @@ static func other_side(c: DuelClip) -> void:
 
 
 ## The horse drops its head: the blade that comes over its neck at the rider stays in sight and well clear of it.
-static func duck(c: DuelClip) -> void:
+## `until`: later keys stay as they are.
+static func duck(c: DuelClip, until: float = INF) -> void:
 	for k: Array in c.tracks.get(&"neck", []):
-		if k[1] is Vector3:
+		if k[1] is Vector3 and float(k[0]) <= until:
 			var v: Vector3 = k[1]
 			k[1] = _v(maxf(v.x, 0.0) * 0.4 + DUCK.x, v.y * 0.6, v.z)
 	for k: Array in c.tracks.get(&"poll", []):
-		if k[1] is Vector3:
+		if k[1] is Vector3 and float(k[0]) <= until:
 			k[1] = _v(DUCK.y, (k[1] as Vector3).y, 0.0)
 
 

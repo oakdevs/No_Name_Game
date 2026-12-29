@@ -12,6 +12,10 @@ const DAYLIGHT: float = 0.10
 ## How deep a hit goes into the body it strikes.
 const DEPTH: float = 0.08
 const PAST_THE_SHAFT: float = 0.05
+## The point of a sweeping lance goes at most so far past the middle of the chest.
+const BEHIND_THE_BODY: float = 0.06
+## So deep at most may a blow that was stopped by a weapon look to be in the body behind it.
+const STOPPED_IN_FRONT: float = 0.02
 ## How far above or below its mark a blow may land before it is tipped, as a share of the target's height; on a shield
 ## as a share of the way from its middle to its rim, sideways and up.
 const LEEWAY: float = 0.16
@@ -39,6 +43,10 @@ const BEFORE_THE_SHAFT: float = 0.24
 const LANDED: float = 0.30
 const WAIT_WITH_THE_SHAFT: float = 0.12
 const GIVES_WAY: float = 0.06
+## When a rider with a sword is past the other horse's head, after the blow.
+const GONE_BY: float = 0.60
+## The same for a wyvern, which then flies over to the side where nobody lies.
+const FLOWN_BY: float = 0.45
 ## Metres per second of an arrow: slow enough to be followed with the eyes.
 const SPEED: float = 11.0
 const SPEED_CRITICAL: float = 9.0
@@ -114,6 +122,9 @@ class _Line:
 var _attacker_line: _Line = _Line.new()
 var _aimed_at: Vector3 = Vector3.ZERO
 var _target_line: _Line = _Line.new()
+var _foreseen: Dictionary = {}
+var _expected: PackedFloat64Array = PackedFloat64Array()
+var _posed: bool = false
 
 
 func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: bool) -> void:
@@ -157,6 +168,10 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 			brace_at = contact - DuelClips.caught_lead(target.style)
 			if lethal:
 				reaction = DuelClips.death(crit, target.style)
+				if attacker.style == DuelStyles.RIDER_SWORD and target.style == DuelStyles.WYVERN:
+					DuelWingClips.other_side(reaction, FLOWN_BY)
+				elif attacker.style == DuelStyles.RIDER_SWORD and DuelStyles.is_mounted(target.style):
+					DuelMountClips.duck(reaction, GONE_BY)
 			else:
 				reaction = _giving_way(DuelClips.heavy_hit(target.style) if crit else DuelClips.flinch(target.style))
 	if DuelStyles.is_pole(target.style) and not DuelStyles.is_pole(attacker.style) and not lethal and not DuelStyles.is_mounted(target.style):
@@ -175,7 +190,9 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 
 ## A horse steps out of the way of another one: a rider with a sword comes by on the far side, all others on the near one.
 func _giving_way(clip: DuelClip) -> DuelClip:
-	if attacker.style == DuelStyles.RIDER_SWORD and DuelStyles.is_mounted(target.style):
+	if attacker.style == DuelStyles.RIDER_SWORD and target.style == DuelStyles.WYVERN:
+		DuelWingClips.other_side(clip)
+	elif attacker.style == DuelStyles.RIDER_SWORD and DuelStyles.is_mounted(target.style):
 		DuelMountClips.other_side(clip)
 		DuelMountClips.duck(clip)
 	return clip
@@ -318,7 +335,18 @@ func _over_the_head() -> Vector3:
 func _fit_block() -> void:
 	if not target.rig.has_shield:
 		brace = _giving_way(DuelClips.block(false, target.style))
-		attack = attacker.fitted_attack(crit, _guard_front(), false, false, _leeway())
+		var on: Vector3 = _guard_front()
+		attack = attacker.fitted_attack(crit, on, false, false, _leeway())
+		if attack.thrust and not DuelStyles.is_pole(attacker.style) and not DuelStyles.is_mounted(attacker.style):
+			on += attacker.facing() * PAST_THE_SHAFT
+			attack = attacker.fitted_attack(crit, on, false, false, _leeway())
+		# Whoever stands close behind the own shaft is not to have the stopped blade in the head all the same.
+		for _pass: int in range(5):
+			var deep: float = _depth_in_body()
+			if deep <= STOPPED_IN_FRONT:
+				break
+			on -= attacker.facing() * (deep - STOPPED_IN_FRONT + 0.01)
+			attack = attacker.fitted_attack(crit, on, false, false, _leeway())
 		return
 	# Between two riders the sword comes over the neck of the horse, so the shield goes up to it.
 	var least: float = OVER_THE_NECK if attacker.style == DuelStyles.RIDER_SWORD and DuelStyles.is_mounted(target.style) else -MAX_RAISE
@@ -343,6 +371,28 @@ func _fit_block() -> void:
 		attack = attacker.fitted_attack(crit, _aimed_at + attacker.facing() * INTO_THE_BLADE, true, false, 0.02)
 
 
+## How much further the point of a sweeping lance may go. It passes a slim body on the side, and going on until it
+## touches would leave half of it sticking out behind.
+func _room_behind() -> float:
+	if attack.thrust or not DuelStyles.is_pole(attacker.style) or DuelStyles.is_mounted(target.style) or DuelStyles.is_mounted(attacker.style):
+		return INF
+	return BEHIND_THE_BODY - (attacker.bone("weapon_tip") - target.bone("chest")).dot(attacker.facing())
+
+
+## How deep the blade is in the target's body in the moment of the contact, both as planned so far.
+func _depth_in_body() -> float:
+	target.solve_clip(brace, DuelClips.BLOCK_LEAD)
+	attacker.solve_clip(attack, attack.time_of(&"contact"))
+	var back: Transform3D = target.transform.affine_inverse()
+	var fist: Vector3 = attacker.bone("hand_" + attacker.rig.weapon_side)
+	var tip: Vector3 = attacker.bone("weapon_tip")
+	var deep: float = 0.0
+	for i: int in range(17):
+		for part: String in ["head", "chest", "hips"]:
+			deep = maxf(deep, -target.rig.distance_to(part, back * fist.lerp(tip, i / 16.0)))
+	return deep
+
+
 ## Aims the attack at `stop`, then goes on until the weapon really touches one of these parts, round as they are. If
 ## going on only leads past them, the closest one stays.
 func _fit_attack(stop: Vector3, parts: Array[String], leeway: float) -> void:
@@ -362,7 +412,10 @@ func _fit_attack(stop: Vector3, parts: Array[String], leeway: float) -> void:
 		closest = gap
 		if gap <= -0.6 * TOUCH or gap == INF:
 			return
-		on += attacker.facing() * (gap + TOUCH)
+		var further: float = minf(gap + TOUCH, _room_behind())
+		if further <= 0.0:
+			return
+		on += attacker.facing() * further
 
 
 ## The body gives way in the very moment of the blow, and that is the picture that is held: the weapon goes as much
@@ -374,23 +427,38 @@ func _follow_the_recoil() -> void:
 		solve(contact + HELD)
 		attacker.solve_clip(attack, contact)
 		var gap: float = INF
+		var back: Transform3D = target.transform.affine_inverse()
 		for q: Vector3 in attacker.outline(["weapon"]):
 			for part: String in ["head", "chest", "hips"]:
-				gap = minf(gap, target.rig.distance_to(part, target.transform.affine_inverse() * q))
+				gap = minf(gap, target.rig.distance_to(part, back * q))
+		var along: float = _along_the_blade()
 		# An edge only has to land, a point has to go in; from or up to the saddle all goes faster and lands deeper.
 		var depth: float = TOUCH if attack.thrust or DuelStyles.is_mounted(attacker.style) else -0.005
 		if DuelStyles.is_mounted(target.style):
 			depth = INTO_THE_SADDLE
-		var over: float = gap + depth
+		var over: float = minf(gap + depth, _room_behind())
 		if over <= 0.0 or gap == INF:
 			break
-		if gap >= closest:
+		if along >= closest:
 			# It goes past the side of a slim body: further on it would only miss by more.
 			_aim_again(before)
 			break
-		closest = gap
+		closest = along
 		before = _aimed_at
 		_aim_again(_aimed_at + attacker.facing() * minf(over + 0.01, GIVES_WAY))
+
+
+## How far the attacker's blade is from the target's body, in the last solved poses; negative inside. The corners alone do
+## not tell: once the point is through, only the middle of a long blade is in the body.
+func _along_the_blade() -> float:
+	var out: float = INF
+	var back: Transform3D = target.transform.affine_inverse()
+	var tip: Vector3 = back * attacker.bone("weapon_tip")
+	var base: Vector3 = back * attacker.bone("weapon_base")
+	for i: int in range(9):
+		for part: String in ["head", "chest", "hips"]:
+			out = minf(out, target.rig.distance_to(part, tip.lerp(base, float(i) / 8.0)))
+	return out
 
 
 func _aim_again(at: Vector3) -> void:
@@ -504,26 +572,73 @@ func coming(until: float) -> PackedVector3Array:
 		# The one who aims has the picture until the arrow takes it along.
 		until = minf(until, release)
 	while _seen <= until:
-		solve(_seen)
-		out.append_array(in_view(_seen))
-		_seen += SAMPLE
-	if not out.is_empty():
+		if _seen >= contact:
+			foresee(_seen)
+			out.append_array(in_view(_seen, _foreseen[_key(_seen)]))
+		else:
+			solve(_seen)
+			_posed = true
+			out.append_array(in_view(_seen))
+		# From the contact on always the same moments, so that each is worked out only once.
+		_seen = contact if _seen < contact and _seen + SAMPLE > contact else _seen + SAMPLE
+	stand_again()
+	return out
+
+
+## Outlines at a moment from the contact on: [attacker, target, attacker's weapon and head, target's weapon and head].
+## Each is worked out only once. Leaves the fighters in that pose: stand_again() puts them back.
+func foresee(time: float) -> Array:
+	var key: int = _key(time)
+	if not _foreseen.has(key):
+		solve(time)
+		_posed = true
+		var out: Array = [attacker.outline(DuelRig.OUTLINE), target.outline(DuelRig.OUTLINE)]
+		for actor: DuelActor in [attacker, target] as Array[DuelActor]:
+			out.append(actor.outline(["weapon"]))
+			out.append(actor.outline(["head"]))
+		_foreseen[key] = out
+	return _foreseen[key]
+
+
+## Moments that will be asked for when the blow lands. prepare() works them out during the wind-up, so that the picture
+## does not hang at the impact.
+func expect(times: PackedFloat64Array) -> void:
+	_expected = times
+
+
+func prepare() -> void:
+	var frames: float = maxf((contact - time()) * 60.0 - 1.0, 1.0)
+	for _i: int in range(maxi(ceili(float(_expected.size()) / frames), 1)):
+		if _expected.is_empty():
+			break
+		foresee(_expected[-1])
+		_expected.remove_at(_expected.size() - 1)
+	stand_again()
+
+
+func stand_again() -> void:
+	if _posed:
+		_posed = false
 		attacker.restore()
 		target.restore()
-	return out
+
+
+func _key(time: float) -> int:
+	return roundi((time - contact) * 10000.0)
 
 
 ## What the camera has to show at a moment, in the last solved poses. A shot goes from the one to the other, until the
 ## wide picture shows both again.
-func in_view(time: float) -> PackedVector3Array:
+## `known`: from foresee(), instead of the last solved poses.
+func in_view(time: float, known: Array = []) -> PackedVector3Array:
 	var out: PackedVector3Array = PackedVector3Array()
 	if not shot or wide or time <= release:
-		out.append_array(attacker.outline(DuelRig.OUTLINE))
+		out.append_array(attacker.outline(DuelRig.OUTLINE) if known.is_empty() else known[0])
 	if not spell.is_empty() and time <= release:
 		# The light above the hand too, however high it is held.
 		out.append(attacker.focus() + Vector3.UP * 0.20)
 	if not shot or wide or time >= first_look():
-		out.append_array(target.outline(DuelRig.OUTLINE))
+		out.append_array(target.outline(DuelRig.OUTLINE) if known.is_empty() else known[1])
 	if shot and time > release and time < contact:
 		var arrow: Transform3D = arrow_at(time)
 		out.append_array(PackedVector3Array([arrow.origin, arrow * Vector3(0.0, long, 0.0)]))
@@ -539,7 +654,7 @@ func first_look() -> float:
 
 ## Asks for the moments from `time` on again, for a new camera shot.
 func look_from(time: float) -> void:
-	_seen = maxf(0.0, time)
+	_seen = maxf(0.0, time) if time < contact else contact + floorf((time - contact) / SAMPLE + 0.001) * SAMPLE
 
 
 func looked_to() -> float:

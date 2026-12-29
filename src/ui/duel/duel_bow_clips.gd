@@ -283,8 +283,8 @@ static func heavy_hit(_style: String) -> DuelClip:
 static func block(_style: String) -> DuelClip:
 	var hit: float = DuelClips.BLOCK_LEAD
 	var c: DuelClip = DuelClips.block(false, DuelStyles.SWORD).without(HANDS)
-	c.key(hit - 0.02, {&"hand_l": _at(-4.0, -0.30, -0.30, 0.98), &"weapon": _aim(-0.16, 0.96, 0.16, 0.0, -0.16, 1), &"hand_r": _at(-4.0, -0.50, -0.30, -0.56), &"two_hand": 0.0, &"draw": 0.0}, DuelClip.OUT)
-	c.key(hit + 0.05, {&"hand_l": _at(-4.0, -0.24, -0.26, 0.72), &"weapon": _aim(-0.22, 0.95, -0.10, 0.0, 0.1, 1)}, DuelClip.OUT)
+	c.key(hit - 0.02, {&"hand_l": _at(-4.0, -0.30, -0.30, 0.98), &"weapon": _aim(-0.14, 0.94, 0.30, 0.0, -0.3, 1), &"hand_r": _at(-4.0, -0.50, -0.30, -0.56), &"two_hand": 0.0, &"draw": 0.0}, DuelClip.OUT)
+	c.key(hit + 0.05, {&"hand_l": _at(-4.0, -0.24, -0.26, 0.86), &"weapon": _aim(-0.20, 0.96, 0.08, 0.0, -0.08, 1)}, DuelClip.OUT)
 	c.key(hit + 0.24, {&"hand_l": _v(0.20, -0.44, 0.70), &"weapon": _aim(0.0, 0.88, 0.40, 0.0, -0.4, 0.9)}, DuelClip.SMOOTH)
 	c.key(hit + 0.46, {&"hand_r": null, &"hand_l": null, &"weapon": null, &"two_hand": null, &"draw": null}, DuelClip.SMOOTH)
 	return c
@@ -292,7 +292,7 @@ static func block(_style: String) -> DuelClip:
 
 static func dodge(_style: String, more: float) -> DuelClip:
 	var c: DuelClip = DuelClips.dodge(more, DuelStyles.SWORD).without(HANDS)
-	c.key(0.15, {&"hand_l": _at(-58.0, 0.44, -0.34, 0.10), &"weapon": _aim(0.10, 0.90, -0.30, 0.2, 0.3, 0.9), &"hand_r": _at(-58.0, -0.62, -0.20, -0.44), &"two_hand": 0.0, &"draw": 0.0}, DuelClip.OUT)
+	c.key(0.15, {&"hand_l": _at(-58.0, 0.44, -0.34, 0.10), &"weapon": _aim(0.42, 0.88, 0.10, 0.2, -0.1, 0.9), &"hand_r": _at(-58.0, -0.62, -0.20, -0.44), &"two_hand": 0.0, &"draw": 0.0}, DuelClip.OUT)
 	c.key(0.46, {&"hand_l": _at(-46.0, 0.34, -0.44, 0.30), &"weapon": _aim(0.06, 0.92, 0.20, 0.0, -0.2, 1), &"hand_r": _at(-46.0, -0.46, -0.56, -0.10)}, DuelClip.SMOOTH)
 	c.key(0.74, {&"hand_r": null, &"hand_l": null, &"weapon": null, &"two_hand": null, &"draw": null}, DuelClip.SMOOTH)
 	return c

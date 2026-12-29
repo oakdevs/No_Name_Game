@@ -34,6 +34,9 @@ static func guard(style: String, time: float, p: DuelPose) -> void:
 	if style == DuelStyles.CROSSBOW:
 		DuelCrossbowClips.guard(time, p)
 		return
+	if style == DuelStyles.WYVERN:
+		DuelWingClips.guard(style, time, p)
+		return
 	if DuelStyles.is_mounted(style):
 		DuelMountClips.guard(style, time, p)
 		return
@@ -98,6 +101,8 @@ static func guard(style: String, time: float, p: DuelPose) -> void:
 ## `rise`: how much steeper a long weapon has to point to meet this opponent.
 ## `other`: the second ordinary attack of the style, for whoever strikes again.
 static func attack(style: String, crit: bool, a: float, rise: float = 0.0, other: bool = false) -> DuelClip:
+	if style == DuelStyles.WYVERN:
+		return DuelWingClips.attack(style, crit, a, rise)
 	if DuelStyles.is_mounted(style):
 		return DuelMountClips.attack(style, crit, a, rise)
 	var c: DuelClip = null
@@ -186,10 +191,12 @@ static func _sword_lunge(a: float) -> DuelClip:
 	var c: DuelClip = DuelClip.new()
 	c.thrust = true
 	c.face(&"effort").face(&"normal", 0.62)
-	c.key(0.18, {&"hips": _v(-0.02, -0.11, -0.09), &"hips_rot": _v(6, -48, 0)}, DuelClip.OUT)
-	c.key(0.20, {&"chest": _v(4, -30, 4), &"head": _v(2, 28, 0), &"stretch": 0.94}, DuelClip.OUT)
+	# The arm stays outside: the blade lies beside the body and not in it.
+	c.key(0.08, {&"hand_r": _v(-0.98, -0.30, 0.02), &"weapon": _aim(-0.30, 0.16, 0.95, 0.0, 1.0, -0.16)}, DuelClip.OUT)
+	c.key(0.18, {&"hips": _v(-0.02, -0.11, -0.09), &"hips_rot": _v(6, -38, 0)}, DuelClip.OUT)
+	c.key(0.20, {&"chest": _v(4, -22, 4), &"head": _v(2, 28, 0), &"stretch": 0.94}, DuelClip.OUT)
 	c.key(0.21, {
-		&"hand_r": _v(-0.62, -0.18, -0.52), &"weapon": _aim(-0.06, 0.10, 1.0, 0.0, 1.0, -0.1),
+		&"hand_r": _v(-1.02, -0.16, -0.30), &"weapon": _aim(-0.10, 0.10, 1.0, 0.0, 1.0, -0.1),
 		&"hand_l": _v(-0.02, -0.14, 0.98), &"shield": DuelPose.face(_v(0.1, 0.05, 1)),
 	}, DuelClip.OUT)
 	c.step(&"foot_l", 0.20, 0.35, _v(0.03, 0.0, a + 0.20), 0.08, DuelClip.SMOOTH)
@@ -201,9 +208,9 @@ static func _sword_lunge(a: float) -> DuelClip:
 	c.key(0.44, {&"foot_r_rot": _v(32, -38, 0)}, DuelClip.OUT)
 	c.key(0.28, {&"hips": _v(0, -0.05, a * 0.46), &"hips_rot": _v(12, -26, 0), &"stretch": 1.04}, DuelClip.IN)
 	c.key(0.38, {&"hips": _v(0, -0.13, a + 0.01), &"hips_rot": _v(18, 16, 0), &"stretch": 1.0}, DuelClip.LINEAR)
-	c.key(0.31, {&"chest": _v(6, -26, 3)}, DuelClip.LINEAR)
+	c.key(0.31, {&"chest": _v(6, -20, 3)}, DuelClip.LINEAR)
 	c.key(0.385, {&"chest": _v(14, 22, -5), &"head": _v(-8, -22, 0)}, DuelClip.IN)
-	c.key(0.31, {&"hand_r": _v(-0.56, -0.16, -0.30), &"weapon": _aim(-0.04, 0.06, 1.0, 0.0, 1.0, -0.06)}, DuelClip.IN)
+	c.key(0.31, {&"hand_r": _v(-0.92, -0.12, -0.10), &"weapon": _aim(-0.04, 0.06, 1.0, 0.0, 1.0, -0.06)}, DuelClip.IN)
 	c.key(0.38, {&"hand_r": _v(-0.22, 0.10, 1.10), &"weapon": _aim(0.02, 0.03, 1.0, 0.0, 1.0, -0.03)}, DuelClip.LINEAR)
 	# The shield flies back and gives the arm its reach.
 	c.key(0.40, {&"hand_l": _v(0.72, -0.34, 0.10), &"shield": DuelPose.face(_v(0.95, 0.05, 0.3))}, DuelClip.SMOOTH)
@@ -391,8 +398,8 @@ static func _axe_crit(style: String, a: float) -> DuelClip:
 	c.key(0.835, {&"hips": _v(0, -0.12, a + 0.01), &"hips_rot": _v(28, 364, 0), &"stretch": 0.86}, DuelClip.IN)
 	c.key(0.84, {&"chest": _v(20, 6, 0), &"head": _v(-12, -4, 0)}, DuelClip.IN)
 	c.key(0.835, {&"hand_r": _v(0.08, 0.56, 1.0), &"weapon": _aim(0.0, 0.48, 0.88, 0.0, -0.88, 0.48)}, DuelClip.LINEAR)
-	c.key(0.88, {&"hand_r": _v(0.12, -0.46, 0.98), &"weapon": _aim(-0.04, -0.42, 0.90, 0.0, -0.90, -0.42)}, DuelClip.LINEAR)
-	c.key(0.94, {&"hand_r": _v(0.10, -0.68, 0.86), &"weapon": _aim(-0.06, -0.40, 0.91, 0.0, -0.91, -0.40), &"chest": _v(34, 6, 0), &"hips": _v(0, -0.14, a + 0.04)}, DuelClip.OUT_HARD)
+	c.key(0.88, {&"hand_r": _v(0.12, -0.40, 0.98), &"weapon": _aim(-0.04, -0.42, 0.90, 0.0, -0.90, -0.42)}, DuelClip.LINEAR)
+	c.key(0.94, {&"hand_r": _v(0.10, -0.63, 0.92), &"weapon": _aim(-0.06, -0.42, 0.90, 0.0, -0.90, -0.42), &"chest": _v(33, 6, 0), &"hips": _v(0, -0.14, a + 0.04)}, DuelClip.OUT_HARD)
 	c.key(1.20, {&"chest": _v(31, 6, 0), &"hips": _v(0, -0.13, a + 0.04), &"stretch": 0.97}, DuelClip.SMOOTH)
 	c.key(1.201, {&"hips_rot": _v(28, 4, 0), &"foot_l_rot": _v(0, 6, 0), &"foot_r_rot": _v(34, -34, 0)}, DuelClip.HOLD)
 	_trudge_home(c, 1.22, a)
@@ -402,6 +409,8 @@ static func _axe_crit(style: String, a: float) -> DuelClip:
 
 ## The blow is stopped: the weapon springs back off the guard and the arm goes with it.
 static func rebound(style: String, a: float) -> DuelClip:
+	if style == DuelStyles.WYVERN:
+		return DuelWingClips.rebound(style, a)
 	if DuelStyles.is_mounted(style):
 		return DuelMountClips.rebound(style, a)
 	if DuelStyles.is_pole(style):
@@ -437,6 +446,8 @@ const DEATH_FAR: Vector2 = Vector2(0.10, 0.24)
 
 ## How long before the contact someone who is about to be hit starts to move.
 static func caught_lead(style: String) -> float:
+	if style == DuelStyles.WYVERN:
+		return DuelWingClips.CAUGHT_LEAD
 	if DuelStyles.is_mounted(style):
 		return DuelMountClips.CAUGHT_LEAD
 	if DuelStyles.is_pole(style):
@@ -449,6 +460,8 @@ static func caught_lead(style: String) -> float:
 static func caught(style: String) -> DuelClip:
 	if style == DuelStyles.CROSSBOW:
 		return DuelCrossbowClips.caught()
+	if style == DuelStyles.WYVERN:
+		return DuelWingClips.caught(style)
 	if DuelStyles.is_mounted(style):
 		return DuelMountClips.caught(style)
 	if DuelStyles.is_pole(style):
@@ -492,6 +505,8 @@ static func stand_still(c: DuelClip, time: float) -> DuelClip:
 static func flinch(style: String) -> DuelClip:
 	if style == DuelStyles.CROSSBOW:
 		return DuelCrossbowClips.flinch()
+	if style == DuelStyles.WYVERN:
+		return DuelWingClips.flinch(style)
 	if DuelStyles.is_mounted(style):
 		return DuelMountClips.flinch(style)
 	if DuelStyles.is_pole(style):
@@ -520,6 +535,8 @@ static func flinch(style: String) -> DuelClip:
 static func heavy_hit(style: String = SWORD) -> DuelClip:
 	if style == DuelStyles.CROSSBOW:
 		return DuelCrossbowClips.heavy_hit()
+	if style == DuelStyles.WYVERN:
+		return DuelWingClips.heavy_hit(style)
 	if DuelStyles.is_mounted(style):
 		return DuelMountClips.heavy_hit(style)
 	if DuelStyles.is_pole(style):
@@ -560,6 +577,8 @@ static func heavy_hit(style: String = SWORD) -> DuelClip:
 static func block(with_shield: bool, style: String, up: float = 0.0, across: float = 0.0) -> DuelClip:
 	if style == DuelStyles.CROSSBOW:
 		return DuelCrossbowClips.block()
+	if style == DuelStyles.WYVERN:
+		return DuelWingClips.block(with_shield, style, up, across)
 	if DuelStyles.is_mounted(style):
 		return DuelMountClips.block(with_shield, style, up, across)
 	if DuelStyles.is_pole(style):
@@ -581,7 +600,14 @@ static func block(with_shield: bool, style: String, up: float = 0.0, across: flo
 		# to stop the blade.
 		var low: Vector3 = _v(-0.10, 0.02, 0.98) if style != GREATAXE else _v(0.42, -0.62, 0.86)
 		c.key(hit - 0.03, {&"hand_r": low, &"weapon": _aim(0.75, 0.62, 0.15, 0.0, 0.2, 1.0) if style != GREATAXE else _aim(-0.06, 0.98, 0.08, 0.3, 0.0, 1.0), &"slide": 0.30 if style == GREATAXE else 0.0}, DuelClip.OUT)
-		c.key(hit + 0.05, {&"hand_r": low * _v(1.0, 1.0, 0.72)}, DuelClip.OUT)
+		c.key(hit + 0.05, {&"hand_r": low * _v(1.0, 1.0, 0.86)}, DuelClip.OUT)
+		c.key(hit + 0.24, {&"hand_r": low * _v(1.0, 1.0, 0.92)}, DuelClip.SMOOTH)
+		if style != GREATAXE:
+			# Back round the outside, not with the shaft over the chest.
+			c.key(hit + 0.33, {&"hand_r": _v(-0.42, -0.16, 0.92), &"weapon": _aim(0.05, 0.96, 0.20, 0.0, -0.1, 1.0)}, DuelClip.SMOOTH)
+		else:
+			# Lifted in front of the chest first, then on to the shoulder.
+			c.key(hit + 0.33, {&"hand_r": _v(0.10, -0.22, 0.98), &"weapon": _aim(-0.20, 0.96, 0.12, 0.2, 0.0, 1.0)}, DuelClip.SMOOTH)
 	c.key(hit + 0.06, {&"hips": _v(0, -0.10, -0.09), &"hips_rot": _v(2, 6 if with_shield else -14, 0), &"chest": _v(-4, 6 + turn, 0)}, DuelClip.OUT)
 	c.step(&"foot_r", hit, hit + 0.12, _v(-0.05, 0.0, -0.22), 0.03, DuelClip.OUT)
 	c.key(hit + 0.24, {&"hips": _v(0, -0.08, -0.07), &"chest": _v(8, 2, 0)}, DuelClip.SMOOTH)
@@ -595,6 +621,8 @@ static func block(with_shield: bool, style: String, up: float = 0.0, across: flo
 static func dodge(more: float = 0.0, style: String = SWORD) -> DuelClip:
 	if style == DuelStyles.CROSSBOW:
 		return DuelCrossbowClips.dodge(more)
+	if style == DuelStyles.WYVERN:
+		return DuelWingClips.dodge(style, more)
 	if DuelStyles.is_mounted(style):
 		return DuelMountClips.dodge(style, more)
 	if DuelStyles.is_pole(style):
@@ -627,12 +655,20 @@ static func dodge(more: float = 0.0, style: String = SWORD) -> DuelClip:
 static func duck(style: String) -> DuelClip:
 	if style == DuelStyles.CROSSBOW:
 		return DuelCrossbowClips.duck()
+	if style == DuelStyles.WYVERN:
+		return DuelWingClips.duck(style)
 	if DuelStyles.is_mounted(style):
 		return _duck_on_horseback()
 	if DuelStyles.is_magic(style):
 		return DuelMagicClips.duck(style)
 	var c: DuelClip = dodge(0.0, style).without([&"hips", &"hips_rot", &"chest", &"head", &"stretch", &"foot_l", &"foot_r", &"foot_l_rot", &"foot_r_rot"])
 	c.moments.clear()
+	if DuelStyles.is_pole(style):
+		# Bent low, the head comes to where the shaft would be: it is held further out.
+		c.without([&"weapon"])
+		c.key(0.15, {&"weapon": _aim(-0.62, 0.78, -0.10, 0.0, 0.2, 1.0)}, DuelClip.OUT)
+		c.key(0.46, {&"weapon": _aim(-0.40, 0.80, 0.40, 0.0, -0.2, 1.0)}, DuelClip.SMOOTH)
+		c.key(0.74, {&"weapon": null}, DuelClip.SMOOTH)
 	c.step(&"foot_l", 0.03, 0.15, _v(0.05, 0.0, 0.24), 0.04, DuelClip.OUT)
 	c.step(&"foot_r", 0.05, 0.18, _v(-0.08, 0.0, -0.24), 0.04, DuelClip.OUT)
 	c.key(0.17, {&"hips": _v(0.0, -0.27, -0.05), &"hips_rot": _v(27, -26, 0), &"chest": _v(28, -8, 6), &"head": _v(10, 10, 0), &"stretch": 0.90}, DuelClip.OUT)
@@ -651,6 +687,8 @@ static func duck(style: String) -> DuelClip:
 static func death(hard: bool, style: String = SWORD) -> DuelClip:
 	if style == DuelStyles.CROSSBOW:
 		return DuelCrossbowClips.death(hard)
+	if style == DuelStyles.WYVERN:
+		return DuelWingClips.death(hard, style)
 	if DuelStyles.is_mounted(style):
 		return DuelMountClips.death(hard, style)
 	if DuelStyles.is_pole(style):
@@ -698,6 +736,8 @@ static func death(hard: bool, style: String = SWORD) -> DuelClip:
 static func victory(style: String) -> DuelClip:
 	if style == DuelStyles.CROSSBOW:
 		return DuelCrossbowClips.victory()
+	if style == DuelStyles.WYVERN:
+		return DuelWingClips.victory(style)
 	if DuelStyles.is_mounted(style):
 		return DuelMountClips.victory(style)
 	if DuelStyles.is_pole(style):

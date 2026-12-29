@@ -71,15 +71,15 @@ func setup(key: String, faction: String, weapon_style: String, on_left: bool, x:
 	if weapon_style == DuelStyles.CROSSBOW:
 		style = weapon_style
 	if DuelMount.beast_of(key) != "":
-		rig.mount = DuelMount.new()
+		rig.mount = DuelMount.create(key)
 		rig.add_child(rig.mount)
 		if not rig.mount.setup(key, rig):
 			return false
-		style = DuelStyles.RIDER if rig.reach > DuelMount.LANCE else DuelStyles.RIDER_SWORD
-		_start = DuelRidePose.new()
-		_guard = DuelRidePose.new()
-		_pose = DuelRidePose.new()
-		_probe = DuelRidePose.new()
+		style = rig.mount.style_for(rig.reach)
+		_start = rig.mount.new_pose()
+		_guard = rig.mount.new_pose()
+		_pose = rig.mount.new_pose()
+		_probe = rig.mount.new_pose()
 	elif DuelStyles.is_pole(style):
 		rig.long_shaft = true
 		rig.grip = DuelPoleClips.BUTT - rig.butt

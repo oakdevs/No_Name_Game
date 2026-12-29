@@ -451,6 +451,8 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("duel_axe_stops_in_the_ground_and_leaves_from_there", func() -> void: _test_bite(t))
 	t.run_case("duel_fallen_do_not_get_up", func() -> void: _test_fall(t))
 	t.run_case("duel_numbers_keep_clear", func() -> void: _test_numbers(t))
+	t.run_case("duel_numbers_are_worked_out_before_the_blow", func() -> void: _test_ready_numbers(t))
+	t.run_case("duel_shafts_stay_out_of_their_owner", func() -> void: _test_own_shaft(t))
 	t.run_case("duel_setup_stays_hidden", func() -> void: _test_curtain(t))
 	t.run_case("duel_capes_hang_and_stay_out_of_the_body", func() -> void: _test_capes(t))
 	t.run_case("duel_blocks_stop_clear_of_the_fist", func() -> void: _test_block_spot(t))
@@ -461,7 +463,90 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("duel_faces", func() -> void: _test_faces(t))
 	t.run_case("duel_styles_suit_the_weapon", func() -> void: _test_styles(t))
 	t.run_case("duel_every_style_meets_every_other", func() -> void: _test_pairings(t))
+	t.run_case("duel_no_weapon_goes_through_its_owner", func() -> void: _test_own_weapon(t))
+	t.run_case("duel_a_stopped_blade_is_not_in_the_body", func() -> void: _test_stopped_blade(t))
+	t.run_case("duel_a_lance_does_not_run_through_the_body", func() -> void: _test_lance_depth(t))
 	t.run_case("duel_models_carry_the_key_of_a_unit", func() -> void: _test_model_keys(t))
+
+
+## How deep the line of this fighter's weapon is in `body`, and how much of it, in the last solved pose.
+static func _weapon_in(who: DuelActor, body: DuelActor, from_fist: float) -> Vector2:
+	var back: Transform3D = body.transform.affine_inverse()
+	var fist: Vector3 = who.bone("hand_" + who.rig.weapon_side)
+	var tip: Vector3 = who.bone("weapon_tip")
+	var start: Vector3 = fist + (tip - fist).normalized() * from_fist
+	var deep: float = 0.0
+	var inside: int = 0
+	for i: int in range(25):
+		var gap: float = INF
+		for part: String in ["head", "chest", "hips"]:
+			gap = minf(gap, body.rig.distance_to(part, back * start.lerp(tip, i / 24.0)))
+		deep = maxf(deep, -gap)
+		inside += 1 if gap < -0.02 else 0
+	return Vector2(deep, start.distance_to(tip) * inside / 24.0)
+
+
+func _test_own_weapon(t: TestContext) -> void:
+	for name: String in ["rowan:sword", "cedric:sword", "corvin:sword", "samira:sword", "leona:sword", "eira:pike", "sigrun:pike",
+			"knight_boss:pike", "glacier_castellan:pike", "highland_scaleblade:spear", "oswin:greataxe", "orc_warlord:greataxe", "archer_1:bow"]:
+		var key: String = name.get_slice(":", 0)
+		if not DuelRig.has_model(key):
+			continue
+		var who: DuelActor = _actor(key, name.get_slice(":", 1), true)
+		who.advance(0.0)
+		var clips: Dictionary = {"block": DuelClips.block(who.rig.has_shield, who.style), "duck": DuelClips.duck(who.style)}
+		if not DuelStyles.is_far(who.style):
+			clips["blow"] = DuelClips.attack(who.style, false, 0.6)
+			clips["second blow"] = DuelClips.attack(who.style, false, 0.6, 0.0, true)
+			clips["critical"] = DuelClips.attack(who.style, true, 0.6)
+		for what: String in clips:
+			var worst: float = 0.0
+			for i: int in range(int(clips[what].length * 60.0)):
+				who.solve_clip(clips[what], i / 60.0)
+				worst = maxf(worst, _weapon_in(who, who, 0.14).x)
+			t.assert_true(worst < 0.06, "%s: %s does not lead through the own body (%.3f m)" % [name, what, worst])
+		who.free()
+
+
+## The depth of the planned blow in the moment of the contact, both ways round.
+func _planned(a: String, b: String, outcome: String, crit: bool, second: bool) -> Vector2:
+	var one: DuelActor = _actor(a.get_slice(":", 0), a.get_slice(":", 1), true)
+	var two: DuelActor = _actor(b.get_slice(":", 0), b.get_slice(":", 1), false)
+	one.advance(0.0)
+	two.advance(0.0)
+	one.other_way = second
+	var plan: DuelExchange = DuelExchange.new(one, two, outcome, crit, false)
+	plan.solve(plan.contact)
+	var found: Vector2 = _weapon_in(one, two, 0.0)
+	one.free()
+	two.free()
+	return found
+
+
+func _test_stopped_blade(t: TestContext) -> void:
+	for pair: Array in [["rowan:sword", "orc_warlord:greataxe"], ["samira:sword", "orc_warlord:greataxe"], ["cedric:sword", "armory_reaver:axe"],
+			["rhaska:halberd", "brug_chieftain:axe"], ["aldric_sword:rider_sword", "brug_chieftain:axe"], ["cavalier_1_sword:rider_sword", "corvin:sword"]]:
+		if not DuelRig.has_model(pair[0].get_slice(":", 0)) or not DuelRig.has_model(pair[1].get_slice(":", 0)):
+			continue
+		for crit: bool in [false, true]:
+			var found: Vector2 = _planned(pair[0], pair[1], "block", crit, false)
+			t.assert_true(found.x < 0.045, "%s stopped by %s%s: the blade is not in the body (%.3f m)" % [pair[0], pair[1], ", critical" if crit else "", found.x])
+
+
+func _test_lance_depth(t: TestContext) -> void:
+	for pair: Array in [["glacier_castellan:pike", "eira:pike"], ["glacier_castellan:pike", "rowan:sword"], ["knight_boss:pike", "eira:pike"], ["eira:pike", "brigand_1:axe"]]:
+		if not DuelRig.has_model(pair[0].get_slice(":", 0)) or not DuelRig.has_model(pair[1].get_slice(":", 0)):
+			continue
+		var one: DuelActor = _actor(pair[0].get_slice(":", 0), pair[0].get_slice(":", 1), true)
+		var two: DuelActor = _actor(pair[1].get_slice(":", 0), pair[1].get_slice(":", 1), false)
+		one.advance(0.0)
+		two.advance(0.0)
+		var plan: DuelExchange = DuelExchange.new(one, two, "hit", true, false)
+		plan.solve(plan.contact)
+		var past: float = (one.bone("weapon_tip") - two.bone("chest")).dot(one.facing())
+		t.assert_true(past < 0.18, "%s sweeps at %s: the point does not stick out behind the body (%.2f m past the chest)" % [pair[0], pair[1], past])
+		one.free()
+		two.free()
 
 
 ## A model under any other name, such as that of a portrait, would never be shown.
@@ -876,6 +961,52 @@ func _test_numbers(t: TestContext) -> void:
 						covered += 1
 		t.assert_true(seen > 30, "Duel %d shows its numbers" % d)
 		t.assert_true(covered <= seen / 20, "Duel %d: numbers hang clear of weapons and heads (%d of %d frames)" % [d, covered, seen])
+
+
+## Looking for the place of a number needs many poses. All of them are known when the blow lands, or the picture would
+## hang in that very moment.
+func _test_ready_numbers(t: TestContext) -> void:
+	for duel: Array in [["vargan:dragoon", "knight_boss:pike", [[true, "hit", true, false]]], ["rowan", "brigand_1", [[true, "hit", false, false]]], ["rowan", "brigand_1", [[true, "block", false, false]]], ["rowan", "brigand_1", [[true, "miss", false, false]]], ["rowan", "brigand_1", [[true, "hit", true, true]]], ["lyra:bow", "brigand_1", [[true, "hit", false, false]], 2]]:
+		if not DuelRig.has_model(_Play.model_of(duel[0])) or not DuelRig.has_model(_Play.model_of(duel[1])):
+			continue
+		var play: _Play = _Play.new()
+		play.start(duel)
+		play._perform(duel[2])
+		var known: int = 0
+		while play.theatre._shown.is_empty() and play.shots.size() < 600:
+			known = play.theatre._exchange._foreseen.size() if play.theatre._exchange != null else 0
+			play.step()
+		var late: int = play.theatre._exchange._foreseen.size() - known
+		t.assert_true(known > 20, "%s against %s: the coming poses are worked out during the wind-up (%d)" % [duel[0], duel[1], known])
+		t.assert_true(late <= 2, "%s against %s: hardly any is left for the moment of the blow (%d)" % [duel[0], duel[1], late])
+		while not play._done and play.shots.size() < 1500:
+			play.step()
+		play.theatre.close()
+		play.theatre.free()
+
+
+## A long shaft goes past the chest of the one who swings it.
+func _test_own_shaft(t: TestContext) -> void:
+	for pair: Array in [["rhaska:halberd", "highland_scaleblade:sword"], ["rhaska:halberd", "boneguard:pike"], ["knight_boss:pike", "rowan"], ["vargan:dragoon", "rowan"]]:
+		if not DuelRig.has_model(_Play.model_of(pair[0])) or not DuelRig.has_model(_Play.model_of(pair[1])):
+			continue
+		for other: bool in [false, true]:
+			for what: String in ["hit", "block"]:
+				var a: DuelActor = _actor(_Play.model_of(pair[0]), _Play.style_of(pair[0]), true)
+				var b: DuelActor = _actor(_Play.model_of(pair[1]), _Play.style_of(pair[1]), false)
+				a.other_way = other
+				var plan: DuelExchange = DuelExchange.new(a, b, what, false, false)
+				var deep: float = 0.0
+				for f: int in range(int(plan.contact * 60.0)):
+					plan.solve(float(f) / 60.0)
+					var fist: Vector3 = a.rig.bone_position("hand_" + a.rig.weapon_side)
+					var tip: Vector3 = a.rig.bone_position("weapon_tip")
+					for k: int in range(25):
+						for part: String in ["head", "chest", "hips"]:
+							deep = maxf(deep, -a.rig.distance_to(part, (fist + (tip - fist).normalized() * 0.14).lerp(tip, float(k) / 24.0)))
+				t.assert_true(deep < 0.04, "%s against %s, %s%s: the shaft stays out of the own body (%.3f m)" % [pair[0], pair[1], "second " if other else "", what, deep])
+				a.free()
+				b.free()
 
 
 func _test_curtain(t: TestContext) -> void:

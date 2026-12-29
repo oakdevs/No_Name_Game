@@ -12,6 +12,8 @@ const BEASTS: Dictionary = {
 	"aldric": "horse_aldric",
 	"cavalier_1": "horse_cavalier",
 	"paladin": "horse_paladin",
+	"vexis": "wyvern_vexis",
+	"wyvern_rider": "wyvern_teal",
 }
 ## The same rider with a sword in the hand is a model of its own under this name, on the same animal.
 const WITH_SWORD: String = "_sword"
@@ -44,6 +46,10 @@ const MAX_DROP: float = 0.16
 
 ## A hoof comes down: where (in the fighter's space) and how hard (0 to 1).
 signal stepped(at: Vector3, force: float)
+
+## The seat and the stirrups of this animal.
+var seat_at: Vector3 = SEAT
+var tread_at: Vector3 = TREAD
 
 var materials: Array[StandardMaterial3D] = []
 ## Which hooves carry weight in the last solved pose, and their marks on the ground.
@@ -125,6 +131,32 @@ func setup(key: String, rider: DuelRig) -> bool:
 		_hull_cache[beast] = _find_hulls()
 	_hulls = _hull_cache[beast]
 	_prepare_materials()
+	_croup = rider.add_support(_hang())
+	return true
+
+
+## The animal for this rider: a DuelWyvern has wings.
+static func create(key: String) -> DuelMount:
+	return DuelWyvern.new() if beast_of(key).begins_with("wyvern") else DuelMount.new()
+
+
+## How a rider with a weapon of this reach fights on this animal.
+func style_for(reach: float) -> String:
+	return DuelStyles.RIDER if reach > LANCE else DuelStyles.RIDER_SWORD
+
+
+## How far it is above the ground, for its ring: 0 on its feet.
+func lift() -> float:
+	return 0.0
+
+
+## An empty pose with every channel this animal has.
+func new_pose() -> DuelRidePose:
+	return DuelRidePose.new()
+
+
+## Prepares what swings on the animal and returns the corners of its croup, where the cape of the rider comes to lie.
+func _hang() -> PackedVector3Array:
 	_tail = _strand(["tail_0", "tail_1", "tail_2", "tail_3", "tail_4", "tail_5"], 62.0, 12.0, 26.0)
 	for i: int in range(4):
 		_strand(["mane_%d" % i], 90.0, 8.0, 3.0, Vector3(-0.03, -0.10, -0.07))
@@ -133,8 +165,7 @@ func setup(key: String, rider: DuelRig) -> bool:
 	for x: float in [-1.0, 1.0]:
 		for c: Array in [[0.055, 0.800, -0.13], [0.115, 0.765, -0.13], [0.170, 0.69, -0.13], [0.182, 0.55, -0.13], [0.055, 0.785, -0.26], [0.115, 0.745, -0.26], [0.16, 0.66, -0.27], [0.16, 0.55, -0.27], [0.05, 0.73, -0.325], [0.09, 0.66, -0.34]]:
 			corners.append(Vector3(c[0] * x, c[1], c[2]))
-	_croup = rider.add_support(corners)
-	return true
+	return corners
 
 
 func _prepare_materials() -> void:
@@ -260,7 +291,7 @@ func seat(given: DuelPose) -> DuelPose:
 	# The rider's back gives way: the seat goes with the animal, the shoulders stay much more upright.
 	var hips: Basis = Basis.from_euler(Vector3(turn.x * 0.72, turn.y, turn.z * 0.7), EULER_ORDER_YXZ) * _basis(p.hips_rot)
 	var chest: Vector3 = p.chest - Vector3(rad_to_deg(turn.x) * 0.50, 0.0, rad_to_deg(turn.z) * 0.4)
-	var at: Vector3 = saddle * (SEAT + p.hips) - _rider.rest_position("hips")
+	var at: Vector3 = saddle * (seat_at + p.hips) - _rider.rest_position("hips")
 	var k: float = p.seat
 	_out.hips = p.hips.lerp(at, k)
 	_out.hips_rot = p.hips_rot.lerp(hips.get_euler(EULER_ORDER_YXZ) * (180.0 / PI), k)
@@ -269,7 +300,7 @@ func seat(given: DuelPose) -> DuelPose:
 		var out: float = 1.0 if side == "l" else -1.0
 		var foot: StringName = StringName("foot_" + side)
 		var rot: StringName = StringName("foot_%s_rot" % side)
-		var on: Vector3 = saddle * (TREAD * Vector3(out, 1.0, 1.0) + (p.get(foot) as Vector3))
+		var on: Vector3 = saddle * (tread_at * Vector3(out, 1.0, 1.0) + (p.get(foot) as Vector3))
 		on -= _rider.rest_position(foot) * Vector3(1, 0, 1)
 		var tip: Vector3 = p.get(rot)
 		var turned: Vector3 = tip.lerp(tip + Vector3(rad_to_deg(turn.x) * 0.5, rad_to_deg(turn.y), 0.0), k)

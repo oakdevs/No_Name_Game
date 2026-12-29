@@ -132,6 +132,20 @@ func picture_from(from: Dictionary, point: Vector3) -> Vector2:
 	return Vector2(0.5 + 0.5 * d.dot(axes.x) / (depth * slope.x), 0.5 - 0.5 * d.dot(axes.y) / (depth * slope.y))
 
 
+## The same for many points at once, in a picture of `size`.
+func all_from(from: Dictionary, points: PackedVector3Array, size: Vector2) -> PackedVector2Array:
+	var view: Dictionary = from["shot"]
+	var axes: Basis = _axes(view)
+	var eye: Vector3 = from["eye"]
+	var slope: Vector2 = _slopes(view)
+	var out: PackedVector2Array = PackedVector2Array()
+	for q: Vector3 in points:
+		var d: Vector3 = q - eye
+		var depth: float = maxf(-d.dot(axes.z), 0.01)
+		out.append(Vector2(0.5 + 0.5 * d.dot(axes.x) / (depth * slope.x), 0.5 - 0.5 * d.dot(axes.y) / (depth * slope.y)) * size)
+	return out
+
+
 # ---------------------------------------------------------------------------
 # Fitting. In the camera's own axes a point (x right, y up, d ahead) is inside the picture of an eye at
 # (X, Y, D) when |x - X| <= slope * (d - D), and likewise for y. Those are linear, so for any number of

@@ -144,7 +144,10 @@ static func _thrust(style: String, a: float, rise: float) -> DuelClip:
 	c.face(&"effort").face(&"normal", 0.60)
 	c.key(0.19, {&"hips": _v(-0.02, -0.085 + low, -0.12), &"hips_rot": _v(4, -48, 0)}, DuelClip.OUT)
 	c.key(0.21, {&"chest": _v(2, -28, 3), &"head": _v(2, 12, 0), &"stretch": 0.95}, DuelClip.OUT)
-	c.key(0.22, {&"hand_r": _at(-76.0, -0.38, -0.42, -0.70), &"weapon": _aim(0.08, 0.06 + rise * 0.5, 1.0), &"apart": 0.40, &"slide": 0.0 if both else -0.14}, DuelClip.OUT)
+	if not both:
+		# The elbow goes out first, so that the shaft passes beside the chest.
+		c.key(0.12, {&"hand_r": _at(-46.0, -0.94, -0.34, -0.10), &"weapon": _aim(-0.10, 0.12, 1.0)}, DuelClip.IN)
+	c.key(0.22, {&"hand_r": _at(-76.0, -0.38 if both else -0.52, -0.42, -0.70), &"weapon": _aim(0.08, 0.06 + rise * 0.5, 1.0), &"apart": 0.40, &"slide": 0.0 if both else -0.14}, DuelClip.OUT)
 	if not both:
 		c.key(0.20, {&"hand_l": _at(-76.0, 0.20, -0.10, 0.80), &"shield": DuelPose.face(_v(0.10, 0.05, 1))}, DuelClip.OUT)
 	# The lunge: the front foot reaches out, the rear one pushes and is dragged along.
@@ -192,6 +195,9 @@ static func _stab(style: String, a: float, rise: float) -> DuelClip:
 	c.face(&"effort").face(&"normal", 0.60)
 	c.key(0.18, {&"hips": _v(-0.01, -0.09, -0.07), &"hips_rot": _v(2, -40, 0)}, DuelClip.OUT)
 	c.key(0.20, {&"chest": _v(-8, -24, 4), &"head": _v(8, 18, 0), &"stretch": 0.97}, DuelClip.OUT)
+	if style == HALBERD:
+		# From low in front the shaft comes up past the chest, not through it.
+		c.key(0.07, {&"hand_r": _at(-58.0, -0.60, 0.0, -0.30)}, DuelClip.OUT)
 	c.key(0.21, {&"hand_r": _at(-64.0, -0.50, 0.44, -0.68), &"weapon": _aim(0.12, 0.02 + rise * 0.4, 1.0, 0.0, 1.0, 0.0), &"slide": -0.24}, DuelClip.OUT)
 	if both:
 		c.key(0.20, {&"apart": 0.30}, DuelClip.OUT)
@@ -229,6 +235,8 @@ static func _sweep(a: float, rise: float) -> DuelClip:
 	c.key(0.24, {&"hips": _v(-0.03, -0.15, -0.09), &"hips_rot": _v(12, -62, 0), &"stretch": 0.93}, DuelClip.OUT_HARD)
 	c.key(0.27, {&"chest": _v(12, -36, 5), &"head": _v(-6, 44, 0)}, DuelClip.OUT_HARD)
 	# Up and back over the shoulder, not across the picture.
+	# First away from the chest, so that the shaft goes past it.
+	c.key(0.06, {&"hand_r": _at(-30.0, -0.56, -0.30, 0.62), &"weapon": _level(-14.0, 0.80)}, DuelClip.OUT)
 	c.key(0.14, {&"hand_r": _at(-76.0, -0.62, -0.42, -0.05), &"weapon": _level(-50.0, 1.50), &"apart": 0.20}, DuelClip.IN)
 	c.key(0.28, {&"hand_r": _at(-98.0, -0.66, -0.36, 0.28), &"weapon": _level(-138.0, -0.10), &"apart": 0.11}, DuelClip.OUT)
 	c.key(0.42, {&"hips": _v(-0.03, -0.17, -0.10), &"chest": _v(13, -40, 5), &"weapon": _level(-146.0, -0.14), &"foot_l_rot": &"stay"}, DuelClip.SMOOTH)
