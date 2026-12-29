@@ -19,10 +19,14 @@ Rules (src/ui/duel/duel_rig.gd):
     towards the edge) mark what draws the trail: the blade of a sword, the edge of an axe
     "held": height of the hand on the drawn weapon, if that is not 0. A swung axe slips through the hand by up to 0.30:
     leave so much shaft below the hand, or the fist closes on air
+  * a bow: "hand": "l", +Y to the tip of the upper limb, +Z to the target. "string": {"nock": (height, distance towards the
+    target, so below 0), "ends": (upper, lower height)} adds the bone "weapon_string"; moved back it draws string and limbs
   * "shield": origin in the hand, +Z out of the face, +Y up; "held": height of the hand on the drawn shield, 0 is its middle
   * the fist is stiff on the weapon: in the resting pose the forearm must meet the grip as it does in a fight, about at
     a right angle, with the edge on the far side of the forearm. A hanging arm therefore points the weapon forwards.
   * the shield arm rests bent, with the forearm pointing at the back of the shield
+  * "skirt": {"follow": 0..1, "swing": 0..1}: how far the regions "robe" and "gown:.." go along with the thighs (0.85 if left
+    out) and how much of a gown hangs from its chains (0.42)
   * a cape has six joints at each edge; chains with "hair" in the name swing like hair, "bandana" like ribbons,
     everything else like cloth
 """
@@ -90,6 +94,9 @@ def bones(table):
         for tag in ("tip", "base"):
             y, z = w[tag] if np.ndim(w[tag]) else (w[tag], 0.0)
             add("weapon_" + tag, "weapon", o + R @ np.array([0, y - w.get("held", 0.0), z], float))
+        if "string" in w:
+            y, z = w["string"]["nock"]
+            add("weapon_string", "weapon", o + R @ np.array([0, y - w.get("held", 0.0), z], float))
     if "shield" in table:
         w = table["shield"]
         s = w.get("hand", "l")

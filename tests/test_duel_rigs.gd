@@ -36,6 +36,9 @@ const DUELS: Array[Array] = [
 	["draven:lantern", "brigand_1", [[true, "hit", true, false], [false, "hit", true, true]]],
 	["rowan", "knight_boss:pike", [[true, "hit", true, false], [false, "block", false, false]]],
 	["rowan", "knight_boss:pike", [[true, "miss", false, false], [false, "miss", false, false], [true, "hit", false, true]]],
+	# A long robe hangs around the legs and must not hold up the body when it falls.
+	["oswin", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "block", false, false], [false, "hit", false, true]]],
+	["brigand_1", "oswin", [[true, "hit", true, true]]],
 ]
 
 
@@ -298,6 +301,8 @@ func run_tests(t: TestContext) -> void:
 func _keys() -> Array[String]:
 	var keys: Array[String] = []
 	for file: String in ResourceLoader.list_directory(DuelRig.MODEL_DIR):
+		if not file.begins_with("duel_"):
+			continue
 		if file.ends_with(".glb"):
 			keys.append(file.get_basename().trim_prefix("duel_"))
 	return keys

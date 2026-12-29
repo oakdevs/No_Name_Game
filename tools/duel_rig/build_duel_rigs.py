@@ -404,6 +404,11 @@ def rig_from_table(table):
     for s in "lr":
         for joint, bone in (("shoulder", "uarm"), ("elbow", "farm"), ("hand", "hand"), ("hip", "thigh"), ("knee", "shin"), ("ankle", "foot")):
             J[f"{joint}_{s}"] = rig.pos[rig.id(f"{bone}_{s}")]
+    if "string" in table.get("weapon", {}):
+        i, w = rig.id("weapon"), table["weapon"]
+        J["bow"] = (rig.pos[i], rig.rot[i], [y - w.get("held", 0.0) for y in w["string"]["ends"]])
+    # A skirt that hides the legs must keep up with them: "skirt": {"follow": share of the thigh's turn, "swing": share of a gown that hangs loose}.
+    J["skirt"] = {"follow": 0.85, "swing": GOWN_SWING, **table.get("skirt", {})}
     return rig, J
 
 
@@ -605,6 +610,10 @@ def bind(rig, pieces, J, dyn):
         p.weights = [fn(q) for q in p.pts]
 
 
+# Share of a gown that swings (the rest follows the legs), and how far the tips of a bow follow the string.
+GOWN_SWING, LIMB_GIVE = 0.42, 0.12
+
+
 def bind_detail(rig, pieces, J, dyn):
     """Bone weights of a detailed model. Cloth bends softly over the joints, plates stay stiff."""
     waist = rig.pos[rig.id("chest")][1]
@@ -619,9 +628,56 @@ def bind_detail(rig, pieces, J, dyn):
         f = float(smoothstep(waist - 0.05, waist + 0.10, q[1]))
         return {"chest": f, "hips": 1 - f}
 
+    # A long skirt: hangs from the hips, opens with the thighs, and its hem follows the shins a little.
+    hip, knee = J["hip_l"][1], J["knee_l"][1]
+    follow, swing = (J.get("skirt") or {"follow": 0.85, "swing": GOWN_SWING}).values()
+
+    def robe(q):
+        f = follow * float(smoothstep(hip + 0.02, hip - 0.16, q[1]))
+        low = 0.45 * float(smoothstep(knee + 0.04, knee - 0.16, q[1]))
+        left = float(smoothstep(-0.13, 0.13, q[0]))
+        return {"hips": 1 - f, "thigh_l": f * (1 - low) * left, "thigh_r": f * (1 - low) * (1 - left), "shin_l": f * low * left, "shin_r": f * low * (1 - left)}
+
+    def gown(tag):
+        """The same skirt, but its lower part hangs from the chains tag0, tag1, .. that stand round the body: part of it follows
+        the legs, part of it swings. Between two chains it blends, except across a gap of more than 100 degrees."""
+        ring = []
+        for n in dyn:
+            if re.fullmatch(re.escape(tag) + r"\d+", n):
+                a, b = (rig.pos[rig.id(f"dyn_{n}_{k}")] for k in (0, len([m for m in rig.names if re.fullmatch(f"dyn_{n}_\\d+", m)]) - 1))
+                ring.append((float(np.arctan2(a[0] + b[0], a[2] + b[2])), a[1], b[1], dyn[n]))
+        ring.sort(key=lambda c: c[0])
+
+        def fn(q):
+            az = float(np.arctan2(q[0], q[2]))
+            k = next((i for i, c in enumerate(ring) if c[0] > az), 0)
+            (a, ya, la, fa), (b, yb, lb, fb) = ring[k - 1], ring[k]
+            gap, u = (b - a) % (2 * np.pi) or 2 * np.pi, (az - a) % (2 * np.pi)
+            u = float(smoothstep(0, 1, u / gap)) if gap < np.radians(100) else float(u > gap / 2)
+            top, low = ya + (yb - ya) * u, la + (lb - la) * u
+            part = swing * float(smoothstep(top - 0.02, top - 0.45 * (top - low), q[1]))
+            w = {b: v * (1 - part) for b, v in robe(q).items()}
+            for f, share in ((fa, 1 - u), (fb, u)):
+                for b, v in f(q).items():
+                    w[b] = w.get(b, 0.0) + v * share * part
+            return w
+        return fn
+
     for p in pieces:
         s, r = p.side, p.region
-        if r.startswith("dyn:") or r == "cape":
+        if r.startswith("gown:"):
+            fn = gown(r[5:])
+            p.wide = True
+        elif r in ("bow", "string"):
+            # Limbs give a little and the string runs straight from their tips to the fingers, all with the one bone "weapon_string".
+            o, R, (high, low) = J["bow"]
+
+            def fn(q, string=r == "string"):
+                y = float((q - o) @ R[:, 1])
+                a = min(abs(y / (high if y > 0 else low)), 1.0)
+                f = 1 - (1 - LIMB_GIVE) * a if string else LIMB_GIVE * a ** 2.2
+                return {"weapon_string": f, "weapon": 1 - f}
+        elif r.startswith("dyn:") or r == "cape":
             name = r[4:] if r != "cape" else r
             fn = dyn[name]
             if p.share is not None:
@@ -681,14 +737,7 @@ def bind_detail(rig, pieces, J, dyn):
                 f = 0.55 * float(smoothstep(0.62, 1.35, abs(q[0]) / wide))
                 return {"chest": 1 - f, "uarm_" + ("l" if q[0] > 0 else "r"): f}
         elif r == "robe":
-            # A long skirt: hangs from the hips, opens with the thighs, and its hem follows the shins a little.
-            top, knee = J["hip_l"][1], J["knee_l"][1]
-
-            def fn(q):
-                f = 0.85 * float(smoothstep(top + 0.02, top - 0.16, q[1]))
-                low = 0.45 * float(smoothstep(knee + 0.04, knee - 0.16, q[1]))
-                left = float(smoothstep(-0.13, 0.13, q[0]))
-                return {"hips": 1 - f, "thigh_l": f * (1 - low) * left, "thigh_r": f * (1 - low) * (1 - left), "shin_l": f * low * left, "shin_r": f * low * (1 - left)}
+            fn = robe
         elif r == "lame":
             fn = lambda q, s=s: {"pauldron_" + s: 0.55, "uarm_" + s: 0.45}
         elif r == "tasset":
@@ -723,7 +772,7 @@ def bind_detail(rig, pieces, J, dyn):
 def bake_ao(pieces, cell=0.0125):
     """Soft occlusion from a voxel copy of the body. Limbs and weapons only shade themselves."""
     def family(p):
-        return "arm" + p.side if p.region in ("sleeve", "glove") else p.region + p.side if p.region in ("uarm", "farm", "hand") else p.region if p.region in ("weapon", "shield", "cape") else "body"
+        return "arm" + p.side if p.region in ("sleeve", "glove") else p.region + p.side if p.region in ("uarm", "farm", "hand") else p.region if p.region in ("weapon", "shield", "cape") else "weapon" if p.region in ("bow", "string") else "body"
 
     rng = np.random.default_rng(7)
     dirs = rng.normal(size=(72, 3))
@@ -801,9 +850,10 @@ def write_glb(path, name, prims, pieces, rig, cloth):
         N = np.concatenate([p.nrm.reshape(-1, 3) for p in ps])
         N = (N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6)).astype(np.float32)
         ao = np.concatenate([p.ao for p in ps])
-        jt, wt = np.zeros((len(P), 4), np.uint8), np.zeros((len(P), 4), np.float32)
+        many = 8 if any(getattr(p, "wide", False) for p in ps) else 4  # bones per corner
+        jt, wt = np.zeros((len(P), many), np.uint8), np.zeros((len(P), many), np.float32)
         for i, d in enumerate(w for p in ps for w in p.weights):
-            top = sorted(((v, rig.id(b)) for b, v in d.items() if v > 1e-3), reverse=True)[:4]
+            top = sorted(((v, rig.id(b)) for b, v in d.items() if v > 1e-3), reverse=True)[:many]
             tot = sum(v for v, _ in top)
             for k, (v, b) in enumerate(top):
                 jt[i, k], wt[i, k] = b, v / tot
@@ -816,8 +866,9 @@ def write_glb(path, name, prims, pieces, rig, cloth):
         out.append({
             "attributes": {
                 "POSITION": put(P[first], 5126, "VEC3", 34962, True), "NORMAL": put(N[first], 5126, "VEC3", 34962),
-                "COLOR_0": put(col[first], 5126, "VEC4", 34962), "JOINTS_0": put(jt[first], 5121, "VEC4", 34962),
-                "WEIGHTS_0": put(wt[first], 5126, "VEC4", 34962),
+                "COLOR_0": put(col[first], 5126, "VEC4", 34962), "JOINTS_0": put(jt[first][:, :4], 5121, "VEC4", 34962),
+                "WEIGHTS_0": put(wt[first][:, :4], 5126, "VEC4", 34962),
+                **({"JOINTS_1": put(jt[first][:, 4:], 5121, "VEC4", 34962), "WEIGHTS_1": put(wt[first][:, 4:], 5126, "VEC4", 34962)} if many > 4 else {}),
                 **({"TEXCOORD_0": put(uv[first], 5126, "VEC2", 34962)} if any(p.uv is not None for p in ps) else {})},
             "indices": put(inv.ravel().astype(np.uint32 if wide else np.uint16), 5125 if wide else 5123, "SCALAR", 34963), "material": len(mats) - 1})
     nodes, ibm = [], []

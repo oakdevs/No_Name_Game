@@ -221,6 +221,12 @@ func _find_hulls() -> Array[Dictionary]:
 				if weights[k] > weights[most]:
 					most = k
 			var b: int = bind_bone[bones[most]]
+			# A robe hangs on several chains at once: it is cloth as soon as they hold a good part of it together.
+			var hanging: float = 0.0
+			for k: int in range(i * per, i * per + per):
+				hanging += weights[k] if wide.has(bind_bone[bones[k]]) else 0.0
+			if not wide.has(b) and hanging > 0.2:
+				continue
 			if wide.has(b):
 				wide[b] = maxf(wide[b], absf(verts[i].x - _rest[b].origin.x))
 			else:

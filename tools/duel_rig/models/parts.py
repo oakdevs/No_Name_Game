@@ -402,13 +402,16 @@ class Fighter(Arms):
             self.add("vambrace_rivet", "farm", "Gold", *dome(p, n, rad, rad * 0.62, 12, 3), side=t)
         return G
 
-    def fist(self, s, mat="Glove", scale=1.0, grip=0.0145, tris=1080, uv=None, tint=(0.66, 0.52, 0.48)):
-        """Closed hand with the thumb across. Its place and turn come from the weapon or shield in the skeleton table."""
+    def fist(self, s, mat="Glove", scale=1.0, grip=0.0145, tris=1080, uv=None, tint=(0.66, 0.52, 0.48), second=False):
+        """Closed hand with the thumb across. Its place and turn come from the weapon or shield in the skeleton table.
+        second: an empty hand that will hold the weapon as well (staff, lance), so it closes round a shaft."""
         t = TAG[s]
         el, wr, fa = self.forearm_frame(s)[:3]
         held = next((b for b in ("weapon", "shield") if b in self.table and self.table[b].get("hand", "r" if b == "weapon" else "l") == t), None)
         if held:
             y, z = self.bones[held][1][:, 1], self.bones[held][1][:, 2]
+        elif second:  # the duel turns this hand with the weapon
+            y, z = self.bones["weapon"][1][:, 1], self.bones["weapon"][1][:, 2]
         else:
             y = unit(v3(0, 0.15, 1) - fa * (v3(0, 0.15, 1) @ fa))
             z = fa
@@ -417,7 +420,7 @@ class Fighter(Arms):
         b = unit(b) * 0.052
 
         def f(p):
-            return closed_fist((p - wr) @ H / scale, b, grip / scale, held is None)
+            return closed_fist((p - wr) @ H / scale, b, grip / scale, held is None and not second)
 
         P, N = field_mesh(lambda p: f(p)[0] * scale, wr - 0.082 * scale, wr + 0.082 * scale, 0.0021 * scale, tris)
         col = 1 - f(P)[1][..., None] * (1 - np.array(tint))

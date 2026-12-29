@@ -22,7 +22,7 @@ class Arms:
         """Turned piece along the shaft: rows of (radius, height)."""
         q = np.linspace(0, 2 * np.pi, sides, endpoint=False)
         G = np.array([np.stack([np.sin(q) * r * squash + at_[0], 0 * q + y, np.cos(q) * r + at_[2]], 1) for r, y in rows])
-        P = outward(grid_tris((self.wp if region == "weapon" else self.sp)(G), wrap_u=True), (self.wp if region == "weapon" else self.sp)((at_[0], (rows[0][1] + rows[-1][1]) / 2, at_[2])))
+        P = outward(grid_tris((self.wp if region != "shield" else self.sp)(G), wrap_u=True), (self.wp if region != "shield" else self.sp)((at_[0], (rows[0][1] + rows[-1][1]) / 2, at_[2])))
         self.add(name, region, mat, P, corner_normals(P, crease))
 
     def grip(self, y0, y1, r=0.0125, mat="Leather", pitch=0.0175, sides=9, groove=0.0018, rows=None):

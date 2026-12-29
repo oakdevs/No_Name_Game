@@ -8,6 +8,13 @@ A fighter is one short script of descriptions. `cedric.py` (human, plate, cowl, 
 | `parts.py` | `Fighter`: plates, trunk, cape, cowl, belt, skirt, arms, hands, legs, boots, fur |
 | `parts_head.py` | `Head`: skull and face shape, ears, locks, beard, braid, band, helmet, horn, hood |
 | `parts_arms.py` | weapons and shields |
+| `parts_woman.py` | `lady()`: the head of a grown woman for `F.head(**lady())`, with eyes, mouth and nose to start from |
+| `parts_hair.py` | `Mane`: long hair (`swoop` combed over the skull, `sheaf` a row of waves, `flow`, `raw`, `body` the dark ground below), `plait` |
+| `parts_finery.py` | circlet, drops, hoops, brooch, open diamonds, buckle, strap, leaf, star |
+| `parts_robe.py` | collar, bell sleeve, mantle, hanging panel, second cape border, `gown_chains`, `leave_away` |
+| `parts_hood.py` | raised hood with a golden border |
+| `parts_staff.py` | shaft, ferrule, crystal head, closed book |
+| `parts_bow.py`, `arrows.py` | bow with a string that can be drawn, quiver, arrows; `arrows.py` writes `arrow_<key>.glb` |
 | `face.py` | paints the picture with the four faces: eyes, brows, mouth, stubble, scars, war paint, wrinkles |
 | `hair_paint.py` | `columns(...)`: the picture on the locks, one colour set per column |
 | `surfaces.py` | materials (`metal`, `matte`, `painted`, `GOLD`), borders, one lock, one fist |
@@ -97,6 +104,18 @@ Front projected heads (`face_rowan.py`, `face_brigand_1.py`) use the same painte
 * The toe of the boot should end 0.14 to 0.16 in front of the ankle joint; the duel rolls the foot over that length.
 * The shield arm rests bent, with the forearm pointing at the back of the shield.
 
+**Bow, staff, long skirt**
+
+* A bow sits in the left hand: `"weapon": bow_table(LIMB, brace)`. It adds the bone `weapon_string` at the nock; moved
+  towards -Z it draws the string and bends the limbs, up to about 0.35 m. Everything on the limbs needs the region `bow`,
+  also golden tips, or they stay behind in the air.
+* `arrow_<key>.glb` has no skeleton: origin at the nock, +Y to the point.
+* A hand that takes the shaft as well (staff, lance): `F.fist(s, ..., second=True)`.
+* A long robe: region `gown:<tag>` with `gown_chains(tag, angles, ...)` in the skeleton table; `"skirt": {"follow", "swing"}`
+  says how much of it goes with the legs and how much swings. If the skirt hides the legs, use `follow` 1.0 and `swing`
+  0.22 to 0.30, thin trousers below it, and cut hidden trousers (`leave_away`) only above mid thigh.
+* A strip that hangs in front of a gown needs room: keep the gown behind it 4 cm further back at the hem.
+
 **Shape**
 
 * `rim` borders keep their width round corners, but a grid whose corner has less than about 60 degrees still gets a thin border.
@@ -112,6 +131,12 @@ Front projected heads (`face_rowan.py`, `face_brigand_1.py`) use the same painte
   below the first for a human) and 3 cm further back than the straight line. With the point half-way down, Cedric's cape
   lay up to 8 cm inside the chest while falling; now it is 4 cm for a few frames. Thrain needed a third point (four in all).
 
+* The cape's hem must not reach further forward than the ankle: `wrap` about 60, 72, 82 degrees for a narrow cape. The
+  back foot stands beside it in guard and the test `duel_capes_hang_and_stay_out_of_the_body` counts every touch.
+* Everything bound to `chest` widens the body that pushes the cape. Keep the bottom of a quiver close to the cape.
+* `F.vambrace` and `F.shoulder_plate` are made of "Steel" unless `mat=` says otherwise.
+* An open boot top shows the sky through it from the side: let the trousers fill it (`to` 0.78 and more).
+
 **Colour**
 
 * The duel lowers the shine of metals (`DuelRig._prepare_materials`) and its sky is blue: dark steel turns navy. Use a
@@ -121,6 +146,6 @@ Front projected heads (`face_rowan.py`, `face_brigand_1.py`) use the same painte
 * Lines on the face that are thinner than 0.0015 vanish at duel size.
 
 **Regions** decide the bone weights: `torso`, `chest`, `capelet`, `cape`, `dyn:<chain>`, `pauldron`, `lame`, `sleeve`,
-`farm`, `hand`, `leg`, `tasset`, `robe`, `kneecap`, `shin`, `boot`, `foot`, `head`, `neck`, `weapon`, `shield`. Paired
+`farm`, `hand`, `bow`, `string`, `gown:<tag>`, `leg`, `tasset`, `robe`, `kneecap`, `shin`, `boot`, `foot`, `head`, `neck`, `weapon`, `shield`. Paired
 regions take `side="l"` or `"r"`. Chains with `hair` in the name swing like hair, `bandana` like ribbons, the rest like
 cloth.
