@@ -27,6 +27,17 @@ const BEFORE_THE_SHAFT: float = 0.24
 const LANDED: float = 0.30
 const WAIT_WITH_THE_SHAFT: float = 0.12
 const GIVES_WAY: float = 0.06
+## Metres per second of an arrow: slow enough to be followed with the eyes.
+const SPEED: float = 11.0
+const SPEED_CRITICAL: float = 9.0
+## Length of an arrow, and how deep it goes in.
+const ARROW: float = 0.515
+const DEEP: float = 0.07
+## The target of a shot is in the picture this long before the arrow arrives.
+const FIRST_LOOK: float = 0.05
+## Somebody who ducks begins this long before the arrow is there, and is missed by this much.
+const DUCK_LEAD: float = 0.18
+const OVER_THE_HEAD: float = 0.07
 ## About how far away the camera stands during a blow.
 const EYE: float = 4.6
 ## How much higher or lower than usual a shield is held at most, in arm lengths.
@@ -46,6 +57,13 @@ var brace: DuelClip = null
 var brace_at: float = 0.0
 ## What the target does from the contact on; null when it simply goes on with `brace`.
 var reaction: DuelClip = null
+
+## The attacker shoots: `release` is when the arrow leaves, `flight` how it lies at that moment and when it arrives.
+var shot: bool = false
+var release: float = 0.0
+var flight: Array[Transform3D] = []
+## The camera shows both fighters again after a shot.
+var wide: bool = false
 
 var _seen: float = 0.0
 
@@ -83,6 +101,12 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 	lethal = kills and what == "hit"
 	_attacker_line.actor = attacker
 	_target_line.actor = target
+	shot = DuelStyles.is_far(attacker.style)
+	if shot:
+		_plan_shot()
+		attacker.restore()
+		target.restore()
+		return
 	if outcome == "block":
 		_fit_block()
 	else:
@@ -128,6 +152,75 @@ func _giving_way(clip: DuelClip) -> DuelClip:
 	if attacker.style == DuelStyles.RIDER_SWORD and DuelStyles.is_mounted(target.style):
 		DuelMountClips.other_side(clip)
 	return clip
+
+
+## A shot: nobody comes closer. The arrow is aimed at the body, the shield or the weapon that will be there when it
+## arrives, or, if it is to miss, just over someone who ducks.
+func _plan_shot() -> void:
+	var stop: Vector3 = Vector3.ZERO
+	var lead: float = 0.0
+	match outcome:
+		"block":
+			brace = DuelClips.block(target.rig.has_shield, target.style)
+			lead = DuelClips.BLOCK_LEAD
+			target.solve_clip(brace, lead)
+			stop = target.guard_mark()
+		"miss":
+			brace = DuelClips.duck(target.style)
+			lead = DUCK_LEAD
+			stop = _over_the_head()
+		_:
+			brace = DuelClips.caught(target.style)
+			lead = DuelClips.caught_lead(target.style)
+			stop = _body_front()
+	var near: bool = absf(attacker.position.x - target.position.x) < 2.0
+	var time: float = maxf(absf(stop.x - attacker.position.x) - 0.6, 0.2) / (SPEED_CRITICAL if crit else SPEED)
+	var deep: float = DEEP if outcome == "hit" else (DEEP * 0.4 if outcome == "block" and target.rig.has_shield else 0.0)
+	var aim: Vector2 = Vector2.ZERO
+	for _pass: int in range(5):
+		attack = DuelClips.shot(attacker.style, crit, time, aim, attacker.other_way, near)
+		release = attack.time_of(&"release")
+		attacker.solve_clip(attack, release)
+		var arrow: Transform3D = attacker.arrow_at(attacker.probed_pose(), ARROW)
+		var way: Vector3 = (stop - arrow.origin).normalized()
+		flight = [Transform3D(Basis(DuelPose.aim(way, Vector3.UP)), arrow.origin)]
+		flight.append(Transform3D(flight[0].basis, stop - way * (ARROW - deep)))
+		var off: Vector2 = _slope(way) - _slope(arrow.basis.y)
+		if off.length() < 0.004:
+			break
+		aim += off
+	contact = attack.time_of(&"contact")
+	_attacker_line.add(0.0, attack)
+	brace_at = maxf(contact - lead, 0.0)
+	if outcome == "hit":
+		reaction = DuelClips.death(crit, target.style) if lethal else (DuelClips.heavy_hit(target.style) if crit else DuelClips.flinch(target.style))
+	_target_line.add(brace_at, brace)
+	_target_line.add(contact, reaction)
+
+
+## How far a direction leads to the attacker's left and up for every metre ahead.
+func _slope(way: Vector3) -> Vector2:
+	var own: Vector3 = attacker.transform.basis.inverse() * way
+	return Vector2(own.x, own.y) / maxf(own.z, 0.2)
+
+
+## Where the arrow is `time` after the start of the attack; before the release and after the contact it keeps its line.
+func arrow_at(time: float) -> Transform3D:
+	var way: float = (time - release) / maxf(contact - release, 0.001)
+	return Transform3D(flight[0].basis, flight[0].origin.lerp(flight[1].origin, way))
+
+
+## Right above the highest point of someone who ducks.
+func _over_the_head() -> Vector3:
+	target.solve_clip(brace, DUCK_LEAD)
+	var top: float = 0.0
+	var front: float = -INF
+	var ahead: float = target.facing().x
+	for q: Vector3 in target.outline(["head", "chest"]):
+		top = maxf(top, q.y)
+		front = maxf(front, q.x * ahead)
+	# At a rider it comes from below, and he leans far forward: it has to be high enough where it meets him first.
+	return Vector3(front * ahead if target.rig.mount != null else target.position.x, top + OVER_THE_HEAD, 0.0)
 
 
 ## The arm lifts the shield and the chest turns it to where the blow comes in, as far as they can; the blow is tipped
@@ -279,14 +372,30 @@ func solve(time: float) -> void:
 func coming(until: float) -> PackedVector3Array:
 	var out: PackedVector3Array = PackedVector3Array()
 	until = minf(until, length())
+	if shot and not wide and time() < release:
+		# The one who aims has the picture until the arrow takes it along.
+		until = minf(until, release)
 	while _seen <= until:
 		solve(_seen)
-		out.append_array(attacker.outline(DuelRig.OUTLINE))
-		out.append_array(target.outline(DuelRig.OUTLINE))
+		out.append_array(in_view(_seen))
 		_seen += SAMPLE
 	if not out.is_empty():
 		attacker.restore()
 		target.restore()
+	return out
+
+
+## What the camera has to show at a moment, in the last solved poses. A shot goes from the one to the other, until the
+## wide picture shows both again.
+func in_view(time: float) -> PackedVector3Array:
+	var out: PackedVector3Array = PackedVector3Array()
+	if not shot or wide or time <= release:
+		out.append_array(attacker.outline(DuelRig.OUTLINE))
+	if not shot or wide or time >= contact - FIRST_LOOK:
+		out.append_array(target.outline(DuelRig.OUTLINE))
+	if shot and time > release and time < contact:
+		var arrow: Transform3D = arrow_at(time)
+		out.append_array(PackedVector3Array([arrow.origin, arrow * Vector3(0.0, ARROW, 0.0)]))
 	return out
 
 

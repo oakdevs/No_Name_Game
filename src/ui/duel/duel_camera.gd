@@ -90,10 +90,38 @@ func advance(delta: float, live: PackedVector3Array = PackedVector3Array()) -> v
 
 
 ## Where a point is in the picture: 0,0 is the top left corner and 1,1 the bottom right one.
-func picture_position(point: Vector3) -> Vector2:
-	var axes: Basis = _axes(_now)
-	var d: Vector3 = point - _eye
-	var slope: Vector2 = _slopes(_now)
+## `settled`: when the camera has come to the end of its present way.
+func picture_position(point: Vector3, settled: bool = false) -> Vector2:
+	return picture_from(view(settled), point)
+
+
+## The view of this moment, or the one at the end of the present way.
+func view(settled: bool = false) -> Dictionary:
+	return {"shot": _shot, "eye": _fitted_eye()} if settled else {"shot": _now, "eye": _eye}
+
+
+## The view halfway from the end of the present way to another shot, for picture_from(). Changes nothing.
+func halfway_to(shot: Dictionary, points: PackedVector3Array) -> Dictionary:
+	var before: Dictionary = _shot.duplicate()
+	var room: PackedFloat32Array = _room.duplicate()
+	var eye: Vector3 = _fitted_eye()
+	_shot.merge(shot, true)
+	_room = _empty_room()
+	include(points)
+	var between: Dictionary = {"eye": eye.lerp(_fitted_eye(), 0.5), "shot": {}}
+	for k: String in ["azimuth", "elevation", "fov"]:
+		between["shot"][k] = lerpf(float(before[k]), float(_shot[k]), 0.5)
+	_shot = before
+	_room = room
+	return between
+
+
+## Where a point is in the picture of a view: {"shot", "eye"}.
+func picture_from(from: Dictionary, point: Vector3) -> Vector2:
+	var view: Dictionary = from["shot"]
+	var axes: Basis = _axes(view)
+	var d: Vector3 = point - (from["eye"] as Vector3)
+	var slope: Vector2 = _slopes(view)
 	var depth: float = maxf(-d.dot(axes.z), 0.01)
 	return Vector2(0.5 + 0.5 * d.dot(axes.x) / (depth * slope.x), 0.5 - 0.5 * d.dot(axes.y) / (depth * slope.y))
 

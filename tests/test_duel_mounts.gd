@@ -3,11 +3,12 @@ extends RefCounted
 ## and stay above the ground, riders keep their seat and their stirrups, weapons and horses do not go through each other,
 ## and everything stays in the picture.
 
+const NEEDS_TREE: bool = true
 const RIGS = preload("res://tests/test_duel_rigs.gd")
 const PICTURE: Vector2 = Vector2(1920, 1080)
 const CARDS_TOP: float = 842.4
 const LEGS: Array[String] = ["fl", "fr", "hl", "hr"]
-## [left model, right model, blows]; a blow is [left attacks, outcome, critical, lethal].
+## [left model, right model, blows, fields between them]; a blow is [left attacks, outcome, critical, lethal].
 const DUELS: Array[Array] = [
 	["aldric:rider", "brigand_1", [[true, "hit", false, false], [false, "hit", false, false]]],
 	["aldric:rider", "brigand_1", [[true, "miss", false, false], [false, "hit", true, false], [true, "hit", true, true]]],
@@ -24,6 +25,11 @@ const DUELS: Array[Array] = [
 	["rowan", "aldric_sword:rider_sword", [[false, "block", false, false], [true, "hit", false, false], [false, "miss", true, false], [false, "hit", false, true]]],
 	["paladin_sword:rider_sword", "cavalier_1:rider", [[true, "hit", false, false], [false, "hit", false, false], [true, "miss", false, false], [true, "block", false, false], [true, "hit", true, true]]],
 	["cavalier_1_sword:rider_sword", "paladin_sword:rider_sword", [[true, "miss", true, false], [false, "block", true, false], [true, "hit", false, true]]],
+	["archer_1:bow", "aldric:rider", [[true, "hit", false, false], [true, "block", false, false], [true, "miss", false, false], [true, "hit", true, false]], 2],
+	["aldric:rider", "talia:shortbow", [[false, "miss", true, false], [false, "hit", false, false], [false, "hit", true, true]], 3],
+	["aldric:rider", "lyra:bow", [[true, "hit", false, false], [true, "miss", false, false], [true, "block", false, false], [true, "hit", true, true]]],
+	["archer_1:bow", "paladin_sword:rider_sword", [[true, "hit", false, false], [true, "miss", false, false], [true, "block", false, false], [true, "hit", true, true]], 2],
+	["lyra:bow", "cavalier_1_sword:rider_sword", [[false, "hit", false, false], [false, "miss", false, false], [false, "block", false, false], [false, "hit", true, true]]],
 ]
 
 
@@ -77,6 +83,8 @@ class _Look:
 	var own_shaft: Array[float] = [0.0, 0.0]
 	var other_shaft: Array[float] = [0.0, 0.0]
 	var where: Array[String] = ["", ""]
+	## How deep an arrow on its way is in the animal of the one it is meant for.
+	var arrow: float = 0.0
 	var horses: float = 0.0
 	var horses_where: String = ""
 	var shown: Array[PackedVector2Array] = [PackedVector2Array(), PackedVector2Array()]
@@ -155,6 +163,12 @@ class _Ride extends RIGS._Play:
 					if not _boots[i].has(side):
 						_boots[i][side] = boot
 					l.off_tread[i] = maxf(l.off_tread[i], boot.distance_to(_boots[i][side]))
+			var plan: DuelExchange = theatre._exchange
+			if theatre._flying != null and plan != null and plan.target == actor:
+				for k: int in range(9):
+					var q: Vector3 = actor.transform.affine_inverse() * theatre._flying.transform.origin.lerp(theatre._flying.point(), float(k) / 8.0)
+					for part: int in _rooms[i]:
+						l.arrow = maxf(l.arrow, (_rooms[i][part] as _Room).depth(mount._xf[part].affine_inverse() * q))
 			l.own_shaft[i] = _in_animal(i, i, l)
 			l.other_shaft[1 - i] = _in_animal(1 - i, i, l)
 		if theatre._actors[0].rig.mount != null and theatre._actors[1].rig.mount != null and looks.size() % 2 == 0:
@@ -226,6 +240,7 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("riders_take_the_weapon_of_the_battle", func() -> void: _test_casting(t))
 	t.run_case("mounted_clips_end_in_the_guard", func() -> void: _test_clips(t))
 	t.run_case("mounted_blows_arrive_and_only_then", func() -> void: _test_contact(t))
+	t.run_case("arrows_find_riders_and_spare_their_animals", func() -> void: _test_arrows(t))
 	t.run_case("mounted_miss_shows_daylight", func() -> void: _test_daylight(t))
 	t.run_case("hooves_hold_their_place", func() -> void: _test_hooves(t))
 	t.run_case("hooves_stay_above_the_ground", func() -> void: _test_ground(t))
@@ -328,8 +343,11 @@ func _test_contact(t: TestContext) -> void:
 		var play: _Ride = _plays()[d]
 		for b: int in range(blows.size()):
 			var from: int = 0 if blows[b][0] else 1
+			if DuelStyles.is_far(play.styles[from]):
+				continue
 			var what: String = blows[b][1]
-			var parts: Array[String] = RIGS._Play.BODY if (DuelStyles.is_pole(play.styles[1 - from]) or DuelStyles.is_mounted(play.styles[1 - from])) and what != "block" else RIGS._Play.PARTS
+			# The outline of a bow is mostly the air between string and wood.
+			var parts: Array[String] = RIGS._Play.BODY if (DuelStyles.is_pole(play.styles[1 - from]) or DuelStyles.is_mounted(play.styles[1 - from]) or DuelStyles.is_bow(play.styles[1 - from])) and what != "block" else RIGS._Play.PARTS
 			var early: float = 0.0
 			var where: String = ""
 			var met: bool = false
@@ -347,6 +365,18 @@ func _test_contact(t: TestContext) -> void:
 			t.assert_eq(met, what != "miss", "Duel %d blow %d (%s): the weapon meets the target only if it does not miss" % [d, b, what])
 
 
+func _test_arrows(t: TestContext) -> void:
+	RIGS.check_shots(t, _duels(), _plays())
+	for d: int in range(_duels().size()):
+		var deep: float = 0.0
+		var at: String = ""
+		for n: int in range(_plays()[d].looks.size()):
+			if _plays()[d].looks[n].arrow > deep:
+				deep = _plays()[d].looks[n].arrow
+				at = "blow %d, %.2f s" % [_plays()[d].shots[n].beat, _plays()[d].shots[n].since]
+		t.assert_true(deep < 0.01, "Duel %d: no arrow goes through the animal (%.3f m, %s)" % [d, deep, at])
+
+
 func _test_daylight(t: TestContext) -> void:
 	for d: int in range(_duels().size()):
 		var blows: Array = _duels()[d][2]
@@ -355,6 +385,8 @@ func _test_daylight(t: TestContext) -> void:
 			if blows[b][1] != "miss":
 				continue
 			var from: int = 0 if blows[b][0] else 1
+			if DuelStyles.is_far(play.styles[from]):
+				continue
 			var dark: int = 0
 			var where: String = ""
 			for shot: RIGS._Shot in play.shots:
@@ -521,8 +553,11 @@ func _test_picture(t: TestContext) -> void:
 			var shot: RIGS._Shot = _plays()[d].shots[n]
 			if shot.beat < 0:
 				continue
-			var points: PackedVector2Array = _plays()[d].looks[n].shown[0] + _plays()[d].looks[n].shown[1]
+			var points: PackedVector2Array = PackedVector2Array()
 			for i: int in range(2):
+				if not shot.watched[i]:
+					continue
+				points.append_array(_plays()[d].looks[n].shown[i])
 				for part: String in shot.flat[i]:
 					points.append_array(shot.flat[i][part])
 			for q: Vector2 in points:

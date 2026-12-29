@@ -1140,8 +1140,6 @@ func _prepare_theatre(
 	right_terrain_id: String,
 	reg: DataRegistry
 ) -> bool:
-	if _combat_distance > 1:
-		return false
 	var left_def: ItemDef = reg.get_item_def(left_weapon_id) if (reg != null and left_weapon_id != "") else null
 	var right_def: ItemDef = reg.get_item_def(right_weapon_id) if (reg != null and right_weapon_id != "") else null
 	var fighters: Array[Dictionary] = [
@@ -1150,7 +1148,14 @@ func _prepare_theatre(
 	]
 	if fighters[0].is_empty() or fighters[1].is_empty():
 		return false
-	return _theatre.prepare(fighters, DuelCasting.mood_of(get_viewport()), _speed_scale)
+	fighters[0]["strikes"] = _reaches(left_def)
+	fighters[1]["strikes"] = _reaches(right_def)
+	return _theatre.prepare(fighters, DuelCasting.mood_of(get_viewport()), _speed_scale, _combat_distance)
+
+
+## Whether this weapon can strike at the distance of this combat.
+func _reaches(weapon: ItemDef) -> bool:
+	return weapon != null and _combat_distance >= weapon.min_range and _combat_distance <= weapon.max_range
 
 
 ## The 3D duel fills the screen; the panel keeps only the banners, the unit cards and the XP strip.

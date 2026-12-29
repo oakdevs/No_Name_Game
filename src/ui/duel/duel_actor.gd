@@ -25,6 +25,8 @@ var fallen: bool = false
 ## Ordinary blows struck so far, and whether the coming one is the other ordinary attack of the style.
 var blows: int = 0
 var other_way: bool = false
+## An arrow is in the hand that draws or on the string.
+var has_arrow: bool = false
 
 var _time: float = 0.0
 var _approach: float = 0.0
@@ -44,7 +46,7 @@ func setup(key: String, faction: String, weapon_style: String, on_left: bool, x:
 	add_child(rig)
 	if not rig.setup(key, faction):
 		return false
-	style = DuelStyles.fitting(weapon_style, (rig.reach + rig.butt) / rig.height, rig.other_hand_full)
+	style = DuelStyles.fitting(weapon_style, (rig.reach + rig.butt) / rig.height, rig.other_hand_full, rig.has_string)
 	if DuelMount.beast_of(key) != "":
 		rig.mount = DuelMount.new()
 		rig.add_child(rig.mount)
@@ -65,6 +67,7 @@ func setup(key: String, faction: String, weapon_style: String, on_left: bool, x:
 	else:
 		transform = Transform3D(Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(-1, 0, 0)), Vector3(x, 0, 0))
 		_time = 1.3
+	has_arrow = DuelBowClips.carries_arrow(style)
 	DuelClips.guard(style, _time, _guard)
 	_pose.copy_from(_guard)
 	rig.settle(_pose)
@@ -80,6 +83,8 @@ func play(clip: DuelClip) -> void:
 	_clip = clip
 	_clip_time = 0.0
 	dying = dying or clip.moments.has(&"fall")
+	# Whoever is struck while reaching for the next arrow has it all the same.
+	has_arrow = DuelBowClips.carries_arrow(style) and not dying
 	_fired.clear()
 
 
@@ -105,6 +110,8 @@ func advance(delta: float, cloth: float = -1.0) -> void:
 		for m: StringName in _clip.moments:
 			if not _fired.has(m) and _clip_time >= float(_clip.moments[m]):
 				_fired[m] = true
+				if m == &"take" or m == &"release":
+					has_arrow = m == &"take"
 				moment.emit(self, m)
 		if _clip != null and _clip_time >= _clip.length:
 			_clip = null
@@ -152,7 +159,8 @@ func fitted_attack(crit: bool, stop: Vector3, point_first: bool = false, through
 		if point_first or clip.thrust:
 			for q: Vector3 in outline(["weapon"]):
 				mark = maxf(mark, q.x * side)
-		_approach += stop.x * side - mark
+		var short: float = stop.x * side - mark
+		_approach += short
 		if DuelStyles.is_pole(style):
 			var fist: Vector3 = bone("hand_" + rig.weapon_side)
 			rise = clampf(rise + (stop.y - tip.y) / maxf(absf(tip.x - fist.x), 0.3), -0.45, 0.45)
@@ -165,7 +173,8 @@ func fitted_attack(crit: bool, stop: Vector3, point_first: bool = false, through
 		clip = DuelClips.attack(style, crit, _approach, rise, other_way)
 		clip.tilt = tilt
 		clip.swerve = swerve
-		if rise == 0.0 and tilt == 0.0:
+		# A longer ride also changes the line of the blade, so that needs another look.
+		if rise == 0.0 and tilt == 0.0 and (rig.mount == null or absf(short) < 0.005):
 			break
 	if through and clip.moments.has(&"lift"):
 		_plant_blade(clip)
@@ -211,12 +220,22 @@ func restore() -> void:
 	rig.solve(_pose)
 
 
+## The pose of the last solve_clip().
+func probed_pose() -> DuelPose:
+	return _probe
+
+
 func current_pose() -> DuelPose:
 	return _pose.duplicate_pose()
 
 
 func guard_pose() -> DuelPose:
 	return _guard
+
+
+## Where the arrow in the hand is, on the stage, in the last solved pose of `pose`.
+func arrow_at(pose: DuelPose, length: float) -> Transform3D:
+	return transform * rig.arrow(pose.two_hand, length)
 
 
 ## What the attacker does when the blow is stopped.

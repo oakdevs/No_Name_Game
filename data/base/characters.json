@@ -78,6 +78,7 @@
     "name": "Talia",
     "faction": "player",
     "starting_class_id": "archer",
+    "duel_style": "shortbow",
     "stat_mods": {
       "dex": 1
     },

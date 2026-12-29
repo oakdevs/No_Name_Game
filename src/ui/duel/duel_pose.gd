@@ -24,6 +24,8 @@ var slide: float = 0.0
 ## 1 when the second hand holds the weapon too, and how far up the shaft from the first hand it does so.
 var two_hand: float = 0.0
 var apart: float = -0.15
+## How far a bow string is pulled back. With `two_hand` the hand without the bow is on that string.
+var draw: float = 0.0
 ## Foot offsets from the standing position. Rotation: x lifts the heel, y turns the toes to the left.
 var foot_l: Vector3 = Vector3.ZERO
 var foot_r: Vector3 = Vector3.ZERO
@@ -43,7 +45,7 @@ var gaze: float = 0.6
 
 const CHANNELS: Array[StringName] = [
 	&"hips", &"hips_rot", &"chest", &"head", &"hand_r", &"hand_l", &"weapon", &"shield", &"slide",
-	&"two_hand", &"apart", &"foot_l", &"foot_r", &"foot_l_rot", &"foot_r_rot", &"stretch", &"gaze", &"plant", &"plant_at", &"plant_on", &"limp",
+	&"two_hand", &"apart", &"draw", &"foot_l", &"foot_r", &"foot_l_rot", &"foot_r_rot", &"stretch", &"gaze", &"plant", &"plant_at", &"plant_on", &"limp",
 ]
 
 

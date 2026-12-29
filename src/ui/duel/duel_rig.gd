@@ -24,6 +24,10 @@ const FIST: float = 0.09
 ## The most distance any cloth keeps from the body.
 const CLOTH_ROOM: float = 0.06
 ## Parts that decide how much room a fighter takes in the picture.
+## The way a bow string goes back at most, in metres.
+const FULL_DRAW: float = 0.33
+## Where an arrow lies on the bow: beside the grip on the near side, above the fist.
+const ARROW_REST: Vector3 = Vector3(-0.018, 0.05, 0.0)
 const OUTLINE: Array[String] = ["weapon", "weapon_l", "shield", "head", "chest", "hand_l", "hand_r", "foot_l", "foot_r", "mount"]
 ## How far a head on the ground can be pushed towards the chest, in radians.
 const MAX_NOD: float = 0.6
@@ -37,8 +41,12 @@ const FACTION_CLOTH: Dictionary = {
 }
 
 ## Weapon hand: "r" for nearly everyone, "l" for archers.
+## Name of the model.
+var key: String = ""
 var weapon_side: String = "r"
 var has_shield: bool = false
+## The weapon is a bow with a string that can be drawn.
+var has_string: bool = false
 ## A shield, a lantern or anything else is in the hand without the weapon.
 var other_hand_full: bool = false
 ## Weapon length above the hand, and height of the model.
@@ -155,7 +163,8 @@ static func has_model(key: String) -> bool:
 	return key != "" and ResourceLoader.exists("%sduel_%s.glb" % [MODEL_DIR, key])
 
 
-func setup(key: String, faction: String) -> bool:
+func setup(model_key: String, faction: String) -> bool:
+	key = model_key
 	var scene: PackedScene = load("%sduel_%s.glb" % [MODEL_DIR, key]) as PackedScene
 	if scene == null:
 		return false
@@ -187,6 +196,7 @@ func setup(key: String, faction: String) -> bool:
 		weapon_side = String(_skel.get_bone_name(_parent[_id["weapon"]])).right(1)
 		reach = (_rest[_id["weapon_tip"]].origin - _rest[_id["weapon"]].origin).length()
 	var other: int = int(_id.get("hand_l" if weapon_side == "r" else "hand_r", -1))
+	has_string = _id.has("weapon") and _id.has("weapon_string")
 	other_hand_full = other >= 0 and _parent.has(other)
 	height = _mesh.get_aabb().end.y
 	body_radius = clampf(absf(_rest[_id["uarm_l"]].origin.x) * 0.62, 0.11, 0.19)
@@ -349,7 +359,7 @@ func bone_position(bone_name: String) -> Vector3:
 
 
 func bone_transform(bone_name: String) -> Transform3D:
-	return _xf[_id[bone_name]]
+	return _xf[_id[bone_name]] if _id.has(bone_name) else Transform3D.IDENTITY
 
 
 ## Outermost points of the named parts in the last solved pose; "mount" is the whole animal. An empty list means every solid part.
@@ -519,9 +529,11 @@ func _solve_arms(p: DuelPose, chest: int, chest_b: Basis) -> void:
 			_solve_arm(w, hand, chest, chest_b, pinned, held, true, (1.0 if p.plant < 0.001 else p.plant) if pinned != Vector3.INF else 0.0, lift)
 			_place_weapon(held, slide)
 		if p.two_hand > 0.001:
-			second = _on_shaft(o, chest, _xf[wi].origin - _xf[wi].basis.y * slide, _xf[wi].basis.y, p.apart)
+			second = _pulled_string(p.draw) if has_string else _on_shaft(o, chest, _xf[wi].origin - _xf[wi].basis.y * slide, _xf[wi].basis.y, p.apart)
 	var other: Vector3 = p.hand_l if o == "l" else p.hand_r
 	_solve_arm(o, other, chest, chest_b, second, p.shield, false, p.two_hand)
+	if has_string:
+		_bend_bow(p)
 	if _id.has("shield"):
 		_place_shield(p)
 		var under: float = _under(_id["shield"], _xf[_id["shield"]])
@@ -533,6 +545,41 @@ func _solve_arms(p: DuelPose, chest: int, chest_b: Basis) -> void:
 		if _id.has(tag):
 			var i: int = _id[tag]
 			_xf[i] = _xf[_parent[i]] * (_rest[_parent[i]].affine_inverse() * _rest[i])
+
+
+## The middle of the string when it is pulled back by `draw`.
+func _pulled_string(draw: float) -> Vector3:
+	var at: Vector3 = _rest[_id["weapon"]].affine_inverse() * _rest[_id["weapon_string"]].origin
+	return _xf[_id["weapon"]] * (at + Vector3.FORWARD * draw)
+
+
+## The string follows the hand that holds it, also if the arm is too short for the whole way, and the limbs give.
+func _bend_bow(p: DuelPose) -> void:
+	var wi: int = _id["weapon"]
+	var si: int = _id["weapon_string"]
+	var hand: Vector3 = _xf[_id["hand_l" if weapon_side == "r" else "hand_r"]].origin
+	var at: Vector3 = _pulled_string(p.draw).lerp(hand, smoothstep(0.9, 1.0, p.two_hand))
+	var bent: float = clampf(p.draw / FULL_DRAW, 0.0, 1.0)
+	_xf[wi].basis = _xf[wi].basis * Basis.from_scale(Vector3(1.0, 1.0 - 0.07 * bent, 1.0 + 0.35 * bent))
+	for tag: String in ["weapon_tip", "weapon_base"]:
+		_xf[_id[tag]] = _xf[wi] * (_rest[wi].affine_inverse() * _rest[_id[tag]])
+	_xf[si].origin = at
+
+
+## An arrow in the hand that draws, in the last solved pose: +Y to its point, the origin at the nock. On the string it lies
+## on the bow, otherwise it hangs from the fist.
+func arrow(on_string: float, length: float) -> Transform3D:
+	var hand: Transform3D = _xf[_id["hand_l" if weapon_side == "r" else "hand_r"]]
+	var nock: Vector3 = hand.origin.lerp(_xf[_id["weapon_string"]].origin, on_string)
+	var rest: Vector3 = _xf[_id["weapon"]].origin + _xf[_id["weapon"]].basis.orthonormalized() * ARROW_REST
+	var hang: Vector3 = Vector3(-0.25, -0.90, -0.35).normalized()
+	var way: Vector3 = hang.slerp((rest - nock).normalized(), smoothstep(0.0, 1.0, on_string))
+	# The point stays above the ground: the lower the hand, the flatter the arrow.
+	var steepest: float = clampf((0.03 - nock.y) / length, -1.0, 0.9)
+	if way.y < steepest:
+		var level: Vector3 = Vector3(way.x, 0.0, way.z).normalized() * sqrt(1.0 - steepest * steepest)
+		way = Vector3(level.x, steepest, level.z)
+	return Transform3D(Basis(DuelPose.aim(way, Vector3.UP)), nock)
 
 
 ## The way the shaft has to move until the arm of the second hand reaches it.

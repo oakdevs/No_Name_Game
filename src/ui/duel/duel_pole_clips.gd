@@ -409,9 +409,7 @@ static func caught(style: String) -> DuelClip:
 	else:
 		c.key(0.14, {&"hand_r": _at(-30.0, -0.80, -0.42, -0.20), &"weapon": _aim(-0.46, 0.84, -0.10, 0.0, 0.1, 1.0)}, DuelClip.OUT)
 		c.key(0.14, _open(style), DuelClip.OUT)
-	# Whoever is about to be hit does not go back into the stance.
-	c.key(CAUGHT_LEAD + 0.05, {&"hips": &"stay", &"hips_rot": &"stay", &"chest": &"stay", &"head": &"stay", &"hand_r": &"stay", &"hand_l": &"stay", &"weapon": &"stay", &"shield": &"stay", &"two_hand": &"stay"}, DuelClip.HOLD)
-	return c
+	return DuelClips.stand_still(c, CAUGHT_LEAD + 0.05)
 
 
 ## The other hand thrown aside, with whatever it holds.
