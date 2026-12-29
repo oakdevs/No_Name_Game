@@ -167,11 +167,11 @@ open_hand(F, -1, "Skin", 1.0, tris=800, uv=0.004)
 loose_hand(F, 1, "Skin", 1.0, tris=800, uv=0.004)
 
 # ---------------------------------------------------------------- legs
-F.trousers("Navy", hip_r=(0.078, 0.045, 0.062), r=(0.031, 0.028, 0.032, 0.040), folds=0.002, tris=420, to=0.70)
-leave_away(F, "trousers", lambda c: c[:, 1] > 0.360)
+F.trousers("Navy", hip_r=(0.078, 0.045, 0.062), r=(0.031, 0.026, 0.029, 0.033), folds=0.0, tris=560, to=0.92)
+leave_away(F, "trousers", lambda c: c[:, 1] > 0.285)  # above, the bent knee would come through the robe
 for s in (1, -1):
-    F.stomper(s, size=(0.56, 0.74, 0.66), mat="Leather", toe="Leather", sole="Leather", rivets=(), tint=(1.0, 0.78), tris=560)
-    F.leg_ring("boot_shaft", s, "Leather", ((0.036, 0.165), (0.042, 0.158), (0.045, 0.135), (0.046, 0.100), (0.046, 0.075)), count=18)
+    F.stomper(s, size=(0.56, 0.74, 0.66), mat="Leather", toe="Leather", sole="Leather", rivets=(), tint=(1.0, 0.78), tris=560, top=0.110)
+    F.leg_ring("boot_shaft", s, "Leather", ((0.034, 0.108), (0.040, 0.103), (0.043, 0.095), (0.045, 0.084), (0.046, 0.070)), count=18)
 
 # ---------------------------------------------------------------- book
 FRAME = [([(0.16, -0.38), (0.86, -0.38)], 0.012), ([(0.86, -0.38), (0.86, 0.38)], 0.012), ([(0.86, 0.38), (0.16, 0.38)], 0.012), ([(0.16, 0.38), (0.16, -0.38)], 0.012)]

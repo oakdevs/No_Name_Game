@@ -63,6 +63,18 @@ const DUELS: Array[Array] = [
 	["brigand_1", "leona:sword", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
 	["knight_boss:pike", "brigand_1", [[true, "hit", false, false], [false, "hit", false, false], [true, "hit", true, false]]],
 	["brigand_1", "knight_boss:pike", [[false, "hit", true, false], [true, "hit", true, false], [false, "block", false, false]]],
+	["bram", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
+	["bram", "brigand_1", [[true, "block", false, false], [false, "hit", true, false], [true, "miss", false, false]]],
+	["brigand_1", "bram", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["rowan", "dune_duelist:sword", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
+	["rowan", "dune_duelist:sword", [[true, "block", false, false], [false, "hit", true, false], [true, "miss", false, false]]],
+	["dune_duelist:sword", "rowan", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["rowan", "crag", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
+	["rowan", "crag", [[true, "block", false, false], [false, "hit", true, false], [true, "miss", false, false]]],
+	["crag", "rowan", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["trial_sentinel:sword", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
+	["trial_sentinel:sword", "brigand_1", [[true, "block", false, false], [false, "hit", true, false], [true, "miss", false, false]]],
+	["brigand_1", "trial_sentinel:sword", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
 ]
 
 
@@ -363,11 +375,11 @@ func _test_rigs(t: TestContext) -> void:
 
 
 func _test_reach(t: TestContext) -> void:
-	for pair: Array in [["rowan", "brigand_1"], ["brigand_1", "rowan"], ["cedric", "brigand_1"], ["brigand_1", "cedric"], ["thrain", "brigand_1"], ["brigand_1", "thrain"], ["rowan", "orc_warlord"], ["orc_warlord", "rowan"], ["rowan", "trial_reaver"], ["trial_reaver", "rowan"], ["rowan", "armory_reaver"], ["armory_reaver", "rowan"], ["rowan", "brug_chieftain"], ["brug_chieftain", "rowan"]]:
-		var left: bool = pair[0] in ["rowan", "cedric", "thrain"]
+	for pair: Array in [["rowan", "brigand_1"], ["brigand_1", "rowan"], ["cedric", "brigand_1"], ["brigand_1", "cedric"], ["thrain", "brigand_1"], ["brigand_1", "thrain"], ["rowan", "orc_warlord"], ["orc_warlord", "rowan"], ["rowan", "trial_reaver"], ["trial_reaver", "rowan"], ["rowan", "armory_reaver"], ["armory_reaver", "rowan"], ["rowan", "brug_chieftain"], ["brug_chieftain", "rowan"], ["bram", "brigand_1"], ["brigand_1", "bram"], ["rowan", "crag"], ["crag", "rowan"], ["rowan", "dune_duelist:sword"], ["dune_duelist:sword", "rowan"], ["trial_sentinel:sword", "brigand_1"], ["brigand_1", "trial_sentinel:sword"]]:
+		var left: bool = _Play.model_of(pair[0]) in ["rowan", "cedric", "thrain", "bram", "trial_sentinel"]
 		for crit: bool in [true, false]:
-			var a: DuelActor = _actor(pair[0], _Play.style_of(pair[0]), left)
-			var b: DuelActor = _actor(pair[1], _Play.style_of(pair[1]), not left)
+			var a: DuelActor = _actor(_Play.model_of(pair[0]), _Play.style_of(pair[0]), left)
+			var b: DuelActor = _actor(_Play.model_of(pair[1]), _Play.style_of(pair[1]), not left)
 			var clip: DuelClip = a.fitted_attack(crit, Vector3(b.position.x - a.facing().x * b.rig.body_radius * 0.55, b.bone("chest").y + 0.1, 0.0))
 			a.play(clip)
 			a.advance(clip.time_of(&"contact"))
@@ -666,7 +678,7 @@ func _test_block_spot(t: TestContext) -> void:
 
 ## On a shield the weapon really arrives: high or low, on the near side or the far one, on tall and on short fighters.
 func _test_shields(t: TestContext) -> void:
-	for pair: Array in [["orc_warlord", "rowan"], ["trial_reaver", "rowan"], ["armory_reaver", "rowan"], ["brug_chieftain", "rowan"], ["brigand_1", "rowan"], ["cedric", "rowan"], ["thrain", "rowan"], ["brigand_1", "thrain"], ["rowan", "thrain"], ["cedric", "thrain"], ["knight_boss:pike", "rowan"], ["rhaska:halberd", "thrain"]]:
+	for pair: Array in [["orc_warlord", "rowan"], ["trial_reaver", "rowan"], ["armory_reaver", "rowan"], ["brug_chieftain", "rowan"], ["brigand_1", "rowan"], ["cedric", "rowan"], ["thrain", "rowan"], ["brigand_1", "thrain"], ["rowan", "thrain"], ["cedric", "thrain"], ["knight_boss:pike", "rowan"], ["rhaska:halberd", "thrain"], ["crag", "rowan"], ["dune_duelist:sword", "rowan"], ["bram", "dune_duelist:sword"], ["trial_sentinel:sword", "dune_duelist:sword"], ["crag", "trial_sentinel:sword"], ["dune_duelist:sword", "trial_sentinel:sword"]]:
 		if not DuelRig.has_model(_Play.model_of(pair[0])):
 			continue
 		for left: bool in [true, false]:
@@ -797,7 +809,7 @@ func _test_styles(t: TestContext) -> void:
 ## Every style against every other from both sides: the blow arrives on the body or is stopped by the guard, a weapon
 ## held in both hands stays in both, and nothing goes through a body that it should not touch.
 func _test_pairings(t: TestContext) -> void:
-	var cast: Array[String] = ["rowan", "cedric", "thrain", "brigand_1:greataxe", "orc_warlord:greataxe", "trial_reaver:greataxe", "armory_reaver:greataxe", "brug_chieftain:greataxe", "brigand:axe", "vargan:dragoon", "knight_boss:pike", "rhaska:halberd", "boneguard:spear", "draven:lantern"]
+	var cast: Array[String] = ["rowan", "cedric", "thrain", "brigand_1:greataxe", "orc_warlord:greataxe", "trial_reaver:greataxe", "armory_reaver:greataxe", "brug_chieftain:greataxe", "bram:greataxe", "crag:greataxe", "dune_duelist:sword", "trial_sentinel:sword", "brigand:axe", "vargan:dragoon", "knight_boss:pike", "rhaska:halberd", "boneguard:spear", "draven:lantern"]
 	for one: String in cast:
 		for other: String in cast:
 			if one == other or not DuelRig.has_model(_Play.model_of(one)) or not DuelRig.has_model(_Play.model_of(other)):
