@@ -4,6 +4,7 @@
     "name": "Captain Halen",
     "faction": "ally",
     "starting_class_id": "paladin",
+    "duel_style": "sword",
     "stat_mods": {
       "hp": 3,
       "str": 1,

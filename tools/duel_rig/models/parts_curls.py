@@ -131,3 +131,15 @@ def fit_hair(H, k, drop=0.0, width=None, back=1.0):
     H.unfit = lambda x, y, z: v3(x / k[0], 0.884 + (y + drop - 0.884) / k[1], z / back if z < 0 else z)
     if width:
         H.shape = {**H.shape, "width": width}
+
+
+def over_top(C, xs, h, w, start=42, end=138, strips=(0, 2, 1, 3, 4), steps=8, **k):
+    """Broad locks from the hair line over the crown to the back, side by side, so that no bare cap shows between front and back.
+    xs: how far to the left each lies; h: height above the skull in the middle; start, end: degrees from the front over the top."""
+    c, r = C.H.point(0, 0) * [0, 1, 0] + [0, 0, -0.018], np.array([0.092, 0.104, 0.110])
+    for i, x in enumerate(xs):
+        q = np.radians(np.linspace(start, end, 5))
+        side = np.sqrt(max(0.05, 1 - (x / r[0]) ** 2))
+        lift = h * np.array([0.35, 0.95, 1.0, 0.8, 0.3])
+        path = np.stack([np.full(5, x) * [0.9, 1, 1.08, 1.05, 0.9], c[1] + np.sin(q) * (r[1] * side + lift), c[2] + np.cos(q) * (r[2] * side + lift)], -1)
+        C.add(list(path), w, w * 0.5, strip=strips[i % len(strips)], center=tuple(c), steps=steps, **{**dict(root=.7, belly=.5, point=1.8, open_=True), **k})

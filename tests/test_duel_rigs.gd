@@ -56,6 +56,9 @@ const DUELS: Array[Array] = [
 	["ishiro:sword", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, false]]],
 	["trial_commander:spear", "brigand_1", [[true, "hit", false, false], [false, "block", false, false], [true, "hit", true, false]]],
 	["draven:lantern", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, false]]],
+	["garrison_captain:sword", "brigand_1", [[true, "hit", false, false], [false, "block", false, false], [true, "hit", true, false]]],
+	["citadel_warden:pike", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, false]]],
+	["gauntlet_champion:pike", "brigand_1", [[true, "hit", false, false], [false, "hit", false, false], [true, "hit", true, false]]],
 	["knight_boss:pike", "brigand_1", [[true, "hit", false, false], [false, "hit", false, false], [true, "hit", true, false]]],
 	["brigand_1", "knight_boss:pike", [[false, "hit", true, false], [true, "hit", true, false], [false, "block", false, false]]],
 ]
