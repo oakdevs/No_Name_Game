@@ -57,6 +57,13 @@ var _battle_session_id: int = 0
 var _danger_zone_enabled: bool = false
 var _battle_friendly_start_count: int = 0
 var _battle_result_recorded: bool = false
+## Seed and starting snapshot of the current battle, saved with its replay so playback is exact.
+var _battle_seed: int = 1337
+var _battle_initial_snapshot: Dictionary = {}
+## True when the current battle was resumed from the suspend save (and so may delete it when it ends).
+var _battle_from_suspend: bool = false
+## Progress/campaign data from just before the last result, restored if that result is undone.
+var _records_before_result: Dictionary = {}
 var _replay_active: bool = false
 
 var _active_action_menu: ActionMenu = null
@@ -325,6 +332,11 @@ func _resume_from_suspend(loaded: Dictionary) -> void:
 		_open_title_screen()
 		return
 	_battle_result_recorded = false
+	_records_before_result.clear()
+	_battle_from_suspend = true
+	_battle_seed = int(_state.rng.serialize().get("seed", _rng_seed))
+	var raw_initial: Variant = meta.get("initial_snapshot", {})
+	_battle_initial_snapshot = (raw_initial as Dictionary).duplicate(true) if raw_initial is Dictionary else {}
 	var saved_friendly_start: int = int(meta.get("friendly_start_count", -1))
 	if saved_friendly_start >= 0:
 		_battle_friendly_start_count = saved_friendly_start
@@ -579,7 +591,12 @@ func _start_replay(replay_path: String) -> void:
 	if saved_diff != "":
 		_state.difficulty_id = saved_diff
 	_state.setup(_registry, map_id, replay_seed)
+	# Newer replays carry the exact starting state (campaign roster, bonds, difficulty).
+	var raw_initial: Variant = replay_meta.get("initial_snapshot", {})
+	if raw_initial is Dictionary and SaveManager.is_valid_snapshot(raw_initial as Dictionary):
+		_state.restore_snapshot(raw_initial as Dictionary)
 	_battle_result_recorded = true
+	_records_before_result.clear()
 	_battle_friendly_start_count = (
 		_state.get_faction_units("player", true).size() + _state.get_faction_units("ally", true).size()
 	)
@@ -690,7 +707,11 @@ func _start_battle(map_id: String, instant_camera: bool = false) -> void:
 			_state.apply_campaign_roster(_campaign.roster, _campaign.defeat_mode == "permadeath")
 		if _state.has_method("set_support_bonds"):
 			_state.set_support_bonds(_campaign.bonds)
+	_battle_seed = battle_seed
+	_battle_initial_snapshot = _state.serialize_snapshot()
+	_battle_from_suspend = false
 	_battle_result_recorded = false
+	_records_before_result.clear()
 	_battle_friendly_start_count = (
 		_state.get_faction_units("player", true).size() + _state.get_faction_units("ally", true).size()
 	)
@@ -1138,8 +1159,11 @@ func _set_cursor_tile(tile: Vector2i, focus_camera: bool) -> void:
 	_board.set_hovered_unit(hovered_unit.unit_id if hovered_unit != null else "")
 
 	if _mode == Mode.UNIT_SELECTED and _selected_unit_id != "":
-		if _reachable_tiles.has(tile):
-			var path: Array[Vector2i] = _state.find_move_path(_selected_unit_id, tile)
+		var preview_tile: Vector2i = tile
+		if hovered_unit != null and not _reachable_tiles.has(tile):
+			preview_tile = _find_attack_approach_tile(_selected_unit_id, hovered_unit.unit_id)
+		if _reachable_tiles.has(preview_tile):
+			var path: Array[Vector2i] = _state.find_move_path(_selected_unit_id, preview_tile)
 			_board.set_move_path_preview(path)
 		else:
 			_board.set_move_path_preview([])
@@ -1201,6 +1225,11 @@ func _handle_board_confirm(tile: Vector2i, from_mouse: bool = false) -> void:
 				_attackable_targets = in_range_now
 				_target_index = in_range_now.find(clicked_unit.unit_id)
 				_open_combat_forecast(clicked_unit.unit_id)
+				return
+			var approach_tile: Vector2i = _find_attack_approach_tile(selected.unit_id, clicked_unit.unit_id)
+			if approach_tile != Vector2i(-1, -1):
+				_sfx.play("confirm")
+				await _move_then_open_forecast(selected.unit_id, approach_tile, clicked_unit.unit_id)
 				return
 
 		if _reachable_tiles.has(tile):
@@ -1512,6 +1541,56 @@ func _clear_selection() -> void:
 	if _board != null:
 		_board.set_selected_unit("")
 		_board.clear_action_overlays()
+
+
+## Best tile this unit can walk to and attack the target from, or (-1, -1).
+## Prefers tiles that avoid a counterattack, then defensive terrain, then the shortest walk.
+func _find_attack_approach_tile(unit_id: String, target_id: String) -> Vector2i:
+	var best: Vector2i = Vector2i(-1, -1)
+	var unit: UnitInstance = _state.get_unit(unit_id)
+	var target: UnitInstance = _state.get_unit(target_id)
+	if unit == null or target == null or unit.has_moved:
+		return best
+	if not BattleState.are_factions_hostile(unit.faction, target.faction) or not _is_unit_visible_for_ui(target):
+		return best
+	var best_score: float = -INF
+	for key: Variant in _reachable_tiles.keys():
+		var tile: Vector2i = key as Vector2i
+		var occupant: UnitInstance = _state.get_unit_at(tile)
+		if occupant != null and occupant != unit:
+			continue
+		if not _state.get_attackable_enemy_ids(unit_id, tile).has(target_id):
+			continue
+		var score: float = -0.1 * float(_reachable_tiles[key])
+		if not _state.get_combat_forecast(unit_id, target_id, tile).defender_can_counter:
+			score += 100.0
+		var terrain: TerrainDef = _state.grid.get_terrain(tile)
+		if terrain != null:
+			score += float(terrain.def) + float(terrain.res) + float(terrain.avoid) * 0.1
+			if terrain.heal_pct < 0:
+				score -= 50.0
+		if score > best_score:
+			best_score = score
+			best = tile
+	return best
+
+
+func _move_then_open_forecast(unit_id: String, dest: Vector2i, target_id: String) -> void:
+	var session: int = _battle_session_id
+	await _execute_move_then_open_menu(unit_id, dest)
+	if session != _battle_session_id or _mode != Mode.ACTION_MENU or _selected_unit_id != unit_id:
+		return
+	var targets: Array[String] = _state.get_attackable_enemy_ids(unit_id)
+	if not targets.has(target_id):
+		return
+	_pop_action_menu()
+	_mode = Mode.TARGET_SELECT
+	_attackable_targets = targets
+	_target_index = targets.find(target_id)
+	var target: UnitInstance = _state.get_unit(target_id)
+	_board.set_attack_overlay([target.pos] as Array[Vector2i])
+	_set_cursor_tile(target.pos, true)
+	_open_combat_forecast(target_id)
 
 
 func _execute_move_then_open_menu(unit_id: String, dest: Vector2i) -> void:
@@ -2436,10 +2515,28 @@ func _request_rollback() -> void:
 	_mode = Mode.BROWSE
 	_battle_result_recorded = false
 	if was_battle_over:
+		_revert_recorded_result()
 		_play_music_track(_battle_music_track_for_map(_current_map_id))
 	_sfx.play("cancel")
 	_refresh_all_hud()
 	_hud.show_status_toast("Rolled back %d step(s)" % rolled)
+
+
+## Takes back the rewards, clear record and replay of a result the player just undid,
+## so winning again does not count (or pay) twice.
+func _revert_recorded_result() -> void:
+	if _records_before_result.is_empty():
+		return
+	if _progress != null:
+		_progress.deserialize(_records_before_result["progress"] as Dictionary)
+		_progress.save_to_disk()
+	if _campaign != null:
+		_campaign.deserialize(_records_before_result["campaign"] as Dictionary)
+		_campaign.save_to_disk()
+	var replay_path: String = String(_records_before_result.get("replay_path", ""))
+	if replay_path != "":
+		SaveManager.delete_replay(replay_path)
+	_records_before_result.clear()
 
 
 func _request_end_phase() -> void:
@@ -2703,6 +2800,7 @@ func _on_pause_suspend_save() -> void:
 		"turn": _state.get_turn_number(),
 		"faction": _state.get_current_faction(),
 		"friendly_start_count": _battle_friendly_start_count,
+		"initial_snapshot": _battle_initial_snapshot,
 	}
 	var err: Error = SaveManager.save_suspend(_state.serialize_snapshot(), meta)
 	if err != OK:
@@ -2813,7 +2911,8 @@ func _run_enemy_phase() -> void:
 func _handle_battle_over() -> void:
 	if _state == null:
 		return
-	SaveManager.delete_suspend_save()
+	if _battle_from_suspend and not _replay_active:
+		SaveManager.delete_suspend_save()
 	_mode = Mode.BATTLE_OVER
 	var session: int = _battle_session_id
 	var player_won: bool = (_state.winner_faction == "player" or _state.winner_faction == "ally")
@@ -2926,6 +3025,11 @@ func _record_and_grade_battle(player_won: bool) -> Dictionary:
 		difficulty
 	)
 	var already_recorded: bool = _battle_result_recorded
+	if not already_recorded and not _replay_active and _progress != null and _campaign != null:
+		_records_before_result = {
+			"progress": _progress.serialize(),
+			"campaign": _campaign.serialize(),
+		}
 	if _progress != null and not already_recorded and not _replay_active:
 		_battle_result_recorded = true
 		_progress.record_result(
@@ -2986,17 +3090,19 @@ func _auto_save_battle_replay(
 		"rank": rank if player_won else "C",
 		"difficulty": difficulty,
 		"difficulty_id": difficulty,
+		"initial_snapshot": _battle_initial_snapshot,
 	}
 	var replay_path: String = SaveManager.build_replay_path(_current_map_id)
 	var save_err: Error = SaveManager.save_replay(
 		_current_map_id,
-		_rng_seed,
+		_battle_seed,
 		_state.command_log,
 		replay_path,
 		meta
 	)
 	if save_err != OK:
 		return
+	_records_before_result["replay_path"] = replay_path
 	var existing: Array[Dictionary] = SaveManager.list_replays()
 	for i: int in range(MAX_SAVED_REPLAYS, existing.size()):
 		var old_path: String = String(existing[i].get("path", ""))

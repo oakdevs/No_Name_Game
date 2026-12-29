@@ -396,6 +396,10 @@ static func _read_json_dict(path: String) -> Dictionary:
 	return { "ok": true, "error": "", "data": json.data as Dictionary }
 
 
+static func is_valid_snapshot(snap: Dictionary) -> bool:
+	return _validate_snapshot_structure(snap) == ""
+
+
 static func _validate_snapshot_structure(snap: Dictionary) -> String:
 	var map_id: String = String(snap.get("map_id", "")).strip_edges()
 	if map_id == "":

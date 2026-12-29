@@ -2852,6 +2852,12 @@ func _apply_roster_equipment(unit: UnitInstance, raw: Variant) -> void:
 	for slot_key: Variant in equip_dict.keys():
 		var slot_id: String = String(slot_key)
 		var raw_item: Variant = equip_dict[slot_key]
+		# A slot saved empty stays empty, or the spawn default would duplicate the unequipped item.
+		# Weapons are the exception: a unit whose last weapon broke gets its default one back.
+		if raw_item == null:
+			if slot_id != "weapon":
+				unit.equipment[slot_id] = null
+			continue
 		var item_inst: ItemInstance = _create_roster_item_instance(
 			raw_item,
 			"%s_roster_eq_%s" % [unit.unit_id, slot_id]
