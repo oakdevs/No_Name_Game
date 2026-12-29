@@ -294,7 +294,7 @@ func _move_arrows(delta: float) -> void:
 	for i: int in range(_held.size()):
 		if _held[i] != null:
 			_held[i].visible = _actors[i].has_arrow
-			_held[i].transform = _actors[i].arrow_at(_actors[i]._pose, DuelExchange.ARROW)
+			_held[i].transform = _actors[i].arrow_at(_actors[i]._pose)
 	if _flying != null:
 		var time: float = minf(_exchange.time(), _exchange.contact)
 		_flying.transform = _exchange.arrow_at(time)
@@ -325,7 +325,7 @@ func _drop_arrow(actor: DuelActor) -> void:
 	if arrow == null:
 		return
 	_world.add_child(arrow)
-	arrow.transform = actor.arrow_at(actor._pose, DuelExchange.ARROW)
+	arrow.transform = actor.arrow_at(actor._pose)
 	arrow.let_loose(-actor.facing() * 0.5 + Vector3(0.0, 1.5, 0.45), Vector3(0.6, 0.0, 6.0 * actor.facing().x))
 	_spent.append(arrow)
 

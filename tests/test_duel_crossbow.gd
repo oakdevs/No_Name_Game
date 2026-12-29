@@ -180,6 +180,13 @@ func _exchanges(t: TestContext) -> void:
 	var angle: float = 0
 	var deep: float = -INF
 	var count: int = 0
+	# The point of the bolt that is seen, however long the game takes it to be.
+	var model: Node = (load(DuelRig.MODEL_DIR + "arrow_dolgrim.glb") as PackedScene).instantiate()
+	var bolt: float = 0.0
+	for n: Node in model.find_children("*", "MeshInstance3D", true, false):
+		bolt = maxf(bolt, ((n as MeshInstance3D).transform * (n as MeshInstance3D).get_aabb()).end.y)
+	model.free()
+	t.assert_lt(absf(bolt - 0.25), 0.01, "a bolt is half as long as an arrow")
 	for left: bool in [true, false]:
 		for key: String in ["goblin_raider", "orc_warlord"]:
 			var a: DuelActor = DuelActor.new()
@@ -195,12 +202,12 @@ func _exchanges(t: TestContext) -> void:
 						var p: DuelExchange = DuelExchange.new(a, b, outcome, variant == 2, false)
 						t.assert_true(p.shot and p.release < p.contact and p.attack.time_of(&"take") > p.contact)
 						a.solve_clip(p.attack, p.release)
-						var nock: Transform3D = a.arrow_at(a.probed_pose(), DuelExchange.ARROW)
+						var nock: Transform3D = a.arrow_at(a.probed_pose())
 						var flight: Transform3D = p.arrow_at(p.release)
 						t.assert_lt(nock.origin.distance_to(flight.origin), 0.001)
 						angle = maxf(angle, rad_to_deg(nock.basis.y.angle_to(flight.basis.y)))
 						p.solve(p.contact)
-						var point: Vector3 = p.arrow_at(p.contact) * (Vector3.UP * DuelExchange.ARROW)
+						var point: Vector3 = p.arrow_at(p.contact) * (Vector3.UP * bolt)
 						if outcome == "hit":
 							var d: float = INF
 							for part: String in ["head", "chest", "hips"]:

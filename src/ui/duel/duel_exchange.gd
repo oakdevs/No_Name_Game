@@ -203,6 +203,7 @@ func _giving_way(clip: DuelClip) -> DuelClip:
 func _plan_shot() -> void:
 	var stop: Vector3 = Vector3.ZERO
 	var lead: float = 0.0
+	long = attacker.arrow_long
 	if DuelStyles.is_magic(attacker.style):
 		spell = DuelSpells.named(attacker.spell)
 		long = 0.0
@@ -237,7 +238,7 @@ func _plan_shot() -> void:
 		attack = DuelClips.shot(attacker.style, crit, time, aim, attacker.other_way, near)
 		release = attack.time_of(&"release")
 		attacker.solve_clip(attack, release)
-		var arrow: Transform3D = attacker.arrow_at(attacker.probed_pose(), ARROW) if spell.is_empty() else Transform3D(Basis.IDENTITY, attacker.focus())
+		var arrow: Transform3D = attacker.arrow_at(attacker.probed_pose()) if spell.is_empty() else Transform3D(Basis.IDENTITY, attacker.focus())
 		var way: Vector3 = (stop - arrow.origin).normalized()
 		flight = [Transform3D(Basis(DuelPose.aim(way, Vector3.UP)), arrow.origin)]
 		flight.append(Transform3D(flight[0].basis, stop - way * (long - deep)))

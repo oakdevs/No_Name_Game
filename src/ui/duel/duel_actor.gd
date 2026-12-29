@@ -46,6 +46,8 @@ var beside: float = 0.0
 var upward: bool = false
 ## An arrow is in the hand that draws or on the string.
 var has_arrow: bool = false
+## How long the arrows of this fighter are: a bolt is only half as long as an arrow.
+var arrow_long: float = DuelExchange.ARROW
 ## What this one casts, a name in DuelSpells.
 var spell: String = DuelSpells.USUAL
 
@@ -94,6 +96,11 @@ func setup(key: String, faction: String, weapon_style: String, on_left: bool, x:
 	else:
 		transform = Transform3D(Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(-1, 0, 0)), Vector3(x, 0, 0))
 		_time = 1.3
+	if rig.has_string:
+		var sample: DuelArrow = DuelArrow.of(key)
+		if sample != null:
+			arrow_long = sample.long
+			sample.free()
 	has_arrow = (style == DuelStyles.CROSSBOW or DuelBowClips.carries_arrow(style))
 	DuelClips.guard(style, _time, _guard)
 	_pose.copy_from(_guard)
@@ -289,8 +296,8 @@ func guard_pose() -> DuelPose:
 
 
 ## Where the arrow in the hand is, on the stage, in the last solved pose of `pose`.
-func arrow_at(pose: DuelPose, length: float) -> Transform3D:
-	return transform * rig.arrow(pose.two_hand, length)
+func arrow_at(pose: DuelPose) -> Transform3D:
+	return transform * rig.arrow(pose.two_hand, arrow_long)
 
 
 ## Where magic gathers and leaves from, on the stage, in the last solved pose: the head of a staff, above an open palm.

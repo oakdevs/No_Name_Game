@@ -11,6 +11,8 @@ const FAR_AWAY: float = 5.0
 const VANISH: float = 0.16
 
 var state: int = IN_HAND
+## From the nock to the point.
+var long: float = DuelExchange.ARROW
 
 ## What it is stuck in: a fighter, the part of the body, and how it lies in that part.
 var _in: DuelActor = null
@@ -33,13 +35,18 @@ static func of(key: String) -> DuelArrow:
 		return null
 	var arrow: DuelArrow = DuelArrow.new()
 	arrow.add_child((load(path) as PackedScene).instantiate())
+	var reach: float = 0.0
 	for n: Node in arrow.find_children("*", "MeshInstance3D", true, false):
-		(n as MeshInstance3D).layers = 1 | DuelStage.FIGURE_LAYER
+		var mesh: MeshInstance3D = n as MeshInstance3D
+		mesh.layers = 1 | DuelStage.FIGURE_LAYER
+		reach = maxf(reach, (mesh.transform * mesh.get_aabb()).end.y)
+	if reach > 0.0:
+		arrow.long = reach
 	return arrow
 
 
 func point() -> Vector3:
-	return transform * Vector3(0.0, DuelExchange.ARROW, 0.0)
+	return transform * Vector3(0.0, long, 0.0)
 
 
 ## Stays in `part` of `who` and moves with it, for `seconds` or for good.
@@ -73,10 +80,10 @@ func advance(delta: float) -> bool:
 		_lie_down(delta)
 	elif state == LOOSE and _speed != Vector3.ZERO:
 		_speed.y -= GRAVITY * delta
-		var middle: Vector3 = transform * Vector3(0.0, DuelExchange.ARROW * 0.5, 0.0) + _speed * delta
+		var middle: Vector3 = transform * Vector3(0.0, long * 0.5, 0.0) + _speed * delta
 		if _spin.length_squared() > 0.0001:
 			transform.basis = Basis(_spin.normalized(), _spin.length() * delta) * transform.basis
-		transform.origin = middle - transform.basis.y * DuelExchange.ARROW * 0.5
+		transform.origin = middle - transform.basis.y * long * 0.5
 		var low: float = minf(transform.origin.y, point().y)
 		if low < 0.012 and _speed.y < 0.0:
 			if _spin.length_squared() > 0.0001:
@@ -90,8 +97,8 @@ func advance(delta: float) -> bool:
 		# It shrinks into its point: that is what holds it.
 		var left: float = clampf(_left / VANISH, 0.001, 1.0)
 		var basis_now: Basis = transform.basis.orthonormalized()
-		var tip: Vector3 = transform.origin + basis_now.y * DuelExchange.ARROW * _shown
-		transform = Transform3D(basis_now * Basis.from_scale(Vector3.ONE * left), tip - basis_now.y * DuelExchange.ARROW * left)
+		var tip: Vector3 = transform.origin + basis_now.y * long * _shown
+		transform = Transform3D(basis_now * Basis.from_scale(Vector3.ONE * left), tip - basis_now.y * long * left)
 		_shown = left
 	return _left <= 0.0
 
@@ -108,7 +115,7 @@ func _come_to_rest() -> void:
 func _lie_down(delta: float) -> void:
 	if _shown < 1.0:
 		return
-	var middle: Vector3 = transform * Vector3(0.0, DuelExchange.ARROW * 0.5, 0.0)
+	var middle: Vector3 = transform * Vector3(0.0, long * 0.5, 0.0)
 	transform.basis = Basis(transform.basis.get_rotation_quaternion().slerp(_lies, 1.0 - exp(-22.0 * delta)))
-	middle.y = 0.014 + absf(transform.basis.y.y) * DuelExchange.ARROW * 0.5
-	transform.origin = middle - transform.basis.y * DuelExchange.ARROW * 0.5
+	middle.y = 0.014 + absf(transform.basis.y.y) * long * 0.5
+	transform.origin = middle - transform.basis.y * long * 0.5

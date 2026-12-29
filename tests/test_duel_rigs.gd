@@ -370,7 +370,7 @@ class _Play:
 		if archer._pose.two_hand > 0.99:
 			shot.drawn = archer._pose.draw
 			shot.off_string = archer.bone("hand_r").distance_to(archer.bone("weapon_string"))
-			shot.nocked = archer.arrow_at(archer._pose, DuelExchange.ARROW)
+			shot.nocked = archer.arrow_at(archer._pose)
 		var takes: float = plan.attack.time_of(&"take") if plan.attack.moments.has(&"take") else 0.0
 		if plan.time() > takes + FRAME and plan.time() < plan.release - 0.001:
 			var ready: DuelArrow = theatre._held[who]
