@@ -264,6 +264,14 @@ Supported triggers (extensible): `on_forecast`, `on_attack`, `on_defend`, `on_hi
 Supported conditions: `is_attacker`, `is_defender`, `hp_pct_lte`, `hp_pct_gte`, `terrain_is`, `weapon_category_is`, `target_has_tag`, `adjacent_ally_count_gte`.
 Supported effect ops: `add`, `mul`, `override` on combat/unit stats (`atk`, `def`, `res`, `hit`, `avoid`, `crit`, `crit_avoid`, `attack_speed`, `damage_out`, `damage_in`).
 
+Added with the second cast (each is used by the class named, any skill may use them):
+- Condition `elevation_diff_gte` (`value`, default `0.5`): the unit stands at least that much higher than its foe (dragoon).
+- Trigger `on_combat_end`: once per fight, for the unit that started it, if it is still standing. Its one effect stat is `step_back` (op `add`): the unit slips `value` tiles away from the foe, straight back if it can, only onto free and harmless ground it could walk on; otherwise it stays (rogue). The step is reported as a `unit_moved` event with `"reason": "step_back"`.
+- Effect field `scope` (default `"self"`): `"adjacent_allies"` (allies beside the unit; triggers `on_hit`, `on_turn_start`, `on_turn_end`) or `"target_adjacent_enemies"` (foes beside the one that was hit; trigger `on_hit`). With a scope the effect stat is one of `heal_hp`, `heal_pct`, `damage_out` (never defeats: 1 HP is left) or `status`, which takes a `status` object like `inflicts_status` (war monk, bard, alchemist). Effects on bystanders are reported after `combat_ended`.
+```json
+{ "stat": "status", "op": "add", "value": 1, "scope": "adjacent_allies", "status": { "id": "power_up", "turns": 1, "potency": 2 } }
+```
+
 ## 8. `maps/<map_id>.json`
 ```json
 {

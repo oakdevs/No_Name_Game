@@ -11,6 +11,26 @@
     },
     "granted_skills": []
   },
+  "siege_crossbow": {
+    "id": "siege_crossbow",
+    "name": "Siege Crossbow",
+    "item_type": "weapon",
+    "weapon_category": "bow",
+    "damage_type": "physical",
+    "might": 8,
+    "hit": 75,
+    "crit": 0,
+    "weight": 14,
+    "min_range": 3,
+    "max_range": 4,
+    "max_uses": 10,
+    "price": 900,
+    "effective_against": [],
+    "stat_bonuses": {},
+    "granted_skills": [],
+    "terrain_tags": ["siege"],
+    "terrain_damage_bonus": 4
+  },
   "trial_field_tonic": {
     "id": "trial_field_tonic",
     "name": "Field Tonic",

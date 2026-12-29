@@ -231,6 +231,7 @@ def dusk_marsh() -> dict:
         {"unit_id": "marsh_draven", "character_id": "draven", "faction": "player", "x": 2, "y": 10, "display_name": "Draven"},
         {"unit_id": "marsh_rowan", "character_id": "rowan", "faction": "player", "x": 3, "y": 10, "display_name": "Rowan"},
         {"unit_id": "marsh_maren", "character_id": "maren", "faction": "player", "x": 2, "y": 11, "display_name": "Maren"},
+        {"unit_id": "marsh_corvin", "character_id": "corvin", "faction": "player", "x": 3, "y": 11},
         # Enemy pickets across the channels.
         {"unit_id": "marsh_boss", "character_id": "knight_boss", "faction": "enemy", "x": 15, "y": 2, "display_name": "Dusk Warden Vael"},
         {"unit_id": "marsh_guard", "character_id": "brigand_1", "faction": "enemy", "x": 16, "y": 3, "display_name": "Redoubt Bruiser"},
@@ -238,7 +239,6 @@ def dusk_marsh() -> dict:
         {"unit_id": "marsh_archer_2", "character_id": "archer_1", "faction": "enemy", "x": 10, "y": 5, "display_name": "Bridge Watch"},
         {"unit_id": "marsh_cavalier", "character_id": "cavalier_1", "faction": "enemy", "x": 9, "y": 7, "display_name": "Bog Outrider"},
         {"unit_id": "marsh_cavalier_2", "character_id": "cavalier_1", "faction": "enemy", "x": 11, "y": 9, "display_name": "Bridge Outrider"},
-        {"unit_id": "marsh_brigand_1", "character_id": "brigand_1", "faction": "enemy", "x": 6, "y": 6, "display_name": "Marsh Raider"},
         {"unit_id": "marsh_brigand_2", "character_id": "brigand_1", "faction": "enemy", "x": 10, "y": 10, "display_name": "Reed Stalker"},
     ]
 
@@ -281,6 +281,10 @@ def dusk_marsh() -> dict:
         make_beat(
             "dialogue", bg, speaker="Draven", portrait_id="portrait_draven", side="right",
             text="Then we cut through the fog and relight them ourselves. Rowan, Maren, stay close. The Dusk Warden holds the eastern redoubt.",
+        ),
+        make_beat(
+            "dialogue", bg, speaker="Corvin", portrait_id="portrait_corvin", side="left",
+            text="There's a dry path under the reeds. I ran lamp oil along it for years, and nobody ever paid duty.",
         ),
     ]
 

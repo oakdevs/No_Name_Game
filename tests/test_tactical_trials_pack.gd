@@ -268,7 +268,7 @@ func _test_map_contracts(t: TestContext) -> void:
 					break
 			t.assert_true(guard_found, "Map '%s' must place an enemy guard within 3 tiles of seize tile" % map_id)
 
-		# Cutscene contract: non-empty, valid kinds, 2-4 beats each.
+		# Cutscene contract: non-empty, valid kinds, 2-5 beats each.
 		var cutscene_fields: Dictionary = {
 			"intro_cutscene": map_def.intro_cutscene,
 			"outro_victory": map_def.outro_victory,
@@ -276,8 +276,8 @@ func _test_map_contracts(t: TestContext) -> void:
 		}
 		for field_name: String in cutscene_fields.keys():
 			var beats: Array = cutscene_fields[field_name] as Array
-			t.assert_true(beats.size() >= 2 and beats.size() <= 4,
-				"Map '%s' %s must have 2..4 beats (got %d)" % [map_id, field_name, beats.size()])
+			t.assert_true(beats.size() >= 2 and beats.size() <= 5,
+				"Map '%s' %s must have 2..5 beats (got %d)" % [map_id, field_name, beats.size()])
 			for i: int in range(beats.size()):
 				var beat: Dictionary = beats[i] as Dictionary
 				var kind: String = String(beat.get("kind", ""))

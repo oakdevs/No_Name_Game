@@ -2015,7 +2015,7 @@
     },
     {
       "unit_id": "enemy_3",
-      "character_id": "crag",
+      "character_id": "fizzik",
       "faction": "enemy",
       "x": 17,
       "y": 9
@@ -2093,6 +2093,14 @@
       "portrait_id": "portrait_dark_mage",
       "side": "right",
       "text": "Brug's horde and Vexis's wings will tear your stones apart. Your fortress is already a tomb.",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Fizzik",
+      "portrait_id": "portrait_fizzik",
+      "side": "right",
+      "text": "Stand closer together, please! It's so much better when it spreads.",
       "background": "highland_fortress"
     },
     {

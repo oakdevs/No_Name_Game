@@ -1447,11 +1447,10 @@
     },
     {
       "unit_id": "enemy_4",
-      "character_id": "brigand_1",
+      "character_id": "torgal",
       "faction": "enemy",
       "x": 14,
-      "y": 9,
-      "display_name": "Canyon Marauder"
+      "y": 9
     },
     {
       "unit_id": "enemy_5",
@@ -1538,6 +1537,14 @@
       "portrait_id": "portrait_grommash",
       "side": "right",
       "text": "Grommash smash shiny travelers! Canyon belong to Grommash now!",
+      "background": "desert_canyon"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Torgal",
+      "portrait_id": "portrait_torgal",
+      "side": "right",
+      "text": "She hasn't eaten since the last well. Stand still, and it'll be quick.",
       "background": "desert_canyon"
     },
     {

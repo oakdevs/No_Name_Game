@@ -40,6 +40,31 @@
       { "stat": "crit", "op": "add", "value": 10 }
     ]
   },
+  "quick_exit": {
+    "id": "quick_exit",
+    "name": "Quick Exit",
+    "description": "After you attack, slip 1 tile back from the foe.",
+    "trigger": "on_combat_end",
+    "conditions": [
+      { "type": "is_attacker" }
+    ],
+    "effects": [
+      { "stat": "step_back", "op": "add", "value": 1 }
+    ]
+  },
+  "side_cut": {
+    "id": "side_cut",
+    "name": "Side Cut",
+    "description": "+20 Avoid when initiating with a sword.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "weapon_category_is", "value": "sword" }
+    ],
+    "effects": [
+      { "stat": "avoid", "op": "add", "value": 20 }
+    ]
+  },
   "shadow_step": {
     "id": "shadow_step",
     "name": "Shadow Step",

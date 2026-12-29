@@ -677,6 +677,13 @@
       "display_name": "Maren"
     },
     {
+      "unit_id": "marsh_corvin",
+      "character_id": "corvin",
+      "faction": "player",
+      "x": 3,
+      "y": 11
+    },
+    {
       "unit_id": "marsh_boss",
       "character_id": "knight_boss",
       "faction": "enemy",
@@ -723,14 +730,6 @@
       "x": 11,
       "y": 9,
       "display_name": "Bridge Outrider"
-    },
-    {
-      "unit_id": "marsh_brigand_1",
-      "character_id": "brigand_1",
-      "faction": "enemy",
-      "x": 6,
-      "y": 6,
-      "display_name": "Marsh Raider"
     },
     {
       "unit_id": "marsh_brigand_2",
@@ -864,6 +863,16 @@
       "portrait_id": "portrait_draven",
       "side": "right",
       "text": "Then we cut through the fog and relight them ourselves. Rowan, Maren, stay close. The Dusk Warden holds the eastern redoubt.",
+      "title": "",
+      "subtitle": "",
+      "background": "dusk_marsh"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Corvin",
+      "portrait_id": "portrait_corvin",
+      "side": "left",
+      "text": "There's a dry path under the reeds. I ran lamp oil along it for years, and nobody ever paid duty.",
       "title": "",
       "subtitle": "",
       "background": "dusk_marsh"

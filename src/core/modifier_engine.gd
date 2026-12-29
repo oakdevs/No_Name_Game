@@ -104,6 +104,8 @@ static func _evaluate_condition(
 			var threshold: int = int(cond.get("value", 0))
 			var count: int = int(context.get("adjacent_allies", context.get("adjacent_ally_count", 0)))
 			return count >= threshold
+		"elevation_diff_gte":
+			return float(context.get("elevation_diff", 0.0)) >= float(cond.get("value", 0.5))
 		_:
 			return false
 

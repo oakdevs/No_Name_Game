@@ -6,19 +6,19 @@ extends RefCounted
 
 const PACK_DIR: String = "res://mods/nightwatch_campaign"
 const MAP_IDS: Array[String] = ["dusk_marsh", "shadow_citadel"]
-const EXPECTED_CLASS_IDS: Array[String] = ["night_ranger", "lantern_warden", "veil_queen"]
-const EXPECTED_CHARACTER_IDS: Array[String] = ["seren", "draven", "veil_queen"]
-const EXPECTED_SKILL_IDS: Array[String] = ["night_stalker", "lantern_ward", "veil_curse", "shadow_step"]
+const EXPECTED_CLASS_IDS: Array[String] = ["night_ranger", "lantern_warden", "veil_queen", "rogue"]
+const EXPECTED_CHARACTER_IDS: Array[String] = ["seren", "draven", "veil_queen", "corvin"]
+const EXPECTED_SKILL_IDS: Array[String] = ["night_stalker", "lantern_ward", "veil_curse", "shadow_step", "quick_exit", "side_cut"]
 const SUPPORTED_CONDITIONS: Array[String] = [
 	"is_attacker", "is_defender", "hp_pct_lte", "hp_pct_gte", "terrain_is",
 	"weapon_category_is", "target_has_tag", "adjacent_ally_count_gte",
 ]
 const SUPPORTED_EFFECT_STATS: Array[String] = [
 	"atk", "def", "res", "hit", "avoid", "crit", "crit_avoid",
-	"attack_speed", "damage_out", "damage_in", "heal_hp", "heal_pct", "job_xp",
+	"attack_speed", "damage_out", "damage_in", "heal_hp", "heal_pct", "job_xp", "step_back",
 ]
 const VALID_PORTRAIT_IDS: Array[String] = [
-	"portrait_seren", "portrait_draven", "portrait_veil_queen",
+	"portrait_seren", "portrait_draven", "portrait_veil_queen", "portrait_corvin",
 	"portrait_rowan", "portrait_lyra", "portrait_maren",
 ]
 
@@ -60,7 +60,7 @@ const EXPECTED_ITEMS: Dictionary = {
 const EXPECTED_MAPS: Dictionary = {
 	"dusk_marsh": {
 		"width": 18, "height": 14, "objective_type": "defeat_boss", "boss_id": "marsh_boss",
-		"player_count": 4, "enemy_count": 8, "reinforcement_turns": [2, 3],
+		"player_count": 5, "enemy_count": 7, "reinforcement_turns": [2, 3],
 	},
 	"shadow_citadel": {
 		"width": 20, "height": 16, "objective_type": "defeat_boss", "boss_id": "citadel_veil_queen",
@@ -113,11 +113,11 @@ func _test_manifest_and_files(t: TestContext) -> void:
 	var items_root: Dictionary = _read_json(PACK_DIR + "/items.json") as Dictionary
 	t.assert_eq(items_root.size(), EXPECTED_ITEMS.size(), "Expected exactly 6 new Nightwatch items")
 	var skills_root: Dictionary = _read_json(PACK_DIR + "/skills.json") as Dictionary
-	t.assert_eq(skills_root.size(), EXPECTED_SKILL_IDS.size(), "Expected exactly 4 new Nightwatch skills")
+	t.assert_eq(skills_root.size(), EXPECTED_SKILL_IDS.size(), "Expected exactly 6 new Nightwatch skills")
 	var classes_root: Dictionary = _read_json(PACK_DIR + "/classes.json") as Dictionary
-	t.assert_eq(classes_root.size(), EXPECTED_CLASS_IDS.size(), "Expected exactly 3 Nightwatch classes")
+	t.assert_eq(classes_root.size(), EXPECTED_CLASS_IDS.size(), "Expected exactly 4 Nightwatch classes")
 	var chars_root: Dictionary = _read_json(PACK_DIR + "/characters.json") as Dictionary
-	t.assert_eq(chars_root.size(), EXPECTED_CHARACTER_IDS.size(), "Expected exactly 3 Nightwatch characters")
+	t.assert_eq(chars_root.size(), EXPECTED_CHARACTER_IDS.size(), "Expected exactly 4 Nightwatch characters")
 
 
 func _test_clean_load(t: TestContext) -> void:
@@ -398,21 +398,25 @@ func _test_characters(t: TestContext) -> void:
 		"seren": {"weapon": "moonlit_bow", "accessory": "shadow_cloak"},
 		"draven": {"weapon": "lantern_spear", "accessory": "iron_ring"},
 		"veil_queen": {"weapon": "dusk_tome"},
+		"corvin": {"weapon": "venom_blade"},
 	}
 	var expected_bags: Dictionary = {
 		"seren": ["moon_herb", "steel_sword"],
 		"draven": ["starlight_tome", "moon_herb"],
 		"veil_queen": [],
+		"corvin": ["iron_sword", "moon_herb"],
 	}
 	var expected_classes: Dictionary = {
 		"seren": "night_ranger",
 		"draven": "lantern_warden",
 		"veil_queen": "veil_queen",
+		"corvin": "rogue",
 	}
 	var expected_factions: Dictionary = {
 		"seren": "player",
 		"draven": "player",
 		"veil_queen": "enemy",
+		"corvin": "player",
 	}
 
 	for char_id: String in EXPECTED_CHARACTER_IDS:
@@ -494,7 +498,7 @@ func _test_characters(t: TestContext) -> void:
 		for sid2: String in active_skills:
 			t.assert_not_null(reg.get_skill_def(sid2), "Active skill '%s' must resolve" % sid2)
 
-	# Class schema sanity for all three classes.
+	# Class schema sanity for all four classes.
 	for class_id: String in EXPECTED_CLASS_IDS:
 		var cdef: ClassDef = reg.get_class_def(class_id)
 		if cdef == null:
@@ -506,7 +510,8 @@ func _test_characters(t: TestContext) -> void:
 			var cs_id: String = String(entry.get("skill_id", ""))
 			t.assert_not_null(reg.get_skill_def(cs_id), "Class '%s' skill '%s' must resolve" % [class_id, cs_id])
 			t.assert_true(entry.has("unlock_job_xp"), "Class '%s' skill entry missing unlock_job_xp" % class_id)
-		t.assert_eq(cdef.sprite_id, "class_" + class_id, "Class sprite_id convention mismatch for " + class_id)
+		var expected_sprite: String = "unit_corvin" if class_id == "rogue" else "class_" + class_id
+		t.assert_eq(cdef.sprite_id, expected_sprite, "Class sprite_id convention mismatch for " + class_id)
 
 	# Starting role highlights: ranger high spd/dex, warden sturdy, veil queen strong boss.
 	var ranger: ClassDef = reg.get_class_def("night_ranger")
@@ -636,8 +641,8 @@ func _test_maps_contract(t: TestContext) -> void:
 		}
 		for field_name: String in cutscene_fields.keys():
 			var beats: Array = cutscene_fields[field_name] as Array
-			t.assert_true(beats.size() >= 3 and beats.size() <= 4,
-				"Map '%s' %s must have 3..4 beats (got %d)" % [map_id, field_name, beats.size()])
+			t.assert_true(beats.size() >= 3 and beats.size() <= 5,
+				"Map '%s' %s must have 3..5 beats (got %d)" % [map_id, field_name, beats.size()])
 			for i: int in range(beats.size()):
 				var beat: Dictionary = beats[i] as Dictionary
 				var kind: String = String(beat.get("kind", ""))

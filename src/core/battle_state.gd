@@ -1652,10 +1652,54 @@ func _execute_attack(actor: UnitInstance, payload: Dictionary, events: Array[Dic
 			if TacticalGrid.manhattan(actor.pos, other.pos) == 1:
 				_award_bond_pair(actor, other, 5, events)
 
+	_apply_combat_end_skills(actor, target, events)
 	scheduler.on_unit_acted(actor)
 	_check_battle_over(events)
 	if not battle_over:
 		_advance_phase_if_needed(events)
+
+
+## on_combat_end skills of the unit that started the fight, if it is still standing.
+func _apply_combat_end_skills(
+	actor: UnitInstance,
+	target: UnitInstance,
+	events: Array[Dictionary]
+) -> void:
+	if actor == null or not actor.alive or target == null or grid == null or registry == null:
+		return
+	var weapon_def: ItemDef = _get_usable_weapon_def(actor)
+	var ctx: Dictionary = {
+		"is_attacker": true,
+		"is_defender": false,
+		"terrain_id": grid.get_terrain_id(actor.pos),
+		"weapon_category": weapon_def.weapon_category if weapon_def != null else "",
+		"target": target,
+		"target_tags": target.get_tags(registry),
+		"adjacent_allies": get_adjacent_ally_ids(actor.unit_id, false).size(),
+		"distance": TacticalGrid.manhattan(actor.pos, target.pos),
+		"elevation_diff": grid.get_elevation(actor.pos) - grid.get_elevation(target.pos),
+	}
+	var trigger_list: Array[String] = ["on_combat_end"]
+	var mods: Dictionary = ModifierEngine.evaluate_triggers(trigger_list, actor, ctx, registry)["mods"] as Dictionary
+	var steps: int = roundi(ModifierEngine.apply_stat(0.0, mods, "step_back"))
+	if steps <= 0:
+		return
+	var from_pos: Vector2i = actor.pos
+	var path: Array[Vector2i] = [from_pos]
+	path.append_array(CombatResolver.get_step_back_path(
+		actor, target.pos, steps, grid, registry, get_all_units(true)
+	))
+	if path.size() < 2:
+		return
+	actor.pos = path[path.size() - 1]
+	events.append({
+		"type": "unit_moved",
+		"unit_id": actor.unit_id,
+		"from": from_pos,
+		"to": actor.pos,
+		"path": path,
+		"reason": "step_back",
+	})
 
 
 func _execute_attack_terrain(actor: UnitInstance, payload: Dictionary, events: Array[Dictionary]) -> void:
@@ -2258,6 +2302,11 @@ func _apply_phase_skill_triggers(
 			if skill_def == null:
 				continue
 			for effect: Dictionary in skill_def.effects:
+				if String(effect.get("scope", "self")) != "self":
+					events.append_array(CombatResolver.apply_scoped_effect(
+						effect, skill_id, trigger, unit, null, get_all_units(true), registry
+					))
+					continue
 				var stat: String = String(effect.get("stat", ""))
 				var op: String = String(effect.get("op", "add"))
 				var val: float = float(effect.get("value", 0.0))

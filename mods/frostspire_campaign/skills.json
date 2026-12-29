@@ -26,6 +26,33 @@
       { "stat": "hit", "op": "add", "value": 10 }
     ]
   },
+  "skyfall": {
+    "id": "skyfall",
+    "name": "Skyfall",
+    "description": "+4 Atk and +10 Crit when attacking from higher ground.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "elevation_diff_gte", "value": 0.5 }
+    ],
+    "effects": [
+      { "stat": "atk", "op": "add", "value": 4 },
+      { "stat": "crit", "op": "add", "value": 10 }
+    ]
+  },
+  "storm_perch": {
+    "id": "storm_perch",
+    "name": "Storm Perch",
+    "description": "+15 Avoid when attacked from lower ground.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" },
+      { "type": "elevation_diff_gte", "value": 0.5 }
+    ],
+    "effects": [
+      { "stat": "avoid", "op": "add", "value": 15 }
+    ]
+  },
   "glacier_aegis": {
     "id": "glacier_aegis",
     "name": "Glacier Aegis",

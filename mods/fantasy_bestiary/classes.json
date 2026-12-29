@@ -146,6 +146,32 @@
     ],
     "sprite_id": "class_goblin_shaman"
   },
+  "alchemist": {
+    "id": "alchemist",
+    "name": "Alchemist",
+    "movement_type": "infantry",
+    "weapon_categories": ["tome"],
+    "assist_skills": [],
+    "tags": ["infantry"],
+    "base_stats": {
+      "hp": 18,
+      "str": 3,
+      "mag": 8,
+      "dex": 8,
+      "spd": 7,
+      "lck": 6,
+      "def": 4,
+      "res": 6,
+      "mov": 5,
+      "con": 6
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "volatile_mix", "unlock_job_xp": 0 },
+      { "skill_id": "tar_smoke", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "unit_fizzik"
+  },
   "ironbreaker": {
     "id": "ironbreaker",
     "name": "Ironbreaker",

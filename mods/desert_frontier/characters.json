@@ -39,6 +39,19 @@
     "sprite_id": "unit_orc_warlord",
     "ai_profile": "guard"
   },
+  "torgal": {
+    "id": "torgal",
+    "name": "Torgal",
+    "faction": "enemy",
+    "starting_class_id": "beast_tamer",
+    "stat_mods": { "str": -1 },
+    "personal_skills": ["circling_pack"],
+    "starting_equipment": { "weapon": "hand_axe" },
+    "starting_bag": ["iron_axe"],
+    "portrait_id": "portrait_torgal",
+    "sprite_id": "unit_torgal",
+    "ai_profile": "aggressive"
+  },
   "dune_duelist": {
     "id": "dune_duelist",
     "name": "Dune Duelist",

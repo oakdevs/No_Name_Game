@@ -51,6 +51,36 @@
       { "stat": "res", "op": "add", "value": 3 }
     ]
   },
+  "volatile_mix": {
+    "id": "volatile_mix",
+    "name": "Volatile Mix",
+    "description": "When you attack, each hit deals 4 damage to foes beside the target.",
+    "trigger": "on_hit",
+    "conditions": [
+      { "type": "is_attacker" }
+    ],
+    "effects": [
+      { "stat": "damage_out", "op": "add", "value": 4, "scope": "target_adjacent_enemies" }
+    ]
+  },
+  "tar_smoke": {
+    "id": "tar_smoke",
+    "name": "Tar Smoke",
+    "description": "When you attack, each hit slows foes beside the target for 2 turns.",
+    "trigger": "on_hit",
+    "conditions": [
+      { "type": "is_attacker" }
+    ],
+    "effects": [
+      {
+        "stat": "status",
+        "op": "add",
+        "value": 1,
+        "scope": "target_adjacent_enemies",
+        "status": { "id": "slow", "turns": 2, "potency": 1 }
+      }
+    ]
+  },
   "stonewall": {
     "id": "stonewall",
     "name": "Stonewall",

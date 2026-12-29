@@ -56,6 +56,45 @@
     "sprite_id": "class_mage",
     "ai_profile": "ranged"
   },
+  "ishiro": {
+    "id": "ishiro",
+    "name": "Ishiro",
+    "faction": "player",
+    "starting_class_id": "blade_master",
+    "stat_mods": { "hp": 2, "dex": 1 },
+    "personal_skills": [],
+    "starting_equipment": { "weapon": "steel_sword" },
+    "starting_bag": ["iron_sword", "vulnerary"],
+    "portrait_id": "portrait_ishiro",
+    "sprite_id": "unit_ishiro",
+    "ai_profile": "aggressive"
+  },
+  "silvan": {
+    "id": "silvan",
+    "name": "Silvan",
+    "faction": "player",
+    "starting_class_id": "bard",
+    "stat_mods": { "lck": 1 },
+    "personal_skills": [],
+    "starting_equipment": { "weapon": "iron_bow" },
+    "starting_bag": ["vulnerary"],
+    "portrait_id": "portrait_silvan",
+    "sprite_id": "unit_silvan",
+    "ai_profile": "ranged"
+  },
+  "dolgrim": {
+    "id": "dolgrim",
+    "name": "Dolgrim",
+    "faction": "enemy",
+    "starting_class_id": "siege_engineer",
+    "stat_mods": { "def": 1 },
+    "personal_skills": [],
+    "starting_equipment": { "weapon": "siege_crossbow" },
+    "starting_bag": ["iron_bow"],
+    "portrait_id": "portrait_dolgrim",
+    "sprite_id": "unit_dolgrim",
+    "ai_profile": "ranged"
+  },
   "trial_commander": {
     "id": "trial_commander",
     "name": "Commander Thorne",

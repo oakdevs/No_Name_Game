@@ -1280,11 +1280,10 @@
     },
     {
       "unit_id": "player_5",
-      "character_id": "talia",
+      "character_id": "oswin",
       "faction": "player",
       "x": 6,
-      "y": 11,
-      "display_name": "Talia"
+      "y": 11
     },
     {
       "unit_id": "enemy_1",
@@ -1374,6 +1373,14 @@
       "portrait_id": "portrait_lyra",
       "side": "right",
       "text": "Their archers own the high ground, Rowan. Give me a clear shot from the grove and I'll break their volleys.",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Brother Oswin",
+      "portrait_id": "portrait_oswin",
+      "side": "left",
+      "text": "The abbey sent bandages, and I brought the mace as well. Stay beside me and you'll need fewer of the first.",
       "background": "border_crossing"
     },
     {

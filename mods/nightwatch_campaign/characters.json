@@ -37,6 +37,19 @@
     "sprite_id": "unit_draven",
     "ai_profile": "aggressive"
   },
+  "corvin": {
+    "id": "corvin",
+    "name": "Corvin",
+    "faction": "player",
+    "starting_class_id": "rogue",
+    "stat_mods": { "dex": 1, "lck": 1 },
+    "personal_skills": ["side_cut"],
+    "starting_equipment": { "weapon": "venom_blade" },
+    "starting_bag": ["iron_sword", "moon_herb"],
+    "portrait_id": "portrait_corvin",
+    "sprite_id": "unit_corvin",
+    "ai_profile": "aggressive"
+  },
   "veil_queen": {
     "id": "veil_queen",
     "name": "Veil Queen",

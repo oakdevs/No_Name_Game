@@ -16,6 +16,7 @@ const SUPPORTED_SKILL_TRIGGERS: PackedStringArray = [
 	"on_kill",
 	"on_turn_start",
 	"on_turn_end",
+	"on_combat_end",
 ]
 const SUPPORTED_OBJECTIVE_TYPES: PackedStringArray = [
 	"rout",
@@ -42,6 +43,19 @@ const SUPPORTED_SKILL_CONDITION_TYPES: PackedStringArray = [
 	"weapon_category_is",
 	"target_has_tag",
 	"adjacent_ally_count_gte",
+	"elevation_diff_gte",
+]
+## Effect scope -> triggers that can reach units other than the skill's owner.
+const SUPPORTED_SKILL_EFFECT_SCOPES: Dictionary = {
+	"self": [],
+	"adjacent_allies": ["on_hit", "on_turn_start", "on_turn_end"],
+	"target_adjacent_enemies": ["on_hit"],
+}
+const SUPPORTED_SCOPED_EFFECT_STATS: PackedStringArray = [
+	"heal_hp",
+	"heal_pct",
+	"damage_out",
+	"status",
 ]
 const SUPPORTED_CONSUMABLE_EFFECT_TYPES: PackedStringArray = [
 	"heal_hp",
@@ -620,6 +634,7 @@ func _validate_cross_references(errors: Array[String]) -> void:
 				errors.append("Skill '%s' effect %d has unsupported op '%s'." % [
 					sdef.id, e_idx, op_name
 				])
+			_validate_skill_effect_scope(sdef, e_idx, eff, errors)
 
 	# Validate classes -> skills.
 	for cid: Variant in _classes.keys():
@@ -963,3 +978,35 @@ func _validate_cross_references(errors: Array[String]) -> void:
 						errors.append("Map '%s' reinforcement spawn '%s' (%s) sits on impassable terrain '%s' at (%d, %d)." % [
 							mdef.id, r_uid, r_cdef.movement_type, r_terrain_id, rx, ry
 						])
+
+
+func _validate_skill_effect_scope(
+	sdef: SkillDef,
+	effect_index: int,
+	effect: Dictionary,
+	errors: Array[String]
+) -> void:
+	var stat_name: String = String(effect.get("stat", ""))
+	var scope: String = String(effect.get("scope", "self"))
+	if not SUPPORTED_SKILL_EFFECT_SCOPES.has(scope):
+		errors.append("Skill '%s' effect %d has unsupported scope '%s'." % [sdef.id, effect_index, scope])
+		return
+	if stat_name == "step_back" and sdef.trigger != "on_combat_end":
+		errors.append("Skill '%s' effect %d 'step_back' requires trigger 'on_combat_end'." % [sdef.id, effect_index])
+	if scope == "self":
+		if stat_name == "status":
+			errors.append("Skill '%s' effect %d 'status' requires a scope." % [sdef.id, effect_index])
+		return
+	if not (SUPPORTED_SKILL_EFFECT_SCOPES[scope] as Array).has(sdef.trigger):
+		errors.append("Skill '%s' effect %d scope '%s' does not work with trigger '%s'." % [
+			sdef.id, effect_index, scope, sdef.trigger
+		])
+	if not SUPPORTED_SCOPED_EFFECT_STATS.has(stat_name):
+		errors.append("Skill '%s' effect %d scope '%s' does not support stat '%s'." % [
+			sdef.id, effect_index, scope, stat_name
+		])
+	if stat_name == "status":
+		var raw_status: Variant = effect.get("status", {})
+		var status: Dictionary = raw_status as Dictionary if raw_status is Dictionary else {}
+		if String(status.get("id", "")) == "" or int(status.get("turns", 0)) <= 0:
+			errors.append("Skill '%s' effect %d 'status' needs a status with id and turns." % [sdef.id, effect_index])

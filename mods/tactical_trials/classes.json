@@ -1,0 +1,80 @@
+{
+  "blade_master": {
+    "id": "blade_master",
+    "name": "Blade Master",
+    "movement_type": "infantry",
+    "weapon_categories": ["sword"],
+    "assist_skills": [],
+    "tags": ["infantry"],
+    "base_stats": {
+      "hp": 22,
+      "str": 7,
+      "mag": 2,
+      "dex": 11,
+      "spd": 9,
+      "lck": 5,
+      "def": 5,
+      "res": 5,
+      "mov": 5,
+      "con": 8
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "still_water", "unlock_job_xp": 0 },
+      { "skill_id": "swift_reply", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "unit_ishiro"
+  },
+  "bard": {
+    "id": "bard",
+    "name": "Bard",
+    "movement_type": "infantry",
+    "weapon_categories": ["bow"],
+    "assist_skills": [],
+    "tags": ["infantry"],
+    "base_stats": {
+      "hp": 19,
+      "str": 5,
+      "mag": 5,
+      "dex": 8,
+      "spd": 9,
+      "lck": 9,
+      "def": 4,
+      "res": 6,
+      "mov": 5,
+      "con": 6
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "marching_song", "unlock_job_xp": 0 },
+      { "skill_id": "closing_verse", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "unit_silvan"
+  },
+  "siege_engineer": {
+    "id": "siege_engineer",
+    "name": "Siege Engineer",
+    "movement_type": "infantry",
+    "weapon_categories": ["bow"],
+    "assist_skills": [],
+    "tags": ["infantry"],
+    "base_stats": {
+      "hp": 25,
+      "str": 8,
+      "mag": 1,
+      "dex": 8,
+      "spd": 4,
+      "lck": 4,
+      "def": 8,
+      "res": 3,
+      "mov": 4,
+      "con": 14
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "crank_shot", "unlock_job_xp": 0 },
+      { "skill_id": "dug_in", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "unit_dolgrim"
+  }
+}

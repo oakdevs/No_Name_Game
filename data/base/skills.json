@@ -78,6 +78,29 @@
       { "stat": "damage_in", "op": "add", "value": -2 }
     ]
   },
+  "shared_blessing": {
+    "id": "shared_blessing",
+    "name": "Shared Blessing",
+    "description": "Each hit you land restores 4 HP to every adjacent ally.",
+    "trigger": "on_hit",
+    "conditions": [],
+    "effects": [
+      { "stat": "heal_hp", "op": "add", "value": 4, "scope": "adjacent_allies" }
+    ]
+  },
+  "shelter": {
+    "id": "shelter",
+    "name": "Shelter",
+    "description": "-2 incoming damage when defending beside at least 1 ally.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" },
+      { "type": "adjacent_ally_count_gte", "value": 1 }
+    ],
+    "effects": [
+      { "stat": "damage_in", "op": "add", "value": -2 }
+    ]
+  },
   "pack_tactics": {
     "id": "pack_tactics",
     "name": "Pack Tactics",

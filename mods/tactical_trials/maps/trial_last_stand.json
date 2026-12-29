@@ -308,12 +308,11 @@
       "display_name": "Maren"
     },
     {
-      "unit_id": "stand_brigand_1",
-      "character_id": "brigand_1",
+      "unit_id": "stand_dolgrim",
+      "character_id": "dolgrim",
       "faction": "enemy",
-      "x": 9,
-      "y": 5,
-      "display_name": "Highland Raider"
+      "x": 14,
+      "y": 4
     },
     {
       "unit_id": "stand_archer_1",
@@ -374,12 +373,12 @@
           "display_name": "Highland Executioner"
         },
         {
-          "unit_id": "stand_wave3_archer",
-          "character_id": "archer_1",
+          "unit_id": "stand_wave3_rider",
+          "character_id": "cavalier_1",
           "faction": "enemy",
           "x": 11,
           "y": 3,
-          "display_name": "Cliff Marksman"
+          "display_name": "Highland Outrider"
         },
         {
           "unit_id": "stand_wave3_cav",
@@ -429,6 +428,16 @@
       "portrait_id": "portrait_highland_chieftain",
       "side": "right",
       "text": "Burn the redoubt! Their little forts will be their tombs!",
+      "title": "",
+      "subtitle": "",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Dolgrim",
+      "portrait_id": "portrait_dolgrim",
+      "side": "right",
+      "text": "Old mortar, lime and river sand. One bolt and that wall's a doorway, Chief. Then we can all go home.",
       "title": "",
       "subtitle": "",
       "background": "highland_fortress"

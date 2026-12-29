@@ -175,6 +175,32 @@
     ],
     "sprite_id": "class_cleric"
   },
+  "war_monk": {
+    "id": "war_monk",
+    "name": "War Monk",
+    "movement_type": "infantry",
+    "weapon_categories": ["axe", "staff"],
+    "assist_skills": ["shove"],
+    "tags": ["infantry"],
+    "base_stats": {
+      "hp": 27,
+      "str": 7,
+      "mag": 5,
+      "dex": 7,
+      "spd": 5,
+      "lck": 6,
+      "def": 7,
+      "res": 6,
+      "mov": 5,
+      "con": 12
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "shared_blessing", "unlock_job_xp": 0 },
+      { "skill_id": "shelter", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "unit_oswin"
+  },
   "dancer": {
     "id": "dancer",
     "name": "Dancer",

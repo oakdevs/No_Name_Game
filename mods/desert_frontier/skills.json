@@ -1,4 +1,29 @@
 {
+  "hyena_bite": {
+    "id": "hyena_bite",
+    "name": "Hyena's Bite",
+    "description": "When you attack, each hit deals 3 more damage that ignores Def.",
+    "trigger": "on_hit",
+    "conditions": [
+      { "type": "is_attacker" }
+    ],
+    "effects": [
+      { "stat": "damage_out", "op": "add", "value": 3 }
+    ]
+  },
+  "circling_pack": {
+    "id": "circling_pack",
+    "name": "Circling Pack",
+    "description": "+3 Atk and +10 Hit when adjacent to at least 2 allies.",
+    "trigger": "on_forecast",
+    "conditions": [
+      { "type": "adjacent_ally_count_gte", "value": 2 }
+    ],
+    "effects": [
+      { "stat": "atk", "op": "add", "value": 3 },
+      { "stat": "hit", "op": "add", "value": 10 }
+    ]
+  },
   "sand_stride": {
     "id": "sand_stride",
     "name": "Sand Stride",

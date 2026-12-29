@@ -157,6 +157,19 @@
     "sprite_id": "unit_enemy_archer",
     "ai_profile": "ranged"
   },
+  "oswin": {
+    "id": "oswin",
+    "name": "Brother Oswin",
+    "faction": "player",
+    "starting_class_id": "war_monk",
+    "stat_mods": { "hp": 3, "str": 1 },
+    "personal_skills": [],
+    "starting_equipment": { "weapon": "iron_axe" },
+    "starting_bag": ["heal_staff", "vulnerary"],
+    "portrait_id": "portrait_oswin",
+    "sprite_id": "unit_oswin",
+    "ai_profile": "aggressive"
+  },
   "knight_boss": {
     "id": "knight_boss",
     "name": "Captain Vael",
