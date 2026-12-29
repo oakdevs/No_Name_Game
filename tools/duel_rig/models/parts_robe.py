@@ -80,19 +80,20 @@ def bell_sleeve(F, s, r=(0.050, 0.052, 0.062, 0.078), mat="Robe", inner="Dark", 
     return R
 
 
-def mantle(F, rows, mat="Robe", trim=("Violet", 0.020, 0.0055), open_=0.0, folds=5, depth=0.006, nu=49, region="capelet", name="mantle", thick=0.006, calm=0.35, twist=0.0, fine=0):
+def mantle(F, rows, mat="Robe", trim=("Violet", 0.020, 0.0055), open_=0.0, folds=5, depth=0.006, nu=49, region="capelet", name="mantle", thick=0.006, calm=0.35, twist=0.0, fine=0, open_top=0.0):
     """Short cape over the shoulders with a pointed back and an opening in front that meets under a brooch.
 
     rows from the neck to the hem: (half width, front, back, height, front lift, back drop, side drop, z): front lift raises the edge
     in the middle of the front, back drop pulls it down to a point behind, side drop lets it hang lower over the arms.
-    open_: degrees left free in the middle of the front at the hem. fine: this many rows instead, so that the folds round the neck show.
+    open_: degrees left free in the middle of the front at the hem, open_top: at the neck. fine: this many rows instead, so that the folds round the neck show.
     """
     if fine:
         rows = spline(np.array(rows, float), np.linspace(0, 1, fine))
     v = np.linspace(0, 1, len(rows))
     G = []
     for q, (x, f, b, y, up, down, side, z) in zip(v, rows):
-        a = np.radians(np.linspace(open_ * q + 0.5, 360 - open_ * q - 0.5, nu))
+        gap = open_top + (open_ - open_top) * q
+        a = np.radians(np.linspace(gap + 0.5, 360 - gap - 0.5, nu))
         s, c = np.sin(a), np.cos(a)
         rear = np.clip(1 - np.abs(np.angle(np.exp(1j * (a - np.pi)))) / D(95), 0, 1) ** 1.15
         front = np.clip(1 - np.abs(np.angle(np.exp(1j * a))) / D(80), 0, 1) ** 1.1

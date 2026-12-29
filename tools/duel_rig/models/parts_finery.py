@@ -139,3 +139,21 @@ def star(F, c, n, up, w, h, depth, mat="Gold", region="torso", pinch=0.30, name=
     P = np.array([[pts[i] - n * 0.002, pts[(i + 1) % 8] - n * 0.002, c + n * depth] for i in range(8)])
     P = facing(P, np.broadcast_to(n, P.shape))
     F.add(name, region, mat, P, corner_normals(P, 5), **k)
+
+
+def small_leaf(F, c, way, n, ln, w, h=None, mat="Gold", region="capelet", bend=0.0, name="leaf", **k):
+    """Leaf with one raised rib, eight triangles: for laurels and reliefs. bend: how far its tip turns to the side."""
+    c, n = np.asarray(c, float), unit(n)
+    way = unit(np.asarray(way, float) - n * (np.asarray(way, float) @ n) * 0.8)
+    x = unit(np.cross(way, n))
+    h = w * 0.55 if h is None else h
+    q = lambda t, u, z: c + way * ln * t + x * (u * w + bend * ln * t * t) + n * z
+    a, b = q(0, 0, 0), q(1, 0, 0)
+    m1, m2 = q(0.30, 0, h), q(0.64, 0, h * 0.85)
+    P = []
+    for s in (1, -1):
+        e1, e2 = q(0.28, 0.92 * s, 0), q(0.60, 0.82 * s, 0)
+        P += [[a, e1, m1], [e1, e2, m1], [m1, e2, m2], [e2, b, m2]]
+    P = np.array(P)
+    P = facing(P, np.broadcast_to(n, P.shape))
+    F.add(name, region, mat, P, corner_normals(P, 24), **k)

@@ -68,13 +68,15 @@ def _shift(a, b, reach=8):
     return way
 
 
-def drawn_face(H, path, sheet, marks, outline, skin=None, hide=(), mirror=(), flat=0.8, gain=1.0, warm=1.06, crisp=0.35, hold=0.62, rose=0.42, width=1024, only=None, keep=(), spread=()):
+def drawn_face(H, path, sheet, marks, outline, skin=None, hide=(), mirror=(), flat=0.8, gain=1.0, warm=1.06, crisp=0.35, hold=0.62, rose=0.42, width=1024, only=None, keep=(), spread=(), own=()):
     """outline: (height, half width) of the drawn face. skin: plain colour of neck, ears and hands, by default that of the drawn cheeks.
     flat: how much of the drawn shading is taken out, because the duel lights the head as well. gain, warm: brighter, more colourful.
     rose: blush on cheeks and nose. hold: 0 looks right only from the front, 1 is wrapped round the head like a label.
     hide, only, mirror: polygons for all four faces; only={"hurt": [...]} more for one of them; mirror={"hurt": [...]} for that one alone.
     keep: polygons with more to take over from the drawing (scar, burn, deep folds), also at the edge of the face.
-    spread: (side 1 or -1, lower height, upper height, metres): such a mark goes on round the edge of the face for so many metres."""
+    spread: (side 1 or -1, lower height, upper height, metres): such a mark goes on round the edge of the face for so many metres.
+    hide may also be a dict: {"normal": [...], "hurt": [...]}; a face without a list of its own takes that of "normal".
+    own: polygons of what only one half has, such as a beauty mark; the other half does not borrow it."""
     here = os.path.dirname(os.path.abspath(__file__))
     img = Image.open(os.path.join(here, "drawn", sheet)).convert("RGB")
     cell = img.width // 4
@@ -123,8 +125,11 @@ def drawn_face(H, path, sheet, marks, outline, skin=None, hide=(), mirror=(), fl
         lum = r.mean(-1)
         tone = np.abs(r - lum[..., None]).max(-1)
         skin_ = (tone < 0.20) & (lum > -0.55) & (lum < 0.30)
+        lone = np.zeros(gx.shape, bool)
+        for poly in own:
+            lone |= area(poly)
         gone, other = np.zeros(gx.shape, bool), np.zeros(gx.shape, bool)
-        for poly in (*hide, *((only or {}).get(name, ()))):
+        for poly in (*(hide.get(name, hide["normal"]) if isinstance(hide, dict) else hide), *((only or {}).get(name, ()))):
             gone |= area(poly)
         for poly in mirror.get(name, ()) if isinstance(mirror, dict) else mirror:
             other |= area(poly)
@@ -132,7 +137,7 @@ def drawn_face(H, path, sheet, marks, outline, skin=None, hide=(), mirror=(), fl
         good = shrink(good, 3)
         w0 = gaussian(shrink(good & ~other, 4).astype(float), 3.0)
         # The other half helps out where this one is covered.
-        swap, m = c[:, ::-1], good[:, ::-1]
+        swap, m = c[:, ::-1], (good & ~lone)[:, ::-1]
         w1 = gaussian(shrink(m, 4).astype(float), 3.0) * (1 - w0)
         rest = 1 - w0 - w1
         # Skin without features, blurred, for everything that is hidden on both sides.

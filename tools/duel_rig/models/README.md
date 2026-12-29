@@ -15,14 +15,22 @@ A fighter is one short script of descriptions. `cedric.py` (human, plate, cowl, 
 | `parts_thorns.py` | raised ridges and thorns on plates and shields |
 | `face_drawn.py` | `drawn_face(...)`: the four faces taken from the drawn sheet `drawn/faces_<id>.png` and laid on the head |
 | `parts_hair.py` | `Mane`: long hair (`front` traced from the drawn face, `swoop` combed over the skull, `sheaf` a row of waves, `flow`, `raw`, `body` the dark ground below), `plait` |
-| `parts_finery.py` | circlet, drops, hoops, brooch, open diamonds, buckle, strap, leaf, star |
+| `parts_finery.py` | circlet, drops, hoops, brooch, open diamonds, buckle, strap, leaf, star; `small_leaf` with eight triangles for laurels |
 | `parts_robe.py` | collar, bell sleeve, mantle, hanging panel, second cape border, `gown_chains`, `leave_away` |
+| `parts_cloak.py` | cloth thrown over one shoulder (`drape`), a coloured field with a crest on the cape (`cape_picture`, its texture from the drawn sheet with `field_texture`), short rolled sleeve |
+| `parts_greatsword.py` | greatsword for two hands with a lion's head on the guard |
+| `parts_magic.py` | star, crescent, scrolls on cloth, long pendants, spell book, open hand under a floating light |
+| `parts_witch.py` | `WitchHat` (`pin` finds places for charms on crown and brim), bird's skull, bones, flower, lavender, chain; `sprig` of leaves stitched on cloth, `ruffle`, `coil` of hair, hanging lantern and `fist_round_ring` |
 | `parts_hood.py` | raised hood with a golden border |
 | `parts_staff.py` | shaft, ferrule, crystal head, closed book |
 | `parts_bow.py`, `arrows.py` | bow with a string that can be drawn, quiver, arrows; `arrows.py` writes `arrow_<key>.glb` |
 | `parts_orc.py` | `Orc` (a `Fighter`): orc head with tusks, bare trunk and arms, big fists, big boots, fur shawl, sash, skull buckle, slabs, spikes, leg rings; `mark` paints a sharp sign on any part |
 | `parts_fur.py` | soft thick fur in a few big rows: `collar` round neck and shoulders, `cuff` round a limb, `strokes` paints its picture. For all new fur; `Orc.shawl` stays for the finished ones |
 | `parts_goblin.py` | `goblin_head` (after the drawn outline, also with a long nose), `goblin_ears`, `tone_skin`, `on_cap`, `patch` and `stitch` for sewn caps, `lacing` for quivers |
+| `parts_shroud.py` | hood after a drawn outline, also pointed (`shroud`, `loft`), coat with a slit (`coat_half`), `border` along its edges, ornaments that lie on cloth (`on_grid`, `strokes_on`), `puff_sleeve`, bright line round the sole (`sole_line`) |
+| `parts_tome.py` | open spell book above a hand (`above_hand`, `open_tome` with emblem and corners), `flames` out of it, `loose_hand` for the arm that holds nothing |
+| `parts_bones.py` | hands of bone (`bone_hand`: open, grip, loose), single bones, ring at the wrist |
+| `parts_charms.py` | bead, fang, feather or leaf, small skull, staff of bones, crystal between horns |
 | `face.py` | paints the picture with the four faces: eyes, brows, mouth, stubble, scars, war paint, wrinkles |
 | `hair_paint.py` | `columns(...)`: the picture on the locks, one colour set per column; `ribbons(...)`: smooth, with broad bands of light, for long hair |
 | `surfaces.py` | materials (`metal`, `matte`, `painted`, `GOLD`), borders, one lock, one fist |
@@ -59,6 +67,8 @@ first argument of the model script.
    that is half covered. Keep the polygons 3 mm away from what is to stay: the edge is softened.
    `keep=[polygon, ...]` takes over what lies outside eyes, nose and mouth: scar, burn, folds of the forehead;
    `spread=[(side, low, high, metres)]` lets such a mark run on round the edge of the face.
+   `own=[polygon, ...]`: a beauty mark or scar that the other half must not borrow. If hair covers one eye, hide that whole
+   half above the lower lid; the free eye is then mirrored, which is cleaner than a patchwork of both.
 4. Hair at the front: `M.front(((x, height, distance above the skull), ...), width)` with the numbers read from the same drawing.
 5. Test: render the head from the front without perspective, 0.36 m wide, and blend it with the drawing at the same scale.
    Eyes, nose, mouth and chin must coincide; then look at it in the light of the duel (`gain`, `warm`, `rose`).
@@ -144,6 +154,10 @@ Front projected heads (`face_rowan.py`, `face_brigand_1.py`) use the same painte
 * A long robe: region `gown:<tag>` with `gown_chains(tag, angles, ...)` in the skeleton table; `"skirt": {"follow", "swing"}`
   says how much of it goes with the legs and how much swings. If the skirt hides the legs, use `follow` 1.0 and `swing`
   0.22 to 0.30, thin trousers below it, and cut hidden trousers (`leave_away`) only above mid thigh.
+* A book lies above the open right hand: `"weapon": {"hand": "r", "way": (0, 0.10, 1), "edge": (0, -1, 0), "tip": 0.16, "base": 0.06}`;
+  the palm looks along the weapon's +Y, the fingers along its +Z. `above_hand(F, height, ahead)` gives the frame for the book.
+* A lantern on a ring: the hand holds the ring (`fist_round_ring`), the lantern is a chain of three bones from the hand, region
+  `dyn:lantern0`. The flame is at the last bone.
 * A strip that hangs in front of a gown needs room: keep the gown behind it 4 cm further back at the hem.
 
 **Shape**
@@ -166,6 +180,10 @@ Front projected heads (`face_rowan.py`, `face_brigand_1.py`) use the same painte
 * Everything bound to `chest` widens the body that pushes the cape. Keep the bottom of a quiver close to the cape.
 * `F.vambrace` and `F.shoulder_plate` are made of "Steel" unless `mat=` says otherwise.
 * An open boot top shows the sky through it from the side: let the trousers fill it (`to` 0.78 and more).
+
+* Long curls: neighbours wave in step (same phase, a little later each), every second one 1.5 cm further out, at least ten
+  steps to a wave. Two layers waving against each other look like fur.
+* Hair below a hat: drop what `WitchHat.covers()` says, otherwise tips come out of the brim.
 
 **Colour**
 
