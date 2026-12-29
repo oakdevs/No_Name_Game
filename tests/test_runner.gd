@@ -11,6 +11,10 @@ const EXCLUDED_FILES: PackedStringArray = [
 	"test_context.gd",
 ]
 
+## Name of the folder that stands in for user:// during a run, so that tests never touch the
+## player's settings and saves and several runs do not disturb each other.
+const USER_DIR_PREFIX: String = "noname_tactics_tests_"
+
 var _total_suites: int = 0
 var _failed_suites: int = 0
 var _total_cases: int = 0
@@ -19,6 +23,7 @@ var _total_failures: int = 0
 
 
 func _initialize() -> void:
+	_use_own_user_dir()
 	var suite_filter: String = _parse_suite_filter()
 	var suite_paths: PackedStringArray = _discover_suites(suite_filter)
 
@@ -52,7 +57,28 @@ func _initialize() -> void:
 		_total_suites, _failed_suites, _total_cases, _total_assertions, _total_failures
 	])
 
+	_remove_own_user_dir()
 	quit(1 if (_failed_suites > 0 or _total_failures > 0) else 0)
+
+
+func _use_own_user_dir() -> void:
+	ProjectSettings.set_setting("application/config/use_custom_user_dir", true)
+	ProjectSettings.set_setting("application/config/custom_user_dir_name", USER_DIR_PREFIX + str(OS.get_process_id()))
+	DirAccess.make_dir_recursive_absolute(OS.get_user_data_dir())
+
+
+func _remove_own_user_dir() -> void:
+	var dir: String = OS.get_user_data_dir()
+	if dir.get_file().begins_with(USER_DIR_PREFIX):
+		_remove_tree(dir)
+
+
+func _remove_tree(dir: String) -> void:
+	for sub_dir: String in DirAccess.get_directories_at(dir):
+		_remove_tree(dir.path_join(sub_dir))
+	for file_name: String in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(file_name))
+	DirAccess.remove_absolute(dir)
 
 
 func _needs_tree(path: String) -> bool:
