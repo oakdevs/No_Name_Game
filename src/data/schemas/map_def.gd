@@ -93,7 +93,7 @@ static func _normalize_spawn(raw_spawn: Dictionary) -> Dictionary:
 		"x": int(raw_spawn.get("x", 0)),
 		"y": int(raw_spawn.get("y", 0)),
 	}
-	for opt_key: String in ["display_name", "class_id", "active_class_id", "sprite_id", "portrait_id", "ai_profile"]:
+	for opt_key: String in ["display_name", "class_id", "active_class_id", "sprite_id", "portrait_id", "model_id", "ai_profile"]:
 		if raw_spawn.has(opt_key):
 			spawn_entry[opt_key] = _to_string_safe(raw_spawn[opt_key], "")
 	return spawn_entry

@@ -25,6 +25,9 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("baku_roster_unit_view_cache_and_character_resolution", func() -> void:
 		_test_unit_view_resolution(t)
 	)
+	t.run_case("model_id_gives_a_character_or_spawn_its_own_figure", func() -> void:
+		_test_model_id(t)
+	)
 	t.run_case("baku_roster_fallback_map_and_cleanup", func() -> void:
 		_test_fallback_map_and_cleanup(t)
 	)
@@ -66,17 +69,30 @@ func _uses_class_mini(reg: DataRegistry, char_id: String) -> bool:
 	var char_def: CharacterDef = reg.get_character_def(char_id)
 	return (
 		char_def != null
-		and not FileAccess.file_exists(UnitView.get_mini_glb_path(char_id))
+		and not FileAccess.file_exists(UnitView.get_mini_glb_path(char_def.get_model_key()))
 		and FileAccess.file_exists(UnitView.get_mini_glb_path(char_def.starting_class_id))
 	)
 
 
-func _characters_with_own_mini(reg: DataRegistry) -> PackedStringArray:
+## Figures named by characters (their id or model_id) and by map spawns (model_id).
+func _own_mini_keys(reg: DataRegistry) -> PackedStringArray:
 	var ids: PackedStringArray = PackedStringArray()
 	for char_id: String in reg.list_ids("characters"):
 		if not _uses_class_mini(reg, char_id):
-			ids.append(char_id)
+			ids.append(reg.get_character_def(char_id).get_model_key())
+	for map_id: String in reg.list_ids("maps"):
+		for spawn: Dictionary in _all_spawns(reg.get_map_def(map_id)):
+			if String(spawn.get("model_id", "")) != "":
+				ids.append(String(spawn["model_id"]))
 	return ids
+
+
+func _all_spawns(map_def: MapDef) -> Array[Dictionary]:
+	var spawns: Array[Dictionary] = map_def.spawns.duplicate()
+	for wave: Dictionary in map_def.reinforcements:
+		for spawn: Dictionary in wave["spawns"]:
+			spawns.append(spawn)
+	return spawns
 
 
 func _count_meshes(node: Node) -> int:
@@ -130,7 +146,7 @@ func _test_glb_contract_and_union(t: TestContext) -> void:
 	if reg == null:
 		return
 	var class_ids: PackedStringArray = reg.list_ids("classes")
-	var expected_ids: Array[String] = _expected_ids(class_ids, _characters_with_own_mini(reg))
+	var expected_ids: Array[String] = _expected_ids(class_ids, _own_mini_keys(reg))
 	var expected_lookup: Dictionary = {}
 	for id: String in expected_ids:
 		expected_lookup[id] = true
@@ -263,7 +279,7 @@ func _test_unit_view_resolution(t: TestContext) -> void:
 		return
 	var class_ids: PackedStringArray = reg.list_ids("classes")
 	var character_ids: PackedStringArray = reg.list_ids("characters")
-	var expected_ids: Array[String] = _expected_ids(class_ids, _characters_with_own_mini(reg))
+	var expected_ids: Array[String] = _expected_ids(class_ids, _own_mini_keys(reg))
 
 	UnitView.clear_mini_cache()
 	t.assert_true(UnitView._mini_scene_cache.is_empty(), "Mini cache must start empty after clear")
@@ -298,7 +314,7 @@ func _test_unit_view_resolution(t: TestContext) -> void:
 		var starting_class: String = char_def.starting_class_id
 		t.assert_true(class_ids.has(starting_class), "Character '%s' starting class exists" % char_id)
 		t.assert_true(UnitView.has_mini_glb(starting_class), "Starting class '%s' has imported mini" % starting_class)
-		var expected_key: String = starting_class if _uses_class_mini(reg, char_id) else char_id
+		var expected_key: String = starting_class if _uses_class_mini(reg, char_id) else char_def.get_model_key()
 		t.assert_true(UnitView.has_mini_glb(expected_key), "Character '%s' has imported mini" % char_id)
 
 		var unit: UnitInstance = UnitInstance.create_from_spawn(
@@ -391,6 +407,44 @@ func _test_unit_view_resolution(t: TestContext) -> void:
 		orphan_before,
 		"UnitView mini resolution/mount/swap/free must leave zero orphan nodes"
 	)
+
+
+func _test_model_id(t: TestContext) -> void:
+	var reg: DataRegistry = _load_registry(t)
+	var view: UnitView = UnitView.new()
+	# Character field: both Aldrics are one man and wear one figure.
+	var lancer: UnitInstance = UnitInstance.create_from_spawn({"unit_id": "a", "character_id": "aldric_lancer"}, reg)
+	t.assert_eq(lancer.model_id, "", "Only a spawn writes the unit's own model_id")
+	t.assert_eq(view._resolve_mini_key(lancer, reg), "aldric")
+	t.assert_eq(lancer.get_model_key(reg.get_character_def("aldric_lancer")), "aldric")
+	lancer.active_class_id = "knight"
+	t.assert_eq(view._resolve_mini_key(lancer, reg), "knight", "A class change still shows the class")
+	# Spawn field: the named boss differs from other units of the same character.
+	for place: Array in [["glacier_keep", "enemy_3", "glacier_castellan", "knight_boss"], ["trial_iron_gauntlet", "gauntlet_champion", "gauntlet_champion", "trial_commander"]]:
+		var found: int = 0
+		for spawn: Dictionary in _all_spawns(reg.get_map_def(place[0])):
+			if spawn["unit_id"] != place[1]:
+				continue
+			found += 1
+			var boss: UnitInstance = UnitInstance.create_from_spawn(spawn, reg)
+			t.assert_eq(view._resolve_mini_key(boss, reg), place[2])
+			var loaded: UnitInstance = UnitInstance.deserialize(boss.serialize())
+			t.assert_eq(view._resolve_mini_key(loaded, reg), place[2], "The figure survives save and load")
+			var old_save: Dictionary = boss.serialize()
+			old_save.erase("model_id")
+			t.assert_eq(view._resolve_mini_key(UnitInstance.deserialize(old_save), reg), place[3], "Older saves show the character")
+			var plain: UnitInstance = UnitInstance.create_from_spawn({"unit_id": "b", "character_id": place[3]}, reg)
+			t.assert_eq(view._resolve_mini_key(plain, reg), place[3], "Other units of the character keep their figure")
+		t.assert_eq(found, 1, "%s has %s" % [place[0], place[1]])
+	# A name without a file falls back to the class, never to an empty tile.
+	var typo: UnitInstance = UnitInstance.create_from_spawn({"unit_id": "c", "character_id": "rowan", "model_id": "no_such_figure"}, reg)
+	t.assert_eq(view._resolve_mini_key(typo, reg), "vanguard")
+	# The duel follows the same key as far as duel models exist, and never shows the character the spawn replaced.
+	t.assert_true(DuelCasting.model_key(typo, reg) != "rowan", "No Rowan in a duel with another figure on the board")
+	var other: UnitInstance = UnitInstance.create_from_spawn({"unit_id": "d", "character_id": "rowan", "model_id": "brigand"}, reg)
+	t.assert_eq(view._resolve_mini_key(other, reg), "brigand")
+	t.assert_eq(DuelCasting.model_key(other, reg), "brigand")
+	view.free()
 
 
 func _test_fallback_map_and_cleanup(t: TestContext) -> void:

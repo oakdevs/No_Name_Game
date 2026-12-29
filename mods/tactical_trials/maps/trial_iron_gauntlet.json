@@ -275,7 +275,9 @@
       "x": 13,
       "y": 8,
       "display_name": "Gauntlet Champion",
-      "portrait_id": "portrait_gauntlet_champion"
+      "sprite_id": "unit_gauntlet_champion",
+      "portrait_id": "portrait_gauntlet_champion",
+      "model_id": "gauntlet_champion"
     },
     {
       "unit_id": "gauntlet_reaver",

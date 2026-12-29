@@ -1169,3 +1169,137 @@ def crystal(f, light, middle, dark, at, up=(0, 1, 0), high=0.170, wide=0.042, n=
     at = np.asarray(at, float)
     rings = [[at + ey * y + (ex * np.cos(a) + ez * np.sin(a)) * r for a in 2 * np.pi * np.arange(n) / n] for y, r in ((0.0, wide * 0.30), (high * waist, wide), (high, 0.0))]
     f.loft("crystal", lambda band, side: (light, middle, dark)[(band + side) % 3], rings)
+
+
+# ---- additions for the older cast, second part: fur, beards, goblins, helmets, horses --------------------------
+
+def fur_mantle(f, light, dark, y=0.640, wide=0.206, deep=0.136, first=24, counts=(13, 11), drop=0.082, back=0.040, width=0.052, n=12):
+    """Fur over the shoulders, open in front: a shell with two rows of pointed tufts.
+
+    first: how many degrees from the front the fur begins; drop: length of the tufts; back: how much longer they get behind.
+    """
+    s0, d0 = wide / 0.206, deep / 0.136
+    f.rings("fur_shell", [dark, light, dark], [(y - 0.070, wide, deep, 0, -0.030), (y - 0.006, wide * 0.95, deep * 0.93, 0, -0.026), (y + 0.050, wide * 0.68, deep * 0.74, 0, -0.014), (y + 0.072, wide * 0.45, deep * 0.59, 0, -0.008)], n=n, fold=[0.05, 0.03, 0.02, 0], hide="ab")
+    for row, count in enumerate(counts):
+        r, begin, long, high = -0.050 * row, first + 14 * row, drop - 0.012 * row, y + 0.052 * row
+        for i in range(count):
+            a = np.radians(begin + (360 - 2 * begin) * i / (count - 1))
+            s, c = np.sin(a), np.cos(a)
+            top = np.array([s * (0.150 + r) * s0, high + 0.030, c * (0.104 + r * 0.5) * d0 - 0.024])
+            mid = np.array([s * (0.212 + r) * s0, high - 0.020, c * (0.142 + r * 0.5) * d0 - 0.030])
+            low = mid + (s * 0.022, -long - back * max(0.0, -c) ** 3 * (row == 0), c * 0.018)
+            lock(f, light if (i + row) % 2 else dark, [top, mid, low], [0.034, width, 0], 0.55, out=(s, 0.6, c), name="fur")
+
+
+def beard(f, light, dark, rows=((-0.104, 0.124, 0.142, 0.060), (-0.150, 0.118, 0.156, 0.050), (-0.204, 0.076, 0.146, 0.064), (-0.250, 0.022, 0.122, 0.096))):
+    """Full beard around the jaw. rows: (y, half width, front, back), top to bottom."""
+    ring = lambda y, w, zf, zb: [np.array([x * w, y, z]) for x, z in ((0.42, zf), (0.86, zf * 0.72 + zb * 0.28), (1.0, zb), (0.6, zb - 0.030), (-0.6, zb - 0.030), (-1.0, zb), (-0.86, zf * 0.72 + zb * 0.28), (-0.42, zf))]
+    f.loft("beard", lambda band, side: light if side % 2 else dark, [ring(*row) for row in rows])
+
+
+def braid(f, light, dark, ring, points, wide=0.030, tip=0.050):
+    """Plait of beads through `points` with a metal ring before the loose end."""
+    points = [np.asarray(p, float) for p in points]
+    for k, (p, q) in enumerate(zip(points, points[1:])):
+        f.tube("braid", dark if k % 2 else light, [p, (p + q) / 2, q], [wide * 0.62, wide, wide * 0.62], n=5, hint=(0, 0.2, 1))
+    d = unit(points[-1] - points[-2])
+    f.tube("braid_ring", ring, [points[-1] - d * 0.004, points[-1] + d * 0.026], [wide * 0.96, wide * 0.96], n=6, hint=(0, 0.2, 1))
+    f.tube("braid_tip", light, [points[-1] + d * 0.024, points[-1] + d * (0.026 + tip * 0.45), points[-1] + d * (0.026 + tip)], [wide * 0.6, wide * 0.95, 0], n=5, hint=(0, 0.2, 1), hide="a")
+
+
+GOBLIN = ((-0.166, 0.030, 0.112, 0.000), (-0.128, 0.078, 0.128, 0.060), (-0.062, 0.122, 0.134, 0.110), (0.010, 0.134, 0.137, 0.130), (0.066, 0.130, 0.130, 0.136), (0.120, 0.106, 0.100, 0.110))
+
+
+def big_ears(f, paint, inside, long=0.316, rise=0.046, tall=1.0, x=0.120):
+    """Long pointed ears that stand out sideways; `long` = how far the tips reach from the middle of the head."""
+    s = (long - x) / (0.316 - 0.120)
+    with f.both_sides():
+        f.loft("big_ear", lambda band, side: inside if side == 0 else paint, [[np.array([x + (px - 0.120) * s, py * tall + rise * t, pz]) for px, py, pz in ring] for t, ring in (
+            (0.0, ((0.122, -0.066, 0.020), (0.124, 0.022, 0.024), (0.120, 0.020, -0.020), (0.120, -0.060, -0.020))),
+            (0.3, ((0.176, -0.066, 0.022), (0.172, 0.038, 0.036), (0.172, 0.036, -0.010), (0.176, -0.064, -0.006))),
+            (0.6, ((0.232, -0.028, 0.010), (0.226, 0.024, 0.024), (0.226, 0.022, -0.016), (0.232, -0.026, -0.012))),
+            (1.0, ((0.316, 0.0, -0.010),) * 4))])
+
+
+def spike_nose(f, paint, shade, long=0.100, drop=0.092, wide=0.028):
+    """Long hooked nose of a goblin; long = how far it sticks out."""
+    k = long / 0.100
+    f.loft("nose", [paint, paint, shade], [[np.array(p) for p in ring] for ring in (
+        ((-wide * 0.5, 0.016, 0.130), (wide * 0.5, 0.016, 0.130), (0.0, 0.018, 0.140)), ((-wide, -0.036, 0.130), (wide, -0.036, 0.130), (0.0, -0.008, 0.138 + 0.050 * k)),
+        ((-wide * 0.78, -0.058, 0.144), (wide * 0.78, -0.058, 0.144), (0.0, -0.038, 0.138 + 0.084 * k)), ((0.0, -drop, 0.138 + 0.100 * k),) * 3)], "a")
+
+
+def studs_around(f, paint, y, rx, rz, count, radius=0.013, height=0.012, turn=0.5, cz=0.0, n=5, start=0.0, sweep=360.0, x=0.0):
+    """Row of rivets on a ring; start and sweep in degrees, 0 = front."""
+    for k in range(count):
+        a = np.radians(start + sweep * (k + turn) / count)
+        s, c = np.sin(a), np.cos(a)
+        f.stud("rivet", paint, (x + rx * s, y, cz + rz * c), (s / rx, 0.02, c / rz), radius, height, n=n)
+
+
+# Riders: build the mount first, then the person in infantry measures inside `with in_saddle(f):`
+
+SADDLE = ((0.0, 0.138, -0.056), 0.88)      # hips of a standing figure (y = 0.40) come to 0.49, just above the horse's back
+HORSE_HEAD = ((0, 0.626, 0.254), turned(x=32), 1.18)
+
+
+def in_saddle(f, lift=0.0):
+    (x, y, z), size = SADDLE
+    return f.at((x, y + lift, z), turned(), size)
+
+
+def riding_legs(f, thigh, plate, trim, boot, sole, knee=(0.204, 0.346, 0.122), ankle=(0.216, 0.216, 0.076)):
+    """Legs of a rider around the mount, with greaves, knee plates and boots (infantry measures)."""
+    knee, ankle = np.array(knee), np.array(ankle)
+    with f.both_sides():
+        f.tube("thigh", thigh, [(0.060, 0.410, 0.0), (0.130, 0.396, 0.066), knee], [0.082, 0.078, 0.064], n=6, hint=(0, 1, 0), hide="ab")
+        d = ankle - knee
+        f.tube("greave", [trim, plate, trim], [knee + d * t for t in (0.10, 0.24, 0.84, 0.98)], [0.068, 0.066, 0.052, 0.058], n=6, hint=(0, 0, 1), hide="ab")
+        f.stud("knee", plate, knee + (0.010, 0.004, 0.030), (0.35, 0.35, 1), 0.056, 0.044, n=5)
+        x, y, z = ankle
+        f.rings("rider_boot", [sole, boot, boot], [(y - 0.094, 0.062, 0.096, x + 0.006, z + 0.034), (y - 0.072, 0.063, 0.099, x + 0.006, z + 0.034), (y - 0.034, 0.056, 0.078, x + 0.004, z + 0.020), (y + 0.012, 0.050, 0.054, x, z)], n=6, square=0.8, hide="b")
+
+
+def horse(f, coat, shade, mane, hoof, muzzle=None, eye="dark", mane_light=None, crest=True):
+    """Low, sturdy war horse that looks along +Z: back at y = 0.46, chest at z = 0.21, head at HORSE_HEAD, about 650 triangles.
+
+    Its parts are called horse (trunk), horse_neck, horse_head and horse_leg.
+    """
+    muzzle, light = muzzle or shade, mane_light or mane
+    slice_ = lambda z, y, w, h: [np.array(p) for p in ((w * 0.45, y + h, z), (w * 0.94, y + h * 0.45, z), (w, y - h * 0.25, z), (w * 0.55, y - h, z), (-w * 0.55, y - h, z), (-w, y - h * 0.25, z), (-w * 0.94, y + h * 0.45, z), (-w * 0.45, y + h, z))]
+    f.loft("horse", lambda band, side: shade if side in (2, 3, 4) else coat, [slice_(*row) for row in (
+        (-0.300, 0.372, 0.056, 0.060), (-0.256, 0.360, 0.112, 0.102), (-0.170, 0.350, 0.128, 0.118), (-0.030, 0.340, 0.116, 0.114), (0.090, 0.346, 0.124, 0.124), (0.170, 0.366, 0.112, 0.124), (0.222, 0.386, 0.064, 0.084))])
+    with f.both_sides():
+        for z, bend, wide in ((0.140, 0.010, 0.0), (-0.190, -0.014, 0.006)):
+            x = 0.080
+            f.rings("horse_leg", [shade, coat, coat], [(0.040, 0.066, 0.070, x, z + 0.004), (0.098, 0.047, 0.052, x, z), (0.180, 0.060, 0.066, x, z + bend), (0.330, 0.062 + wide, 0.092, x * 0.92, z)], n=6, hide="ab")
+            f.rings("hoof", hoof, [(0.0, 0.068, 0.076, x, z + 0.008), (0.046, 0.060, 0.066, x, z + 0.006)], n=6)
+    f.tube("horse_neck", coat, [(0, 0.380, 0.122), (0, 0.500, 0.196), (0, 0.622, 0.246)], [(0.092, 0.122), (0.070, 0.102), (0.052, 0.072)], n=8, hint=(0, 0.5, 1), hide="ab")
+    with f.at(*HORSE_HEAD):
+        f.loft("horse_head", [coat, coat, coat, muzzle, muzzle], [slice_(*row) for row in ((-0.062, 0.000, 0.036, 0.040), (-0.016, 0.004, 0.060, 0.058), (0.050, -0.004, 0.049, 0.046), (0.092, -0.010, 0.037, 0.034), (0.126, -0.012, 0.045, 0.037), (0.146, -0.012, 0.032, 0.025))])
+        with f.both_sides():
+            f.stud("horse_ear", coat, (0.034, 0.046, -0.034), (0.25, 1, -0.10), 0.023, 0.074, n=4)
+            f.gem("horse_eye", eye, (0.052, 0.020, 0.026), (0, 0.25, 1), 0.018, 0.044, n=4)
+            f.stud("nostril", "dark", (0.026, -0.004, 0.142), (0.3, 0.2, 1), 0.010, 0.004, n=4)
+        if crest:
+            lock(f, light, [(0.0, 0.052, -0.040), (0.004, 0.076, 0.004), (0.012, 0.056, 0.056)], [0.028, 0.034, 0], 0.5, out=(0, 1, 0.3), name="forelock")
+    if crest:
+        for k, (y, z) in enumerate(((0.690, 0.216), (0.632, 0.166), (0.566, 0.116), (0.506, 0.064))):
+            lock(f, light if k % 2 else mane, [(0, y + 0.012, z + 0.018), (0.028, y + 0.012, z - 0.032), (0.082, y - 0.070, z - 0.016)], [0.034, 0.052, 0], 0.55, out=(0.6, 0.6, -0.6), name="mane")
+    f.tube("horse_tail", [mane, light, mane], [(0, 0.386, -0.276), (0, 0.398, -0.318), (0, 0.270, -0.360), (0, 0.080, -0.372)], [(0.024, 0.022), (0.042, 0.032), (0.062, 0.038), 0], n=6, hint=(0, 0, 1), hide="a")
+
+
+def side_cloth(f, cloth, trim, z0, z1, top, low, x=0.134, rim=0.014, lean=0.012, name="cloth"):
+    """Rectangle of cloth on both flanks of a mount, with a border at the front, the back and below."""
+    up = unit((-lean, top - low, 0))
+    with f.both_sides():
+        base = np.array([x, low, (z0 + z1) / 2])
+        w, h = abs(z1 - z0) / 2, top - low
+        f.plate(name + "_rim", trim, [(-w, 0), (w, 0), (w, h), (-w, h)], base, (0, 0, -1), up, 0.010)
+        f.plate(name, cloth, [(-w + rim, rim), (w - rim, rim), (w - rim, h - rim * 0.3), (-w + rim, h - rim * 0.3)], base + (0.004, 0, 0), (0, 0, -1), up, 0.010)
+
+
+def sun(f, gold, shade, at, normal, size, rays=8, tall=1.0, heart=None):
+    """Sun with pointed rays and a raised round middle."""
+    star(f, gold, shade, at, normal, rays, size, size * 0.34, size * 0.14, tall=tall, short=0.82)
+    f.stud("sun_heart", heart or gold, np.asarray(at) + unit(normal) * size * 0.08, normal, size * 0.38, size * 0.16, n=8)

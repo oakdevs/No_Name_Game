@@ -69,7 +69,8 @@
     },
     "starting_bag": ["iron_sword"],
     "portrait_id": "portrait_aldric",
-    "sprite_id": "class_cavalier",
+    "sprite_id": "unit_aldric",
+    "model_id": "aldric",
     "ai_profile": "aggressive"
   },
   "talia": {

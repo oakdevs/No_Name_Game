@@ -59,7 +59,7 @@ Props are instantiated by `TerrainProps` (`src/view/terrain_props.gd`) inside ea
 - **QA:** Render a 4-angle contact sheet (`Hero 3/4`, `Front`, `Rear`, `Tactical Top`) to `/tmp/baku_qa/sheet_mini_<key>.png`.
 
 ### Character-Specific Minis & Class Coverage
-`UnitView._resolve_mini_key()` prefers `mini_<character_id>.glb` while the unit is in its starting class, then `mini_<active_class_id>.glb`, then the `MINI_CLASS_FALLBACKS` table, and finally the 2D billboard. All 37 roster/named characters have character-specific minis (`tools/baku/build_chars_*.js`), and all 20 classes have a class mini (the 4 previously-missing classes — `berserker`, `ironbreaker`, `goblin_shaman`, `frost_warden` — are built by `build_chars_trials_classes.js`). Character minis follow the same budgets/grounding/facing contract as class minis; the generic class scripts remain the fallback for class changes.
+`UnitView._resolve_mini_key()` prefers the unit's own figure, `mini_<key>.glb`, while the unit is in its starting class (key = `model_id` of the map spawn, else `model_id` of the character, else the character id; see DATA_SCHEMAS.md), then `mini_<active_class_id>.glb`, then the `MINI_CLASS_FALLBACKS` table, and finally the 2D billboard. All 37 roster/named characters have character-specific minis (`tools/baku/build_chars_*.js`), and all 20 classes have a class mini (the 4 previously-missing classes — `berserker`, `ironbreaker`, `goblin_shaman`, `frost_warden` — are built by `build_chars_trials_classes.js`). Character minis follow the same budgets/grounding/facing contract as class minis; the generic class scripts remain the fallback for class changes.
 
 | Script | Minis |
 | :--- | :--- |

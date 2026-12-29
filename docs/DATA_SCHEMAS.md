@@ -140,6 +140,7 @@ Lightweight identity + personal modifiers layered onto the active class:
   }
 }
 ```
+- **`model_id`** (optional `String`, default: the character's `id`): key of the board figure, `res://assets/models/units/mini_<model_id>.glb`, and of the duel model where one of that name exists, shown while the unit is in its starting class. For one person under two character ids: base `aldric_lancer` has `"model_id": "aldric"` and shows the figure of the bestiary's `aldric`. After a class change the class figure is shown as always.
 
 ## 6. `items.json`
 Unified schema for weapons, accessories, and consumables:
@@ -322,6 +323,8 @@ Added with the second cast (each is used by the class named, any skill may use t
 
 ### 8.1 Optional Map Presentation, Objective & Reinforcement Fields (all optional; defaults preserve legacy behavior)
 - `backdrop_id: String` — art key for `res://assets/backdrops/backdrop_<backdrop_id>.png`. Defaults to `map_id`.
+- Look of one spawn (in `spawns` and in reinforcement waves; none of these changes a rule): `display_name`, `portrait_id`, `sprite_id` and `model_id`, each a `String` that replaces the character's own. `model_id` is the key of the board figure (`mini_<model_id>.glb`) and of the duel model while the unit is in its starting class; it is saved with the battle. For a named foe built on a shared character, e.g. the Glacier Castellan on `knight_boss`:
+  `{ "unit_id": "enemy_3", "character_id": "knight_boss", "faction": "enemy", "x": 12, "y": 2, "display_name": "Glacier Castellan", "portrait_id": "portrait_glacier_castellan", "sprite_id": "unit_glacier_castellan", "model_id": "glacier_castellan" }`
 - `fog_of_war: bool` — player-side fog of war toggle (default `false`). When `true`, hostile units are only visible on tiles within `ruleset.fog_sight_default` Manhattan tiles of a living player/ally unit; explored tiles persist per battle snapshot.
 - `intro_cutscene`, `outro_victory`, `outro_defeat: Array[Dictionary]` — ordered cutscene beats played before battle start / on victory / on defeat. Empty/omitted = no cutscene. Each beat:
   - `kind: String` — `"dialogue"` (default), `"narration"`, or `"title_card"`.

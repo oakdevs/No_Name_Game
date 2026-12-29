@@ -21,6 +21,9 @@ FRONT = {       # character id: (end of the front view on the sheet, sprite id)
     "wren": (520, "unit_wren"), "seren": (546, "unit_seren"), "cedric": (555, "unit_cedric"), "draven": (531, "unit_draven"),
     "garrison_captain": (558, "unit_garrison_captain"), "citadel_warden": (548, "unit_dwarf_tank"), "knight_boss": (540, "unit_knight_boss"),
     "trial_commander": (539, "unit_trial_commander"), "trial_sentinel": (560, "unit_trial_sentinel"),
+    "glacier_castellan": (546, "unit_glacier_castellan"), "gauntlet_champion": (574, "unit_gauntlet_champion"), "highland_chieftain": (534, "unit_highland_chieftain"),
+    "orc_warlord": (545, "unit_orc_warlord"), "zogzog": (562, "unit_goblin_shaman"), "rattlebones": (548, "unit_skeleton"), "archer_1": (501, "unit_enemy_archer"),
+    "wall_archer": (490, "unit_wall_archer"), "aldric": (426, "unit_aldric"), "cavalier_1": (432, "unit_cavalier"), "vexis": (481, "unit_wyvern"),
 }
 
 

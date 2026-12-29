@@ -1303,17 +1303,17 @@ static func _resolve_appearance(unit: UnitInstance, registry: DataRegistry) -> D
 func _resolve_mini_key(unit: UnitInstance, registry: DataRegistry) -> String:
 	if unit == null:
 		return ""
-	var char_id: String = unit.character_id.strip_edges().to_lower()
 	var active_cls: String = unit.active_class_id.strip_edges().to_lower()
 	var char_def: CharacterDef = registry.get_character_def(unit.character_id) if registry != null else null
+	var own_key: String = unit.get_model_key(char_def)
 	var starting_class_id: String = char_def.starting_class_id if char_def != null else ""
 	var is_class_changed: bool = (
 		starting_class_id != ""
 		and unit.active_class_id != ""
 		and unit.active_class_id != starting_class_id
 	)
-	if not is_class_changed and char_id != "" and has_mini_glb(char_id):
-		return char_id
+	if not is_class_changed and own_key != "" and has_mini_glb(own_key):
+		return own_key
 	if active_cls != "" and has_mini_glb(active_cls):
 		return active_cls
 	var fallback_key: String = String(MINI_CLASS_FALLBACKS.get(active_cls, ""))

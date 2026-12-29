@@ -1804,7 +1804,9 @@
       "x": 12,
       "y": 2,
       "display_name": "Glacier Castellan",
-      "portrait_id": "portrait_glacier_castellan"
+      "sprite_id": "unit_glacier_castellan",
+      "portrait_id": "portrait_glacier_castellan",
+      "model_id": "glacier_castellan"
     },
     {
       "unit_id": "enemy_4",

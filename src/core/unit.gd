@@ -49,9 +49,18 @@ var equipment: Dictionary = {}
 var bag: Array[ItemInstance] = []
 var sprite_id: String = ""
 var portrait_id: String = ""
+var model_id: String = ""          # figure given by the map spawn; empty = the character's own
 var ai_profile: String = "aggressive"
 var difficulty_stat_mult: float = 1.0
 var status_effects: Array[Dictionary] = []
+
+
+## Key of the board figure (and of the duel model, if there is one) while the unit is in its starting class: the spawn's model_id,
+## then the character's model_id, then the character id.
+func get_model_key(char_def: CharacterDef) -> String:
+	if model_id != "":
+		return model_id
+	return char_def.get_model_key() if char_def != null else character_id.strip_edges().to_lower()
 
 
 static func create_from_spawn(spawn: Dictionary, registry: DataRegistry) -> UnitInstance:
@@ -83,6 +92,7 @@ static func create_from_spawn(spawn: Dictionary, registry: DataRegistry) -> Unit
 
 	var default_portrait: String = char_def.portrait_id if char_def != null else ""
 	unit.portrait_id = String(spawn.get("portrait_id", default_portrait))
+	unit.model_id = String(spawn.get("model_id", "")).strip_edges().to_lower()
 
 	var default_ai: String = char_def.ai_profile if char_def != null else "aggressive"
 	unit.ai_profile = String(spawn.get("ai_profile", default_ai))
@@ -792,6 +802,7 @@ func serialize() -> Dictionary:
 		"bag": bag_data,
 		"sprite_id": sprite_id,
 		"portrait_id": portrait_id,
+		"model_id": model_id,
 		"ai_profile": ai_profile,
 		"difficulty_stat_mult": maxf(0.1, difficulty_stat_mult),
 		"status_effects": statuses_copy,
@@ -857,6 +868,7 @@ static func deserialize(data: Dictionary) -> UnitInstance:
 
 	unit.sprite_id = String(data.get("sprite_id", ""))
 	unit.portrait_id = String(data.get("portrait_id", ""))
+	unit.model_id = String(data.get("model_id", ""))
 	unit.ai_profile = String(data.get("ai_profile", "aggressive"))
 	unit.difficulty_stat_mult = maxf(0.1, float(data.get("difficulty_stat_mult", 1.0)))
 

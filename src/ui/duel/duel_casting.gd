@@ -32,7 +32,7 @@ static func fighter(unit: UnitInstance, registry: DataRegistry, category: String
 	return {"model": model, "faction": unit.faction, "style": String(STYLE_FOR[category]), "terrain": terrain_id}
 
 
-## The board's rule: the character's own model unless the class was changed, then the class, then a stand-in.
+## The board's rule: the unit's own model (UnitInstance.get_model_key) unless the class was changed, then the class, then a stand-in.
 static func model_key(unit: UnitInstance, registry: DataRegistry) -> String:
 	var active: String = unit.active_class_id.strip_edges().to_lower()
 	var character: CharacterDef = registry.get_character_def(unit.character_id) if registry != null else null
@@ -40,7 +40,7 @@ static func model_key(unit: UnitInstance, registry: DataRegistry) -> String:
 	var changed: bool = first_class != "" and unit.active_class_id != "" and unit.active_class_id != first_class
 	var wanted: Array[String] = []
 	if not changed:
-		wanted.append(unit.character_id.strip_edges().to_lower())
+		wanted.append(unit.get_model_key(character))
 	wanted.append(active)
 	wanted.append(String(CLASS_FALLBACKS.get(active, "")))
 	for key: String in wanted:

@@ -333,6 +333,7 @@ func _test_unit_serialization(t: TestContext) -> void:
 	t.assert_eq(restored.bag[2].item_id, "iron_ring")
 	t.assert_eq(restored.sprite_id, rowan.sprite_id)
 	t.assert_eq(restored.portrait_id, rowan.portrait_id)
+	t.assert_eq(restored.model_id, rowan.model_id)
 	t.assert_eq(restored.ai_profile, rowan.ai_profile)
 
 	# Verify deep isolation (mutating restored does not affect original)
