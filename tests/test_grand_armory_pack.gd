@@ -6,8 +6,8 @@ extends RefCounted
 const PACK_DIR: String = "res://mods/grand_armory"
 const MAP_ID: String = "armory_trials"
 const EXPECTED_ITEM_COUNT: int = 29
-const EXPECTED_SKILL_COUNT: int = 8
-const EXPECTED_CHARACTER_IDS: Array[String] = ["wren", "cedric", "faye"]
+const EXPECTED_SKILL_COUNT: int = 9
+const EXPECTED_CHARACTER_IDS: Array[String] = ["wren", "cedric", "faye", "amara"]
 const EXPECTED_SKILL_IDS: Array[String] = [
 	"tailwind_attunement",
 	"miasma_leech",
@@ -17,6 +17,7 @@ const EXPECTED_SKILL_IDS: Array[String] = [
 	"reaper_harvest",
 	"ambush_shot",
 	"phoenix_ember",
+	"falling_star",
 ]
 const SUPPORTED_EFFECT_STATS: Array[String] = [
 	"atk", "def", "res", "hit", "avoid", "crit", "crit_avoid",
@@ -230,7 +231,7 @@ func _test_manifest_and_files(t: TestContext) -> void:
 	var items_root: Dictionary = _read_json(PACK_DIR + "/items.json") as Dictionary
 	t.assert_eq(items_root.size(), EXPECTED_ITEM_COUNT, "Expected 29 new items in items.json")
 	var skills_root: Dictionary = _read_json(PACK_DIR + "/skills.json") as Dictionary
-	t.assert_eq(skills_root.size(), EXPECTED_SKILL_COUNT, "Expected 8 new skills in skills.json")
+	t.assert_eq(skills_root.size(), EXPECTED_SKILL_COUNT, "Expected 9 new skills in skills.json")
 
 
 func _test_clean_load(t: TestContext) -> void:
@@ -619,12 +620,11 @@ func _test_map_spawns(t: TestContext) -> void:
 		if EXPECTED_CHARACTER_IDS.has(cid):
 			new_char_spawned[cid] = true
 
-	t.assert_gte(player_count, 3, "Map needs at least 3 player spawns")
-	t.assert_lte(player_count, 4, "Map should have 3-4 player units")
+	t.assert_eq(player_count, 5, "Map should have 5 player units (the four recruits and Rowan)")
 	t.assert_gte(enemy_count, 6, "Map needs 6-9 initial enemies")
 	t.assert_lte(enemy_count, 9, "Map needs 6-9 initial enemies")
 	t.assert_eq(new_char_spawned.size(), EXPECTED_CHARACTER_IDS.size(),
-		"Map should field all 3 new characters")
+		"Map should field all 4 new characters")
 	t.assert_true(seen_unit_ids.has(String(mdef.objective.get("boss_id", ""))),
 		"Boss unit_id must exist in spawns")
 

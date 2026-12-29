@@ -66,5 +66,18 @@
       { "stat": "def", "op": "add", "value": 2 },
       { "stat": "res", "op": "add", "value": 1 }
     ]
+  },
+  "ice_runner": {
+    "id": "ice_runner",
+    "name": "Ice Runner",
+    "description": "+3 Atk and +15 Avoid when fighting on ice.",
+    "trigger": "on_forecast",
+    "conditions": [
+      { "type": "terrain_is", "value": "ice" }
+    ],
+    "effects": [
+      { "stat": "atk", "op": "add", "value": 3 },
+      { "stat": "avoid", "op": "add", "value": 15 }
+    ]
   }
 }

@@ -78,5 +78,18 @@
       { "stat": "avoid", "op": "add", "value": 15 },
       { "stat": "crit_avoid", "op": "add", "value": 10 }
     ]
+  },
+  "wisplight": {
+    "id": "wisplight",
+    "name": "Wisplight",
+    "description": "+15 Hit when initiating with a tome.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "weapon_category_is", "value": "tome" }
+    ],
+    "effects": [
+      { "stat": "hit", "op": "add", "value": 15 }
+    ]
   }
 }

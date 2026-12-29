@@ -225,5 +225,23 @@
     "portrait_id": "portrait_crag",
     "sprite_id": "unit_crag",
     "ai_profile": "aggressive"
+  },
+  "rhaska": {
+    "id": "rhaska",
+    "name": "Rhaska",
+    "faction": "player",
+    "starting_class_id": "halberdier",
+    "stat_mods": {
+      "hp": 1,
+      "str": 1
+    },
+    "personal_skills": ["wing_clipper"],
+    "starting_equipment": {
+      "weapon": "drake_halberd"
+    },
+    "starting_bag": ["hand_axe", "vulnerary"],
+    "portrait_id": "portrait_rhaska",
+    "sprite_id": "unit_rhaska",
+    "ai_profile": "aggressive"
   }
 }

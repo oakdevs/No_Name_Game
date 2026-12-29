@@ -68,5 +68,20 @@
     "portrait_id": "portrait_dune_duelist",
     "sprite_id": "unit_dune_duelist",
     "ai_profile": "aggressive"
+  },
+  "samira": {
+    "id": "samira",
+    "name": "Samira",
+    "faction": "player",
+    "starting_class_id": "dancer",
+    "stat_mods": { "con": 1 },
+    "personal_skills": ["sand_stride"],
+    "starting_equipment": {
+      "weapon": "iron_sword"
+    },
+    "starting_bag": ["vulnerary"],
+    "portrait_id": "portrait_samira",
+    "sprite_id": "unit_samira",
+    "ai_profile": "ranged"
   }
 }

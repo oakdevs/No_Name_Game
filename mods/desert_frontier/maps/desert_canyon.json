@@ -1424,6 +1424,13 @@
       "display_name": "Talia"
     },
     {
+      "unit_id": "player_6",
+      "character_id": "samira",
+      "faction": "player",
+      "x": 9,
+      "y": 13
+    },
+    {
       "unit_id": "enemy_1",
       "character_id": "goblin_raider",
       "faction": "enemy",
@@ -1483,6 +1490,14 @@
       "x": 10,
       "y": 4,
       "display_name": "Sand Bruiser"
+    },
+    {
+      "unit_id": "enemy_9",
+      "character_id": "orc_warlord",
+      "faction": "enemy",
+      "x": 8,
+      "y": 5,
+      "display_name": "Gate Bruiser"
     }
   ],
   "objective": {
@@ -1510,6 +1525,14 @@
           "x": 2,
           "y": 9,
           "display_name": "Dune Raider"
+        },
+        {
+          "unit_id": "desert_reinf_3",
+          "character_id": "archer_1",
+          "faction": "enemy",
+          "x": 17,
+          "y": 9,
+          "display_name": "Canyon Lookout"
         }
       ]
     }
@@ -1537,6 +1560,14 @@
       "portrait_id": "portrait_grommash",
       "side": "right",
       "text": "Grommash smash shiny travelers! Canyon belong to Grommash now!",
+      "background": "desert_canyon"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Samira",
+      "portrait_id": "portrait_samira",
+      "side": "left",
+      "text": "I've danced at every well on this road, and he was never invited. Stay close to me and you'll have struck twice before he counts to one.",
       "background": "desert_canyon"
     },
     {

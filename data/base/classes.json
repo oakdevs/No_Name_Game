@@ -223,5 +223,31 @@
     "mastery_xp": 80,
     "class_skills": [],
     "sprite_id": "class_dancer"
+  },
+  "sword_lord": {
+    "id": "sword_lord",
+    "name": "Sword Lord",
+    "movement_type": "infantry",
+    "weapon_categories": ["sword"],
+    "assist_skills": ["shove"],
+    "tags": ["infantry"],
+    "base_stats": {
+      "hp": 26,
+      "str": 9,
+      "mag": 1,
+      "dex": 7,
+      "spd": 7,
+      "lck": 6,
+      "def": 7,
+      "res": 3,
+      "mov": 5,
+      "con": 12
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "single_stroke", "unlock_job_xp": 0 },
+      { "skill_id": "resolve", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "unit_leona"
   }
 }

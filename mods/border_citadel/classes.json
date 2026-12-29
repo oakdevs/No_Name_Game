@@ -1,0 +1,28 @@
+{
+  "shrine_guardian": {
+    "id": "shrine_guardian",
+    "name": "Shrine Guardian",
+    "movement_type": "infantry",
+    "weapon_categories": ["staff", "tome"],
+    "assist_skills": ["reposition"],
+    "tags": ["infantry"],
+    "base_stats": {
+      "hp": 22,
+      "str": 3,
+      "mag": 7,
+      "dex": 7,
+      "spd": 7,
+      "lck": 8,
+      "def": 5,
+      "res": 10,
+      "mov": 5,
+      "con": 7
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "bell_ward", "unlock_job_xp": 0 },
+      { "skill_id": "fortress_vigil", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "unit_akane"
+  }
+}

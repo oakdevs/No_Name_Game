@@ -69,5 +69,23 @@
     "portrait_id": "portrait_frost_caster",
     "sprite_id": "unit_frost_caster",
     "ai_profile": "ranged"
+  },
+  "sigrun": {
+    "id": "sigrun",
+    "name": "Sigrun",
+    "faction": "player",
+    "starting_class_id": "frost_warden",
+    "stat_mods": {
+      "dex": 1,
+      "spd": 1
+    },
+    "personal_skills": ["ice_runner"],
+    "starting_equipment": {
+      "weapon": "frost_spear"
+    },
+    "starting_bag": ["javelin", "vulnerary"],
+    "portrait_id": "portrait_sigrun",
+    "sprite_id": "unit_sigrun",
+    "ai_profile": "aggressive"
   }
 }

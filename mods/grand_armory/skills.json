@@ -102,5 +102,20 @@
     "effects": [
       { "stat": "heal_hp", "op": "add", "value": 3 }
     ]
+  },
+  "falling_star": {
+    "id": "falling_star",
+    "name": "Falling Star",
+    "description": "+3 Atk and +15 Hit when initiating with a tome at full HP.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "weapon_category_is", "value": "tome" },
+      { "type": "hp_pct_gte", "value": 1.0 }
+    ],
+    "effects": [
+      { "stat": "atk", "op": "add", "value": 3 },
+      { "stat": "hit", "op": "add", "value": 15 }
+    ]
   }
 }

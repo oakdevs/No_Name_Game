@@ -113,5 +113,19 @@
       { "stat": "atk", "op": "add", "value": 2 },
       { "stat": "hit", "op": "add", "value": 10 }
     ]
+  },
+  "single_stroke": {
+    "id": "single_stroke",
+    "name": "Single Stroke",
+    "description": "+30% damage dealt and -4 Attack Speed when initiating with a sword.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "weapon_category_is", "value": "sword" }
+    ],
+    "effects": [
+      { "stat": "damage_out", "op": "mul", "value": 1.3 },
+      { "stat": "attack_speed", "op": "add", "value": -4 }
+    ]
   }
 }

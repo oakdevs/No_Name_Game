@@ -1782,6 +1782,13 @@
       "y": 15
     },
     {
+      "unit_id": "player_5",
+      "character_id": "sigrun",
+      "faction": "player",
+      "x": 11,
+      "y": 14
+    },
+    {
       "unit_id": "enemy_1",
       "character_id": "frost_caster",
       "faction": "enemy",
@@ -1839,6 +1846,14 @@
       "x": 20,
       "y": 12,
       "display_name": "Icefield Lancer"
+    },
+    {
+      "unit_id": "enemy_8",
+      "character_id": "frost_caster",
+      "faction": "enemy",
+      "x": 11,
+      "y": 3,
+      "display_name": "Gate Chanter"
     }
   ],
   "objective": {
@@ -1913,6 +1928,14 @@
       "portrait_id": "portrait_maren",
       "side": "left",
       "text": "The ice on the moat is thin\u2014cross at the bridges or the marked ice sheets, and keep clear of the archers on the walls.",
+      "background": "glacier_keep"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Sigrun",
+      "portrait_id": "portrait_sigrun",
+      "side": "right",
+      "text": "Thin for you, perhaps. Eira and I learned to run on ice like this. Take the bridge, and I'll meet you on the far bank.",
       "background": "glacier_keep"
     },
     {

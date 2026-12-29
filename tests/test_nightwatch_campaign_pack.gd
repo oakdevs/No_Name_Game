@@ -7,8 +7,8 @@ extends RefCounted
 const PACK_DIR: String = "res://mods/nightwatch_campaign"
 const MAP_IDS: Array[String] = ["dusk_marsh", "shadow_citadel"]
 const EXPECTED_CLASS_IDS: Array[String] = ["night_ranger", "lantern_warden", "veil_queen", "rogue"]
-const EXPECTED_CHARACTER_IDS: Array[String] = ["seren", "draven", "veil_queen", "corvin"]
-const EXPECTED_SKILL_IDS: Array[String] = ["night_stalker", "lantern_ward", "veil_curse", "shadow_step", "quick_exit", "side_cut"]
+const EXPECTED_CHARACTER_IDS: Array[String] = ["seren", "draven", "veil_queen", "corvin", "neris"]
+const EXPECTED_SKILL_IDS: Array[String] = ["night_stalker", "lantern_ward", "veil_curse", "shadow_step", "quick_exit", "side_cut", "wisplight"]
 const SUPPORTED_CONDITIONS: Array[String] = [
 	"is_attacker", "is_defender", "hp_pct_lte", "hp_pct_gte", "terrain_is",
 	"weapon_category_is", "target_has_tag", "adjacent_ally_count_gte",
@@ -19,7 +19,7 @@ const SUPPORTED_EFFECT_STATS: Array[String] = [
 ]
 const VALID_PORTRAIT_IDS: Array[String] = [
 	"portrait_seren", "portrait_draven", "portrait_veil_queen", "portrait_corvin",
-	"portrait_rowan", "portrait_lyra", "portrait_maren",
+	"portrait_rowan", "portrait_lyra", "portrait_maren", "portrait_neris",
 ]
 
 ## id -> expected { item_type, weapon_category, damage_type, might, hit, crit, weight,
@@ -45,6 +45,12 @@ const EXPECTED_ITEMS: Dictionary = {
 		"might": 7, "hit": 95, "crit": 5, "weight": 4, "min_range": 1, "max_range": 2,
 		"max_uses": 25, "granted_skills": [], "effective_against": ["undead"],
 	},
+	"witch_lantern": {
+		"item_type": "weapon", "weapon_category": "tome", "damage_type": "magical",
+		"might": 5, "hit": 85, "crit": 0, "weight": 3, "min_range": 1, "max_range": 2,
+		"max_uses": 25, "granted_skills": [], "effective_against": [],
+		"category_icon": true,
+	},
 	"shadow_cloak": {
 		"item_type": "accessory", "weapon_category": "", "damage_type": "",
 		"weight": 1, "max_uses": -1, "granted_skills": ["shadow_step"],
@@ -64,7 +70,7 @@ const EXPECTED_MAPS: Dictionary = {
 	},
 	"shadow_citadel": {
 		"width": 20, "height": 16, "objective_type": "defeat_boss", "boss_id": "citadel_veil_queen",
-		"player_count": 4, "enemy_count": 7, "reinforcement_turns": [2, 3],
+		"player_count": 5, "enemy_count": 8, "reinforcement_turns": [2, 3],
 	},
 }
 
@@ -111,13 +117,13 @@ func _test_manifest_and_files(t: TestContext) -> void:
 				"script_hooks.%s must be empty" % key)
 
 	var items_root: Dictionary = _read_json(PACK_DIR + "/items.json") as Dictionary
-	t.assert_eq(items_root.size(), EXPECTED_ITEMS.size(), "Expected exactly 6 new Nightwatch items")
+	t.assert_eq(items_root.size(), EXPECTED_ITEMS.size(), "Expected exactly 7 new Nightwatch items")
 	var skills_root: Dictionary = _read_json(PACK_DIR + "/skills.json") as Dictionary
-	t.assert_eq(skills_root.size(), EXPECTED_SKILL_IDS.size(), "Expected exactly 6 new Nightwatch skills")
+	t.assert_eq(skills_root.size(), EXPECTED_SKILL_IDS.size(), "Expected exactly 7 new Nightwatch skills")
 	var classes_root: Dictionary = _read_json(PACK_DIR + "/classes.json") as Dictionary
 	t.assert_eq(classes_root.size(), EXPECTED_CLASS_IDS.size(), "Expected exactly 4 Nightwatch classes")
 	var chars_root: Dictionary = _read_json(PACK_DIR + "/characters.json") as Dictionary
-	t.assert_eq(chars_root.size(), EXPECTED_CHARACTER_IDS.size(), "Expected exactly 4 Nightwatch characters")
+	t.assert_eq(chars_root.size(), EXPECTED_CHARACTER_IDS.size(), "Expected exactly 5 Nightwatch characters")
 
 
 func _test_clean_load(t: TestContext) -> void:
@@ -245,6 +251,10 @@ func _test_icons(t: TestContext) -> void:
 
 	for key: Variant in EXPECTED_ITEMS.keys():
 		var item_id: String = String(key)
+		# Without a picture of its own yet: the icon of its category stands in.
+		if bool((EXPECTED_ITEMS[item_id] as Dictionary).get("category_icon", false)):
+			t.assert_not_null(IconLibrary.get_item_icon(reg.get_item_def(item_id)), "Category icon for " + item_id)
+			continue
 		var icon_res_path: String = "res://assets/icons/icon_%s.png" % item_id
 		var abs_path: String = ProjectSettings.globalize_path(icon_res_path)
 		t.assert_true(FileAccess.file_exists(abs_path), "Missing icon file for " + item_id)
@@ -397,24 +407,28 @@ func _test_characters(t: TestContext) -> void:
 	var expected_equipment: Dictionary = {
 		"seren": {"weapon": "moonlit_bow", "accessory": "shadow_cloak"},
 		"draven": {"weapon": "lantern_spear", "accessory": "iron_ring"},
+		"neris": {"weapon": "witch_lantern"},
 		"veil_queen": {"weapon": "dusk_tome"},
 		"corvin": {"weapon": "venom_blade"},
 	}
 	var expected_bags: Dictionary = {
 		"seren": ["moon_herb", "steel_sword"],
 		"draven": ["starlight_tome", "moon_herb"],
+		"neris": ["torch", "moon_herb"],
 		"veil_queen": [],
 		"corvin": ["iron_sword", "moon_herb"],
 	}
 	var expected_classes: Dictionary = {
 		"seren": "night_ranger",
 		"draven": "lantern_warden",
+		"neris": "mage",
 		"veil_queen": "veil_queen",
 		"corvin": "rogue",
 	}
 	var expected_factions: Dictionary = {
 		"seren": "player",
 		"draven": "player",
+		"neris": "player",
 		"veil_queen": "enemy",
 		"corvin": "player",
 	}

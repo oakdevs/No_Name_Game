@@ -45,5 +45,18 @@
     "effects": [
       { "stat": "heal_hp", "op": "add", "value": 3 }
     ]
+  },
+  "bell_ward": {
+    "id": "bell_ward",
+    "name": "Bell Ward",
+    "description": "+20 Avoid when defending beside at least 1 ally.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" },
+      { "type": "adjacent_ally_count_gte", "value": 1 }
+    ],
+    "effects": [
+      { "stat": "avoid", "op": "add", "value": 20 }
+    ]
   }
 }

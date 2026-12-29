@@ -4,7 +4,7 @@
 
 Noname Tactical RPG pairs a pure, headless `RefCounted` simulation core (deterministic seeded RNG, snapshot rollback, replay logs, objective-driven battles, scheduled reinforcements, difficulty presets, fog of war) with a rotatable 2.5D diorama board, grounded weighted unit locomotion, a procedural articulated combat theatre, cinematic story cutscenes, per-map progress and ranks, and a fully procedural audio engine (44 synthesized SFX, 6 looping biome ambiences, and 5 looping music tracks). All content — maps, classes, characters, items, skills, terrains, objectives, cutscenes, rulesets, difficulty presets — lives in layered JSON packs under `data/base/` and `mods/`, so new campaigns and art can be added without touching code.
 
-**At a glance:** 8 data packs, 14 playable maps (rout, defeat-boss, survive-turns, seize; 2 with fog of war), 18 classes, 34 characters each with a unique sprite, 3 difficulty presets, per-map progress/rank persistence, 3-faction alliances, destructible terrain, 10 generated backdrops, 26 character portraits, 52 sprite PNGs (34 unit sprites + 18 class fallbacks), 69 Baku-rendered 256×256 item/HUD icons, 56 Baku 3D unit miniatures (all 20 classes + all 37 roster characters, detail-iterated v2), 12 Baku-rendered 3D combat flipbooks (6 normal + 6 specialized crit), 10 seamless 512px terrain textures, reproducible local art generators, a headless AI playtest simulator, and 35 automated headless test suites.
+**At a glance:** 8 data packs, 14 playable maps (rout, defeat-boss, survive-turns, seize; 2 with fog of war), 31 classes, 57 characters each with a unique sprite, 3 difficulty presets, per-map progress/rank persistence, 3-faction alliances, destructible terrain, 10 generated backdrops, 61 character portraits, 75 sprite PNGs (55 unit sprites + 20 class fallbacks), 69 Baku-rendered 256×256 item/HUD icons, 76 3D unit miniatures (one for every character and class), 12 Baku-rendered 3D combat flipbooks (6 normal + 6 specialized crit), 10 seamless 512px terrain textures, reproducible local art generators, a headless AI playtest simulator, and 50 automated headless test suites.
 
 ---
 
@@ -246,7 +246,7 @@ Note: keyboard `A` is `move_left`; gamepad `A` (South button) is `confirm`.
 
 ### Class-Driven Units, Identity & Progression
 - Units inherit stats, movement type, weapon categories, and unlockable skills from their active class (`classes.json`), layered with personal `stat_mods`, `personal_skills`, and permanent level-up bonuses from their character definition (`characters.json`).
-- **Unit appearance resolution (on-board and in combat):** every one of the 34 characters has a unique unit sprite (`assets/sprites/<sprite_id>.png`), and every one of the 18 classes has a distinct class fallback sprite (`class_<class_id>.png`). `UnitView` and `CombatAnimationScreen` resolve visuals as follows:
+- **Unit appearance resolution (on-board and in combat):** every one of the 57 characters has a unique unit sprite (`assets/sprites/<sprite_id>.png`), and 20 classes have a distinct class fallback sprite (`class_<class_id>.png`); the newer classes belong to one character each and use that character's sprite. `UnitView` and `CombatAnimationScreen` resolve visuals as follows:
   - If the unit's `active_class_id` differs from its character's `starting_class_id` (**class changed**), the active class's sprite (`ClassDef.sprite_id`, e.g. `class_vanguard`, or `class_<active_class_id>`) is used.
   - Otherwise the unit's unique character sprite (`unit.sprite_id`) is used, falling back to the active class sprite and then a procedural faction-tinted monogram emblem.
   - Changing class back (or rollback) restores the unique character sprite live.
@@ -360,19 +360,19 @@ Terrains can carry `max_hp`, `destroyed_terrain`, `destroyed_elevation`, and tag
 | Map ID | Display Name | Size | Factions (initial spawns) | Objective | Fog | Reinf. entries | Pack |
 | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :--- |
 | `demo_skirmish` | Border Crossing | 20×16 | player 5, enemy 8 | `rout` | No | 0 | `base` |
-| `ember_vale` | Ember Vale Bastion | 24×18 | player 6, enemy 10 | `defeat_boss` (Captain Vael) | No | 1 | `base` |
-| `desert_canyon` | Sunscorched Canyon | 20×16 | player 5, enemy 8 | `rout` | No | 1 | `desert_frontier` |
-| `highland_fortress` | Highland Fortress | 22×18 | player 6, enemy 9 | `survive_turns` (6) | No | 0 | `fantasy_bestiary` |
+| `ember_vale` | Ember Vale Bastion | 24×18 | player 7, enemy 10 | `defeat_boss` (Captain Vael) | No | 1 | `base` |
+| `desert_canyon` | Sunscorched Canyon | 20×16 | player 6, enemy 9 | `rout` | No | 1 | `desert_frontier` |
+| `highland_fortress` | Highland Fortress | 22×18 | player 7, enemy 10 | `survive_turns` (6) | No | 0 | `fantasy_bestiary` |
 | `frostspire_pass` | Frostspire Pass | 22×18 | player 4, enemy 7 | `defeat_boss` (Ice King) | No | 2 | `frostspire_campaign` |
-| `glacier_keep` | Glacier Keep | 24×18 | player 4, enemy 7 | `seize` (12, 4) | No | 1 | `frostspire_campaign` |
-| `border_citadel` | Citadel of the Three Bridges | 22×18 | player 6, ally 5, enemy 10 | `rout` | No | 1 | `border_citadel` |
-| `armory_trials` | Armory Trials | 20×16 | player 4, enemy 7 | `defeat_boss` (Captain Vael) | No | 2 | `grand_armory` |
+| `glacier_keep` | Glacier Keep | 24×18 | player 5, enemy 8 | `seize` (12, 4) | No | 1 | `frostspire_campaign` |
+| `border_citadel` | Citadel of the Three Bridges | 22×18 | player 7, ally 5, enemy 11 | `rout` | No | 1 | `border_citadel` |
+| `armory_trials` | Armory Trials | 20×16 | player 5, enemy 8 | `defeat_boss` (Captain Vael) | No | 2 | `grand_armory` |
 | `trial_blitz` | Trial I - Blitz at the Crossing | 14×12 | player 3, enemy 4 | `defeat_boss` (Commander Thorne) | No | 1 | `tactical_trials` |
 | `trial_last_stand` | Trial II - The Last Stand | 16×12 | player 3, enemy 2 | `survive_turns` (4) | No | 3 | `tactical_trials` |
 | `trial_vanguard_seize` | Trial III - Vanguard Seize | 18×14 | player 4, enemy 5 | `seize` (14, 6) | No | 2 | `tactical_trials` |
 | `trial_iron_gauntlet` | Trial IV - Iron Gauntlet | 20×16 | player 5, enemy 7 | `rout` | No | 2 | `tactical_trials` |
 | `dusk_marsh` | Dusk Marsh | 18×14 | player 4, enemy 8 | `defeat_boss` (Dusk Warden) | **Yes** | 2 | `nightwatch_campaign` |
-| `shadow_citadel` | Shadow Citadel | 20×16 | player 4, enemy 7 | `defeat_boss` (Veil Queen) | **Yes** | 2 | `nightwatch_campaign` |
+| `shadow_citadel` | Shadow Citadel | 20×16 | player 5, enemy 8 | `defeat_boss` (Veil Queen) | **Yes** | 2 | `nightwatch_campaign` |
 
 All 14 maps define a `backdrop_id`, objective, intro cutscene, victory/defeat outros, and 12 of them include reinforcement waves. Backdrop keys map to the 10 images in `assets/backdrops/` (`border_crossing`, `ember_vale`, `desert_canyon`, `highland_fortress`, `frostspire_pass`, `glacier_keep`, `border_citadel`, `dusk_marsh`, `shadow_citadel`, plus `title` for the title screen); trial maps reuse existing backdrops.
 
@@ -380,16 +380,16 @@ All 14 maps define a `backdrop_id`, objective, intro cutscene, victory/defeat ou
 
 | Pack ID | Folder | Load Order | Dependencies | Content |
 | :--- | :--- | :---: | :--- | :--- |
-| `base` | `data/base/` | 0 | — | 2 maps, 6 classes, 7 characters, 12 items, 7 skills, 12 terrains, ruleset (difficulty presets + fog sight) |
-| `desert_frontier` | `mods/desert_frontier/` | 10 | `base` | `desert` terrain, `desert_canyon` map, 2 characters, 2 items, 1 skill |
-| `fantasy_bestiary` | `mods/fantasy_bestiary/` | 20 | `base` | 7 classes (wyvern rider, paladin, dark mage, berserker, skeleton warrior, goblin shaman, ironbreaker), 10 characters, 8 items, 5 skills, `highland_fortress` map |
-| `frostspire_campaign` | `mods/frostspire_campaign/` | 20 | `base` | `snow` and `ice` terrains; `frost_warden` and `frost_monarch` classes; characters `eira`, `ice_king`, `frost_caster`; 4 items (`frost_spear`, `ice_crown`, `rime_greatsword`, `frost_tome`); 3 skills; maps `frostspire_pass` and `glacier_keep`; `unit_eira`/`unit_ice_king` sprites and `portrait_eira`/`portrait_ice_king` portraits |
-| `border_citadel` | `mods/border_citadel/` | 30 | `base`, `fantasy_bestiary` | 3-faction `border_citadel` map, 3 ally characters, 2 items, 4 skills |
-| `grand_armory` | `mods/grand_armory/` | 30 | `base` | 29 items (21 weapons: 8 tomes, 4 swords, 3 lances, 3 axes, 3 bows; 5 accessories; 3 consumables), 8 skills, 3 characters (`wren`, `cedric`, `faye`), `armory_trials` map, 29 Baku-rendered 256×256 3D icons |
+| `base` | `data/base/` | 0 | — | 2 maps, 10 classes (incl. `sword_lord`), 12 characters (incl. `leona`), 20 items (incl. `greatsword`), 10 skills (incl. `single_stroke`), 12 terrains, ruleset (difficulty presets + fog sight) |
+| `desert_frontier` | `mods/desert_frontier/` | 10 | `base` | `desert` terrain, `desert_canyon` map, 5 characters (incl. `samira`), 2 items, 3 skills |
+| `fantasy_bestiary` | `mods/fantasy_bestiary/` | 20 | `base` | 9 classes (wyvern rider, paladin, dark mage, berserker, skeleton warrior, goblin shaman, ironbreaker, halberdier), 13 characters (incl. `rhaska`), 9 items (incl. `drake_halberd`), 9 skills (incl. `hold_fast`, `wing_clipper`), `highland_fortress` map |
+| `frostspire_campaign` | `mods/frostspire_campaign/` | 20 | `base` | `snow` and `ice` terrains; `frost_warden` and `frost_monarch` classes; characters `eira`, `ice_king`, `frost_caster`, `sigrun`; 4 items (`frost_spear`, `ice_crown`, `rime_greatsword`, `frost_tome`); 6 skills (incl. `ice_runner`); maps `frostspire_pass` and `glacier_keep`; `unit_eira`/`unit_ice_king` sprites and `portrait_eira`/`portrait_ice_king` portraits |
+| `border_citadel` | `mods/border_citadel/` | 30 | `base`, `fantasy_bestiary` | 3-faction `border_citadel` map, `shrine_guardian` class, 3 ally characters and the recruit `akane`, 2 items, 5 skills (incl. `bell_ward`) |
+| `grand_armory` | `mods/grand_armory/` | 30 | `base` | 29 items (21 weapons: 8 tomes, 4 swords, 3 lances, 3 axes, 3 bows; 5 accessories; 3 consumables), 9 skills (incl. `falling_star`), 6 characters (incl. `wren`, `cedric`, `faye`, `amara`), `armory_trials` map, 29 Baku-rendered 256×256 3D icons |
 | `tactical_trials` | `mods/tactical_trials/` | 40 | `base` | 3 trial characters (`trial_sentinel`, `trial_reaver`, `trial_commander`), 2 items (`trial_ward_charm`, `trial_field_tonic`), 4 challenge maps (`trial_blitz`, `trial_last_stand`, `trial_vanguard_seize`, `trial_iron_gauntlet`); no new skills |
-| `nightwatch_campaign` | `mods/nightwatch_campaign/` | 50 | `base` | 3 classes (`night_ranger` bow/sword scout, `lantern_warden` lance/tome guardian, `veil_queen` tome/sword boss); characters `seren`, `draven`, `veil_queen`; 6 items (`moonlit_bow`, `lantern_spear`, `dusk_tome`, `starlight_tome`, `shadow_cloak`, `moon_herb`); 4 skills (`night_stalker`, `lantern_ward`, `veil_curse`, `shadow_step`); fog-of-war maps `dusk_marsh` and `shadow_citadel` with cutscenes and reinforcements; 6 custom icons, 2 backdrops (`dusk_marsh`, `shadow_citadel`), 3 unit sprites (`unit_seren`, `unit_draven`, `unit_veil_queen`) |
+| `nightwatch_campaign` | `mods/nightwatch_campaign/` | 50 | `base` | 4 classes (`night_ranger` bow/sword scout, `lantern_warden` lance/tome guardian, `veil_queen` tome/sword boss); characters `seren`, `draven`, `veil_queen`, `neris`; 7 items (`moonlit_bow`, `lantern_spear`, `dusk_tome`, `starlight_tome`, `witch_lantern`, `shadow_cloak`, `moon_herb`); 7 skills (`night_stalker`, `lantern_ward`, `veil_curse`, `shadow_step`, `wisplight`); fog-of-war maps `dusk_marsh` and `shadow_citadel` with cutscenes and reinforcements; 6 custom icons, 2 backdrops (`dusk_marsh`, `shadow_citadel`), 3 unit sprites (`unit_seren`, `unit_draven`, `unit_veil_queen`) |
 
-Across all 8 packs there are **18 classes** and **34 characters**, and every character has a unique `sprite_id` / unit sprite (verified by `test_data_registry`). When `load_order` ties, packs sort by `id` alphabetically. Full load order with all bundled packs: `base`, `desert_frontier`, `fantasy_bestiary`, `frostspire_campaign`, `border_citadel`, `grand_armory`, `tactical_trials`, `nightwatch_campaign`. Design rationale and point-in-time proposals for future difficulty work are recorded in [`docs/GAME_DESIGN_NOTES.md`](docs/GAME_DESIGN_NOTES.md); note that global difficulty presets described there as future work have since been implemented in the engine, while per-map modifiers/reward tracks remain proposals.
+Across all 8 packs there are **31 classes** and **57 characters**, and every character has a unique `sprite_id` / unit sprite (verified by `test_data_registry`). When `load_order` ties, packs sort by `id` alphabetically. Full load order with all bundled packs: `base`, `desert_frontier`, `fantasy_bestiary`, `frostspire_campaign`, `border_citadel`, `grand_armory`, `tactical_trials`, `nightwatch_campaign`. Design rationale and point-in-time proposals for future difficulty work are recorded in [`docs/GAME_DESIGN_NOTES.md`](docs/GAME_DESIGN_NOTES.md); note that global difficulty presets described there as future work have since been implemented in the engine, while per-map modifiers/reward tracks remain proposals.
 
 ### Data Layout & Layering Rules
 `DataRegistry` (`src/data/data_registry.gd`) loads packs in this order:
@@ -888,7 +888,7 @@ On startup look for `[DataRegistry] <error>` lines; `DataRegistry.load_all()` al
 Packs under `res://mods/` are auto-loaded alongside `user://mods/`. Base entities are only changed by a pack that overrides the same ID; bundled packs mainly add new IDs and maps. Remove a bundled pack folder from `mods/` if you need to test base-only content.
 
 **Why did my unit change appearance after class change?**
-By design: when a unit's `active_class_id` differs from its character's `starting_class_id`, `UnitView` and the combat theatre resolve the active class's sprite (`class_<class_id>` / `ClassDef.sprite_id`) instead of the character's unique sprite so the new class is readable on the board. Reverting to the starting class (or undoing the class change via rollback) restores the unique character sprite. All 34 characters have unique `unit_*` sprites, and all 18 classes have `class_*` fallback sprites. Classes added only by a mod without their own `class_*.png` fall back to the procedural monogram emblem.
+By design: when a unit's `active_class_id` differs from its character's `starting_class_id`, `UnitView` and the combat theatre resolve the active class's sprite (`class_<class_id>` / `ClassDef.sprite_id`) instead of the character's unique sprite so the new class is readable on the board. Reverting to the starting class (or undoing the class change via rollback) restores the unique character sprite. All 57 characters have unique `unit_*` sprites, and 20 classes have `class_*` fallback sprites. Classes added only by a mod without their own `class_*.png` fall back to the procedural monogram emblem.
 
 **Why do the fighters in the combat theatre look like vector figures instead of PNG sprites?**
 `CombatAnimationScreen` now drives procedural articulated `CombatantRig` fighters (drawn in code from class specs + character-derived palettes) rather than animating the static unit PNGs directly. This is intentional: there are no frame-sheet/skeleton assets, so every pose (windup, slash/heavy/thrust/bow_release/cast/claw attacks, cast, dodge, hit, guard, KO, victory) is sampled procedurally and deterministically. The legacy `_left_sprite`/`_right_sprite` texture nodes are still populated with the resolved unit/class PNGs for compatibility and fallback; portrait medallions use the actual `assets/portraits/*.png` art when present.

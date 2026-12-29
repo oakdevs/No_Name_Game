@@ -611,6 +611,13 @@
       "y": 14
     },
     {
+      "unit_id": "player_5",
+      "character_id": "amara",
+      "faction": "player",
+      "x": 5,
+      "y": 14
+    },
+    {
       "unit_id": "enemy_boss",
       "character_id": "knight_boss",
       "faction": "enemy",
@@ -665,6 +672,14 @@
       "x": 11,
       "y": 2,
       "display_name": "Vault Acolyte"
+    },
+    {
+      "unit_id": "enemy_7",
+      "character_id": "armory_acolyte",
+      "faction": "enemy",
+      "x": 11,
+      "y": 8,
+      "display_name": "Bridge Acolyte"
     }
   ],
   "objective": {
@@ -716,6 +731,14 @@
           "x": 1,
           "y": 10,
           "display_name": "Rearguard Outrider"
+        },
+        {
+          "unit_id": "armory_reinf_5",
+          "character_id": "brigand_1",
+          "faction": "enemy",
+          "x": 0,
+          "y": 9,
+          "display_name": "West Road Reaver"
         }
       ]
     }
@@ -754,6 +777,14 @@
       "portrait_id": "portrait_faye",
       "side": "right",
       "text": "The longbow reaches the back fort from the road. If their riders commit, I'll pin them before they cross.",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Amara",
+      "portrait_id": "portrait_amara",
+      "side": "right",
+      "text": "Wren kept the quick tomes and left me the heavy ones. Good. Keep the riders off me, and I'll drop a star on that keep.",
       "background": "border_crossing"
     },
     {

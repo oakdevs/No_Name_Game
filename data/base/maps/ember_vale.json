@@ -1727,6 +1727,13 @@
       "display_name": "Bram"
     },
     {
+      "unit_id": "player_7",
+      "character_id": "leona",
+      "faction": "player",
+      "x": 10,
+      "y": 14
+    },
+    {
       "unit_id": "enemy_1",
       "character_id": "brigand_1",
       "faction": "enemy",
@@ -1832,6 +1839,14 @@
           "x": 2,
           "y": 12,
           "display_name": "Ember Rearguard"
+        },
+        {
+          "unit_id": "ember_reinf_3",
+          "character_id": "cavalier_1",
+          "faction": "enemy",
+          "x": 21,
+          "y": 10,
+          "display_name": "Cinder Outrider"
         }
       ]
     }
@@ -1861,6 +1876,14 @@
       "portrait_id": "portrait_lyra",
       "side": "right",
       "text": "Their archers cover the ridge while axe guards hold the east and west towers. We can flank them while Bram draws the gate.",
+      "background": "ember_vale"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Leona",
+      "portrait_id": "portrait_leona",
+      "side": "left",
+      "text": "Three days' march from the coast, and you saved me the gate. Stand clear, Bram. This sword is no good at knocking.",
       "background": "ember_vale"
     },
     {

@@ -196,5 +196,31 @@
       { "skill_id": "stalwart_guard", "unlock_job_xp": 100 }
     ],
     "sprite_id": "class_ironbreaker"
+  },
+  "halberdier": {
+    "id": "halberdier",
+    "name": "Halberdier",
+    "movement_type": "infantry",
+    "weapon_categories": ["lance", "axe"],
+    "assist_skills": ["shove"],
+    "tags": ["infantry"],
+    "base_stats": {
+      "hp": 27,
+      "str": 8,
+      "mag": 1,
+      "dex": 7,
+      "spd": 5,
+      "lck": 4,
+      "def": 9,
+      "res": 4,
+      "mov": 4,
+      "con": 11
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "hold_fast", "unlock_job_xp": 0 },
+      { "skill_id": "stalwart_guard", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "unit_rhaska"
   }
 }

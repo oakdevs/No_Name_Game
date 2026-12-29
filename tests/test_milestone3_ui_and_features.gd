@@ -246,8 +246,8 @@ func _test_terrain_attack_ui_flow_tile_hotswap_and_rollback(t: TestContext) -> v
 	t.assert_eq(main._state.grid.height, 18, "ember_vale grid height should be 18")
 	t.assert_eq(
 		main._state.get_faction_units("player", true).size(),
-		6,
-		"ember_vale should spawn 6 alive player units"
+		7,
+		"ember_vale should spawn 7 alive player units"
 	)
 	t.assert_eq(
 		main._state.get_faction_units("enemy", true).size(),
@@ -256,8 +256,8 @@ func _test_terrain_attack_ui_flow_tile_hotswap_and_rollback(t: TestContext) -> v
 	)
 	t.assert_eq(
 		main._board._unit_views.size(),
-		16,
-		"ember_vale BoardView should create 16 UnitViews (6 players + 10 enemies)"
+		17,
+		"ember_vale BoardView should create 17 UnitViews (7 players + 10 enemies)"
 	)
 
 	# Move player_3 (Maren, fire_tome range 1-2) from (12, 14) to (13, 13), adjacent to barricade (13, 12)

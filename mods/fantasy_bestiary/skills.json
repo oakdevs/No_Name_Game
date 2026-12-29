@@ -94,5 +94,31 @@
       { "stat": "def", "op": "add", "value": 3 },
       { "stat": "avoid", "op": "add", "value": 15 }
     ]
+  },
+  "hold_fast": {
+    "id": "hold_fast",
+    "name": "Hold Fast",
+    "description": "Halves incoming damage when defending at <= 50% HP.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" },
+      { "type": "hp_pct_lte", "value": 0.5 }
+    ],
+    "effects": [
+      { "stat": "damage_in", "op": "mul", "value": 0.5 }
+    ]
+  },
+  "wing_clipper": {
+    "id": "wing_clipper",
+    "name": "Wing Clipper",
+    "description": "+4 Atk and +10 Hit when fighting fliers.",
+    "trigger": "on_forecast",
+    "conditions": [
+      { "type": "target_has_tag", "value": "flier" }
+    ],
+    "effects": [
+      { "stat": "atk", "op": "add", "value": 4 },
+      { "stat": "hit", "op": "add", "value": 10 }
+    ]
   }
 }

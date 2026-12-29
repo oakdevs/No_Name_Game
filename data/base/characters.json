@@ -190,5 +190,23 @@
     "portrait_id": "portrait_captain_vael",
     "sprite_id": "unit_knight_boss",
     "ai_profile": "guard"
+  },
+  "leona": {
+    "id": "leona",
+    "name": "Leona",
+    "faction": "player",
+    "starting_class_id": "sword_lord",
+    "stat_mods": {
+      "hp": 1,
+      "str": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "greatsword"
+    },
+    "starting_bag": ["iron_sword", "vulnerary"],
+    "portrait_id": "portrait_leona",
+    "sprite_id": "unit_leona",
+    "ai_profile": "aggressive"
   }
 }

@@ -782,6 +782,14 @@
       "display_name": "Maren"
     },
     {
+      "unit_id": "citadel_neris",
+      "character_id": "neris",
+      "faction": "player",
+      "x": 3,
+      "y": 12,
+      "display_name": "Neris"
+    },
+    {
       "unit_id": "citadel_veil_queen",
       "character_id": "veil_queen",
       "faction": "enemy",
@@ -812,6 +820,14 @@
       "x": 10,
       "y": 4,
       "display_name": "Bridge Watch"
+    },
+    {
+      "unit_id": "citadel_archer_3",
+      "character_id": "archer_1",
+      "faction": "enemy",
+      "x": 11,
+      "y": 11,
+      "display_name": "Gate Marksman"
     },
     {
       "unit_id": "citadel_cavalier",
@@ -910,6 +926,16 @@
       "portrait_id": "portrait_seren",
       "side": "left",
       "text": "The Veil Queen is close. I can feel the Dusk Tome pulling at every shadow in this hall.",
+      "title": "",
+      "subtitle": "",
+      "background": "shadow_citadel"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Neris",
+      "portrait_id": "portrait_neris",
+      "side": "left",
+      "text": "Nine years I kept my hut in her marsh, and never once did I bow. Follow my lantern. Whatever its light touches forgets how to hurry.",
       "title": "",
       "subtitle": "",
       "background": "shadow_citadel"

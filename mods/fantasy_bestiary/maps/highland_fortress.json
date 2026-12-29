@@ -1999,6 +1999,13 @@
       "y": 14
     },
     {
+      "unit_id": "player_7",
+      "character_id": "rhaska",
+      "faction": "player",
+      "x": 11,
+      "y": 13
+    },
+    {
       "unit_id": "enemy_1",
       "character_id": "crag",
       "faction": "enemy",
@@ -2044,6 +2051,13 @@
       "y": 6
     },
     {
+      "unit_id": "enemy_7",
+      "character_id": "crag",
+      "faction": "enemy",
+      "x": 11,
+      "y": 7
+    },
+    {
       "unit_id": "enemy_8",
       "character_id": "vexis",
       "faction": "enemy",
@@ -2085,6 +2099,14 @@
       "portrait_id": "portrait_thrain",
       "side": "left",
       "text": "The dead have come down from the pass, lads. Hold the walls six turns and their assault breaks!",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Rhaska",
+      "portrait_id": "portrait_rhaska",
+      "side": "right",
+      "text": "Let them come up to us. My kin held these heights before your first stone was laid, Thrain. Cut me, and I only stand firmer.",
       "background": "highland_fortress"
     },
     {

@@ -126,5 +126,23 @@
       "type": "heal_hp",
       "amount": 25
     }
+  },
+  "drake_halberd": {
+    "id": "drake_halberd",
+    "name": "Drake Halberd",
+    "item_type": "weapon",
+    "weapon_category": "lance",
+    "damage_type": "physical",
+    "might": 8,
+    "hit": 80,
+    "crit": 5,
+    "weight": 10,
+    "min_range": 1,
+    "max_range": 1,
+    "max_uses": 25,
+    "price": 620,
+    "effective_against": [],
+    "stat_bonuses": {},
+    "granted_skills": []
   }
 }

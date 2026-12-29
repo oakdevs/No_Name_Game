@@ -243,14 +243,14 @@ briefings, cutscenes, a reinforcement clock, and no fog of war.
     - `dusk_marsh` (18x14): 5 players (Seren, Draven, Rowan, Maren, Corvin) vs.
       7 initial enemies + 8 reinforcements on enemy turns 2 and 3 (15 total);
       boss `marsh_boss` ("Dusk Warden Vael", `knight_boss` class).
-    - `shadow_citadel` (20x16): 4 players vs. 7 initial + 3 reinforcements on
-      turns 2 and 3 (10 total); boss `citadel_veil_queen` ("Veil Queen").
+    - `shadow_citadel` (20x16): 5 players vs. 8 initial + 3 reinforcements on
+      turns 2 and 3 (11 total); boss `citadel_veil_queen` ("Veil Queen").
     - New classes: `night_ranger` (bow/sword, MOV 6, SPD 11),
       `lantern_warden` (lance/tome), `veil_queen` (tome/sword). New characters:
-      `seren`, `draven`, `veil_queen`. New skills: `night_stalker`,
-      `lantern_ward`, `veil_curse`, `shadow_step`. New items: `moonlit_bow`,
-      `lantern_spear`, `dusk_tome`, `starlight_tome`, `shadow_cloak`,
-      `moon_herb`. Both maps have full cutscene trios and backdrops.
+      `seren`, `draven`, `veil_queen`, `neris`. New skills: `night_stalker`,
+      `lantern_ward`, `veil_curse`, `shadow_step`, `wisplight`. New items:
+      `moonlit_bow`, `lantern_spear`, `dusk_tome`, `starlight_tome`,
+      `witch_lantern`, `shadow_cloak`, `moon_herb`. Both maps have full cutscene trios and backdrops.
 - **AI upgrades (`src/core/ai_controller.gd`):**
   - Path-aware routing: Dijkstra distance fields over terrain movement costs
     and hostility blockers toward tiles in weapon range (or adjacent to

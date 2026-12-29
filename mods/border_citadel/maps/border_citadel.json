@@ -1424,6 +1424,13 @@
       "y": 14
     },
     {
+      "unit_id": "player_7",
+      "character_id": "akane",
+      "faction": "player",
+      "x": 11,
+      "y": 15
+    },
+    {
       "unit_id": "ally_1",
       "character_id": "garrison_captain",
       "faction": "ally",
@@ -1531,6 +1538,14 @@
       "x": 8,
       "y": 3,
       "display_name": "Black Outrider"
+    },
+    {
+      "unit_id": "enemy_11",
+      "character_id": "highland_scaleblade",
+      "faction": "enemy",
+      "x": 11,
+      "y": 3,
+      "display_name": "Siege Scaleblade"
     }
   ],
   "objective": {
@@ -1577,6 +1592,14 @@
       "portrait_id": "portrait_garrison_captain",
       "side": "left",
       "text": "The garrison holds the walls, Rowan, but their siege axes and wyverns are massing on the north bank.",
+      "background": "border_citadel"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Akane",
+      "portrait_id": "portrait_akane",
+      "side": "right",
+      "text": "The shrine beneath your walls has rung through every siege, Captain. When you hear my bells, stand close. Nobody falls beside me today.",
       "background": "border_citadel"
     },
     {

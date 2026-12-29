@@ -69,5 +69,25 @@
     "portrait_id": "portrait_veil_queen",
     "sprite_id": "unit_veil_queen",
     "ai_profile": "guard"
+  },
+  "neris": {
+    "id": "neris",
+    "name": "Neris",
+    "faction": "player",
+    "starting_class_id": "mage",
+    "stat_mods": {
+      "hp": 1,
+      "mag": 1,
+      "res": 2,
+      "spd": -1
+    },
+    "personal_skills": ["wisplight"],
+    "starting_equipment": {
+      "weapon": "witch_lantern"
+    },
+    "starting_bag": ["torch", "moon_herb"],
+    "portrait_id": "portrait_neris",
+    "sprite_id": "unit_neris",
+    "ai_profile": "ranged"
   }
 }
