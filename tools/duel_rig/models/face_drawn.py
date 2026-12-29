@@ -68,7 +68,7 @@ def _shift(a, b, reach=8):
     return way
 
 
-def drawn_face(H, path, sheet, marks, outline, skin=None, hide=(), mirror=(), flat=0.8, gain=1.0, warm=1.06, crisp=0.35, hold=0.62, rose=0.42, width=1024, only=None, keep=(), spread=(), own=(), rows=141):
+def drawn_face(H, path, sheet, marks, outline, skin=None, hide=(), mirror=(), flat=0.8, gain=1.0, warm=1.06, crisp=0.35, hold=0.62, rose=0.42, width=1024, only=None, keep=(), spread=(), own=(), rows=141, cheek=(0.040, 0.848)):
     """outline: (height, half width) of the drawn face. skin: plain colour of neck, ears and hands, by default that of the drawn cheeks.
     flat: how much of the drawn shading is taken out, because the duel lights the head as well. gain, warm: brighter, more colourful.
     rose: blush on cheeks and nose. hold: 0 looks right only from the front, 1 is wrapped round the head like a label.
@@ -77,7 +77,8 @@ def drawn_face(H, path, sheet, marks, outline, skin=None, hide=(), mirror=(), fl
     spread: (side 1 or -1, lower height, upper height, metres): such a mark goes on round the edge of the face for so many metres.
     hide may also be a dict: {"normal": [...], "hurt": [...]}; a face without a list of its own takes that of "normal".
     own: polygons of what only one half has, such as a beauty mark; the other half does not borrow it.
-    rows: heights at which the head is measured; more of them where thick brows overhang, or their edge turns to steps."""
+    rows: heights at which the head is measured; more of them where thick brows overhang, or their edge turns to steps.
+    cheek: where the plain skin is read, (x, height); elsewhere for a face with paint or a mask over the cheeks."""
     here = os.path.dirname(os.path.abspath(__file__))
     img = Image.open(os.path.join(here, "drawn", sheet)).convert("RGB")
     cell = img.width // 4
@@ -120,8 +121,8 @@ def drawn_face(H, path, sheet, marks, outline, skin=None, hide=(), mirror=(), fl
         if crisp:
             c = (c + crisp * (c - gaussian(c, 2.2))).clip(0, 1)
         if base is None:
-            cheek = (np.abs(np.abs(gx) - 0.040) < 0.012) & (np.abs(gy - 0.848) < 0.010)
-            base = np.median(c[cheek], 0)
+            near = (np.abs(np.abs(gx) - cheek[0]) < 0.012) & (np.abs(gy - cheek[1]) < 0.010)
+            base = np.median(c[near], 0)
         r = np.log(np.maximum(c, 0.02) / base)
         lum = r.mean(-1)
         tone = np.abs(r - lum[..., None]).max(-1)

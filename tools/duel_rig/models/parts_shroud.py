@@ -8,8 +8,9 @@ opening lies) from the side view. power: 2 = round, 1.4 = a sharp fold in front 
 from surfaces import *  # noqa: F401,F403
 
 
-def loft(rows, power=1.7):
-    """Field of a body with the given half width, front and back at every height."""
+def loft(rows, power=1.7, widest=None):
+    """Field of a body with the given half width, front and back at every height. widest: (height, z) points where it is widest, by default
+    half way between front and back. Behind the ears, the border of a hood runs in one arc and does not show from behind."""
     y, w, f, b = np.array(sorted(rows), float).T
     yy = np.linspace(y[0] - 0.02, y[-1] + 0.02, 240)
 
@@ -23,18 +24,19 @@ def loft(rows, power=1.7):
     def shape(p, grow=0.0):
         h = p[..., 1]
         rx, a, c = np.interp(h, yy, w) + grow, np.interp(h, yy, f), np.interp(h, yy, b)
-        rz = np.maximum((a - c) / 2 + grow, 0.002)
+        m = (a + c) / 2 if widest is None else np.clip(np.interp(h, *np.array(sorted(widest), float).T), np.minimum(c + 0.004, a), a)
+        rz = np.maximum(np.where(p[..., 2] > m, a - m, m - c) + grow, 0.002)
         rx = np.maximum(rx, 0.002)
-        k = ((np.abs(p[..., 0]) / rx) ** power + (np.abs(p[..., 2] - (a + c) / 2) / rz) ** power) ** (1 / power)
+        k = ((np.abs(p[..., 0]) / rx) ** power + (np.abs(p[..., 2] - m) / rz) ** power) ** (1 / power)
         return np.maximum((k - 1) * np.minimum(rx, rz) * 0.85, (h - yy[-1]) * 0.8)
     return shape
 
 
-def shroud(F, rows, edge, mat="Cloak", trim=("Gold", 0.020, 0.008), inside=None, power=1.7, thick=0.008, tris=1700, cell=0.0050, region="head", low=None, dent=None, wave=None, name="hood", points=41, solid=None):
+def shroud(F, rows, edge, mat="Cloak", trim=("Gold", 0.020, 0.008), inside=None, power=1.7, thick=0.008, tris=1700, cell=0.0050, region="head", low=None, dent=None, wave=None, name="hood", points=41, solid=None, widest=None):
     """low: height where it ends (inside collar or mantle). dent(p): added to the field, for folds. wave(y): moves the opening back and
-    forth, for torn edges. solid: height above which it is not hollow. Returns the field and the path of the border, from the lower right over the brow to the lower left."""
+    forth, for torn edges. widest: see loft(). solid: height above which it is not hollow. Returns the field and the path of the border, from the lower right over the brow to the lower left."""
     yy, zz = np.array(sorted(edge), float).T
-    body = loft(rows, power)
+    body = loft(rows, power, widest)
     shape = (lambda p, g=0.0: body(p, g) + dent(p)) if dent else body
     low = min(r[0] for r in rows) if low is None else low
     top = max(r[0] for r in rows)

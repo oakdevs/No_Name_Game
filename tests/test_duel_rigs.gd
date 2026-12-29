@@ -103,6 +103,9 @@ const DUELS: Array[Array] = [
 	# And taken by surprise at close quarters.
 	["rowan", "lyra:bow", [[true, "hit", false, false], [true, "block", false, false], [true, "hit", false, true]]],
 	["brigand_1", "talia:shortbow", [[true, "miss", false, false], [true, "hit", true, false], [true, "hit", true, true]]],
+	["seren:bow", "brigand_1", [[true, "hit", false, false], [true, "hit", false, false], [true, "hit", true, false], [true, "miss", false, false]], 2],
+	["rowan", "seren:bow", [[false, "hit", false, false], [false, "block", false, false], [false, "hit", true, false], [false, "miss", false, false]], 3],
+	["brigand_1", "seren:bow", [[true, "miss", false, false], [true, "hit", true, false], [true, "hit", true, true]]],
 	["knight_boss:pike", "archer_1:bow", [[true, "hit", false, false], [true, "miss", false, false], [true, "block", false, false], [true, "hit", true, true]]],
 	["thrain", "goblin_raider:bow", [[true, "block", false, false], [true, "hit", true, false], [true, "hit", false, true]]],
 ]

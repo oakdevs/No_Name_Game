@@ -27,7 +27,12 @@ A fighter is one short script of descriptions. `cedric.py` (human, plate, cowl, 
 | `parts_orc.py` | `Orc` (a `Fighter`): orc head with tusks, bare trunk and arms, big fists, big boots, fur shawl, sash, skull buckle, slabs, spikes, leg rings; `mark` paints a sharp sign on any part |
 | `parts_fur.py` | soft thick fur in a few big rows: `collar` round neck and shoulders, `cuff` round a limb, `strokes` paints its picture. For all new fur; `Orc.shawl` stays for the finished ones |
 | `parts_goblin.py` | `goblin_head` (after the drawn outline, also with a long nose), `goblin_ears`, `tone_skin`, `on_cap`, `patch` and `stitch` for sewn caps, `lacing` for quivers |
-| `parts_shroud.py` | hood after a drawn outline, also pointed (`shroud`, `loft`), coat with a slit (`coat_half`), `border` along its edges, ornaments that lie on cloth (`on_grid`, `strokes_on`), `puff_sleeve`, bright line round the sole (`sole_line`) |
+| `parts_shroud.py` | hood after a drawn outline, also pointed (`shroud`, `loft`; `widest=` puts its broadest place further back, behind the ears), coat with a slit (`coat_half`), `border` along its edges, ornaments that lie on cloth (`on_grid`, `strokes_on`), `puff_sleeve`, bright line round the sole (`sole_line`) |
+| `parts_fleece.py` | coats of the steppe: rolls of `fleece` along a border, `woven` (picture with zigzag bands) laid on coat and sleeves (`lay_coat`, `lay_sleeve`) |
+| `parts_dreads.py` | `Dreads`: thick round ropes of hair with a pointed end, tied with bands |
+| `parts_flask.py` | alchemy: flasks, tubes and vials with painted glass and liquid (`potions`, `bottle`, `tube`), `goggles`, a `stained` apron |
+| `parts_locks.py` | Broad locks traced from a drawing, flat with crisp edges and dark valleys between them, and smooth ringed horns. |
+| `parts_fringe.py` | Straight-cut fringe and the solid core of a ponytail, both in the head's space. |
 | `parts_tome.py` | open spell book above a hand (`above_hand`, `open_tome` with emblem and corners), `flames` out of it, `loose_hand` for the arm that holds nothing |
 | `parts_bones.py` | hands of bone (`bone_hand`: open, grip, loose), single bones, ring at the wrist |
 | `parts_charms.py` | bead, fang, feather or leaf, small skull, staff of bones, crystal between horns |
@@ -191,6 +196,7 @@ Front projected heads (`face_rowan.py`, `face_brigand_1.py`) use the same painte
 
 * The duel lowers the shine of metals (`DuelRig._prepare_materials`) and its sky is blue: dark steel turns navy. Use a
   greyer colour than the drawing. Light hair and skin turn pale in the sun: go a step darker.
+  Brown and red hair too: Rowan's drawn #9b4218 came out as #e87e3a. Measure in the duel light, not in the neutral picture.
 * A material name must not end in `_cloth`; that ending is what `side_colour=True` adds.
 * Neck, ears and hands with `uv=0.004` point at the upper left corner of the face picture, which is plain skin.
 * Lines on the face that are thinner than 0.0015 vanish at duel size.
