@@ -52,8 +52,8 @@ proposal and is not implemented.
   composition, reinforcement timing, turn limits, or rewards. Per-map
   modifiers are still absent.
 - **AI is stronger but still narrow.** It paths around walls/rivers and
-  handles guard release, seize routing, and low-HP healing, but never swaps
-  weapons, trades, changes class, or attacks terrain; guards still prefer
+  handles guard release, seize routing, low-HP healing, swapping to a bag
+  weapon, and breaking walls, but never trades or changes class; guards still prefer
   holding their post even when out-ranged by 2-range attackers (unless they are
   the last living unit of their faction).
 - **Fog of war is a simple uniform radius.** Sight is a 5-tile Manhattan

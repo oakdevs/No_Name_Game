@@ -43,7 +43,7 @@
   "shadow_step": {
     "id": "shadow_step",
     "name": "Shadow Step",
-    "description": "+15 Avoid and +10 Crit Avoid while at or above 50% HP.",
+    "description": "When attacked at 50% HP or more, +15 Avoid and +10 Crit Avoid.",
     "trigger": "on_defend",
     "conditions": [
       { "type": "is_defender" },

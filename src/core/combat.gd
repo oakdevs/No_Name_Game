@@ -163,7 +163,10 @@ static func forecast(
 	fc.attacker_damage = int(atk_numbers["damage"])
 	fc.attacker_hit = int(atk_numbers["hit"])
 	fc.attacker_crit = int(atk_numbers["crit"])
-	fc.attacker_strikes = 2 if (atk_as - def_as) >= float(ruleset.doubling_speed_threshold) else 1
+	if (atk_as - def_as) >= float(ruleset.doubling_speed_threshold):
+		fc.attacker_strikes = _cap_strikes_to_weapon_uses(attacker, 2, fc.distance, ruleset, registry)
+	else:
+		fc.attacker_strikes = 1
 
 	if fc.defender_can_counter:
 		var def_numbers: Dictionary = _compute_strike_numbers(
@@ -189,7 +192,10 @@ static func forecast(
 		fc.defender_damage = int(def_numbers["damage"])
 		fc.defender_hit = int(def_numbers["hit"])
 		fc.defender_crit = int(def_numbers["crit"])
-		fc.defender_strikes = 2 if (def_as - atk_as) >= float(ruleset.doubling_speed_threshold) else 1
+		if (def_as - atk_as) >= float(ruleset.doubling_speed_threshold):
+			fc.defender_strikes = _cap_strikes_to_weapon_uses(defender, 2, fc.distance, ruleset, registry)
+		else:
+			fc.defender_strikes = 1
 
 	return fc
 
@@ -901,11 +907,32 @@ static func _get_usable_weapon_def(unit: UnitInstance, registry: DataRegistry) -
 	if weapon_inst == null or weapon_inst.is_broken():
 		return null
 	var weapon_def: ItemDef = registry.get_item_def(weapon_inst.item_id)
-	if weapon_def == null or not weapon_def.is_weapon():
+	if weapon_def == null or not weapon_def.is_weapon() or weapon_def.is_staff():
 		return null
 	if not unit.can_equip_item(weapon_def, "weapon", registry):
 		return null
 	return weapon_def
+
+
+## Strikes the unit can really make: once its weapon breaks, it only goes on if the weapon that
+## auto-equip picks can reach.
+static func _cap_strikes_to_weapon_uses(
+	unit: UnitInstance,
+	strikes: int,
+	distance: int,
+	ruleset: RulesetDef,
+	registry: DataRegistry
+) -> int:
+	var weapon_inst: ItemInstance = unit.get_equipped_weapon()
+	if weapon_inst == null or weapon_inst.uses < 0 or weapon_inst.uses >= strikes:
+		return strikes
+	if bool(ruleset.get_slot_rule("weapon").get("auto_replace_on_break", false)):
+		var bag_index: int = unit.find_next_weapon_bag_index(registry)
+		if bag_index >= 0:
+			var next_def: ItemDef = registry.get_item_def(unit.bag[bag_index].item_id)
+			if not next_def.is_staff() and distance >= next_def.min_range and distance <= next_def.max_range:
+				return strikes
+	return weapon_inst.uses
 
 
 static func _is_effective(weapon_def: ItemDef, target_tags: PackedStringArray) -> bool:

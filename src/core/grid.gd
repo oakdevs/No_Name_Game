@@ -156,8 +156,12 @@ func set_tile_terrain(pos: Vector2i, new_terrain_id: String, new_elevation: floa
 	if new_def == null:
 		return false
 	var idx: int = _index(pos)
+	if is_nan(new_elevation):
+		var old_def: TerrainDef = _registry.get_terrain(_terrain_ids[idx])
+		var old_default: float = old_def.default_elevation if old_def != null else 0.0
+		new_elevation = _elevations[idx] + new_def.default_elevation - old_default
+	_elevations[idx] = new_elevation
 	_terrain_ids[idx] = new_terrain_id
-	_elevations[idx] = new_elevation if not is_nan(new_elevation) else new_def.default_elevation
 	_tile_hp[idx] = new_def.max_hp
 	_tile_max_hp[idx] = new_def.max_hp
 	return true

@@ -369,7 +369,7 @@ static func _find_best_attack(
 				if enemy == null or not enemy.alive:
 					continue
 				var fc: CombatForecast = state.get_combat_forecast(unit.unit_id, enemy_id, tile)
-				if not fc.attacker_can_attack:
+				if not _is_worthwhile_attack(state, fc):
 					continue
 
 				var is_lethal: bool = (fc.attacker_damage * fc.attacker_strikes) >= enemy.hp and fc.attacker_hit > 0
@@ -507,7 +507,7 @@ static func _find_best_attack_for_probe(
 				all_units,
 				tile
 			)
-			if not fc.attacker_can_attack:
+			if not _is_worthwhile_attack(state, fc):
 				continue
 			var is_lethal: bool = (
 				(fc.attacker_damage * fc.attacker_strikes) >= enemy.hp
@@ -523,6 +523,17 @@ static func _find_best_attack_for_probe(
 				best["target_id"] = enemy.unit_id
 				best["bag_index"] = -1
 	return best
+
+
+## False for an attack that cannot achieve anything: it always misses, or it deals no damage and
+## the weapon inflicts no status.
+static func _is_worthwhile_attack(state: BattleState, fc: CombatForecast) -> bool:
+	if not fc.attacker_can_attack or fc.attacker_hit <= 0:
+		return false
+	if fc.attacker_damage > 0:
+		return true
+	var weapon_def: ItemDef = state.registry.get_item_def(fc.attacker_weapon_id)
+	return weapon_def != null and not weapon_def.inflicts_status.is_empty()
 
 
 static func _score_attack(
@@ -1203,9 +1214,7 @@ static func _build_terrain_attack_plan(
 		else:
 			approach_tile = _pick_approach_tile(state, unit, reachable_tiles, hostiles)
 
-	var origins: Array[Vector2i] = [unit.pos]
-	if not unit.has_moved and approach_tile != unit.pos:
-		origins.append(approach_tile)
+	var origins: Array[Vector2i] = [approach_tile]
 
 	var movement_type: String = unit.get_movement_type(state.registry)
 	var best_found: bool = false

@@ -576,6 +576,9 @@ func change_class(new_class_id: String, registry: DataRegistry) -> bool:
 		if not current_weapon.is_broken() and bag.size() < cap:
 			bag.append(current_weapon)
 
+	if get_equipped_weapon() == null:
+		auto_equip_next_weapon(registry)
+
 	var new_max_hp: int = get_max_hp(registry)
 	hp = clampi(hp, 0, new_max_hp)
 	return true
@@ -695,6 +698,26 @@ func unequip_gear_to_bag(slot_id: String, registry: DataRegistry) -> Dictionary:
 	return { "ok": true, "error": "", "ends_turn": ends_turn }
 
 
+## Bag index of the weapon auto-equip would pick, or -1. Staves cannot attack, so one is only
+## picked when the bag holds no other usable weapon.
+func find_next_weapon_bag_index(registry: DataRegistry) -> int:
+	if registry == null:
+		return -1
+	var staff_index: int = -1
+	for i: int in range(bag.size()):
+		var candidate: ItemInstance = bag[i]
+		if candidate == null or candidate.is_broken():
+			continue
+		var item_def: ItemDef = registry.get_item_def(candidate.item_id)
+		if item_def == null or not item_def.is_weapon() or not can_equip_item(item_def, "weapon", registry):
+			continue
+		if not item_def.is_staff():
+			return i
+		if staff_index < 0:
+			staff_index = i
+	return staff_index
+
+
 func auto_equip_next_weapon(registry: DataRegistry) -> ItemInstance:
 	if registry == null:
 		return null
@@ -704,18 +727,11 @@ func auto_equip_next_weapon(registry: DataRegistry) -> ItemInstance:
 		equipment["weapon"] = null
 
 	var equipped_replacement: ItemInstance = null
-	for i: int in range(bag.size()):
-		var candidate: ItemInstance = bag[i]
-		if candidate == null or candidate.is_broken():
-			continue
-		var item_def: ItemDef = registry.get_item_def(candidate.item_id)
-		if item_def == null or not item_def.is_weapon():
-			continue
-		if can_equip_item(item_def, "weapon", registry):
-			bag.remove_at(i)
-			equipment["weapon"] = candidate
-			equipped_replacement = candidate
-			break
+	var bag_index: int = find_next_weapon_bag_index(registry)
+	if bag_index >= 0:
+		equipped_replacement = bag[bag_index]
+		bag.remove_at(bag_index)
+		equipment["weapon"] = equipped_replacement
 
 	hp = mini(hp, get_max_hp(registry))
 	return equipped_replacement
