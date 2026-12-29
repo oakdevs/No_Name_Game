@@ -19,7 +19,7 @@ SKELETON = {
 F = Fighter("draven", SKELETON, {
     "Skin": painted("draven_face.png", 0.62, faces=4), "Hair": painted("draven_hair.png", 0.55, 0.06),
     "Steel": metal("#bfbccc"), "Gold": GOLD, "Sapphire": metal("#1a6ad8", 0.16, 0.2, glow=0.25),
-    "Cloak": matte("#1c3aa4", 0.80, side_colour=True), "Shirt": matte("#262f50", 0.82), "Glow": matte("#ff9a28", 0.4, glow=0.85), "Flame": matte("#fff0a0", 0.4, glow=1.0),
+    "Cloak": matte("#1c3aa4", 0.80), "Shirt": matte("#262f50", 0.82), "Glow": matte("#ff9a28", 0.4, glow=0.85), "Flame": matte("#fff0a0", 0.4, glow=1.0),
     "Leather": matte("#6a3f28", 0.62), "Glove": matte("#5c3322", 0.66), "Wood": matte("#6b3a22", 0.60), "Boot": matte("#64402c", 0.60), "Sole": matte("#4a2c1e", 0.75),
 })
 # ---------------------------------------------------------------- head
@@ -120,16 +120,16 @@ F.disc("clasp", "chest", "Gold", (0, 0.818, 0.128), (0, 0.25, 1), 0.0255, 0.013,
 for s in (1, -1):
     F.shoulder_plate("lame", s, [(0.064, 0.000), (0.076, -0.030), (0.083, -0.058)], (-132, 132), region="lame", nv=4, trim=("Gold", "lbr", 0.0130, 0.0055), rivets=[(0.86, 0.45, 0.0070)])
     F.shoulder_plate("pauldron", s, [(0.001, 0.022), (0.040, 0.019), (0.068, 0.004), (0.082, -0.022)], (-138, 138), closed=True, trim=("Gold", "b", 0.0125, 0.0055))
-    F.arm(s, r=(0.043, 0.041, 0.038, 0.032), to=0.66)
+    F.arm(s, r=(0.043, 0.041, 0.038, 0.032), tris=280, to=0.66)
     F.vambrace(s, r=(0.053, 0.042, 0.037, 0.043), ridge="Gold")
 F.fist(-1, "Glove", 0.98)
 fist_across(F, 1, (-1, 0, 0), "Glove", 0.98, grip=0.009)
 
 # ---------------------------------------------------------------- hips and legs
-F.trousers("Shirt", hip_r=(0.108, 0.060, 0.090), r=(0.054, 0.063, 0.056, 0.043))
+F.trousers("Shirt", hip_r=(0.108, 0.060, 0.090), r=(0.054, 0.063, 0.056, 0.043), tris=700)
 for s in (1, -1):
-    F.tasset("tasset_low", s, 0.560, lambda u: 0.478 - 0.022 * np.sin(np.pi * np.clip(u * 1.15, 0, 1)) + 0.010 * u, 24, 150, r=(0.114, 0.100), off=0.012, trim=("Gold", "lb", 0.0125, 0.0055))
-    F.tasset("tasset", s, 0.586, lambda u: 0.512 - 0.016 * u * (1 - u) * 4 + 0.008 * u, 22, 146, r=(0.114, 0.098), off=0.022, trim=("Steel", "lbr", 0.007, 0.003), rivets=[(0.16, 0.30, 0.0115), (0.16, 0.74, 0.0115)])
+    F.tasset("tasset_low", s, 0.560, lambda u: 0.478 - 0.022 * np.sin(np.pi * np.clip(u * 1.15, 0, 1)) + 0.010 * u, 24, 150, r=(0.114, 0.100), off=0.012, back=True, trim=("Gold", "lb", 0.0125, 0.0055))
+    F.tasset("tasset", s, 0.586, lambda u: 0.512 - 0.016 * u * (1 - u) * 4 + 0.008 * u, 22, 146, r=(0.114, 0.098), off=0.022, back=True, trim=("Steel", "lbr", 0.007, 0.003), rivets=[(0.16, 0.30, 0.0115), (0.16, 0.74, 0.0115)])
     F.greave(s, r=(0.059, 0.058, 0.055, 0.052, 0.058))
     F.kneecap(s, w=0.056, full=True)
     F.boot(s, (1.10, 1.0, 1.02))

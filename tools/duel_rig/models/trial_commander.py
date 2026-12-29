@@ -141,7 +141,7 @@ for s in (1, -1):
     F.trunk_band("belt_prong", lambda a, s=s: np.interp(np.abs(a), [17, 20], [0.622, 0.590]), *sorted((17 * s, 20 * s)), "Gold", 0.0130, 0.0070, 0.0185, 4)
 
 # ---------------------------------------------------------------- cloak: cape, drape over his right shoulder, folds behind
-F.cape(mat="Cloak", width=(0.140, 0.205, 0.298), wrap=(64, 88, 104), depth=(0.050, 0.092, 0.165), z=(-0.080, -0.092, -0.100), hem=0.160, top=0.846, folds=5, fold=0.036, wave=-0.022, nu=27, nv=9, trim=("Gold", "lbr", 0.0230, 0.0060))
+F.cape(mat="Cloak", width=(0.140, 0.205, 0.298), wrap=(64, 88, 104), depth=(0.050, 0.092, 0.165), z=(-0.080, -0.092, -0.100), hem=0.160, top=0.846, folds=5, fold=0.036, wave=-0.022, nu=25, nv=9, trim=("Gold", "lbr", 0.0230, 0.0060))
 BR = v3(-0.030, 0.812, 0.132)
 guides = [[BR + (0, 0.022, -0.002), (-0.070, 0.858, 0.100), (-0.120, 0.906, 0.050), (-0.135, 0.922, -0.020), (-0.085, 0.900, -0.108)],
           [BR + (0, 0.012, 0.004), (-0.080, 0.838, 0.124), (-0.162, 0.882, 0.090), (-0.206, 0.902, -0.016), (-0.135, 0.872, -0.140)],
@@ -199,7 +199,7 @@ thorn(F, "shoulder_spike", "pauldron", "Gold", top + v3(-0.006, -0.010, 0), top 
 F.shoulder_plate("lame", -1, [(0.062, -0.052), (0.072, -0.078), (0.082, -0.114)], (-138, 138), region="lame", nv=4, dip=lambda ph: zig(ph) * 0.7, nu=25, mat="Dark", trim=("Gold", "lbr", 0.0165, 0.0070))
 for s in (1, -1):
     t = TAG[s]
-    F.arm(s, "Cloth", r=(0.060 if s > 0 else 0.052, 0.059, 0.052, 0.042), to=0.60)
+    F.arm(s, "Cloth", r=(0.060 if s > 0 else 0.052, 0.059, 0.052, 0.042), tris=280, to=0.60)
     V = F.vambrace(s, r=(0.070, 0.060, 0.050, 0.051), start=0.06, end=0.80, crest=0.030, notch=0.0, mat="Dark", trims=(("Gold", 0.0230, 0.0080), ("Gold", 0.0215, 0.0085)), rows=6)
     el, wr, fa, out, side = F.forearm_frame(s)
     W = np.concatenate([V, V[:, :1]], 1)
@@ -216,10 +216,10 @@ for s in (1, -1):
     F.fist(s, "Skin", 1.10, uv=0.004)
 
 # ---------------------------------------------------------------- hips and legs
-F.trousers("Cloth", hip_r=(0.120, 0.062, 0.100), r=(0.060, 0.068, 0.064, 0.048))
+F.trousers("Cloth", hip_r=(0.120, 0.062, 0.100), r=(0.060, 0.068, 0.064, 0.048), tris=700)
 for s in (1, -1):
-    F.tasset("tasset_low", s, 0.560, lambda u: np.interp(u, [0, 0.14, 0.45, 1], [0.418, 0.396, 0.432, 0.424]), 20, 150, r=(0.126, 0.112), off=0.017, flare=0.46, nu=15, mat="Dark", trim=("Gold", "lb", 0.0195, 0.0080))
-    T_ = F.tasset("tasset", s, 0.594, lambda u: np.interp(u, [0, 0.25, 0.55, 1], [0.580, 0.532, 0.508, 0.500]), 20, 150, r=(0.122, 0.106), off=0.020, nu=15, mat="Dark", trim=("Gold", "b", 0.0190, 0.0080))
+    F.tasset("tasset_low", s, 0.560, lambda u: np.interp(u, [0, 0.14, 0.45, 1], [0.418, 0.396, 0.432, 0.424]), 20, 150, r=(0.126, 0.112), off=0.017, back=True, flare=0.46, nu=15, mat="Dark", trim=("Gold", "lb", 0.0195, 0.0080))
+    T_ = F.tasset("tasset", s, 0.594, lambda u: np.interp(u, [0, 0.25, 0.55, 1], [0.580, 0.532, 0.508, 0.500]), 20, 150, r=(0.122, 0.106), off=0.020, back=True, nu=15, mat="Dark", trim=("Gold", "b", 0.0190, 0.0080))
     nn = surface_normals(T_, (0, 0.53, 0))
     p, n = T_[-1, 5], nn[-1, 5]
     thorn(F, "tasset_thorn", "tasset", "Gold", p + n * 0.004, p + n * 0.004 + v3(-0.004 * s, 0.036, -0.006), n, 0.0095, 0.0080, 0.2 * s, 0.002, side=TAG[s])

@@ -68,7 +68,7 @@ def _shift(a, b, reach=8):
     return way
 
 
-def drawn_face(H, path, sheet, marks, outline, skin=None, hide=(), mirror=(), flat=0.8, gain=1.0, warm=1.06, crisp=0.35, hold=0.62, rose=0.42, width=1024, only=None, keep=(), spread=(), own=()):
+def drawn_face(H, path, sheet, marks, outline, skin=None, hide=(), mirror=(), flat=0.8, gain=1.0, warm=1.06, crisp=0.35, hold=0.62, rose=0.42, width=1024, only=None, keep=(), spread=(), own=(), rows=141):
     """outline: (height, half width) of the drawn face. skin: plain colour of neck, ears and hands, by default that of the drawn cheeks.
     flat: how much of the drawn shading is taken out, because the duel lights the head as well. gain, warm: brighter, more colourful.
     rose: blush on cheeks and nose. hold: 0 looks right only from the front, 1 is wrapped round the head like a label.
@@ -76,7 +76,8 @@ def drawn_face(H, path, sheet, marks, outline, skin=None, hide=(), mirror=(), fl
     keep: polygons with more to take over from the drawing (scar, burn, deep folds), also at the edge of the face.
     spread: (side 1 or -1, lower height, upper height, metres): such a mark goes on round the edge of the face for so many metres.
     hide may also be a dict: {"normal": [...], "hurt": [...]}; a face without a list of its own takes that of "normal".
-    own: polygons of what only one half has, such as a beauty mark; the other half does not borrow it."""
+    own: polygons of what only one half has, such as a beauty mark; the other half does not borrow it.
+    rows: heights at which the head is measured; more of them where thick brows overhang, or their edge turns to steps."""
     here = os.path.dirname(os.path.abspath(__file__))
     img = Image.open(os.path.join(here, "drawn", sheet)).convert("RGB")
     cell = img.width // 4
@@ -158,7 +159,7 @@ def drawn_face(H, path, sheet, marks, outline, skin=None, hide=(), mirror=(), fl
     # Onto the label: from every spot of the picture to the skin behind it.
     h = int(round((face.HI - face.LO) * width / (2 * face.U)))
     # Where the head turns away the drawing goes on along the skin instead of being pulled out over the side.
-    u, y = np.linspace(-face.U, face.U, 421), np.linspace(face.HI, face.LO, 141)
+    u, y = np.linspace(-face.U, face.U, 421), np.linspace(face.HI, face.LO, rows)
     uu, yy = np.meshgrid(u, y)
     turn = np.clip(uu / face.AROUND, -np.pi / 2, np.pi / 2)
     p, _ = H.ring(yy, turn)

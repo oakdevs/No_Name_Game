@@ -147,15 +147,15 @@ for s in (1, -1):
         F.shoulder_plate("pauldron", s, [(0.001, 0.034), (0.040, 0.030), (0.070, 0.014), (0.086, -0.010)], (-140, 140), closed=True, dip=chevron, mat="Dark", trim=("Silver", "b", 0.0170, 0.0070))
     else:  # the cloak covers this one but for the lowest plate
         F.shoulder_plate("lame", s, [(0.060, -0.066), (0.072, -0.086), (0.082, -0.116)], (-140, 140), region="lame", nv=4, mat="Dark", trim=("Silver", "lbr", 0.0150, 0.0065))
-    F.arm(s, "Cloth", r=(0.046, 0.044, 0.040, 0.034), to=0.66)
+    F.arm(s, "Cloth", r=(0.046, 0.044, 0.040, 0.034), tris=280, to=0.66)
     F.vambrace(s, r=(0.054, 0.045, 0.039, 0.043), start=0.03, crest=0.010, notch=0.0, mat="Dark", trims=(("Silver", 0.0270, 0.0075), ("Silver", 0.0220, 0.0070)))
     F.fist(s, "Glove", 0.98, **({} if s < 0 else {"second": True}))
 
 # ---------------------------------------------------------------- hips and legs
-F.trousers("Cloth", hip_r=(0.108, 0.060, 0.090), r=(0.056, 0.066, 0.058, 0.043))
+F.trousers("Cloth", hip_r=(0.108, 0.060, 0.090), r=(0.056, 0.066, 0.058, 0.043), tris=700)
 for s in (1, -1):
-    F.tasset("tasset_low", s, 0.560, lambda u: 0.452 - 0.010 * np.sin(np.pi * u) + 0.030 * (1 - u) ** 2, 22, 152, r=(0.114, 0.100), off=0.012, mat="Dark", trim=("Silver", "lb", 0.0115, 0.0055))
-    F.tasset("tasset", s, 0.586, lambda u: 0.522 - 0.012 * np.sin(np.pi * u) + 0.022 * (1 - u) ** 2, 20, 150, r=(0.114, 0.098), off=0.021, mat="Dark", trim=("Silver", "lbr", 0.0110, 0.0055))
+    F.tasset("tasset_low", s, 0.560, lambda u: 0.452 - 0.010 * np.sin(np.pi * u) + 0.030 * (1 - u) ** 2, 22, 152, r=(0.114, 0.100), off=0.012, back=True, mat="Dark", trim=("Silver", "lb", 0.0115, 0.0055))
+    F.tasset("tasset", s, 0.586, lambda u: 0.522 - 0.012 * np.sin(np.pi * u) + 0.022 * (1 - u) ** 2, 20, 150, r=(0.114, 0.098), off=0.021, back=True, mat="Dark", trim=("Silver", "lbr", 0.0110, 0.0055))
     F.greave(s, r=(0.060, 0.060, 0.057, 0.052, 0.056), mat="Dark", trims=(("Silver", 0.0190, 0.0065), ("Silver", 0.0250, 0.0090)))
     F.kneecap(s, w=0.056, full=True, mat="Dark", trim=("Silver", 0.0165, 0.0065))
     F.boot(s, (1.20, 1.04, 1.04), toe=None)

@@ -63,6 +63,15 @@ const DUELS: Array[Array] = [
 	["brigand_1", "leona:sword", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
 	["knight_boss:pike", "brigand_1", [[true, "hit", false, false], [false, "hit", false, false], [true, "hit", true, false]]],
 	["brigand_1", "knight_boss:pike", [[false, "hit", true, false], [true, "hit", true, false], [false, "block", false, false]]],
+	["glacier_castellan:pike", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, false]]],
+	["brigand_1", "glacier_castellan:pike", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["krex:spear", "brigand_1", [[true, "hit", false, false], [false, "block", false, false], [true, "hit", true, false]]],
+	["brigand_1", "krex:spear", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
+	["rattlebones", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, false]]],
+	["brigand_1", "rattlebones", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["rattlebones", "rowan", [[true, "miss", false, false], [false, "block", false, false], [false, "hit", true, true]]],
+	["boneguard:spear", "brigand_1", [[true, "hit", false, false], [false, "block", false, false], [true, "hit", true, false]]],
+	["brigand_1", "boneguard:spear", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
 	["bram", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
 	["bram", "brigand_1", [[true, "block", false, false], [false, "hit", true, false], [true, "miss", false, false]]],
 	["brigand_1", "bram", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
@@ -809,7 +818,7 @@ func _test_styles(t: TestContext) -> void:
 ## Every style against every other from both sides: the blow arrives on the body or is stopped by the guard, a weapon
 ## held in both hands stays in both, and nothing goes through a body that it should not touch.
 func _test_pairings(t: TestContext) -> void:
-	var cast: Array[String] = ["rowan", "cedric", "thrain", "brigand_1:greataxe", "orc_warlord:greataxe", "trial_reaver:greataxe", "armory_reaver:greataxe", "brug_chieftain:greataxe", "bram:greataxe", "crag:greataxe", "dune_duelist:sword", "trial_sentinel:sword", "brigand:axe", "vargan:dragoon", "knight_boss:pike", "rhaska:halberd", "boneguard:spear", "draven:lantern"]
+	var cast: Array[String] = ["rowan", "cedric", "thrain", "brigand_1:greataxe", "orc_warlord:greataxe", "trial_reaver:greataxe", "armory_reaver:greataxe", "brug_chieftain:greataxe", "bram:greataxe", "crag:greataxe", "dune_duelist:sword", "trial_sentinel:sword", "brigand:axe", "vargan:dragoon", "knight_boss:pike", "rhaska:halberd", "boneguard:spear", "rattlebones:sword", "draven:lantern"]
 	for one: String in cast:
 		for other: String in cast:
 			if one == other or not DuelRig.has_model(_Play.model_of(one)) or not DuelRig.has_model(_Play.model_of(other)):

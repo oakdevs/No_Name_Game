@@ -31,6 +31,8 @@ A fighter is one short script of descriptions. `cedric.py` (human, plate, cowl, 
 | `parts_tome.py` | open spell book above a hand (`above_hand`, `open_tome` with emblem and corners), `flames` out of it, `loose_hand` for the arm that holds nothing |
 | `parts_bones.py` | hands of bone (`bone_hand`: open, grip, loose), single bones, ring at the wrist |
 | `parts_charms.py` | bead, fang, feather or leaf, small skull, staff of bones, crystal between horns |
+| `parts_skeleton.py` | skeletons: `skull` (field), `skull_faces` (drawn faces from ahead and the drawn side view in one picture, no warping), `skull_mesh`, `rib_cage`, `spine`, `knee`, `shin`, `gloved_bones` (hand of fat finger bones on a dark glove). All bones lie on a dark body, so bends never pull them apart |
+| `parts_tattered.py` | `Weathered` (rusty metal from one painted picture, "Rust:steel" and so on), `ragged` and `torn` (cloth with a traced torn hem and slits), `valleys` (darker folds) |
 | `face.py` | paints the picture with the four faces: eyes, brows, mouth, stubble, scars, war paint, wrinkles |
 | `hair_paint.py` | `columns(...)`: the picture on the locks, one colour set per column; `ribbons(...)`: smooth, with broad bands of light, for long hair |
 | `surfaces.py` | materials (`metal`, `matte`, `painted`, `GOLD`), borders, one lock, one fist |
