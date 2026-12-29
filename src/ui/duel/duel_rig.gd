@@ -24,7 +24,7 @@ const FIST: float = 0.09
 ## The most distance any cloth keeps from the body.
 const CLOTH_ROOM: float = 0.06
 ## Parts that decide how much room a fighter takes in the picture.
-const OUTLINE: Array[String] = ["weapon", "shield", "head", "chest", "hand_l", "hand_r", "foot_l", "foot_r"]
+const OUTLINE: Array[String] = ["weapon", "weapon_l", "shield", "head", "chest", "hand_l", "hand_r", "foot_l", "foot_r"]
 ## How far a head on the ground can be pushed towards the chest, in radians.
 const MAX_NOD: float = 0.6
 ## How far a broad back may prop up the trunk of a lying body, in radians. Beyond that it would look half seated.
@@ -508,6 +508,11 @@ func _solve_arms(p: DuelPose, chest: int, chest_b: Basis) -> void:
 		if under > 0.0005:
 			_solve_arm(o, other, chest, chest_b, second, p.shield, false, p.two_hand, under)
 			_place_shield(p)
+	# A second weapon follows its hand as it was made, until a pose steers it by itself.
+	for tag: String in ["weapon_l", "weapon_l_tip", "weapon_l_base"]:
+		if _id.has(tag):
+			var i: int = _id[tag]
+			_xf[i] = _xf[_parent[i]] * (_rest[_parent[i]].affine_inverse() * _rest[i])
 
 
 ## The way the shaft has to move until the arm of the second hand reaches it.

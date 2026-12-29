@@ -44,6 +44,9 @@ const DUELS: Array[Array] = [
 	["rowan", "brug_chieftain", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, true]]],
 	["rowan", "brug_chieftain", [[true, "block", false, false], [false, "hit", true, false], [true, "miss", false, false]]],
 	["brug_chieftain", "rowan", [[true, "block", false, false], [false, "hit", false, false], [true, "hit", false, true]]],
+	["ishiro:sword", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, false]]],
+	["commander_thorne:spear", "brigand_1", [[true, "hit", false, false], [false, "block", false, false], [true, "hit", true, false]]],
+	["draven:lantern", "brigand_1", [[true, "hit", false, false], [false, "miss", false, false], [true, "hit", true, false]]],
 ]
 
 

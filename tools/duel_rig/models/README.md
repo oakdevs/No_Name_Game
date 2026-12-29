@@ -9,6 +9,10 @@ A fighter is one short script of descriptions. `cedric.py` (human, plate, cowl, 
 | `parts_head.py` | `Head`: skull and face shape, ears, locks, beard, braid, band, helmet, horn, hood |
 | `parts_arms.py` | weapons and shields |
 | `parts_woman.py` | `lady(outline)`: the head of a grown woman for `F.head(**lady(FACE))`, turned from the outline of the drawn face |
+| `parts_man.py` | `man(outline, chin=…)`: the same for a man: wider neck, bigger nose, ears that stand off |
+| `parts_curls.py` | `Curls`: thick locks with free, hooked tips, traced with pixel numbers from front, side and back of a drawing; `fit_hair` presses hair that is already traced onto another head |
+| `parts_blades.py`, `parts_poles.py` | katana and scabbard; shaft, spear head from an outline, butt |
+| `parts_thorns.py` | raised ridges and thorns on plates and shields |
 | `face_drawn.py` | `drawn_face(...)`: the four faces taken from the drawn sheet `drawn/faces_<id>.png` and laid on the head |
 | `parts_hair.py` | `Mane`: long hair (`front` traced from the drawn face, `swoop` combed over the skull, `sheaf` a row of waves, `flow`, `raw`, `body` the dark ground below), `plait` |
 | `parts_finery.py` | circlet, drops, hoops, brooch, open diamonds, buckle, strap, leaf, star |
@@ -51,6 +55,8 @@ first argument of the model script.
    lays eyes, brows, nose and mouth of all four expressions on it. Between them the skin is clean, the duel has its own light.
 3. `hide=[polygon, ...]` for strands and jewels across the face, a little larger than they are; `mirror=[...]` for a brow
    that is half covered. Keep the polygons 3 mm away from what is to stay: the edge is softened.
+   `keep=[polygon, ...]` takes over what lies outside eyes, nose and mouth: scar, burn, folds of the forehead;
+   `spread=[(side, low, high, metres)]` lets such a mark run on round the edge of the face.
 4. Hair at the front: `M.front(((x, height, distance above the skull), ...), width)` with the numbers read from the same drawing.
 5. Test: render the head from the front without perspective, 0.36 m wide, and blend it with the drawing at the same scale.
    Eyes, nose, mouth and chin must coincide; then look at it in the light of the duel (`gain`, `warm`, `rose`).
@@ -120,6 +126,11 @@ Front projected heads (`face_rowan.py`, `face_brigand_1.py`) use the same painte
   a leg that is too short to reach its mark in a lunge drags the foot over the ground.
 * The toe of the boot should end 0.14 to 0.16 in front of the ankle joint; the duel rolls the foot over that length.
 * The shield arm rests bent, with the forearm pointing at the back of the shield.
+
+**Second weapon**
+
+* `"weapon_l": {"hand": "l", "way", "edge", "tip", "base"}` in the skeleton table: dagger or scabbard as its own node in the
+  left hand. Mesh parts get the region `weapon_l`; `other_hand(...)` does it by itself.
 
 **Bow, staff, long skirt**
 

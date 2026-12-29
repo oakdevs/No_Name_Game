@@ -9,6 +9,7 @@ SKELETON = {
     "shoulder": (0.122, 0.745, -0.012), "neck": (0, 0.873, -0.030), "waist": 0.626,
     "elbow": (0.176, 0.626, -0.024), "hand": (0.248, 0.468, 0.022),
     "weapon": {"hand": "r", "way": (0, 0.10, 1), "edge": (0, -1, 0), "tip": (0.295, -0.020), "base": (0.055, 0.020)},
+    "weapon_l": {"hand": "l", "way": (0, 0.10, 1), "edge": (0, -1, 0), "tip": (0.295, -0.020), "base": (0.055, 0.020)},
 }
 F = Fighter("corvin", SKELETON, {
     "Skin": painted("corvin_face.png", 0.62, faces=4), "Hair": painted("corvin_hair.png", 0.66, 0.03),
