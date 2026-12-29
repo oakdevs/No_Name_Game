@@ -183,7 +183,6 @@ func _ensure_ui_built() -> void:
 	_marker.size = _marker.texture.get_size() if _marker.texture != null else Vector2.ZERO
 	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_marker.visible = false
-	_marker.z_index = 4
 	_motion_root.add_child(_marker)
 
 

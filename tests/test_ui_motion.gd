@@ -284,6 +284,7 @@ func _test_action_menu_motion(t: TestContext) -> void:
 	t.assert_true(menu._marker.visible, "Selection marker should be visible for active option")
 	t.assert_eq(menu._marker.scale, Vector2.ONE, "Selection marker scale sane headless")
 	t.assert_eq(menu._marker.modulate.a, 1.0, "Selection marker alpha sane headless")
+	t.assert_eq(menu._marker.z_index, 0, "The marker must not show through a screen opened on top of the menu")
 	t.assert_true(menu._active_button == menu._buttons[0], "First enabled option should be active")
 	t.assert_true(is_finite(menu._marker.position.x) and is_finite(menu._marker.position.y), "Marker position finite")
 	var panel_right: float = menu._panel.position.x + maxf(menu._panel.size.x, ActionMenu.MENU_MIN_WIDTH)
