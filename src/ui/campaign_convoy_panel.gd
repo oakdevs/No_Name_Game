@@ -1628,7 +1628,7 @@ func _focus_default() -> void:
 		target = _focused_control
 	_focused_control = target
 	if target.is_inside_tree() and target.focus_mode != Control.FOCUS_NONE:
-		target.call_deferred("grab_focus")
+		UiScreen.focus_deferred(target)
 
 
 func _rebuild_focus_ring() -> void:

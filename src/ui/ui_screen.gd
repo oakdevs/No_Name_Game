@@ -40,6 +40,18 @@ func handle_semantic_action(_action: String) -> bool:
 	return false
 
 
+## Focuses a control at the end of the frame, unless its screen has closed by then.
+static func focus_deferred(ctrl: Control) -> void:
+	if ctrl != null:
+		_focus_if_open.call_deferred(ctrl.get_instance_id())
+
+
+static func _focus_if_open(ctrl_id: int) -> void:
+	var ctrl: Control = instance_from_id(ctrl_id) as Control
+	if ctrl != null and ctrl.is_inside_tree() and ctrl.focus_mode != Control.FOCUS_NONE:
+		ctrl.grab_focus()
+
+
 static func can_animate(node: CanvasItem) -> bool:
 	if node == null or not is_instance_valid(node):
 		return false

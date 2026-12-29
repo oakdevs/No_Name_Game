@@ -1307,34 +1307,13 @@ class _CutsceneScrim extends Control:
 		if w <= 1.0 or h <= 1.0:
 			return
 		# Vertical darkening gradient (darker at top & bottom)
-		var bands: int = 20
-		for i: int in range(bands):
-			var t0: float = float(i) / float(bands)
-			var t1: float = float(i + 1) / float(bands)
-			var tm: float = (t0 + t1) * 0.5
-			var a_top: float = 0.44 * pow(maxf(0.0, 1.0 - tm * 1.8), 2.0)
-			var a_bot: float = 0.66 * pow(maxf(0.0, (tm - 0.42) / 0.58), 2.2)
-			var alpha: float = clampf(maxf(a_top, a_bot) + 0.05, 0.0, 0.82)
-			draw_rect(Rect2(0.0, floorf(t0 * h), w, ceilf((t1 - t0) * h) + 1.0), Color(0.015, 0.02, 0.035, alpha), true)
-
-		# Side vignette columns
-		var cols: int = 14
-		var side_w: float = w * 0.17
-		for i: int in range(cols):
-			var f: float = float(i) / float(cols)
-			var alpha_side: float = (1.0 - f) * (1.0 - f) * 0.46
-			var cw: float = side_w / float(cols)
-			var col: Color = Color(0.01, 0.015, 0.03, alpha_side)
-			draw_rect(Rect2(float(i) * cw, 0.0, cw + 1.0, h), col, true)
-			draw_rect(Rect2(w - float(i + 1) * cw, 0.0, cw + 1.0, h), col, true)
-
-		# Subtle top & bottom corner darkening for cinematic framing
-		for ring: int in range(6):
-			var f2: float = float(ring) / 6.0
-			var bw: float = w * 0.25 * (1.0 - f2)
-			var bh: float = h * 0.20 * (1.0 - f2)
-			var corner_col: Color = Color(0.0, 0.0, 0.01, 0.05)
-			draw_rect(Rect2(0.0, 0.0, bw, bh), corner_col, true)
-			draw_rect(Rect2(w - bw, 0.0, bw, bh), corner_col, true)
-			draw_rect(Rect2(0.0, h - bh, bw, bh), corner_col, true)
-			draw_rect(Rect2(w - bw, h - bh, bw, bh), corner_col, true)
+		var alphas: PackedFloat32Array = PackedFloat32Array()
+		for i: int in range(21):
+			var t: float = float(i) / 20.0
+			var a_top: float = 0.44 * pow(maxf(0.0, 1.0 - t * 1.8), 2.0)
+			var a_bot: float = 0.66 * pow(maxf(0.0, (t - 0.42) / 0.58), 2.2)
+			alphas.append(clampf(maxf(a_top, a_bot) + 0.05, 0.0, 0.82))
+		TacticalUiTheme.draw_alpha_gradient(self, Rect2(0.0, 0.0, w, h), Color(0.015, 0.02, 0.035), alphas, true)
+		TacticalUiTheme.draw_edge_vignette(
+			self, Rect2(0.0, 0.0, w, h), Color(0.01, 0.015, 0.03), 0.46, Vector2(w * 0.17, 0.0)
+		)

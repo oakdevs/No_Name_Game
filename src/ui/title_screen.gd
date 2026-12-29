@@ -190,19 +190,9 @@ class _TitleBackdrop extends Control:
 			draw_line(p0, p1, grid_col, 1.0)
 
 		# 4. Subtle dark edge vignette
-		var vig_steps: int = 8
-		var edge_w: float = size.x * 0.14
-		var edge_h: float = size.y * 0.12
-		for i: int in range(vig_steps):
-			var f: float = 1.0 - (float(i) / float(vig_steps))
-			var alpha: float = f * f * 0.12
-			var vcol: Color = Color(0.02, 0.03, 0.06, alpha)
-			var w_step: float = edge_w / float(vig_steps)
-			var h_step: float = edge_h / float(vig_steps)
-			draw_rect(Rect2(float(i) * w_step, 0.0, w_step + 1.0, size.y), vcol, true)
-			draw_rect(Rect2(size.x - float(i + 1) * w_step, 0.0, w_step + 1.0, size.y), vcol, true)
-			draw_rect(Rect2(0.0, float(i) * h_step, size.x, h_step + 1.0), vcol, true)
-			draw_rect(Rect2(0.0, size.y - float(i + 1) * h_step, size.x, h_step + 1.0), vcol, true)
+		TacticalUiTheme.draw_edge_vignette(
+			self, Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.06), 0.12, Vector2(size.x * 0.14, size.y * 0.12)
+		)
 
 		# 5. Thin ornate antique-gold frame inset
 		var inset: float = 14.0
@@ -219,23 +209,18 @@ class _TitleBackdrop extends Control:
 		draw_texture_rect(_hero_texture, cover, false)
 
 		# Dark cinematic vertical scrim so existing title/menu panels remain readable.
-		var scrim_bands: int = 30
-		for i: int in range(scrim_bands):
-			var t0: float = float(i) / float(scrim_bands)
-			var t1: float = float(i + 1) / float(scrim_bands)
-			var tm: float = (t0 + t1) * 0.5
-			var alpha: float = 0.22
-			if tm < 0.30:
-				alpha = lerpf(0.58, 0.30, tm / 0.30)
-			elif tm < 0.62:
-				alpha = lerpf(0.30, 0.24, (tm - 0.30) / 0.32)
+		var alphas: PackedFloat32Array = PackedFloat32Array()
+		for i: int in range(31):
+			var t: float = float(i) / 30.0
+			if t < 0.30:
+				alphas.append(lerpf(0.58, 0.30, t / 0.30))
+			elif t < 0.62:
+				alphas.append(lerpf(0.30, 0.24, (t - 0.30) / 0.32))
 			else:
-				alpha = lerpf(0.24, 0.72, (tm - 0.62) / 0.38)
-			draw_rect(
-				Rect2(0.0, floorf(t0 * size.y), size.x, ceilf((t1 - t0) * size.y) + 1.0),
-				Color(0.025, 0.035, 0.06, alpha),
-				true
-			)
+				alphas.append(lerpf(0.24, 0.72, (t - 0.62) / 0.38))
+		TacticalUiTheme.draw_alpha_gradient(
+			self, Rect2(Vector2.ZERO, size), Color(0.025, 0.035, 0.06), alphas, true
+		)
 
 		# Warm amber corner tint for a painterly storybook glow.
 		var amber: Color = Color(0.92, 0.66, 0.28)
@@ -249,19 +234,9 @@ class _TitleBackdrop extends Control:
 			draw_circle(Vector2(size.x * 0.90, size.y * 0.94), r * 0.8, Color(amber.r, amber.g, amber.b, a * 0.55))
 
 		# Edge vignette to frame the hero illustration.
-		var vig_steps: int = 8
-		var edge_w: float = size.x * 0.16
-		var edge_h: float = size.y * 0.14
-		for i: int in range(vig_steps):
-			var f: float = 1.0 - (float(i) / float(vig_steps))
-			var valpha: float = f * f * 0.16
-			var vcol: Color = Color(0.015, 0.02, 0.04, valpha)
-			var w_step: float = edge_w / float(vig_steps)
-			var h_step: float = edge_h / float(vig_steps)
-			draw_rect(Rect2(float(i) * w_step, 0.0, w_step + 1.0, size.y), vcol, true)
-			draw_rect(Rect2(size.x - float(i + 1) * w_step, 0.0, w_step + 1.0, size.y), vcol, true)
-			draw_rect(Rect2(0.0, float(i) * h_step, size.x, h_step + 1.0), vcol, true)
-			draw_rect(Rect2(0.0, size.y - float(i + 1) * h_step, size.x, h_step + 1.0), vcol, true)
+		TacticalUiTheme.draw_edge_vignette(
+			self, Rect2(Vector2.ZERO, size), Color(0.015, 0.02, 0.04), 0.16, Vector2(size.x * 0.16, size.y * 0.14)
+		)
 
 		# Subtle antique-gold frame inset preserved over the hero art.
 		var inset: float = 14.0
@@ -1466,7 +1441,7 @@ func _focus_default_button() -> void:
 		return
 	_active_pointer_ctrl = default_btn
 	if default_btn.is_inside_tree() and default_btn.focus_mode != Control.FOCUS_NONE:
-		default_btn.call_deferred("grab_focus")
+		UiScreen.focus_deferred(default_btn)
 
 
 func _focus_control(ctrl: Control) -> void:

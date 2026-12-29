@@ -1512,7 +1512,7 @@ func _focus_default_button() -> void:
 		target = _cancel_btn
 	_last_nav_focus = target
 	if target != null and target.is_inside_tree() and target.focus_mode != Control.FOCUS_NONE:
-		target.call_deferred("grab_focus")
+		UiScreen.focus_deferred(target)
 
 
 func _clear_children(container: Node) -> void:

@@ -26,6 +26,58 @@ const TEX_TITLE_EMBLEM: String = "res://assets/ui/title_emblem.png"
 const TEX_CURSOR_POINTER: String = "res://assets/ui/cursor_pointer.png"
 
 
+## Draws a smooth translucent gradient over rect. Alphas are evenly spaced samples along the
+## vertical (top to bottom) or horizontal (left to right) axis. Neighbouring strips share their
+## exact edge, so unlike overlapping rects they leave no dark seams.
+static func draw_alpha_gradient(
+	canvas: CanvasItem,
+	rect: Rect2,
+	color: Color,
+	alphas: PackedFloat32Array,
+	vertical: bool
+) -> void:
+	var strips: int = alphas.size() - 1
+	if strips < 1 or rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return
+	var span: Vector2 = Vector2(0.0, rect.size.y) if vertical else Vector2(rect.size.x, 0.0)
+	var side: Vector2 = Vector2(rect.size.x, 0.0) if vertical else Vector2(0.0, rect.size.y)
+	for i: int in range(strips):
+		var a0: float = alphas[i]
+		var a1: float = alphas[i + 1]
+		if a0 <= 0.0 and a1 <= 0.0:
+			continue
+		var p0: Vector2 = rect.position + span * (float(i) / float(strips))
+		var p1: Vector2 = rect.position + span * (float(i + 1) / float(strips))
+		var c0: Color = Color(color.r, color.g, color.b, a0)
+		var c1: Color = Color(color.r, color.g, color.b, a1)
+		canvas.draw_polygon(
+			PackedVector2Array([p0, p0 + side, p1 + side, p1]),
+			PackedColorArray([c0, c0, c1, c1])
+		)
+
+
+## Darkens the left/right and top/bottom edges of rect, fading quadratically to clear.
+static func draw_edge_vignette(
+	canvas: CanvasItem,
+	rect: Rect2,
+	color: Color,
+	peak_alpha: float,
+	edge: Vector2
+) -> void:
+	var fade_in: PackedFloat32Array = PackedFloat32Array()
+	for i: int in range(9):
+		var f: float = 1.0 - float(i) / 8.0
+		fade_in.append(f * f * peak_alpha)
+	var fade_out: PackedFloat32Array = fade_in.duplicate()
+	fade_out.reverse()
+	if edge.x > 0.0:
+		draw_alpha_gradient(canvas, Rect2(rect.position, Vector2(edge.x, rect.size.y)), color, fade_in, false)
+		draw_alpha_gradient(canvas, Rect2(rect.end.x - edge.x, rect.position.y, edge.x, rect.size.y), color, fade_out, false)
+	if edge.y > 0.0:
+		draw_alpha_gradient(canvas, Rect2(rect.position, Vector2(rect.size.x, edge.y)), color, fade_in, true)
+		draw_alpha_gradient(canvas, Rect2(rect.position.x, rect.end.y - edge.y, rect.size.x, edge.y), color, fade_out, true)
+
+
 static func load_ui_texture(res_path: String) -> Texture2D:
 	if ResourceLoader.exists(res_path) and _is_imported_texture_usable(res_path):
 		var loaded: Resource = ResourceLoader.load(res_path)

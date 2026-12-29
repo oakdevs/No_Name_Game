@@ -304,7 +304,7 @@ func _focus_first_enabled() -> void:
 			_update_hint_for_button(btn)
 			_update_marker(true)
 			if btn.is_inside_tree() and btn.focus_mode != Control.FOCUS_NONE:
-				btn.call_deferred("grab_focus")
+				UiScreen.focus_deferred(btn)
 			return
 	_active_button = null
 	_update_marker(true)

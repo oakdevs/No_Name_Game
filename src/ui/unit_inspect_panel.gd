@@ -2234,7 +2234,7 @@ func _focus_default() -> void:
 		return
 	_last_focused = _close_btn
 	if _close_btn.is_inside_tree() and _close_btn.focus_mode != Control.FOCUS_NONE:
-		_close_btn.call_deferred("grab_focus")
+		UiScreen.focus_deferred(_close_btn)
 
 
 func _get_current_focus() -> Control:

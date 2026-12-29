@@ -232,7 +232,10 @@ func update_turn_info(
 	_update_unit_counts_label(maxi(0, resolved_ready))
 
 	_last_can_rollback = can_rollback
-	_rollback_btn.disabled = (not can_rollback) or _replay_banner_active
+	var is_player_phase: bool = _last_turn_faction == "player"
+	_rollback_btn.disabled = (not can_rollback) or _replay_banner_active or not is_player_phase
+	_end_turn_btn.disabled = not is_player_phase
+	_pause_btn.disabled = not is_player_phase and not _replay_banner_active
 	if _replay_banner_active:
 		_rollback_btn.visible = false
 		_end_turn_btn.visible = false
@@ -309,6 +312,12 @@ func update_minimap(
 		_update_unit_counts_label(_count_ready_players(state))
 
 
+static func _label_text_width(label: Label) -> float:
+	return label.get_theme_font("font").get_string_size(
+		label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")
+	).x
+
+
 func update_unit_card(unit: UnitInstance, registry: DataRegistry) -> void:
 	_ensure_ui_built()
 	if unit == null:
@@ -334,6 +343,9 @@ func update_unit_card(unit: UnitInstance, registry: DataRegistry) -> void:
 		if cdef != null and cdef.name != "":
 			class_name_text = cdef.name
 	_unit_class_label.text = class_name_text
+	# Split the row by text width so a long class name is not cut off next to a short unit name.
+	_unit_name_label.size_flags_stretch_ratio = maxf(1.0, _label_text_width(_unit_name_label))
+	_unit_class_label.size_flags_stretch_ratio = maxf(1.0, _label_text_width(_unit_class_label))
 
 	if not unit.alive:
 		_unit_status_label.text = "DEFEATED"
@@ -1177,7 +1189,7 @@ func show_battle_result(
 	var restart_idx: int = nav_buttons.find(_result_restart_btn)
 	_result_focus_index = maxi(0, restart_idx)
 	if is_inside_tree():
-		_result_restart_btn.call_deferred("grab_focus")
+		UiScreen.focus_deferred(_result_restart_btn)
 
 
 static func format_result_badge(raw: String) -> String:
@@ -1648,6 +1660,7 @@ func _build_unit_card() -> void:
 	_unit_name_label.text = "Unit"
 	_unit_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_unit_name_label.clip_text = true
+	_unit_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_unit_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_unit_name_label.add_theme_font_size_override("font_size", 15)
 	_unit_name_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
@@ -1679,6 +1692,7 @@ func _build_unit_card() -> void:
 	_unit_class_label.text = "Class"
 	_unit_class_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_unit_class_label.clip_text = true
+	_unit_class_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_unit_class_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_unit_class_label.add_theme_font_size_override("font_size", 13)
 	_unit_class_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)

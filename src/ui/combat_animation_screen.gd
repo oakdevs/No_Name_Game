@@ -3794,8 +3794,8 @@ class _ArenaBackdrop extends Control:
 			sky_mid = Color("#4a729c")
 			sky_low = Color("#a8c7e0")
 
-		_draw_vertical_gradient(Rect2(0.0, 0.0, w, HORIZON_Y * 0.56), sky_top, sky_mid, 10)
-		_draw_vertical_gradient(Rect2(0.0, HORIZON_Y * 0.56, w, HORIZON_Y * 0.48), sky_mid, sky_low, 10)
+		_draw_vertical_gradient(Rect2(0.0, 0.0, w, HORIZON_Y * 0.56), sky_top, sky_mid)
+		_draw_vertical_gradient(Rect2(0.0, HORIZON_Y * 0.56, w, HORIZON_Y * 0.48), sky_mid, sky_low)
 
 		# Subtle sun / glow orb near horizon
 		var sun_col: Color = Color(1.0, 0.58, 0.22, 0.28) if has_fire else Color(1.0, 0.94, 0.78, 0.22)
@@ -3824,8 +3824,7 @@ class _ArenaBackdrop extends Control:
 		_draw_vertical_gradient(
 			Rect2(0.0, HORIZON_Y - 12.0, w, 24.0),
 			Color(sky_low.r, sky_low.g, sky_low.b, 0.0),
-			Color(sky_low.r, sky_low.g, sky_low.b, 0.24),
-			5
+			Color(sky_low.r, sky_low.g, sky_low.b, 0.24)
 		)
 
 		# 5. Collateral Terrain Change Glow Pulse
@@ -3847,12 +3846,16 @@ class _ArenaBackdrop extends Control:
 			_draw_floor_shadow(_right_shadow_x, GROUND_Y + 2.0, _right_shadow_lift)
 
 
-	func _draw_vertical_gradient(rect: Rect2, top_col: Color, bot_col: Color, bands: int) -> void:
-		var step_h: float = rect.size.y / float(maxi(1, bands))
-		for i: int in range(bands):
-			var t: float = float(i) / float(maxi(1, bands - 1))
-			var col: Color = top_col.lerp(bot_col, t)
-			draw_rect(Rect2(rect.position.x, rect.position.y + float(i) * step_h, rect.size.x, step_h + 1.0), col)
+	## One quad with per-vertex colours: overlapping bands showed as dark lines when translucent.
+	func _draw_vertical_gradient(rect: Rect2, top_col: Color, bot_col: Color) -> void:
+		if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+			return
+		var right: Vector2 = Vector2(rect.size.x, 0.0)
+		var down: Vector2 = Vector2(0.0, rect.size.y)
+		draw_polygon(
+			PackedVector2Array([rect.position, rect.position + right, rect.end, rect.position + down]),
+			PackedColorArray([top_col, top_col, bot_col, bot_col])
+		)
 
 
 	func _draw_distant_horizon(w: float, has_fire: bool, has_desert: bool, has_fort: bool, has_mountain: bool) -> void:
@@ -4049,7 +4052,7 @@ class _ArenaBackdrop extends Control:
 			"bridge":
 				# Timber bridge deck over shimmering deep-blue water
 				var deck_h: float = rect.size.y * 0.64
-				_draw_vertical_gradient(Rect2(rect.position.x, rect.position.y, rect.size.x, deck_h), Color("#a27446"), Color("#6d4928"), 6)
+				_draw_vertical_gradient(Rect2(rect.position.x, rect.position.y, rect.size.x, deck_h), Color("#a27446"), Color("#6d4928"))
 				# Plank seams
 				var plank_step: float = 30.0
 				var px: float = rect.position.x + 12.0
@@ -4060,14 +4063,14 @@ class _ArenaBackdrop extends Control:
 				draw_rect(Rect2(rect.position.x, rect.position.y + deck_h - 4.0, rect.size.x, 6.0), Color("#472e18"))
 				# Flowing blue water beneath bridge
 				var water_rect: Rect2 = Rect2(rect.position.x, rect.position.y + deck_h + 2.0, rect.size.x, rect.size.y - deck_h)
-				_draw_vertical_gradient(water_rect, Color("#1f5e99"), Color("#123963"), 5)
+				_draw_vertical_gradient(water_rect, Color("#1f5e99"), Color("#123963"))
 				for r_idx: int in range(6):
 					var rx: float = rect.position.x + fmod(float(r_idx) * 68.0 + _time * 24.0, rect.size.x - 24.0)
 					var ry: float = water_rect.position.y + 8.0 + float(r_idx % 3) * 9.0
 					draw_line(Vector2(rx, ry), Vector2(rx + 26.0, ry), Color(0.68, 0.88, 1.0, 0.42), 2.0)
 				return
 			"water":
-				_draw_vertical_gradient(rect, Color("#2c74b8"), Color("#153d69"), 8)
+				_draw_vertical_gradient(rect, Color("#2c74b8"), Color("#153d69"))
 				for w_idx: int in range(9):
 					var wx: float = rect.position.x + fmod(float(w_idx) * 52.0 + _time * 18.0, rect.size.x - 30.0)
 					var wy: float = rect.position.y + 14.0 + float(w_idx % 4) * 20.0
@@ -4091,7 +4094,7 @@ class _ArenaBackdrop extends Control:
 			_:
 				pass
 
-		_draw_vertical_gradient(rect, top_col, bot_col, 8)
+		_draw_vertical_gradient(rect, top_col, bot_col)
 
 		# Stylized terrain surface details
 		match tid:
@@ -4824,25 +4827,17 @@ class _CinematicBackdrop extends Control:
 		# Dark cinematic tint over the art so the framed theatre panel pops
 		draw_rect(Rect2(0.0, 0.0, w, h), Color(0.02, 0.03, 0.06, 0.44), true)
 
-		# Top/bottom readability gradient bands
-		var bands: int = 14
-		for i: int in range(bands):
-			var t0: float = float(i) / float(bands)
-			var t1: float = float(i + 1) / float(bands)
-			var top_a: float = (1.0 - t0) * (1.0 - t0) * 0.46
-			var bot_a: float = t0 * t0 * 0.52
-			draw_rect(Rect2(0.0, floorf(t0 * h), w, ceilf((t1 - t0) * h) + 1.0), Color(0.01, 0.015, 0.03, maxf(top_a, bot_a)), true)
+		# Top/bottom readability gradient
+		var alphas: PackedFloat32Array = PackedFloat32Array()
+		for i: int in range(15):
+			var t: float = float(i) / 14.0
+			alphas.append(maxf((1.0 - t) * (1.0 - t) * 0.46, t * t * 0.52))
+		TacticalUiTheme.draw_alpha_gradient(self, Rect2(0.0, 0.0, w, h), Color(0.01, 0.015, 0.03), alphas, true)
 
 		# Pillar fade at left/right edges
-		var cols: int = 12
-		var side_w: float = w * 0.15
-		for i: int in range(cols):
-			var f: float = float(i) / float(cols)
-			var side_a: float = (1.0 - f) * (1.0 - f) * 0.44
-			var cw: float = side_w / float(cols)
-			var col: Color = Color(0.01, 0.015, 0.028, side_a)
-			draw_rect(Rect2(float(i) * cw, 0.0, cw + 1.0, h), col, true)
-			draw_rect(Rect2(w - float(i + 1) * cw, 0.0, cw + 1.0, h), col, true)
+		TacticalUiTheme.draw_edge_vignette(
+			self, Rect2(0.0, 0.0, w, h), Color(0.01, 0.015, 0.028), 0.44, Vector2(w * 0.15, 0.0)
+		)
 
 		# Slim cinematic letterbox bars
 		var bar_h: float = clampf(h * 0.055, 18.0, 40.0)
@@ -4860,16 +4855,6 @@ class _StageVignette extends Control:
 		var h: float = size.y
 		if w <= 1.0 or h <= 1.0:
 			return
-		var steps: int = 8
-		var edge_w: float = w * 0.16
-		var edge_h: float = h * 0.20
-		var w_step: float = edge_w / float(steps)
-		var h_step: float = edge_h / float(steps)
-		for i: int in range(steps):
-			var f: float = 1.0 - float(i) / float(steps)
-			var alpha: float = f * f * 0.24
-			var vcol: Color = Color(0.01, 0.015, 0.03, alpha)
-			draw_rect(Rect2(float(i) * w_step, 0.0, w_step + 1.0, h), vcol, true)
-			draw_rect(Rect2(w - float(i + 1) * w_step, 0.0, w_step + 1.0, h), vcol, true)
-			draw_rect(Rect2(0.0, float(i) * h_step, w, h_step + 1.0), vcol, true)
-			draw_rect(Rect2(0.0, h - float(i + 1) * h_step, w, h_step + 1.0), vcol, true)
+		TacticalUiTheme.draw_edge_vignette(
+			self, Rect2(0.0, 0.0, w, h), Color(0.01, 0.015, 0.03), 0.24, Vector2(w * 0.16, h * 0.20)
+		)

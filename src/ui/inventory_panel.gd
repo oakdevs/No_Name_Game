@@ -1346,7 +1346,7 @@ func _focus_default_control() -> void:
 	if target is BaseButton and (target as BaseButton).disabled:
 		return
 	if target.is_inside_tree() and target.focus_mode != Control.FOCUS_NONE:
-		target.call_deferred("grab_focus")
+		UiScreen.focus_deferred(target)
 
 
 func _clear_children(container: Node) -> void:

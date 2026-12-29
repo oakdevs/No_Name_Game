@@ -614,7 +614,7 @@ func _focus_default() -> void:
 	if _button_to_unit_id.has(target):
 		_focused_unit_id = String(_button_to_unit_id[target])
 	if target.is_inside_tree() and target.focus_mode != Control.FOCUS_NONE:
-		target.call_deferred("grab_focus")
+		UiScreen.focus_deferred(target)
 
 
 func _get_current_focus() -> Control:

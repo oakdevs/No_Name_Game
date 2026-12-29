@@ -12,6 +12,9 @@ const OUTLINE_COLOR: Color = Color(0.035, 0.045, 0.065, 0.96)
 
 # Optional Baku-rendered 3D combat flipbook strips (horizontal 8x 320x320 cells).
 const COMBAT_ANIM_DIR: String = "res://assets/animations/combat/"
+## The strips show one generic fighter per weapon type, not the unit that is attacking, so drawing
+## them makes every attacker turn into someone else mid-swing. Off: the unit's own body attacks.
+const DRAW_COMBAT_ANIM_STRIPS: bool = false
 const COMBAT_ANIM_STYLES: PackedStringArray = [
 	"slash", "thrust", "heavy", "claw", "bow_release", "cast",
 ]
@@ -1518,7 +1521,7 @@ func _draw() -> void:
 
 	# Optional Baku-rendered flipbook replaces the procedural body during strike states.
 	var flipbook_style: String = get_active_flipbook_style()
-	if flipbook_style != "":
+	if DRAW_COMBAT_ANIM_STRIPS and flipbook_style != "":
 		var sheet: Texture2D = load_combat_anim_sheet(flipbook_style)
 		if sheet != null:
 			_draw_flipbook_frame(sheet)

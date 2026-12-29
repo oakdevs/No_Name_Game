@@ -896,7 +896,7 @@ func _focus_default() -> void:
 		return
 	_last_focused = _resume_btn
 	if _resume_btn.is_inside_tree() and _resume_btn.focus_mode != Control.FOCUS_NONE:
-		_resume_btn.call_deferred("grab_focus")
+		UiScreen.focus_deferred(_resume_btn)
 
 
 func _get_current_focus() -> Control:
@@ -1196,7 +1196,7 @@ func _focus_rebind_button(action: String) -> void:
 		var rbtn: Button = _rebind_buttons[action] as Button
 		if rbtn != null and rbtn.is_inside_tree() and rbtn.focus_mode != Control.FOCUS_NONE:
 			_last_focused = rbtn
-			rbtn.call_deferred("grab_focus")
+			UiScreen.focus_deferred(rbtn)
 
 
 func _on_rebind_pressed(action: String) -> void:
