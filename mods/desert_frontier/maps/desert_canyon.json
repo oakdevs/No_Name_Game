@@ -1409,7 +1409,7 @@
     },
     {
       "unit_id": "player_4",
-      "character_id": "cavalier_1",
+      "character_id": "aldric_lancer",
       "faction": "player",
       "x": 12,
       "y": 12,
@@ -1417,7 +1417,7 @@
     },
     {
       "unit_id": "player_5",
-      "character_id": "archer_1",
+      "character_id": "talia",
       "faction": "player",
       "x": 8,
       "y": 14,

@@ -55,6 +55,57 @@
     "sprite_id": "unit_maren",
     "ai_profile": "ranged"
   },
+  "aldric_lancer": {
+    "id": "aldric_lancer",
+    "name": "Aldric",
+    "faction": "player",
+    "starting_class_id": "cavalier",
+    "stat_mods": {
+      "str": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "iron_lance"
+    },
+    "starting_bag": ["iron_sword"],
+    "portrait_id": "portrait_aldric",
+    "sprite_id": "class_cavalier",
+    "ai_profile": "aggressive"
+  },
+  "talia": {
+    "id": "talia",
+    "name": "Talia",
+    "faction": "player",
+    "starting_class_id": "archer",
+    "stat_mods": {
+      "dex": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "iron_bow"
+    },
+    "starting_bag": [],
+    "portrait_id": "portrait_faye",
+    "sprite_id": "class_archer",
+    "ai_profile": "ranged"
+  },
+  "bram": {
+    "id": "bram",
+    "name": "Bram",
+    "faction": "player",
+    "starting_class_id": "brigand",
+    "stat_mods": {
+      "hp": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "iron_axe"
+    },
+    "starting_bag": ["hand_axe"],
+    "portrait_id": "portrait_garrison_captain",
+    "sprite_id": "class_brigand",
+    "ai_profile": "aggressive"
+  },
   "brigand_1": {
     "id": "brigand_1",
     "name": "River Raider",

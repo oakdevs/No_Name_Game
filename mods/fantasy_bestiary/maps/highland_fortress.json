@@ -2022,7 +2022,7 @@
     },
     {
       "unit_id": "enemy_4",
-      "character_id": "krex",
+      "character_id": "highland_scaleblade",
       "faction": "enemy",
       "x": 7,
       "y": 7,
@@ -2030,7 +2030,7 @@
     },
     {
       "unit_id": "enemy_5",
-      "character_id": "krex",
+      "character_id": "highland_scaleblade",
       "faction": "enemy",
       "x": 15,
       "y": 7,

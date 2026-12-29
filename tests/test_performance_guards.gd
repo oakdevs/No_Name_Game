@@ -1245,6 +1245,7 @@ func _test_difficulty_setup_and_progress_manager_budget(t: TestContext) -> void:
 	var map_ids: PackedStringArray = reg.list_ids("maps")
 	t.assert_gt(float(map_ids.size()), 0.0, "Registry must expose at least one map")
 	var progress_map_ids: PackedStringArray = map_ids
+	progress_map_ids.sort()
 
 	# --- ProgressManager record / save / load roundtrip on a temp user:// path ---
 	var progress_start_usec: int = Time.get_ticks_usec()

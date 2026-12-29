@@ -1,6 +1,7 @@
 {
   "id": "frostspire_pass",
   "name": "Frostspire Pass",
+  "order": 1,
   "width": 22,
   "height": 18,
   "default_terrain": "snow",

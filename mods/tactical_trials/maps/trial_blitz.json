@@ -1,6 +1,7 @@
 {
   "id": "trial_blitz",
   "name": "Trial I - Blitz at the Crossing",
+  "order": 1,
   "width": 14,
   "height": 12,
   "default_terrain": "plains",

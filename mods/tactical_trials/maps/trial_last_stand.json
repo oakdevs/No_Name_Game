@@ -1,6 +1,7 @@
 {
   "id": "trial_last_stand",
   "name": "Trial II - The Last Stand",
+  "order": 2,
   "width": 16,
   "height": 12,
   "default_terrain": "plains",
@@ -351,13 +352,11 @@
       "spawns": [
         {
           "unit_id": "stand_wave2_hexer",
-          "character_id": "maren",
+          "character_id": "trial_hexer",
           "faction": "enemy",
           "x": 11,
           "y": 9,
-          "display_name": "Highland Hexer",
-          "portrait_id": "portrait_maren",
-          "sprite_id": "unit_maren"
+          "display_name": "Highland Hexer"
         }
       ]
     },

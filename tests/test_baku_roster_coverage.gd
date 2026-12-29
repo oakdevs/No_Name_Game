@@ -61,6 +61,24 @@ func _expected_ids(class_ids: PackedStringArray, character_ids: PackedStringArra
 	return ids
 
 
+## A character may leave out its own GLB only when its starting class has a class mini to stand in.
+func _uses_class_mini(reg: DataRegistry, char_id: String) -> bool:
+	var char_def: CharacterDef = reg.get_character_def(char_id)
+	return (
+		char_def != null
+		and not FileAccess.file_exists(UnitView.get_mini_glb_path(char_id))
+		and FileAccess.file_exists(UnitView.get_mini_glb_path(char_def.starting_class_id))
+	)
+
+
+func _characters_with_own_mini(reg: DataRegistry) -> PackedStringArray:
+	var ids: PackedStringArray = PackedStringArray()
+	for char_id: String in reg.list_ids("characters"):
+		if not _uses_class_mini(reg, char_id):
+			ids.append(char_id)
+	return ids
+
+
 func _count_meshes(node: Node) -> int:
 	if node == null or not is_instance_valid(node):
 		return 0
@@ -112,8 +130,7 @@ func _test_glb_contract_and_union(t: TestContext) -> void:
 	if reg == null:
 		return
 	var class_ids: PackedStringArray = reg.list_ids("classes")
-	var character_ids: PackedStringArray = reg.list_ids("characters")
-	var expected_ids: Array[String] = _expected_ids(class_ids, character_ids)
+	var expected_ids: Array[String] = _expected_ids(class_ids, _characters_with_own_mini(reg))
 	var expected_lookup: Dictionary = {}
 	for id: String in expected_ids:
 		expected_lookup[id] = true
@@ -159,7 +176,7 @@ func _test_glb_contract_and_union(t: TestContext) -> void:
 	t.assert_eq(
 		disk_glb_count,
 		expected_ids.size(),
-		"Disk mini GLB count must match unique class+character roster count"
+		"Disk mini GLB count must match classes plus characters with their own mini"
 	)
 
 	for id: String in expected_ids:
@@ -246,7 +263,7 @@ func _test_unit_view_resolution(t: TestContext) -> void:
 		return
 	var class_ids: PackedStringArray = reg.list_ids("classes")
 	var character_ids: PackedStringArray = reg.list_ids("characters")
-	var expected_ids: Array[String] = _expected_ids(class_ids, character_ids)
+	var expected_ids: Array[String] = _expected_ids(class_ids, _characters_with_own_mini(reg))
 
 	UnitView.clear_mini_cache()
 	t.assert_true(UnitView._mini_scene_cache.is_empty(), "Mini cache must start empty after clear")
@@ -271,7 +288,7 @@ func _test_unit_view_resolution(t: TestContext) -> void:
 	var uv: UnitView = UnitView.new()
 	container.add_child(uv)
 
-	# Every character resolves its own character mini in starting class, then
+	# Every character resolves its own mini (or its class mini) in starting class, then
 	# swaps to its active class mini when active_class_id changes.
 	for i: int in range(character_ids.size()):
 		var char_id: String = character_ids[i]
@@ -281,7 +298,8 @@ func _test_unit_view_resolution(t: TestContext) -> void:
 		var starting_class: String = char_def.starting_class_id
 		t.assert_true(class_ids.has(starting_class), "Character '%s' starting class exists" % char_id)
 		t.assert_true(UnitView.has_mini_glb(starting_class), "Starting class '%s' has imported mini" % starting_class)
-		t.assert_true(UnitView.has_mini_glb(char_id), "Character '%s' has imported mini" % char_id)
+		var expected_key: String = starting_class if _uses_class_mini(reg, char_id) else char_id
+		t.assert_true(UnitView.has_mini_glb(expected_key), "Character '%s' has imported mini" % char_id)
 
 		var unit: UnitInstance = UnitInstance.create_from_spawn(
 			{
@@ -299,8 +317,8 @@ func _test_unit_view_resolution(t: TestContext) -> void:
 		uv.setup(unit, reg, Vector3.ZERO)
 		t.assert_eq(
 			uv.get_resolved_mini_key(),
-			char_id,
-			"Starting-class character '%s' must resolve character mini" % char_id
+			expected_key,
+			"Starting-class character '%s' must resolve mini '%s'" % [char_id, expected_key]
 		)
 		t.assert_true(uv.get_has_3d_mini(), "Character '%s' must mount visible 3D mini" % char_id)
 		t.assert_not_null(uv._model_node, "Character '%s' must instantiate MiniModel" % char_id)

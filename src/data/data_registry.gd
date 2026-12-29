@@ -59,6 +59,8 @@ var _skills: Dictionary = {}
 var _raw_skills: Dictionary = {}
 var _maps: Dictionary = {}
 var _raw_maps: Dictionary = {}
+## Map id -> position of the pack that introduced it.
+var _map_pack_index: Dictionary = {}
 
 
 func load_all(extra_pack_dirs: Array[String] = []) -> Array[String]:
@@ -128,6 +130,9 @@ func load_all(extra_pack_dirs: Array[String] = []) -> Array[String]:
 		_merge_collection_file(pdir + "/items.json", raw_items, errors)
 		_merge_collection_file(pdir + "/skills.json", raw_skills, errors)
 		_merge_maps_dir(pdir + "/maps", raw_maps, errors)
+		for map_id: Variant in raw_maps.keys():
+			if not _map_pack_index.has(String(map_id)):
+				_map_pack_index[String(map_id)] = _manifests.find(manifest)
 
 	# 5. Hydrate typed schema instances.
 	_ruleset = RulesetDef.from_dict(raw_ruleset)
@@ -232,7 +237,27 @@ func list_ids(category: String) -> PackedStringArray:
 	for k: Variant in store.keys():
 		result.append(String(k))
 	result.sort()
+	if category == "maps":
+		var map_ids: Array[String] = []
+		map_ids.assign(Array(result))
+		map_ids.sort_custom(_compare_maps)
+		result = PackedStringArray(map_ids)
 	return result
+
+
+## Maps are listed by pack, then by their optional order, then by name.
+func _compare_maps(id_a: String, id_b: String) -> bool:
+	var pack_a: int = int(_map_pack_index.get(id_a, 0))
+	var pack_b: int = int(_map_pack_index.get(id_b, 0))
+	if pack_a != pack_b:
+		return pack_a < pack_b
+	var map_a: MapDef = _maps[id_a] as MapDef
+	var map_b: MapDef = _maps[id_b] as MapDef
+	if map_a.order != map_b.order:
+		return map_a.order < map_b.order
+	if map_a.name != map_b.name:
+		return map_a.name.naturalnocasecmp_to(map_b.name) < 0
+	return id_a < id_b
 
 
 func get_manifests() -> Array[ManifestDef]:
@@ -253,6 +278,7 @@ func _clear() -> void:
 	_raw_skills.clear()
 	_maps.clear()
 	_raw_maps.clear()
+	_map_pack_index.clear()
 
 
 func _normalize_dir(path: String) -> String:

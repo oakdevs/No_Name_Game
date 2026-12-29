@@ -1,6 +1,7 @@
 {
   "id": "glacier_keep",
   "name": "Glacier Keep",
+  "order": 2,
   "width": 24,
   "height": 18,
   "default_terrain": "snow",

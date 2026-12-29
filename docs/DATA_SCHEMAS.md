@@ -310,6 +310,7 @@ Supported effect ops: `add`, `mul`, `override` on combat/unit stats (`atk`, `def
 }
 ```
 *Tiles omitted from `tiles` inherit `default_terrain` and its `default_elevation`.*
+- `order` (optional integer, default 0): place in the pack's map list. Maps are listed by pack (load order), then `order`, then `name`. A mod that overrides an existing map keeps that map's original pack position.
 
 ### 8.1 Optional Map Presentation, Objective & Reinforcement Fields (all optional; defaults preserve legacy behavior)
 - `backdrop_id: String` — art key for `res://assets/backdrops/backdrop_<backdrop_id>.png`. Defaults to `map_id`.
@@ -396,6 +397,9 @@ Corrupt/missing files load as empty progress without crashing. `record_result(ma
 - `roster: Dictionary` (`character_id -> entry`) — carried-over unit progression snapshots with fields `level`, `xp`, `active_class_id`, `job_xp`, `mastered_classes`, `level_bonus_stats`, `equipment`, `bag`, `fallen`.
 - `bonds: Dictionary` (`"char_a|char_b" -> int`, optional, default `{}`) — canonical alphabetically sorted character pair keys mapped to support bond points (`0..100`; ranks `C >= 20`, `B >= 50`, `A >= 80`).
 - `completed_maps: Array[String]` — unique cleared map IDs in completion order.
+- `roster_revision: int` (optional, default `0`) — goes up on every change to a unit's saved state (recorded battle, withdraw, deposit, equip, missing content set aside or returned) and on a campaign reset. Buying, selling and opening the panel do not change it.
+- `roster.<id>.missing_content` (optional, omitted when empty) — `{ active_class_id: String, equipment: { slot: item }, bag: [item] }`. Holds the class and items whose data pack is not installed. When the pack is back, equipment returns to its slot if that is free and the class can wield it, otherwise to the bag, or to the convoy when the bag is full. The class returns only if the unit is still on its starting class.
+- Campaign, progress, settings, suspend and replay files are written to `<file>.tmp` and then renamed. A campaign or progress file that cannot be read is copied to `<file>.bak` before it is overwritten.
 
 ## 11. User Settings (`user://settings.json` via `GameSettings`)
 ```json

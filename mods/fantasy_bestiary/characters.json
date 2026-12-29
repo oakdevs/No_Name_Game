@@ -60,6 +60,27 @@
     "sprite_id": "unit_lizardman",
     "ai_profile": "aggressive"
   },
+  "highland_scaleblade": {
+    "id": "highland_scaleblade",
+    "name": "Highland Scaleblade",
+    "faction": "enemy",
+    "starting_class_id": "vanguard",
+    "stat_mods": {
+      "hp": 3,
+      "str": 2,
+      "def": 2,
+      "res": -1
+    },
+    "personal_skills": ["bloodlust"],
+    "starting_equipment": {
+      "weapon": "silver_lance",
+      "accessory": "dragon_scale"
+    },
+    "starting_bag": ["javelin", "killer_edge", "vulnerary"],
+    "portrait_id": "portrait_wyvern",
+    "sprite_id": "class_vanguard",
+    "ai_profile": "aggressive"
+  },
   "rattlebones": {
     "id": "rattlebones",
     "name": "Rattlebones",

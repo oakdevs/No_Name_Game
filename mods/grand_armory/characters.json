@@ -6,7 +6,8 @@
     "starting_class_id": "mage",
     "stat_mods": {
       "mag": 1,
-      "spd": 2
+      "spd": 2,
+      "con": 4
     },
     "personal_skills": [
       "tailwind_attunement"
@@ -35,7 +36,8 @@
     "stat_mods": {
       "str": 1,
       "spd": 1,
-      "def": 1
+      "def": 1,
+      "con": 5
     },
     "personal_skills": [
       "oathbound_strike"

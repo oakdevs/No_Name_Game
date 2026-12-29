@@ -4,6 +4,8 @@ extends RefCounted
 
 var id: String = ""
 var name: String = ""
+## Place in the pack's map list; maps with the same order are listed by name.
+var order: int = 0
 var width: int = 0
 var height: int = 0
 var default_terrain: String = "plains"
@@ -38,6 +40,7 @@ static func from_dict(d: Dictionary) -> MapDef:
 	var m: MapDef = MapDef.new()
 	m.id = String(d.get("id", ""))
 	m.name = String(d.get("name", m.id))
+	m.order = int(d.get("order", 0))
 	m.width = int(d.get("width", 0))
 	m.height = int(d.get("height", 0))
 	m.default_terrain = String(d.get("default_terrain", "plains"))

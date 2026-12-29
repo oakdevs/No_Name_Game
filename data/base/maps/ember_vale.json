@@ -1,6 +1,7 @@
 {
   "id": "ember_vale",
   "name": "Ember Vale Bastion",
+  "order": 2,
   "width": 24,
   "height": 18,
   "default_terrain": "plains",
@@ -1703,7 +1704,7 @@
     },
     {
       "unit_id": "player_4",
-      "character_id": "cavalier_1",
+      "character_id": "aldric_lancer",
       "faction": "player",
       "x": 8,
       "y": 14,
@@ -1711,7 +1712,7 @@
     },
     {
       "unit_id": "player_5",
-      "character_id": "archer_1",
+      "character_id": "talia",
       "faction": "player",
       "x": 13,
       "y": 15,
@@ -1719,7 +1720,7 @@
     },
     {
       "unit_id": "player_6",
-      "character_id": "brigand_1",
+      "character_id": "bram",
       "faction": "player",
       "x": 7,
       "y": 13,
@@ -1891,7 +1892,7 @@
     {
       "kind": "dialogue",
       "speaker": "Bram",
-      "portrait_id": "portrait_brigand",
+      "portrait_id": "portrait_garrison_captain",
       "side": "left",
       "text": "Ha! Let the raiders sing of the day they tried to hold a gate against us.",
       "background": "ember_vale"

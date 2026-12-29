@@ -1,6 +1,7 @@
 {
   "id": "trial_iron_gauntlet",
   "name": "Trial IV - Iron Gauntlet",
+  "order": 4,
   "width": 20,
   "height": 16,
   "default_terrain": "plains",
@@ -261,7 +262,7 @@
     },
     {
       "unit_id": "gauntlet_aldric",
-      "character_id": "cavalier_1",
+      "character_id": "aldric_lancer",
       "faction": "player",
       "x": 2,
       "y": 9,
@@ -317,13 +318,11 @@
     },
     {
       "unit_id": "gauntlet_hexer",
-      "character_id": "maren",
+      "character_id": "trial_hexer",
       "faction": "enemy",
       "x": 13,
       "y": 9,
-      "display_name": "Pit Hexer",
-      "portrait_id": "portrait_maren",
-      "sprite_id": "unit_maren"
+      "display_name": "Pit Hexer"
     }
   ],
   "objective": {
@@ -416,7 +415,7 @@
     {
       "kind": "dialogue",
       "speaker": "Aldric",
-      "portrait_id": "portrait_cavalier",
+      "portrait_id": "portrait_aldric",
       "side": "left",
       "text": "That is the last of them! Even the pit champions are down.",
       "title": "",

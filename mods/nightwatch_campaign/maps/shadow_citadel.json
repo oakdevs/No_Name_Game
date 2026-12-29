@@ -1,6 +1,7 @@
 {
   "id": "shadow_citadel",
   "name": "Shadow Citadel",
+  "order": 2,
   "width": 20,
   "height": 16,
   "default_terrain": "plains",

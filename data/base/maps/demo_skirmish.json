@@ -1,6 +1,7 @@
 {
   "id": "demo_skirmish",
   "name": "Border Crossing",
+  "order": 1,
   "width": 20,
   "height": 16,
   "default_terrain": "plains",
@@ -1271,7 +1272,7 @@
     },
     {
       "unit_id": "player_4",
-      "character_id": "cavalier_1",
+      "character_id": "aldric_lancer",
       "faction": "player",
       "x": 12,
       "y": 11,
@@ -1279,7 +1280,7 @@
     },
     {
       "unit_id": "player_5",
-      "character_id": "archer_1",
+      "character_id": "talia",
       "faction": "player",
       "x": 6,
       "y": 11,

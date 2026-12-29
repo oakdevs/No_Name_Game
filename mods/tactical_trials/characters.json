@@ -38,6 +38,24 @@
     "sprite_id": "unit_trial_reaver",
     "ai_profile": "aggressive"
   },
+  "trial_hexer": {
+    "id": "trial_hexer",
+    "name": "Hexer",
+    "faction": "enemy",
+    "starting_class_id": "mage",
+    "stat_mods": {
+      "mag": 2,
+      "res": 1
+    },
+    "personal_skills": ["pack_tactics"],
+    "starting_equipment": {
+      "weapon": "fire_tome"
+    },
+    "starting_bag": ["vulnerary", "heal_staff", "ward_tonic"],
+    "portrait_id": "portrait_dark_mage",
+    "sprite_id": "class_mage",
+    "ai_profile": "ranged"
+  },
   "trial_commander": {
     "id": "trial_commander",
     "name": "Commander Thorne",
