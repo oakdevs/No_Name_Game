@@ -49,7 +49,6 @@ const EXPECTED_ITEMS: Dictionary = {
 		"item_type": "weapon", "weapon_category": "tome", "damage_type": "magical",
 		"might": 5, "hit": 85, "crit": 0, "weight": 3, "min_range": 1, "max_range": 2,
 		"max_uses": 25, "granted_skills": [], "effective_against": [],
-		"category_icon": true,
 	},
 	"shadow_cloak": {
 		"item_type": "accessory", "weapon_category": "", "damage_type": "",
@@ -251,10 +250,6 @@ func _test_icons(t: TestContext) -> void:
 
 	for key: Variant in EXPECTED_ITEMS.keys():
 		var item_id: String = String(key)
-		# Without a picture of its own yet: the icon of its category stands in.
-		if bool((EXPECTED_ITEMS[item_id] as Dictionary).get("category_icon", false)):
-			t.assert_not_null(IconLibrary.get_item_icon(reg.get_item_def(item_id)), "Category icon for " + item_id)
-			continue
 		var icon_res_path: String = "res://assets/icons/icon_%s.png" % item_id
 		var abs_path: String = ProjectSettings.globalize_path(icon_res_path)
 		t.assert_true(FileAccess.file_exists(abs_path), "Missing icon file for " + item_id)

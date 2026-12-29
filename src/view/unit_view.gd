@@ -938,15 +938,15 @@ func _get_class_emblem_icon_texture(family: String, accent: Color) -> Texture2D:
 	var icon_name: String = ""
 	match family:
 		"sword":
-			icon_name = "icon_cat_sword"
+			icon_name = "icon_sign_sword"
 		"lance":
-			icon_name = "icon_cat_lance"
+			icon_name = "icon_sign_lance"
 		"axe":
-			icon_name = "icon_cat_axe"
+			icon_name = "icon_sign_axe"
 		"bow":
-			icon_name = "icon_cat_bow"
+			icon_name = "icon_sign_bow"
 		"tome":
-			icon_name = "icon_cat_tome"
+			icon_name = "icon_sign_tome"
 		"shield":
 			icon_name = "icon_shield"
 		"boot":

@@ -16,6 +16,7 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("unit_view_class_aware_appearance_resolution", func() -> void:
 		_test_appearance_resolution(t)
 	)
+	t.run_case("every_item_has_its_own_picture", func() -> void: _test_item_pictures(t))
 	t.run_case("unit_view_class_emblem_identity_and_visibility", func() -> void:
 		_test_class_emblem_identity(t)
 	)
@@ -201,6 +202,23 @@ func _test_appearance_resolution(t: TestContext) -> void:
 			t.assert_true(uv_char.get_resolved_sprite_id().begins_with("__proc_"))
 		uv_char.free()
 	uv.free()
+
+
+## Every item of every pack has a picture of its own, and the weapon signs for small places have no plate.
+func _test_item_pictures(t: TestContext) -> void:
+	var reg: DataRegistry = DataRegistry.new()
+	reg.load_all()
+	var seen: int = 0
+	for item_id: String in reg.list_ids("items"):
+		seen += 1
+		t.assert_not_null(IconLibrary.get_icon_by_id(item_id), "Item '%s' needs assets/icons/icon_%s.png" % [item_id, item_id])
+	t.assert_true(seen > 70, "Items of all packs are checked, got %d" % seen)
+	for category: String in ["sword", "lance", "axe", "bow", "tome"]:
+		var small: Texture2D = IconLibrary.get_category_sign(category)
+		t.assert_not_null(small, "Weapon sign for " + category)
+		t.assert_ne(small, IconLibrary.get_category_icon(category), "The small sign of %s is not the one on the plate" % category)
+	t.assert_eq(IconLibrary.get_category_sign("accessory"), IconLibrary.get_category_icon("accessory"),
+		"A category without a small sign shows its icon")
 
 
 func _test_class_emblem_identity(t: TestContext) -> void:

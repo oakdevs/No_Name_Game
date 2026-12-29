@@ -82,6 +82,8 @@ All 56 miniatures were subsequently rebuilt through 28 parallel iteration module
 
 ## 3. 3D-Rendered 2D Item & HUD Icons (`assets/icons/icon_<id>.png`)
 
+> The game now shows painted icons on a shared enamel plate (`tools/item_icons/compose.py`). This section describes the former rendered ones; running these scripts overwrites the painted icons.
+
 `IconLibrary` (`src/ui/icon_library.gd`) automatically discovers `res://assets/icons/icon_<item_id>.png` with zero GDScript edits. All **69** bundled icons (item icons, category fallbacks, class-emblem badges, HUD badges, Grand Armory and Nightwatch items) are rendered through Baku; the old 32/64px flat SVG icons are superseded.
 
 ### Icon Render Contract

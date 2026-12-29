@@ -1549,7 +1549,7 @@ func _make_status_effect(entry: Dictionary) -> HBoxContainer:
 
 func _make_weapon_category(category_id: String) -> HBoxContainer:
 	var pair: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_XS)
-	var icon: Texture2D = IconLibrary.get_category_icon(category_id)
+	var icon: Texture2D = IconLibrary.get_category_sign(category_id)
 	if icon != null:
 		pair.add_child(TacticalUiTheme.icon_rect(icon, SMALL_ICON_SIZE))
 	pair.add_child(_make_remark(category_id.capitalize()))

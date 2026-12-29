@@ -1,6 +1,6 @@
 class_name IconLibrary
 extends RefCounted
-## Cached loader for 32x32 tactical RPG pixel-art item, category, and HUD badge icons.
+## Cached loader for the painted item, category and badge icons.
 ## Resolves textures from res://assets/icons/ via ResourceLoader when imported,
 ## with a seamless ImageTexture fallback for headless/unimported runs.
 
@@ -49,7 +49,7 @@ static var _shown_cache: Dictionary = {}
 static var _texture_cache: Dictionary = {}
 
 
-## Resolves the best 32x32 Texture2D for an ItemDef:
+## Resolves the best Texture2D for an ItemDef:
 ## 1) res://assets/icons/icon_<item_def.id>.png
 ## 2) res://assets/icons/icon_cat_<item_def.weapon_category>.png (for weapons)
 ## 3) res://assets/icons/icon_cat_<item_def.item_type>.png (e.g. accessory / consumable)
@@ -87,6 +87,15 @@ static func get_category_icon(category_id: String) -> Texture2D:
 	if clean_cat.begins_with("cat_"):
 		clean_cat = clean_cat.trim_prefix("cat_")
 	return _load_icon_path(_icon_path("cat_" + clean_cat))
+
+
+## The sign of a weapon category without the round plate, for places where it is shown very small.
+static func get_category_sign(category_id: String) -> Texture2D:
+	var clean_cat: String = _normalize_id(category_id).trim_prefix("cat_")
+	if clean_cat.is_empty():
+		return null
+	var sign_tex: Texture2D = _load_icon_path(_icon_path("sign_" + clean_cat))
+	return sign_tex if sign_tex != null else get_category_icon(clean_cat)
 
 
 ## Loads a combat HUD badge or named icon from res://assets/icons/icon_<badge_id>.png.
