@@ -1,11 +1,7 @@
 """The outrider: silver helmet with golden brow and a big blue plume, chestnut curls, blue scarf, plain ash lance with ribbons.
 He rides (horse_cavalier.py), without shield or cape; the left hand holds the reins."""
 from beast import Rider
-from face_drawn import drawn_face
-from hair_paint import ribbons
 from parts import *
-from parts_hair import Mane
-from parts_woman import lady
 
 AT = lambda x, y, z: (1.04 * x, 0.914 + 1.04 * (y - 0.801), -0.033 + 1.04 * (z + 0.030))
 PLUME = [(-0.004, 1.046, -0.040), (-0.030, 1.105, -0.080), (-0.085, 1.070, -0.150), (-0.118, 0.975, -0.190), (-0.124, 0.880, -0.195)]
@@ -27,145 +23,9 @@ F = Rider("cavalier_1", SKELETON, {
     TINTS)
 
 # ---------------------------------------------------------------- head
-FACE = ((0.7745, 0.0110), (0.7760, 0.0135), (0.7820, 0.0220), (0.7905, 0.0325), (0.7990, 0.0415), (0.8075, 0.0485), (0.8160, 0.0540), (0.8245, 0.0580), (0.8416, 0.0622), (0.8590, 0.0648), (0.8790, 0.0660), (0.9000, 0.0665), (0.9200, 0.0660), (0.9500, 0.0610))
-H = F.head(scale=1.04, **lady(FACE, width=0.84, nose={"y": 0.8370, "z": 0.1010, "tip": 0.0060, "bridge": 0.0048}, neck=(0.052, 0.046), soft=0.60))
-MID, EYE_ROW, PX = 238, 416, 0.103 / 121
-at_ = lambda x, y: ((x - MID) * PX, 0.879 + (EYE_ROW - y) * PX)
-poly = lambda *p: [at_(*q) for q in p]
-drawn_face(H, "cavalier_1_face.png", "faces_cavalier.png", marks=(MID, EYE_ROW, 537), outline=FACE, hide=[
-    poly((100, 270), (376, 270), (376, 352), (100, 352)),                                                       # helmet and the roots of the curls
-    poly((194, 350), (194, 378), (214, 396), (240, 398), (262, 394), (286, 376), (292, 350)),                   # curls in the middle of the brow
-    poly((120, 340), (200, 340), (198, 376), (184, 385), (164, 388), (160, 396), (164, 420), (170, 452), (184, 470), (176, 480), (140, 480), (120, 470)),
-    poly((360, 340), (290, 340), (302, 372), (314, 384), (316, 398), (312, 424), (306, 446), (298, 462), (306, 474), (340, 484), (360, 470))])
-H.build(tris=2260, hide=lambda c: c[:, 1] > 0.965 - 0.28 * (0.05 - c[:, 2]))
-B1, B2 = ("#371509", "#7b3f22", "#b97243", "#8d4b2a"), ("#30120a", "#6b351d", "#a5633a", "#7d4124")
-P1, P2 = ("#142566", "#2c50bd", "#6a9bff", "#3e6ade"), ("#101e58", "#2543a6", "#5586f2", "#3358c8")
-ribbons(F.picture("cavalier_1_hair.png"), [B1, B2, B1, B2, P1, P2, P1, P2], shine=0.75, dark=0.5)
-BROWN, BLUE = (0, 1, 2, 3), (4, 5, 6, 7)
-H.hair_cap(tint=0.8, uv=(0.06, 0.12), cut=(0.957, 0.062, 0.76, 0.62), radii=(0.096, 0.100, 0.098), center=(0, 0.908, -0.022))
-M = Mane(H, seed=8)
-
-
-def seen(way, w, **k):
-    """One strand by its place in the drawing: (column, row, distance forward)."""
-    M.raw([v3(*at_(x, y), z) for x, y, z in way], w, w * 0.66, strip=BROWN, **{**dict(steps=10, sides=5, root=0.6, belly=0.45, point=2.2), **k})
-
-
-# Curls over the brow, each ending in a hook.
-seen([(232, 330, .090), (206, 344, .099), (202, 366, .103), (220, 387, .101), (250, 388, .100)], .0130)
-seen([(238, 330, .090), (264, 338, .099), (290, 350, .102), (290, 374, .101), (262, 392, .100)], .0125)
-seen([(214, 332, .088), (184, 342, .092), (166, 360, .092), (174, 384, .090), (198, 388, .092)], .0125)
-seen([(262, 330, .088), (298, 344, .092), (314, 364, .091), (306, 386, .089), (290, 384, .092)], .0110)
-# Both sides, down in front of the cheek plates.
-seen([(196, 332, .086), (158, 348, .080), (134, 366, .070), (126, 392, .064), (140, 404, .070)], .0135)
-seen([(180, 336, .088), (150, 366, .080), (146, 402, .074), (164, 424, .076), (182, 426, .079)], .0120)
-seen([(160, 370, .076), (142, 412, .068), (146, 448, .066), (164, 470, .070), (186, 462, .076)], .0125)
-seen([(280, 332, .086), (318, 348, .080), (346, 364, .070), (366, 372, .060), (374, 356, .056)], .0135)
-seen([(296, 336, .088), (328, 366, .080), (332, 402, .074), (314, 424, .076), (298, 420, .080)], .0120)
-seen([(316, 370, .076), (336, 412, .068), (332, 448, .066), (314, 470, .070), (294, 460, .076)], .0125)
-for s in (1, -1):
-    c_ = lambda *w: [(MID + s * (x - MID) if s > 0 else 2 * MID - x, y, z) for x, y, z in w]
-    seen(c_((300, 330, .070), (330, 360, .058), (338, 396, .046), (326, 432, .044), (340, 462, .040)), .0170)
-    seen(c_((306, 330, .050), (334, 362, .036), (340, 404, .024), (330, 446, .022), (344, 482, .018)), .0190)
-    seen(c_((318, 350, .062), (344, 384, .052), (342, 424, .044), (318, 446, .052), (302, 440, .062)), .0125)
-# Nape: thick curls below the rim that turn up at their ends.
-for i, az in enumerate((104, 123, 142, 161, 180, 199, 218, 237, 256)):
-    s = -1 if i % 2 else 1
-    M.flow([(az, .880, .092), (az, .835, .098), (az + 4 * s, .808, .100), (az + 12 * s, .796, .116), (az + 20 * s, .812, .130)], .026, h=.018, steps=8, sides=5, root=.8, belly=.45, point=2.2, strip=BROWN)
-for i, az in enumerate((113, 132, 151, 170, 190, 209, 228, 247)):
-    s = 1 if i % 2 else -1
-    M.flow([(az, .870, .090), (az, .815, .096), (az + 5 * s, .790, .096), (az + 12 * s, .774, .106), (az + 18 * s, .782, .120)], .026, h=.018, steps=8, sides=5, root=.8, belly=.45, point=2.2, strip=BROWN)
-M.done()
-
-# ---------------------------------------------------------------- helmet
-BELL = dict(top=1.034, front=0.950, back=0.895, radii=(0.103, 0.122), z=-0.012)
-on = H.helmet(**BELL, mat="Steel", band=None, power=0.92, rows=7, count=28)
-
-
-def bell(az, y, off=0.0):
-    """Point and normal of the bell at an angle and a height (also a little below its edge)."""
-    out = []
-    for a, h in zip(np.atleast_1d(az), np.broadcast_to(y, np.shape(np.atleast_1d(az)))):
-        low = on(a, 0.0)[0][1]
-        v = math.asin(np.clip((h - low) / (BELL["top"] - low), 0, 0.98)) * 2 / math.pi
-        p, n = on(a, v)
-        n = unit(n)
-        out.append((p + n * off - v3(0, max(low - h, 0), 0), n))
-    return np.array([q[0] for q in out]), np.array([q[1] for q in out])
-
-
-# Two golden ribs over the brow, from temple to temple, ending in small knobs.
-AZ = np.linspace(-104, 104, 29)
-fall_ = (np.abs(AZ) / 104) ** 1.9
-low_, top_ = 0.9475 - 0.0160 * fall_, 0.9800 - 0.0385 * fall_
-G = np.array([bell(AZ, low_ + (top_ - low_) * v, 0.0050 + 0.0040 * math.sin(math.pi * v))[0] for v in np.linspace(0, 1, 5)])
-G[0] += unit(G[0] * [1, 0, 1]) * 0.0030  # stands forward like a small peak
-H.add("brow", "Gold", *sheet(G, 0.0060, crease=50, center=(0, 0.95, -0.012)), ao=0.7)
-p, n = bell(AZ, 0.9870 - 0.0440 * fall_, 0.0030)
-H.add("brow", "Gold", *sweep(p, half_round(0.0135, 0.0085, 5), n, crease=60), ao=0.7)
-for s in (1, -1):
-    p, n = bell(104.0 * s, 0.9385, 0.006)
-    H.add("brow_knob", "Gold", *dome(p[0], n[0], 0.0125, 0.012, 10, 3), ao=0.7)
-# Seams of the bell and the collar that holds the plume.
-for a in (-14, 14, 166, 194):
-    q = np.array([on(a, v) for v in np.linspace(0.42 if abs(a) < 90 else 0.05, 0.93, 7)])
-    H.add("seam", "Steel", *sweep(q[:, 0] + q[:, 1] * 0.001, half_round(0.0030, 0.0022, 3), q[:, 1], crease=60), ao=0.7)
-root, up = v3(-0.002, 1.030, -0.030), unit(v3(-0.10, 1.0, -0.22))
-x_ = unit(np.cross(up, v3(0, 0, 1)))
-z_ = np.cross(x_, up)
-a_ = np.linspace(0, 2 * np.pi, 16, endpoint=False)[:, None]
-G = np.array([root + up * h + (x_ * np.cos(a_) + z_ * np.sin(a_)) * r for r, h in ((.0360, -.010), (.0375, .002), (.0375, .008), (.0325, .010), (.0325, .015), (.0365, .017), (.0365, .026), (.0250, .029), (.004, .027))])
-P = outward(grid_tris(G, wrap_u=True), root)
-H.add("plume_collar", "Gold", P, corner_normals(P, 45), ao=0.7)
-# Cheek and neck guard in one piece: a long point before the ear, an arch over it, flared behind.
-side = np.linspace(66, 294, 41)
-half_ = np.minimum(side, 360 - side)
-low = np.interp(half_, [66, 72, 80, 90, 104, 180], [0.838, 0.806, 0.803, 0.815, 0.822, 0.818])
-flare = np.interp(half_, [66, 90, 180], [0.000, 0.012, 0.030])
-top_y = np.array([on(a, 0.0)[0][1] for a in side]) + 0.012
-G = []
-for v in np.linspace(0, 1, 6):
-    p = np.array([on(a, 0.0)[0] for a in side])
-    r = unit((p - v3(0, 0, BELL["z"])) * [1, 0, 1])
-    G.append(p * [1, 0, 1] + r * (0.003 + flare * v ** 1.8 - 0.020 * v ** 1.3 * smoothstep(98, 72, half_))[:, None] - v3(0, 0, 1) * (0.012 * v * np.exp(-((half_ - 66) / 12) ** 2))[:, None] + v3(0, 1, 0) * (top_y + (low - top_y) * v)[:, None])
-G = np.array(G)
-mid = v3(0, 0.87, BELL["z"])
-nn = surface_normals(G, mid)
-H.add("guard", "Steel", *sheet(G, 0.0050, crease=50, center=mid, back=True), ao=0.75)
-k = (half_ > 92)
-H.add("guard_trim", "Gold", *rim(G[-1][k], unit(G[-2][k] - G[-1][k]), nn[-1][k], 0.0105, 0.0055), ao=0.7)
-for i0 in (slice(0, 1), slice(-1, None)):  # raised front edges
-    H.add("guard_edge", "Steel", *sweep(G[:, i0][:, 0], half_round(0.0050, 0.0035, 4), nn[:, i0][:, 0], crease=60), ao=0.7)
-for s in (1, -1):
-    a = np.radians(np.linspace(-78, 78, 13))
-    i = np.argmin(np.abs(side - (180 + s * -92)))
-    c = at(G, i / (len(side) - 1), 0.58)
-    n = at(nn, i / (len(side) - 1), 0.58)
-    H.add("cheek_stud", "Gold", *dome(c + n * 0.002, n, 0.0135, 0.0095, 12, 3), ao=0.7)
-    H.add("cheek_stud", "Gold", *sweep(c + n * 0.003 + (np.stack([np.cross(n, v3(0, 1, 0))] * 12) * np.cos(np.linspace(0, 2 * np.pi, 12, endpoint=False))[:, None] + v3(0, 1, 0) * np.sin(np.linspace(0, 2 * np.pi, 12, endpoint=False))[:, None]) * 0.0135, round_profile(5) * 0.0026, n, closed=True, crease=80), ao=0.7)
-    j = np.linspace(100, 158, 13)  # arch over the ear
-    pts = np.array([at(G, np.interp(180 + -s * (180 - q), side, np.linspace(0, 1, len(side))), 0.84 - 0.56 * math.sin(math.pi * t) ** 0.7) for q, t in zip(j, np.linspace(0, 1, 13))])
-    H.add("guard_arch", "Steel", *sweep(pts, half_round(0.0055, 0.0042, 4), unit(pts - mid), crease=60), ao=0.7)
-
-# Plume: big feathers that rise from the collar, turn over and fall back and to his right.
-rng = np.random.default_rng(5)
-R0 = v3(*PLUME[0])
-back, right = unit(v3(-0.50, 0, -0.86)), unit(v3(-0.86, 0, 0.50))
-feathers = [  # turn sideways, height of the bow, reach, height of the tip, width
-    (0.80, .090, .135, 1.060, .042), (0.35, .098, .170, 1.030, .046), (-0.10, .100, .185, 1.010, .048), (-0.55, .092, .165, 1.020, .044),
-    (0.62, .078, .190, 0.955, .048), (0.18, .086, .218, 0.935, .050), (-0.30, .082, .205, 0.940, .049), (1.00, .062, .140, 0.985, .040),
-    (0.42, .062, .208, 0.880, .050), (-0.05, .068, .222, 0.862, .052), (-0.50, .060, .188, 0.885, .048),
-    (0.20, .040, .182, 0.815, .046), (-0.22, .038, .172, 0.830, .044), (-0.95, .076, .095, 1.050, .036)]
-for turn, rise, far, tip, w in feathers:
-    d = unit(back * math.cos(turn) + right * math.sin(turn))
-    pts = [R0 - v3(0, 0.012, 0) + d * 0.004, R0 + v3(0, rise * 0.72, 0) + d * far * 0.12, R0 + v3(0, rise, 0) + d * far * 0.42]
-    end = v3(*(R0 + d * far)[[0]], tip, (R0 + d * far)[2])
-    pts += [(pts[-1] + end) / 2 + d * far * 0.20 + v3(0, 0.022, 0), end]
-    M.raw(pts, w, w * 0.46, chain="hairplume0", strip=BLUE, steps=11, sides=6, root=0.50, belly=0.52, point=2.4)
-q = M.items[("hairplume0", M.fall)]
-P, N, uv = (np.concatenate([i[j] for i in q]) for j in range(3))
-M.items = {}
-H.add("plume", "Hair", P, N, uv, ao=0.7, region="dyn:hairplume0", share=smoothstep(0.03, 0.16, np.linalg.norm(P - R0, axis=-1)))
+from head_cavalier_1 import build_head
+H = F.head(scale=1.04)
+build_head(F, H)
 
 # ---------------------------------------------------------------- trunk
 F.trunk([(0.558, 0.102, 0.090, 0.082), (0.620, 0.099, 0.090, 0.081), (0.690, 0.110, 0.104, 0.088), (0.762, 0.123, 0.114, 0.094), (0.822, 0.112, 0.092, 0.088), (0.862, 0.076, 0.060, 0.066)])

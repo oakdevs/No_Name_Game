@@ -1,8 +1,6 @@
 """Cedric, the oathkeeper: plate with gold trim, green scarf and cape, bare hands, a broad sword.
 
 The head is one function, `head`, that nothing below it depends on: exchange it as a whole. Body and weapon follow the drawn side view first."""
-from face import hatch, scar, stubble
-from hair_paint import columns
 from parts import *
 from parts_harness import arch_plate, knee, shin, shoe
 from parts_scarf import scarf
@@ -23,60 +21,8 @@ F = Fighter("cedric", SKELETON, {
 })
 
 
-def head(F):
-    """Face, hair and neck. Uses the materials Skin and Hair only."""
-    SKIN = "#e09c58"
-    H = F.head(shape={"width": 0.90, "jaw": 0.057, "jaw_y": 0.833, "chin": 0.024, "brow": 1.25, "socket": 1.1, "cheek": 1.05}, scale=0.92)
-    H.paint("cedric_face.png", skin=SKIN,
-            eyes=dict(shape="stern", y=0.8765, width=0.040, height=0.0155, iris=("#6e3f08", "#e0a01c", "#ffe486"), lid=0.0046),
-            brows=dict(points=[(0.0085, 0.8935), (0.024, 0.9010), (0.046, 0.9125), (0.0665, 0.9095)], width=[0.0070, 0.0135, 0.0115, 0.0015], color="#241f30", frown=0.8),
-            mouth=dict(kind="line", width=0.044, corner=-0.0042), blush=0.16,
-            extras=[stubble("#80502e", 0.26, 1700), hatch((0.056, 0.861)), scar([(-0.066, 0.872), (-0.054, 0.858), (-0.040, 0.842)]), scar([(-0.050, 0.868), (-0.057, 0.850)], 0.0016)])
-    H.build(hide=lambda c: c[:, 1] > 0.965 - 0.25 * (0.05 - c[:, 2]))
-    D1, D2 = ("#0f0a10", "#2c222c", "#54434e", "#1b141c"), ("#0c080d", "#251c26", "#483a46", "#171118")
-    columns(F.picture("cedric_hair.png"), [D1, D2, D1, D2, D1, D2, D1 + ("#a46c50",), D2 + ("#a46c50",)])
-    H.hair_cap(tint=0.8, cut=(0.966, 0.062, 0.76, 0.65))
-    L = Locks(seed=4)
-
-    def lock_(w, *way, strip=(0, 1, 2, 3, 4, 5), **k):
-        H.lay(L, w * 0.95, *[(a, b, c * 0.84) for a, b, c in way], strip=strip, **k)
-
-    STREAK = (6, 7)
-    # Nape, then upwards, every row over the roots of the one below. The rows lean and end at different heights.
-    for az, w, out in ((112, .021, .014), (135, .023, .024), (157, .024, .012), (178, .025, .022), (201, .024, .012), (222, .023, .026), (243, .020, .014)):
-        lock_(w, (az, 4, .004), (az + 2, -16, .022), (az + 6, -38, .016), (az + 10, -60, out))
-    for az, lean, low, out in ((100, -4, -20, .062), (124, 8, -34, .050), (147, -10, -24, .064), (170, 10, -38, .044), (194, -6, -25, .062), (217, 10, -36, .050), (238, 4, -22, .066), (260, 6, -14, .070)):
-        lock_(.030, (az - lean, 34, .008), (az, 13, .038), (az + lean * .4, -8, .044), (az + lean * 1.5, low, out))
-    for az, lean, low, out in ((84, 14, 0, .076), (110, 12, -10, .070), (137, -8, 4, .092), (163, 12, -12, .072), (190, -12, 2, .090), (215, 10, -9, .074), (242, -8, 6, .096), (270, -10, 2, .088)):
-        lock_(.033, (az - lean * 1.3, 62, .014), (az, 40, .050), (az + lean * .6, 16, .060), (az + lean * 1.6, low, out))
-    for az, lean, low, out in ((58, 24, 28, .088), (102, 16, 14, .098), (140, 16, 30, .106), (176, -14, 16, .100), (214, -16, 32, .110), (250, -14, 18, .104)):
-        lock_(.034, (190, 80, .012), (az - lean, 66, .056), (az, 44, .074), (az + lean, low, out))
-    # Sides: over the ears, and the short strands before them.
-    for s in (1, -1):
-        lock_(.016, (74 * s, 24, .004), (76 * s, 6, .016), (78 * s, -10, .010), (72 * s, -28, .006))
-        lock_(.025, (60 * s, 38, .006), (78 * s, 24, .036), (96 * s, 8, .040), (116 * s, -12, .056))
-        lock_(.022, (54 * s, 34, .004), (68 * s, 20, .032), (82 * s, 4, .034), (88 * s, -15, .048))
-    # Fringe on the left: rises from the hair line and falls to the brow. The first row covers the edge of the ground.
-    lock_(.026, (14, 45, .000), (32, 45, .030), (54, 28, .036), (68, 4, .034), (64, -12, .028))
-    lock_(.024, (8, 46, .000), (22, 43, .030), (38, 27, .032), (47, 5, .020))
-    lock_(.019, (2, 47, .000), (10, 41, .030), (19, 27, .030), (30, 11, .016))
-    lock_(.019, (-2, 47, .000), (-9, 41, .032), (-16, 25, .032), (-10, 6, .018))
-    lock_(.022, (-6, 46, .000), (-20, 43, .034), (-36, 27, .036), (-42, 3, .028))
-    lock_(.024, (-12, 45, .000), (-32, 43, .036), (-52, 26, .040), (-64, 2, .042))
-    lock_(.028, (10, 60, .010), (34, 54, .050), (60, 34, .054), (76, 8, .056))
-    # Swept over to the right, long strands with fair streaks.
-    lock_(.024, (4, 55, .010), (-18, 46, .050), (-38, 28, .050), (-46, 4, .042))
-    lock_(.029, (6, 60, .012), (-26, 52, .060), (-54, 34, .064), (-78, 8, .070), strip=STREAK)
-    lock_(.030, (8, 66, .014), (-32, 62, .072), (-66, 44, .078), (-86, 28, .100), (-90, 28, .125), strip=STREAK)
-    lock_(.030, (10, 72, .014), (-36, 74, .078), (-80, 56, .088), (-100, 44, .112), (-104, 45, .136), strip=(2, 6))
-    lock_(.028, (12, 68, .014), (26, 64, .064), (54, 46, .066), (80, 22, .078))
-    lock_(.028, (16, 74, .014), (48, 70, .070), (76, 50, .076), (96, 34, .100))
-    lock_(.028, (150, 86, .010), (4, 82, .070), (-16, 64, .084), (-46, 54, .108), strip=STREAK)
-    lock_(.028, (175, 84, .010), (40, 80, .070), (30, 62, .080), (8, 50, .092))
-    H.locks(L)
-
-
-head(F)
+from head_cedric import head
+head(F, F.head(scale=0.92))
 
 # ---------------------------------------------------------------- trunk
 F.trunk([(0.540, 0.112, 0.098, 0.088), (0.606, 0.110, 0.104, 0.088), (0.675, 0.118, 0.114, 0.092), (0.750, 0.130, 0.122, 0.098), (0.810, 0.120, 0.098, 0.092), (0.850, 0.084, 0.066, 0.072)])
