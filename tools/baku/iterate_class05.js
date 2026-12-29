@@ -591,29 +591,25 @@ function buildWyvernRider() {
   box(WLeather, [0.118, 0.036, 0.046], [0, -0.352, 0.802], [0.22, 0, 0], 0, 'wyv_bridle');
   limb(WSteel, 4, 0.016, 0.016, [0.07, -0.352, 0.79], [0.085, -0.35, 0.77], 'wyv_bit');
 
-  // ---------------- swept bat wings (rust arms, sandy membranes) ----------------
+  // ---------------- bat wings: a wyvern's arms, grown from the shoulders (it has no forelegs) ----------------
+  // same numbers as in tools/mini_mesh/two_legged_wyvern_rider.py, which made the current glb without Baku
   for (const sx of [-1, 1]) {
-    const R = [sx * 0.105, 0.03, 0.765];
-    const E = [sx * 0.235, 0.055, 0.90];
-    const W = [sx * 0.325, 0.02, 1.07];
-    const T = [sx * 0.352, -0.05, 1.155];
-    const F1 = [sx * 0.406, 0.095, 1.01];
-    const F2 = [sx * 0.40, 0.225, 0.87];
-    const F3 = [sx * 0.335, 0.30, 0.755];
-    const F4 = [sx * 0.205, 0.295, 0.69];
-    const Hp = [sx * 0.105, 0.185, 0.70];
-    limb(WRust, 5, 0.046, 0.036, R, E, 'wyv_warm1');
-    limb(WRust, 5, 0.036, 0.028, E, W, 'wyv_warm2');
-    limb(WBone, 4, 0.026, 0.002, W, T, 'wyv_wclaw');
-    limb(WRust, 4, 0.02, 0.007, W, F1, 'wyv_finger1');
-    limb(WRust, 4, 0.019, 0.007, W, F2, 'wyv_finger2');
-    limb(WRust, 4, 0.018, 0.006, W, F3, 'wyv_finger3');
-    limb(WRust, 4, 0.016, 0.006, W, F4, 'wyv_finger4');
-    plate(WSand, [W, F1, F2], [0, 0.024, 0], 0, 'wyv_mem_a');
-    plate(WSand, [W, F2, F3], [0, 0.024, 0], 0, 'wyv_mem_b');
-    plate(WSand, [W, F3, F4], [0, 0.024, 0], 0, 'wyv_mem_c');
-    plate(WSand, [E, W, F4, Hp], [0, 0.024, 0], 0, 'wyv_mem_d');
-    plate(WSand, [R, E, Hp], [0, 0.024, 0], 0, 'wyv_mem_e');
+    const m = (p) => [sx * p[0], p[1], p[2]];
+    const S = m([0.085, -0.150, 0.665]);
+    const E = m([0.292, -0.160, 0.535]);
+    const W = m([0.338, 0.030, 1.010]);
+    const T = m([0.356, -0.045, 1.110]);
+    const F = [[0.408, 0.120, 0.985], [0.402, 0.245, 0.840], [0.345, 0.330, 0.700], [0.220, 0.320, 0.610]].map(m);
+    const A = m([0.319, -0.050, 0.790]);
+    const Hp = m([0.115, 0.225, 0.640]);
+    limb(WRust, 6, 0.082, 0.050, S, E, 'wyv_warm1');
+    limb(WRust, 6, 0.050, 0.030, E, W, 'wyv_warm2');
+    limb(WBone, 4, 0.028, 0.002, W, T, 'wyv_wclaw');
+    for (const tip of F) limb(WRust, 4, 0.024, 0.008, W, tip, 'wyv_finger');
+    plate(WSand, [W, F[0], F[1]], [0, 0.010, 0], 0, 'wyv_mem_a');
+    plate(WSand, [W, F[1], F[2]], [0, 0.010, 0], 0, 'wyv_mem_b');
+    plate(WSand, [W, F[2], F[3]], [0, 0.010, 0], 0, 'wyv_mem_c');
+    plate(WSand, [A, W, F[3], Hp], [0, 0.010, 0], 0, 'wyv_mem_d');
   }
 
   // ---------------- long curling tail with bone blade fin + spines ----------------
@@ -631,16 +627,6 @@ function buildWyvernRider() {
     shape(WRust, [0.088, 0.115, 0.068], [sx * 0.142, 0.035, 0.205], [0.15, 0, 0], null, 0, 'wyv_foot');
     for (const dx of [-0.03, 0, 0.03]) {
       limb(WBone, 4, 0.023, 0.003, [sx * 0.142 + dx, 0.005, 0.19], [sx * 0.142 + dx * 1.7, -0.068, 0.112], 'wyv_talon');
-    }
-  }
-
-  // ---------------- front legs reaching forward with talons ----------------
-  for (const sx of [-1, 1]) {
-    limb(WRust, 6, 0.08, 0.064, [sx * 0.09, -0.175, 0.60], [sx * 0.158, -0.175, 0.478], 'wyv_farm1');
-    limb(WRust, 6, 0.062, 0.05, [sx * 0.158, -0.18, 0.468], [sx * 0.15, -0.295, 0.405], 'wyv_farm2');
-    shape(WRust, [0.088, 0.10, 0.062], [sx * 0.15, -0.30, 0.395], [0.2, 0, 0], null, 0, 'wyv_ffoot');
-    for (const dx of [-0.03, 0, 0.03]) {
-      limb(WBone, 4, 0.023, 0.003, [sx * 0.15 + dx, -0.335, 0.388], [sx * 0.15 + dx * 1.6, -0.402, 0.315], 'wyv_ftalon');
     }
   }
 

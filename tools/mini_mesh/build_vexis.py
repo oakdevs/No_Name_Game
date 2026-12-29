@@ -14,15 +14,16 @@ f = Figure("mini_vexis", {**MATTE, "Rune": (None, 0.0, 0.3, 0.35)}, {**PAINTS, "
 # ---- wyvern ----
 slab = lambda z, y, w, h, belly=0.62: [np.array(p) for p in ((0, y + h, z), (w * 0.70, y + h * 0.66, z), (w, y - h * 0.10, z), (w * belly, y - h * 0.90, z), (-w * belly, y - h * 0.90, z), (-w, y - h * 0.10, z), (-w * 0.70, y + h * 0.66, z))]
 f.loft("body", lambda band, side: ("belly" if band % 2 else "belly_dark") if side == 3 else "scale_dark" if side in (2, 4) else "scale", [slab(*row) for row in (
-    (-0.270, 0.296, 0.070, 0.074), (-0.200, 0.292, 0.128, 0.132), (-0.080, 0.290, 0.140, 0.154), (0.040, 0.288, 0.144, 0.160), (0.130, 0.296, 0.132, 0.156), (0.206, 0.330, 0.098, 0.118))], "b")
+    (-0.270, 0.310, 0.070, 0.070), (-0.200, 0.314, 0.124, 0.112), (-0.080, 0.296, 0.140, 0.148), (0.040, 0.288, 0.144, 0.160), (0.130, 0.296, 0.132, 0.156), (0.206, 0.330, 0.098, 0.118))], "b")
 f.loft("neck", lambda band, side: ("belly_dark" if band % 2 else "belly") if side == 3 else "scale", [[np.array(p) for p in ((0, y + h, z - h * k), (w * 0.8, y + h * 0.55, z - h * 0.5 * k), (w, y - h * 0.2, z + h * 0.2 * k), (w * 0.62, y - h, z + h * k), (-w * 0.62, y - h, z + h * k), (-w, y - h * 0.2, z + h * 0.2 * k), (-w * 0.8, y + h * 0.55, z - h * 0.5 * k))]
     for z, y, w, h, k in ((0.150, 0.310, 0.120, 0.142, 0.2), (0.200, 0.416, 0.092, 0.100, 0.7), (0.222, 0.476, 0.072, 0.074, 0.9))], "ab")
+# a wyvern has two legs only; its wings are its arms
 with f.both_sides():
-    for z, x, bend in ((0.120, 0.112, 0.012), (-0.172, 0.118, -0.012)):
-        f.rings("leg", ["scale_dark", "scale", "scale"], [(0.040, 0.062, 0.064, x, z), (0.096, 0.052, 0.058, x, z + bend), (0.180, 0.072, 0.086, x, z), (0.310, 0.066, 0.100, x * 0.86, z)], n=6, hide="ab")
-        f.rings("foot", "scale", [(0.0, 0.076, 0.082, x, z + 0.012), (0.030, 0.076, 0.080, x, z + 0.010), (0.062, 0.058, 0.058, x, z)], n=6, hide="b")
-        for dx in (-0.044, 0.0, 0.044):
-            f.stud("claw", "horn", (x + dx, 0.022, z + 0.078 - abs(dx) * 0.4), (dx * 5, -0.05, 1), 0.021, 0.040, n=4)
+    x, z = 0.092, -0.010
+    f.rings("leg", ["scale_dark", "scale", "scale"], [(0.044, 0.064, 0.066, x, z), (0.100, 0.054, 0.060, x, z - 0.014), (0.190, 0.084, 0.106, x + 0.004, z - 0.006), (0.310, 0.066, 0.110, x * 0.86, z - 0.030)], n=8, hide="ab")
+    f.rings("foot", "scale", [(0.0, 0.080, 0.092, x, z + 0.024), (0.034, 0.079, 0.090, x, z + 0.022), (0.070, 0.060, 0.062, x, z + 0.004)], n=8, hide="b")
+    for dx in (-0.054, -0.018, 0.018, 0.054):
+        f.stud("claw", "horn", (x + dx, 0.024, z + 0.104 - abs(dx) * 0.5), (dx * 5, -0.12, 1), 0.024, 0.048, n=4)
 with f.at((0, 0.500, 0.250), turned(x=6), 1.08):       # head with an open mouth
     top = lambda z, w, hi, lo: [np.array(p) for p in ((0, hi, z), (w, hi * 0.45, z), (w * 0.86, lo, z), (-w * 0.86, lo, z), (-w, hi * 0.45, z))]
     f.loft("snout", lambda band, side: "maw" if side == 2 and band > 1 else "scale", [top(-0.070, 0.050, 0.044, -0.050), top(-0.020, 0.074, 0.062, -0.036), top(0.040, 0.058, 0.046, -0.018), top(0.110, 0.040, 0.030, -0.014), top(0.146, 0.026, 0.014, -0.012)])
@@ -36,22 +37,25 @@ with f.at((0, 0.500, 0.250), turned(x=6), 1.08):       # head with an open mouth
         for z in (0.070, 0.118):
             f.stud("fang", "white", (0.036 - (z - 0.07) * 0.3, -0.012, z), (0, -1, 0.1), 0.010, 0.026, n=4)
     f.stud("crest", "scale_dark", (0, 0.046, -0.020), (0, 1, -0.6), 0.028, 0.064, n=4)
-# folded wings along the flanks
+# wings: arm from the shoulder to the wrist, one finger down to the ground with the golden claw, one along the back edge
 with f.both_sides():
-    root, wrist = np.array((0.120, 0.400, 0.050)), np.array((0.196, 0.452, -0.060))
-    tips = [np.array(p) for p in ((0.268, 0.140, -0.050), (0.284, 0.120, -0.170), (0.300, 0.170, -0.270))]
-    f.tube("wing_arm", "scale", [root, wrist], [0.026, 0.024], n=5, hint=(0, 0, 1))
-    for tip in tips:
-        f.tube("wing_finger", "scale", [wrist, (wrist + tip) / 2 + (0.016, 0, 0), tip], [0.018, 0.013, 0], n=4, hint=(1, 0, 0), hide="a")
-    bow_ = lambda p, q: (p + q) / 2 * 0.84 + wrist * 0.16
-    edge = [np.array((0.150, 0.250, 0.040)), bow_(np.array((0.150, 0.250, 0.040)), tips[0]), tips[0], bow_(tips[0], tips[1]), tips[1], bow_(tips[1], tips[2]), tips[2]]
+    shoulder, wrist = np.array((0.110, 0.318, 0.030)), np.array((0.216, 0.396, -0.120))
+    ground, back = np.array((0.292, 0.050, -0.070)), np.array((0.268, 0.176, -0.290))
+    f.tube("wing_arm", "scale", [shoulder, (0.158, 0.372, -0.026), wrist], [0.052, 0.034, 0.028], n=6, hint=(0, 0, 1), hide="a")
+    f.tube("wing_finger", "scale", [wrist, (0.286, 0.262, -0.104), ground], [0.028, 0.021, 0.015], n=5, hint=(1, 0, 0))
+    f.tube("wing_finger", "scale", [wrist, (0.268, 0.306, -0.246), back], [0.026, 0.018, 0], n=5, hint=(1, 0, 0), hide="a")
+    f.tube("wing_claw", "gold", [(0.291, 0.066, -0.072), (0.293, 0.020, -0.056), (0.262, 0.014, -0.006)], [0.018, 0.020, 0], n=5, hint=(1, 0, 0))
+    edge = [np.array(p) for p in ((0.120, 0.300, 0.020), (0.196, 0.226, -0.040), (0.246, 0.140, -0.062), ground, (0.272, 0.160, -0.138), (0.268, 0.190, -0.214), back, (0.268, 0.306, -0.246))]
     inner = [p - (0.010, 0, 0) for p in edge]
     n = len(edge)
-    f.add("membrane", ["belly" if k % 2 else "belly_dark" for k in range(n - 1)] * 2 + ["scale"] * (n + 1), [wrist, *edge, wrist - (0.010, 0, 0), *inner],
+    f.add("membrane", ["belly" if k in (0, 2, 4, 6) else "belly_dark" for k in range(n - 1)] * 2 + ["belly"] * (n + 1), [wrist, *edge, wrist - (0.010, 0, 0), *inner],
           [*[(0, k + 1, k + 2) for k in range(n - 1)], *[(n + 1, n + 1 + k + 2, n + 1 + k + 1) for k in range(n - 1)], *[(k + 1, n + 1 + k + 1, n + 1 + k + 2, k + 2) for k in range(n - 1)], (0, n + 1, n + 2, 1), (n, n + 1 + n, n + 1, 0)])
-f.tube("tail", ["scale", "scale", "scale_dark", "scale"], [(0, 0.300, -0.220), (0.006, 0.250, -0.300), (0.016, 0.130, -0.340), (0.066, 0.046, -0.362), (0.190, 0.044, -0.376)], [(0.100, 0.090), (0.074, 0.066), (0.054, 0.046), (0.038, 0.034), 0], n=7, hint=(0, 1, -0.4), hide="a")
-for y, z, s in ((0.366, -0.272, 0.050), (0.268, -0.352, 0.040), (0.170, -0.374, 0.030)):
-    f.stud("tail_spike", "horn", (0.006, y - 0.020, z + 0.010), (0, 0.7, -0.6), 0.024, s, n=4)
+spine = [np.array(p) for p in ((0, 0.306, -0.220), (0, 0.262, -0.300), (0, 0.160, -0.344), (0, 0.064, -0.336), (0, 0.032, -0.274), (0, 0.040, -0.206))]
+thick = [0.090, 0.064, 0.046, 0.030, 0.020, 0]
+f.tube("tail", ["scale", "scale", "scale_dark", "scale", "gold"], spine, thick, n=7, hint=(1, 0, 0), hide="a")
+for at, out, size in ((0.55, (0, 0.8, -0.6), 0.036), (1.1, (0, 0.4, -0.9), 0.032), (1.75, (0, 0.1, -1), 0.027), (2.5, (0, -0.1, -1), 0.022)):
+    k = int(at); t = at - k; out = np.array(out) / np.linalg.norm(out)
+    f.stud("tail_spike", "horn", spine[k] * (1 - t) + spine[k + 1] * t + out * (thick[k] * (1 - t) + thick[k + 1] * t) * 0.80, out, size, size * 1.35, n=4)
 f.tube("harness", "leather", [(0.124, 0.410, 0.050), (0.138, 0.340, 0.134), (0.082, 0.316, 0.214), (-0.082, 0.316, 0.214), (-0.138, 0.340, 0.134), (-0.124, 0.410, 0.050)], [(0.012, 0.024)] * 6, n=4, hint=(0, 1, 0), hide="ab")
 with f.both_sides():
     buckle(f, "gold", "leather", (0.106, 0.326, 0.198), (0.026, 0.026), (0.70, 0, -0.7), (0, 1, 0.1), 0.026)
