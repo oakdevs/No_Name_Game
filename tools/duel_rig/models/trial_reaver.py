@@ -1,9 +1,10 @@
 """Trial Reaver: green orc with a red band of paint over the nose, white fur on one shoulder, spikes on the other, red gambeson, dark axe.
 
 head() holds face, hair and headgear and nothing else, body() everything from the neck down; neither needs the other."""
-from hair_paint import columns, ribbons
+from hair_paint import ribbons
 from parts_orc import *
 from parts_tufts import fur_cuff, tufts
+from head_trial_reaver import head
 
 SKELETON = orc_table(shoulder=(0.205, 0.800, -0.010), elbow=(0.272, 0.652, -0.028), hand=(0.310, 0.480, 0.010), neck=(0, 0.872, 0.002), waist=0.590, hip=(0.098, 0.500, 0.0), knee=(0.126, 0.300, 0.008), tip=(0.370, 0.140), base=(0.110, 0.135),
                      chains={"tabard0": ("hips", 4, [(0, 0.555, 0.180), (0, 0.410, 0.188), (0, 0.262, 0.188)]), "tabard1": ("hips", 4, [(0, 0.555, -0.146), (0, 0.410, -0.166), (0, 0.262, -0.172)])})
@@ -13,59 +14,6 @@ F = Orc("trial_reaver", SKELETON, {
     "Leather": matte("#7f4328", 0.60), "Dark": matte("#332b2c", 0.66), "Trousers": matte("#3a2a26", 0.80), "Ivory": matte("#efdcb4", 0.42), "Wood": matte("#4c3028", 0.62),
 })
 SKIN = "#a3a82a"
-PAINT = "#b8402c"
-
-
-def head(F):
-    def war_paint(o):
-        for s in (1, -1):
-            o.line(PAINT, both([(0.0, 0.9265), (0.018, 0.9235), (0.040, 0.9110), (0.066, 0.8935)], s), [0.0100, 0.0096, 0.0052, 0.0006], 0.92, 0.0004)
-            o.line(PAINT, both([(0.0085, 0.9660), (0.0170, 0.9725), (0.0290, 0.9800)], s), [0.0008, 0.0024, 0.0006], 0.90, 0.0003)
-            for y in (0.9130, 0.9060):  # lines beside the eyes
-                o.line(deep(SKIN, 0.75), both([(0.068, y), (0.078, y + 0.0035)], s), [0.0003, 0.0014, 0.0003], 0.6, 0.0003)
-
-
-    H = F.orc_head({"jaw": 0.089, "jaw_out": 0.131, "jaw_h": 0.050, "face": 0.091, "temple": 0.093, "crown": 1.034, "lip_w": 0.071, "lip": 1.20, "lip_drop": 0.026, "nose": 1.12, "brow": 1.05, "neck": (0.100, 0.088)}, up=0.062, ahead=0.040, scale=0.86)
-    H.paint_orc("trial_reaver_face.png", skin=SKIN, lines=0.75, under=(war_paint,),
-                eyes=dict(shape="glare", x=0.0225, y=0.9335, width=0.040, height=0.0138, r=0.0078, iris=("#4a0607", "#a01414", "#e23a30"), line="#1a1a08", lid=0.0050, look=0.42, rise=0.30),
-                brows=dict(points=[(0.0110, 0.9470), (0.030, 0.9540), (0.052, 0.9620), (0.076, 0.9600)], width=[0.0110, 0.0185, 0.0165, 0.0040], color="#2e201b", frown=0.9),
-                mouth=dict(kind="line", y=0.8790, width=0.070, line="#23240a", folds=False),
-                faces={"effort": {"mouth": dict(y=0.8850, width=0.100, height=0.034, teeth=(8, 8))}, "hurt": {"mouth": dict(y=0.8790, width=0.100, height=0.052, teeth=(0, 0))}})
-    H.build(2400, hide=lambda c: (c[:, 1] > 1.030) | (c[:, 1] < 0.850) & (c[:, 2] < -0.04))
-    H.pointed_ears(length=0.092, half=0.040, way=(0.80, 0.62, -0.36), root=(0.080, 0.918, -0.018), inner=(0.72, 0.66, 0.55))
-    H.tusks([(0.0560, 0.854, 0.112), (0.0640, 0.872, 0.1215), (0.0640, 0.889, 0.1225), (0.0565, 0.908, 0.1190)], 0.0142)
-    for y, x in ((0.932, -0.121), (0.903, -0.106)):
-        H.hoop((x, y, -0.036), 0.0120, 0.0046, axis=(0.45, 0, 1), mat="Gold")
-
-    R1, R2, R3 = ("#1d1210", "#3a2822", "#59403a", "#30211c"), ("#1a100e", "#332320", "#4d3732", "#2a1c18"), ("#221613", "#422e28", "#664b43", "#37261f")
-    columns(F.picture("trial_reaver_hair.png"), [R1, R2, R3, R1, R2, R3, R2, R1])
-    H.hair_cap(radii=(0.096, 0.092, 0.108), center=(0, 0.950, -0.010), cut=(0.994, 0.090, 0.95, 0.30), tint=0.7, ears=False, tris=360)
-    L = Locks(seed=7)
-    CR = (12.0, 74.0)  # the whorl: everything runs away from it
-
-
-    def on_skull(az, el, h):
-        a, e = D(az), D(el)
-        return v3(0, 0.950, -0.006) + v3((0.093 + h) * math.sin(a) * math.cos(e), (0.086 + h) * math.sin(e), (0.104 + h) * math.cos(a) * math.cos(e))
-
-
-    def end_of(az):  # height of the hair line, degrees above the equator of the skull
-        w = abs((az + 180) % 360 - 180)
-        return float(np.interp(w, [0, 45, 62, 80, 100, 130, 180], [31, 25, 8, 0, -12, -36, -44]))
-
-
-    for start, share, count, h0, h1, w, flick in ((58, 0.0, 13, 0.002, 0.014, 0.0330, 0.014), (72, 0.34, 11, 0.008, 0.026, 0.0330, 0.022), (84, 0.66, 8, 0.012, 0.036, 0.0310, 0.026)):
-        for i in range(count):
-            az = 360 * (i + 0.5) / count + L.rng.uniform(-8, 8) + 13 * share * 3
-            low = end_of(az) + share * (start - end_of(az)) + L.rng.uniform(-5, 5)
-            turn, q = L.rng.uniform(4, 20), L.rng.uniform(0.8, 1.25)
-            L.add([on_skull(az * 0.98 + 4, start, h0), on_skull(az, start - (start - low) * 0.35, h0 + 0.018), on_skull(az + turn * 0.4, start - (start - low) * 0.75, h1 + 0.004), on_skull(az + turn, low - 7, h1 + flick * q)], w * L.rng.uniform(0.9, 1.12), 0.0190, center=(0, 0.95, -0.006), steps=7, root=0.60, belly=0.42, point=1.35)
-    for az, el, ln in ((25, 74, 0.062), (-40, 68, 0.056), (80, 66, 0.054), (145, 70, 0.060), (-100, 66, 0.056), (205, 62, 0.054), (-150, 74, 0.060), (-10, 58, 0.050)):  # tips that stand up
-        a = on_skull(az, el + 10, 0.006)
-        d = unit(on_skull(az, el - 40, 0.0) - a)
-        L.add([a, a + d * ln * 0.45 + UP * 0.040, a + d * ln * 1.00 + UP * 0.072], 0.0300, 0.0190, center=(0, 0.95, -0.006), steps=7, root=0.65, belly=0.35, point=1.3)
-    H.locks(L, hide=False)
-    return H
 
 
 def body(F):
