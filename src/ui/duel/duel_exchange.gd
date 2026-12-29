@@ -11,13 +11,20 @@ const SAMPLE: float = 1.0 / 30.0
 const DAYLIGHT: float = 0.10
 ## How deep a hit goes into the body it strikes.
 const DEPTH: float = 0.08
-const PAST_THE_SHAFT: float = 0.09
+const PAST_THE_SHAFT: float = 0.05
 ## How far above or below its mark a blow may land before it is tipped, as a share of the target's height; on a shield
 ## as a share of the way from its middle to its rim, sideways and up.
 const LEEWAY: float = 0.16
 const SHIELD_FACE: Vector2 = Vector2(0.25, 0.5)
+## Seconds after the blow until someone who dodged comes back, if the attacker is quick to withdraw.
+const DODGED_LONG_ENOUGH: float = 0.40
 ## How deep a weapon goes in at least, so that the picture shows it meet the target.
 const TOUCH: float = 0.03
+## The struck one is shown already recoiling while time stands still at the blow, this many seconds after it.
+const HELD: float = 0.022
+const GIVES_WAY: float = 0.06
+## About how far away the camera stands during a blow.
+const EYE: float = 4.6
 ## How much higher or lower than usual a shield is held at most, in arm lengths.
 const MAX_RAISE: float = 0.7
 
@@ -60,6 +67,7 @@ class _Line:
 		return out
 
 var _attacker_line: _Line = _Line.new()
+var _aimed_at: Vector3 = Vector3.ZERO
 var _target_line: _Line = _Line.new()
 
 
@@ -86,6 +94,9 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 		"miss":
 			brace_at = contact - DuelClips.DODGE_LEAD
 			brace = DuelClips.dodge(_room_to_dodge(), target.style)
+			if crit and (DuelStyles.is_pole(attacker.style) or DuelStyles.is_pole(target.style)):
+				# A long weapon is slow to go: whoever got out of its way comes back when it does.
+				brace.pause(DuelClips.DODGED, attack.time_of(&"free") - contact - DODGED_LONG_ENOUGH)
 		_:
 			brace_at = contact - DuelClips.caught_lead(target.style)
 			if lethal:
@@ -94,6 +105,8 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 				reaction = DuelClips.heavy_hit(target.style) if crit else DuelClips.flinch(target.style)
 	_target_line.add(brace_at, brace)
 	_target_line.add(contact, reaction)
+	if outcome == "hit":
+		_follow_the_recoil()
 	attacker.restore()
 	target.restore()
 
@@ -138,10 +151,30 @@ func _fit_attack(stop: Vector3, parts: Array[String], leeway: float) -> void:
 		if i > 0 and gap >= closest:
 			return
 		attack = clip
+		_aimed_at = on
 		closest = gap
 		if gap <= -0.6 * TOUCH or gap == INF:
 			return
 		on += attacker.facing() * (gap + TOUCH)
+
+
+## The body gives way in the very moment of the blow, and that is the picture that is held: the weapon goes as much
+## deeper as it takes to still touch it there.
+func _follow_the_recoil() -> void:
+	for _pass: int in range(3):
+		solve(contact + HELD)
+		attacker.solve_clip(attack, contact)
+		var gap: float = INF
+		for q: Vector3 in attacker.outline(["weapon"]):
+			for part: String in ["head", "chest", "hips"]:
+				gap = minf(gap, target.rig.distance_to(part, target.transform.affine_inverse() * q))
+		# An edge only has to land, a point has to go in.
+		var over: float = gap + (TOUCH if attack.thrust else -0.005)
+		if over <= 0.0 or gap == INF:
+			break
+		_aimed_at += attacker.facing() * minf(over + 0.01, GIVES_WAY)
+		attack = attacker.fitted_attack(crit, _aimed_at, false, true, LEEWAY * target.rig.height)
+		_attacker_line.parts[0][1] = attack
 
 
 ## How far beside and above the middle of the shield a blow may land, in the last solved pose of the target.
@@ -183,13 +216,14 @@ func _room_to_dodge() -> float:
 	var side: float = attacker.facing().x
 	var angle: float = deg_to_rad(watched_from(side, crit))
 	var forward: Vector3 = Vector3(cos(angle), 0.0, -sin(angle)) * side
-	var wanted: float = clampf(attacker.rig.blade_width, DAYLIGHT, 0.20) + (0.05 if crit else 0.02)
+	var near: Vector3 = Vector3(sin(angle), 0.0, cos(angle))
+	var wanted: float = clampf(attacker.rig.blade_width, DAYLIGHT, 0.20) + (0.05 if crit else 0.02) + (0.05 if DuelStyles.is_pole(attacker.style) else 0.0)
 	var reaches: PackedFloat32Array = PackedFloat32Array()
 	for i: int in range(-6, 13):
 		attacker.solve_clip(attack, contact + float(i) / 60.0)
 		var reach: float = -INF
 		for q: Vector3 in attacker.outline(["weapon"]):
-			reach = maxf(reach, q.dot(forward))
+			reach = maxf(reach, _as_seen(q, forward, near))
 		reaches.append(reach)
 	var more: float = 0.0
 	for _pass: int in range(3):
@@ -198,11 +232,17 @@ func _room_to_dodge() -> float:
 		for i: int in range(-6, 13):
 			target.solve_clip(clip, contact + float(i) / 60.0 - brace_at)
 			for q: Vector3 in target.outline():
-				gap = minf(gap, q.dot(forward) - reaches[i + 6])
+				gap = minf(gap, _as_seen(q, forward, near) - reaches[i + 6])
 		more = maxf(more + wanted - gap, -0.10)
 		if absf(wanted - gap) < 0.01:
 			break
 	return more
+
+
+## How far along `forward` a point appears: what is near the camera, like the end of a long weapon swung round on this
+## side, looks further out than it is.
+static func _as_seen(q: Vector3, forward: Vector3, near: Vector3) -> float:
+	return q.dot(forward) * EYE / (EYE - q.dot(near))
 
 
 ## Poses both fighters as they will be `time` after the start of the attack (for looking ahead).

@@ -10,6 +10,8 @@ const GUARD_ABOVE_FIST: float = 0.20
 ## Seconds between two blinks.
 ## How far a blow is tipped at most to reach the height it is meant for, in degrees.
 const MAX_TILT: float = 30.0
+const NEARLY_HOME: float = 0.15
+const MAX_SWERVE: float = 16.0
 const BLINK_EVERY: float = 2.9
 
 var rig: DuelRig = null
@@ -124,6 +126,7 @@ func fitted_attack(crit: bool, stop: Vector3, point_first: bool = false, through
 	var side: float = facing().x
 	var rise: float = 0.0
 	var tilt: float = 0.0
+	var swerve: float = 0.0
 	_approach = 0.0
 	for _pass: int in range(4):
 		solve_clip(clip, clip.time_of(&"contact"))
@@ -137,12 +140,15 @@ func fitted_attack(crit: bool, stop: Vector3, point_first: bool = false, through
 		if DuelStyles.is_pole(style):
 			var fist: Vector3 = bone("hand_" + rig.weapon_side)
 			rise = clampf(rise + (stop.y - tip.y) / maxf(absf(tip.x - fist.x), 0.3), -0.45, 0.45)
+			if clip.thrust:
+				swerve = clampf(swerve + rad_to_deg((transform.basis.inverse() * (stop - tip)).x / maxf(absf(tip.x - fist.x), 0.3)), -MAX_SWERVE, MAX_SWERVE)
 		else:
 			var off: float = edge.y - stop.y
 			off -= clampf(off, -leeway, leeway)
 			tilt = clampf(tilt + rad_to_deg(off / maxf(edge.distance_to(bone("uarm_" + rig.weapon_side)), 0.3)), -MAX_TILT, MAX_TILT)
 		clip = DuelClips.attack(style, crit, _approach, rise)
 		clip.tilt = tilt
+		clip.swerve = swerve
 		if rise == 0.0 and tilt == 0.0:
 			break
 	if through and clip.moments.has(&"lift"):
@@ -220,5 +226,10 @@ func bone(bone_name: String) -> Vector3:
 
 
 ## Unit vector towards the opponent in stage space.
+## Whether both feet stand near enough to the place of the guard to start a blow from here.
+func nearly_home() -> bool:
+	return maxf(absf(_pose.foot_l.z - _guard.foot_l.z), absf(_pose.foot_r.z - _guard.foot_r.z)) < NEARLY_HOME
+
+
 func facing() -> Vector3:
 	return transform.basis.z

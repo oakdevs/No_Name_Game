@@ -10,7 +10,13 @@ extends Node3D
 const MODEL_DIR: String = "res://assets/models/duel/"
 const SUBSTEP: float = 1.0 / 120.0
 ## Cloth that has to be moved further than this in one frame is looked at once more all over.
-const HARD_PUSH: float = 0.04
+const HARD_PUSH: float = 0.02
+## What a cape always keeps beyond the distance it was modelled with, because it bulges between its bones.
+const CAPE_ROOM: float = 0.006
+## The distance such cloth keeps beyond the usual one.
+const SPARE: float = 0.03
+## Cloth this much further away than it has to be cannot come too close within one frame.
+const NEAR: float = 0.02
 ## How far the toe cap reaches beyond the ball of the foot.
 const TOE_CAP: float = 0.05
 ## Least distance between two hands on the same shaft.
@@ -69,6 +75,7 @@ var _hulls: Dictionary = {}
 ## Bone index of hanging cloth -> half its width there.
 var _cloth_width: Dictionary = {}
 var _hard_push: bool = false
+var _chest: int = -1
 ## Distance kept from the body beyond the usual one.
 var _spare: float = 0.0
 var _solids: Array[_Solid] = []
@@ -99,6 +106,8 @@ class _Chain:
 	var swing: float = 1.0
 	## Where it hangs seen from the middle of the body; the body pushes it out to that side and never through itself.
 	var outside: Vector3 = Vector3.BACK
+	## The same in this frame: the way cloth is pushed.
+	var aim: Vector3 = Vector3.ZERO
 	var half_width: float = 0.0
 	## Row of the cloth -> solids near enough in this frame, as indices.
 	var near: Array[PackedInt32Array] = []
@@ -129,6 +138,8 @@ class _Probe:
 	var aside: float = 0.0
 	## Distance to keep from every solid. Smaller where the cloth already rests closer to it.
 	var room: PackedFloat32Array = PackedFloat32Array()
+	## For every solid the direction in which it was clear of it the last time. Mostly it still is.
+	var clear: PackedInt32Array = PackedInt32Array()
 	var touched: bool = false
 
 
@@ -817,6 +828,7 @@ func _build_probes(c: _Chain) -> void:
 				var room: float = c.radius * lerpf(0.4, 1.0, (float(row - 1) + down) / float(c.points.size() - 1))
 				for s: _Solid in _solids:
 					probe.room.append(minf(room, _distance(s, _rest[s.bone].affine_inverse() * at)))
+					probe.clear.append(0)
 				_probes.append(probe)
 
 
@@ -858,7 +870,11 @@ func _keep_cloth_out() -> void:
 	for s: _Solid in _solids:
 		s.at = _xf[s.bone] * s.middle
 		s.inverse = _xf[s.bone].affine_inverse()
+	var body: Basis = _xf[_id["hips"]].basis
+	_chest = _id["chest"]
+	var core: float = _xf[_chest].origin.x
 	for c: _Chain in _chains:
+		c.aim = body.z.normalized() * c.outside.z + body.x.normalized() * c.outside.x
 		for row: int in range(1, c.points.size()):
 			# Only what is near this strip of the cloth has to be looked at more closely.
 			var bounds: AABB = AABB(c.points[row - 1], Vector3.ZERO).expand(c.points[row])
@@ -872,8 +888,16 @@ func _keep_cloth_out() -> void:
 				var closest: Vector3 = s.at.clamp(bounds.position, bounds.end)
 				if s.is_arm:
 					closest.x = s.at.x
-				if closest.distance_squared_to(s.at) < (s.radius + CLOTH_ROOM + 0.02) * (s.radius + CLOTH_ROOM + 0.02):
-					near.append(k)
+				var enough: float = s.radius + CLOTH_ROOM + NEAR
+				if closest.distance_squared_to(s.at) >= enough * enough:
+					continue
+				if s.is_arm:
+					# See _keep_out(): an arm in front of the body, or on the far side of the cloth, does nothing.
+					var side: float = s.at.x - core
+					var outermost: float = bounds.end.x - s.at.x if side > 0.0 else s.at.x - bounds.position.x
+					if absf(side) < 0.06 or outermost < -enough:
+						continue
+				near.append(k)
 			c.near[row] = near
 	_hard_push = false
 	for probe: _Probe in _probes:
@@ -883,10 +907,10 @@ func _keep_cloth_out() -> void:
 	# After a hard push, as in a whirl, spots beside the one that was pushed may have been drawn into the body, and
 	# the twisted cloth bulges between its bones.
 	var all: bool = _hard_push
-	_spare = HARD_PUSH * 0.5 if all else 0.0
-	for _pass: int in range(5 if all else 3):
+	_spare = SPARE if all else 0.0
+	for _pass: int in range(3):
 		for probe: _Probe in _probes:
-			if probe.touched or all:
+			if probe.touched or all and probe.chain.is_cape:
 				probe.touched = _keep_out(probe)
 	_spare = 0.0
 	for c: _Chain in _chains:
@@ -965,12 +989,11 @@ func _keep_out(probe: _Probe) -> bool:
 	var c: _Chain = probe.chain
 	var at: Vector3 = _probe_position(probe)
 	var push: Vector3 = Vector3.ZERO
-	var body: Basis = _xf[_id["hips"]].basis
-	var core: float = _xf[_id["chest"]].origin.x
 	for k: int in c.near[probe.row]:
 		var s: _Solid = _solids[k]
-		var aim: Vector3 = Vector3.ZERO
+		var aim: Vector3 = c.aim
 		if s.is_arm:
+			var core: float = _xf[_chest].origin.x
 			# Cloth beside an arm belongs on the side of the body, however far out it is.
 			var side: float = s.at.x - core
 			if absf(side) < 0.06 or (at.x - s.at.x) * signf(side) < -s.radius - CLOTH_ROOM:
@@ -980,15 +1003,20 @@ func _keep_out(probe: _Probe) -> bool:
 			aim = Vector3(-signf(side), 0.0, 0.0)
 		elif at.distance_squared_to(s.at) > (s.radius + CLOTH_ROOM) * (s.radius + CLOTH_ROOM):
 			continue
-		else:
-			aim = body.z.normalized() * c.outside.z + body.x.normalized() * c.outside.x
 		var q: Vector3 = s.inverse * at
 		if not s.is_arm and not s.box.has_point(q):
 			continue
+		var room: float = probe.room[k] + (maxf(_spare, CAPE_ROOM) if c.is_cape else 0.0)
+		var last: int = probe.clear[k]
+		var still_clear: bool = room - q.dot(_directions[last]) + s.reach[last] < 0.0015
+		if still_clear and not s.is_arm:
+			continue
 		aim = aim * _xf[s.bone].basis
-		var room: float = probe.room[k] + _spare
+		if still_clear and _directions[last].dot(aim) >= -0.3:
+			continue
 		var least: float = INF
 		var way: Vector3 = Vector3.ZERO
+		var out_at: int = 0
 		for d: int in range(_directions.size()):
 			var dir: Vector3 = _directions[d]
 			var facing: float = dir.dot(aim)
@@ -996,18 +1024,21 @@ func _keep_out(probe: _Probe) -> bool:
 				continue
 			var gap: float = room - q.dot(dir) + s.reach[d]
 			if gap < 0.0015:
+				probe.clear[k] = d
 				least = INF
 				break
 			if facing > 0.25 and gap < least:
 				least = gap
 				way = dir
+				out_at = d
 		if least != INF:
 			way = _xf[s.bone].basis * way * (minf(least, 0.03) if s.is_arm else least)
 			at += way
 			push += way
+			probe.clear[k] = out_at
 	if push == Vector3.ZERO:
 		return false
-	_hard_push = _hard_push or push.length_squared() > HARD_PUSH * HARD_PUSH
+	_hard_push = _hard_push or c.is_cape and push.length_squared() > HARD_PUSH * HARD_PUSH
 	var up: float = 1.0 - probe.down if probe.row > 1 else 0.0
 	var low: float = probe.down
 	var near: float = 1.0 - probe.across

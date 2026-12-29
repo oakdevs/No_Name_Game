@@ -772,7 +772,7 @@ def bind_detail(rig, pieces, J, dyn):
 def bake_ao(pieces, cell=0.0125):
     """Soft occlusion from a voxel copy of the body. Limbs and weapons only shade themselves."""
     def family(p):
-        return "arm" + p.side if p.region in ("sleeve", "glove") else p.region + p.side if p.region in ("uarm", "farm", "hand") else p.region if p.region in ("weapon", "shield", "cape") else "weapon" if p.region in ("bow", "string") else "body"
+        return "arm" + p.side if p.region in ("sleeve", "glove") else p.region + p.side if p.region in ("uarm", "farm", "hand") else p.region if p.region in ("weapon", "weapon_l", "shield", "cape") else "weapon" if p.region in ("bow", "string") else "body"
 
     rng = np.random.default_rng(7)
     dirs = rng.normal(size=(72, 3))

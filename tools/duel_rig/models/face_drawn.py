@@ -68,11 +68,13 @@ def _shift(a, b, reach=8):
     return way
 
 
-def drawn_face(H, path, sheet, marks, outline, skin=None, hide=(), mirror=(), flat=0.8, gain=1.0, warm=1.06, crisp=0.35, hold=0.62, rose=0.42, width=1024, only=None):
+def drawn_face(H, path, sheet, marks, outline, skin=None, hide=(), mirror=(), flat=0.8, gain=1.0, warm=1.06, crisp=0.35, hold=0.62, rose=0.42, width=1024, only=None, keep=(), spread=()):
     """outline: (height, half width) of the drawn face. skin: plain colour of neck, ears and hands, by default that of the drawn cheeks.
     flat: how much of the drawn shading is taken out, because the duel lights the head as well. gain, warm: brighter, more colourful.
     rose: blush on cheeks and nose. hold: 0 looks right only from the front, 1 is wrapped round the head like a label.
-    hide, only, mirror: polygons for all four faces; only={"hurt": [...]} more for one of them; mirror={"hurt": [...]} for that one alone."""
+    hide, only, mirror: polygons for all four faces; only={"hurt": [...]} more for one of them; mirror={"hurt": [...]} for that one alone.
+    keep: polygons with more to take over from the drawing (scar, burn, deep folds), also at the edge of the face.
+    spread: (side 1 or -1, lower height, upper height, metres): such a mark goes on round the edge of the face for so many metres."""
     here = os.path.dirname(os.path.abspath(__file__))
     img = Image.open(os.path.join(here, "drawn", sheet)).convert("RGB")
     cell = img.width // 4
@@ -99,6 +101,10 @@ def drawn_face(H, path, sheet, marks, outline, skin=None, hide=(), mirror=(), fl
         d = np.sqrt(((np.abs(gx) - x) / rx) ** 2 + ((gy - y) / ry) ** 2)
         marks_ = 1 - (1 - marks_) * (1 - np.clip((1.10 - d) / 0.35, 0, 1))
     marks_ = marks_ * np.clip((edge - 0.004 - np.abs(gx)) / 0.012, 0, 1)
+    for poly in keep:
+        m = area(poly)
+        doubt &= ~m
+        marks_ = np.maximum(marks_, gaussian(m.astype(float), 4.0))
     first = img.crop((0, 0, cell, int(ey)))
     fronts = []
     base = None
@@ -158,6 +164,10 @@ def drawn_face(H, path, sheet, marks, outline, skin=None, hide=(), mirror=(), fl
     p[..., 0] = flatten - flatten[:, [210]] + p[:, [210], 0]
     zoom = [np.linspace(0, len(y) - 1, h)[:, None] + np.zeros((1, width)), np.zeros((h, 1)) + np.linspace(0, len(u) - 1, width)[None]]
     px, py = (pick(p[..., k], *zoom) for k in (0, 1))
+    for way_, y0, y1, reach in spread:
+        rim_ = np.interp(py, out_y, out_w) - 0.0075
+        over = px * way_ - rim_
+        px = np.where((py > y0) & (py < y1) & (over > 0) & (over < reach), way_ * (rim_ - over * 0.35), px)
     side = np.abs(pick(turn, *zoom))
     fade = np.clip((1.50 - side) / 0.30, 0, 1)
     done = []

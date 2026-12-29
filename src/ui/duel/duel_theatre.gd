@@ -425,7 +425,7 @@ func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damag
 	var target: DuelActor = _actors[1 if left_attacks else 0]
 	var side: float = 1.0 if left_attacks else -1.0
 	# Someone who is still stepping back finishes that first.
-	await _until(func() -> bool: return attacker.is_idle() or attacker.clip_time() > 0.30 and not _is_attacking(attacker))
+	await _until(func() -> bool: return attacker.is_idle() or attacker.clip_time() > 0.30 and attacker.nearly_home() and not _is_attacking(attacker))
 	if _skipped:
 		on_contact.call()
 		return

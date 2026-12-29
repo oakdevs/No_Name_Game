@@ -11,9 +11,11 @@ UP = v3(0, 1, 0)
 # ---------------------------------------------------------------- hands
 
 @contextmanager
-def other_hand(F, s, way, edge, region="hand"):
-    """Weapons drawn inside this block (blade, guard, grip, fist) sit in the hand of side s as a fixed part of it."""
+def other_hand(F, s, way, edge, region=None):
+    """Weapons drawn inside this block (blade, guard, grip, fist) sit in the hand of side s: on the bone "weapon_l" if the
+    skeleton has one, otherwise as a fixed part of the hand."""
     import skeleton as table
+    region = region or ("weapon_l" if "weapon_l" in F.table else "hand")
     keep, add = (F.bones["weapon"], F.table["weapon"]), F.add
     F.bones["weapon"] = (F.j("hand_" + TAG[s]), table.frame(way, edge))
     F.table = {**F.table, "weapon": {**F.table["weapon"], "hand": TAG[s], "held": 0.0}}
@@ -225,12 +227,14 @@ def bent_guard(F, span, y=0.045, droop=0.022, r=0.0125, mat="Gold", hook=1.0):
 
 # ---------------------------------------------------------------- clothes
 
-def stand_collar(F, y0, y1, r0, r1, z, open_=28, mat="Cloak", trim=("Gold", 0.0095, 0.0042), notch=0.0, region="chest", thick=0.005, name="collar", back_up=0.0):
+def stand_collar(F, y0, y1, r0, r1, z, open_=28, mat="Cloak", trim=("Gold", 0.0095, 0.0042), notch=0.0, region="chest", thick=0.005, name="collar", back_up=0.0, open_top=None):
     """Stiff collar round the neck, open in front. r0, r1: (half width, half depth) below and above; notch: how much lower
-    the front corners are."""
-    q = np.radians(np.linspace(open_, 360 - open_, 29))
+    the front corners are. open_top: the opening at the upper edge, for a V."""
+    open_top = open_ if open_top is None else open_top
     G = []
     for v in np.linspace(0, 1, 5):
+        a = open_top + (open_ - open_top) * v
+        q = np.radians(np.linspace(a, 360 - a, 29))
         rx, rz = r1[0] + (r0[0] - r1[0]) * v, r1[1] + (r0[1] - r1[1]) * v
         top = y1 - notch * np.clip(np.cos(q), 0, 1) + back_up * np.clip(-np.cos(q), 0, 1)
         G.append(np.stack([rx * np.sin(q), top + (y0 - top) * v, rz * np.cos(q) + z], -1))

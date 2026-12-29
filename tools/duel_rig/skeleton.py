@@ -22,6 +22,8 @@ Rules (src/ui/duel/duel_rig.gd):
   * a bow: "hand": "l", +Y to the tip of the upper limb, +Z to the target. "string": {"nock": (height, distance towards the
     target, so below 0), "ends": (upper, lower height)} adds the bone "weapon_string"; moved back it draws string and limbs
   * "shield": origin in the hand, +Z out of the face, +Y up; "held": height of the hand on the drawn shield, 0 is its middle
+  * "weapon_l": {"hand": "l", "way", "edge", "tip", "base"}: a second weapon in the other hand. Bones "weapon_l",
+    "weapon_l_tip", "weapon_l_base", built like those of "weapon"; its mesh parts have the region "weapon_l"
   * the fist is stiff on the weapon: in the resting pose the forearm must meet the grip as it does in a fight, about at
     a right angle, with the edge on the far side of the forearm. A hanging arm therefore points the weapon forwards.
   * the shield arm rests bent, with the forearm pointing at the back of the shield
@@ -97,6 +99,14 @@ def bones(table):
         if "string" in w:
             y, z = w["string"]["nock"]
             add("weapon_string", "weapon", o + R @ np.array([0, y - w.get("held", 0.0), z], float))
+    if "weapon_l" in table:
+        w = table["weapon_l"]
+        s = w.get("hand", "l")
+        o, R = joint("hand", s), frame(w["way"], w["edge"])
+        add("weapon_l", "hand_" + s, o, R)
+        for tag in ("tip", "base"):
+            y, z = w[tag] if np.ndim(w[tag]) else (w[tag], 0.0)
+            add("weapon_l_" + tag, "weapon_l", o + R @ np.array([0, y, z], float))
     if "shield" in table:
         w = table["shield"]
         s = w.get("hand", "l")

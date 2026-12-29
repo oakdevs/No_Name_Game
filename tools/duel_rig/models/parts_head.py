@@ -71,9 +71,9 @@ def human(shape):
     return f
 
 
-def human_ear(p, size, W):
-    """(field, hollow 0..1) of a round ear."""
-    m = rot((0, 0, 1), -12) @ rot((0, 1, 0), 24)
+def human_ear(p, size, W, turn=24):
+    """(field, hollow 0..1) of a round ear. turn: degrees that it stands off the head, so that it shows from the front."""
+    m = rot((0, 0, 1), -12) @ rot((0, 1, 0), turn)
     c = v3(0.0895 * W, 0.868, -0.010)
     e = (turned(p, c, m) - c) / size
     ear = ball(e, (0, 0, 0), (0.0088, 0.029, 0.0190))
@@ -146,7 +146,7 @@ class Head:
         uv = self.label(P)
         col = np.ones(P.shape)
         if self.shape["ear"]:
-            hollow = human_ear(mirror(P) + v3(0, self.shape.get("ear_low", 0.0), 0), self.shape["ear"], self.shape["width"])[1] * (np.abs(P[..., 0]) > 0.078)
+            hollow = human_ear(mirror(P) + v3(0, self.shape.get("ear_low", 0.0), 0), self.shape["ear"], self.shape["width"], self.shape.get("ear_turn", 24))[1] * (np.abs(P[..., 0]) > self.shape.get("ear_from", 0.078))
             col = 1 - hollow[..., None] * v3(0.30, 0.46, 0.50)
         if tint:
             col = col * tint(P)

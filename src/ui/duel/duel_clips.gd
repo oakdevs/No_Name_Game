@@ -320,6 +320,8 @@ static func rebound(style: String, a: float) -> DuelClip:
 
 const BLOCK_LEAD: float = 0.14
 const DODGE_LEAD: float = 0.21
+## When someone who dodged stands safely and could come back.
+const DODGED: float = 0.45
 
 
 ## How long before the contact someone who is about to be hit starts to move.

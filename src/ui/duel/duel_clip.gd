@@ -21,6 +21,8 @@ var thrust: bool = false
 var catches_up: bool = false
 ## Degrees the arms and the blade are tipped forward (or back) around the contact, for low and for tall opponents.
 var tilt: float = 0.0
+## Degrees the point of a thrust is turned sideways around the contact, so that it goes in and not past.
+var swerve: float = 0.0
 
 
 func key(time: float, values: Dictionary, easing: int = SMOOTH) -> DuelClip:
@@ -44,6 +46,27 @@ func step(foot: StringName, from_time: float, to_time: float, target: Variant, h
 func without(channels: Array[StringName]) -> DuelClip:
 	for channel: StringName in channels:
 		tracks.erase(channel)
+	return self
+
+
+## Everything after `from` happens `by` seconds later; until then all stays as it was.
+func pause(from: float, by: float) -> DuelClip:
+	if by <= 0.0:
+		return self
+	for channel: StringName in tracks:
+		var keys: Array = tracks[channel]
+		for i: int in range(keys.size() - 1, -1, -1):
+			if float(keys[i][0]) > from:
+				keys[i][0] = float(keys[i][0]) + by
+				if i > 0 and float(keys[i - 1][0]) <= from:
+					keys.insert(i, [float(keys[i - 1][0]) + by, &"stay", HOLD])
+	for moment: StringName in moments:
+		if float(moments[moment]) > from:
+			moments[moment] = float(moments[moment]) + by
+	for f: Array in faces:
+		if float(f[0]) > from:
+			f[0] = float(f[0]) + by
+	length += by
 	return self
 
 
@@ -95,6 +118,7 @@ func sample(time: float, start: DuelPose, guard: DuelPose, out: DuelPose) -> voi
 				value = DuelPose.mix(prev_value, target, way)
 				if k.size() > 3:
 					# Up before it moves on and down only when it has arrived: a foot never skims the ground.
+					value = DuelPose.mix(prev_value, target, ease_value(clampf(raw / 0.93, 0.0, 1.0), int(k[2])))
 					value = (value as Vector3) + Vector3.UP * float(k[3]) * sqrt(maxf(0.0, 4.0 * way * (1.0 - way)))
 				done = true
 				break
@@ -104,6 +128,12 @@ func sample(time: float, start: DuelPose, guard: DuelPose, out: DuelPose) -> voi
 	if catches_up and time < time_of(&"contact"):
 		var behind: float = (start.foot_l.z - guard.foot_l.z + start.foot_r.z - guard.foot_r.z) * 0.5
 		out.hips.z += behind * smoothstep(0.0, 0.15, time) * (1.0 - smoothstep(time_of(&"push"), time_of(&"contact"), time))
+	if swerve != 0.0:
+		var hit: float = time_of(&"contact")
+		var on: float = swerve * smoothstep(hit - 0.12, hit, time) * (1.0 - smoothstep(hit + 0.08, hit + 0.25, time))
+		out.weapon = Quaternion(Vector3.UP, deg_to_rad(on)) * out.weapon
+		# The shoulders turn with it, or the other hand would lose the shaft.
+		out.chest.y += on
 	if tilt != 0.0:
 		var contact: float = time_of(&"contact")
 		var on: float = tilt * smoothstep(contact - 0.10, contact, time) * (1.0 - smoothstep(contact + 0.03, contact + 0.15, time))
