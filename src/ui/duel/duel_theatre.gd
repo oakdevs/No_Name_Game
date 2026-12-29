@@ -12,6 +12,8 @@ const WIDE: Dictionary = {"azimuth": 10.0, "elevation": 7.0, "distance": 3.85, "
 const CRITICAL: Dictionary = {"azimuth": -34.0, "elevation": 3.0, "distance": 2.95, "target": Vector3(-0.30, 0.52, 0.0), "fov": 34.0}
 ## How far ahead of the action the camera makes room.
 const LOOK_AHEAD: float = 0.48
+## How fast cloth moves on while time stands still on a contact.
+const CLOTH_IN_FREEZE: float = 0.45
 const SIDE_COLOR: Dictionary = {"player": Color(0.16, 0.44, 1.0), "enemy": Color(1.0, 0.16, 0.13), "ally": Color(0.20, 0.80, 0.32)}
 
 ## The start of every frame while a duel runs, before anything moves.
@@ -287,7 +289,7 @@ func _process(delta: float) -> void:
 		dt = clampf(_strike_at - _striker.clip_time(), 0.0, dt)
 	_clock += dt
 	for a: DuelActor in _actors:
-		a.advance(dt)
+		a.advance(dt, maxf(dt, real * CLOTH_IN_FREEZE))
 		a.rig.position = Vector3.ZERO
 	if _striker != null and _striker.clip_time() >= _strike_at - 0.0005:
 		# In the very frame the blade arrives, so sparks and recoil never lag behind it.
@@ -427,6 +429,10 @@ func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damag
 		low["azimuth"] = float(CRITICAL["azimuth"]) * side
 		low["target"] = CRITICAL["target"] * Vector3(side, 1, 1)
 		_camera.cut_to(low, _live())
+		# Whatever still hangs in the air belongs to the picture before the cut.
+		for n: Dictionary in _shown:
+			(n["box"] as Control).queue_free()
+		_shown.clear()
 		_camera.glide_to({"azimuth": DuelExchange.watched_from(side, true), "distance": 3.05, "target": Vector3(0.10 * side, 0.60, 0.0)}, _live(), 8.0)
 		_sound(["magic_charge", "swing_heavy"])
 	else:
@@ -504,6 +510,7 @@ func _land_blow(plan: DuelExchange, damage: int) -> void:
 		_fx.flash_light(spot + Vector3(0.0, 0.12, 0.42) - forward * 0.1, Color(1.0, 0.86, 0.62), 0.8, 1.5, 0.14)
 		_camera.shake(0.045)
 		_camera.glide_to({"azimuth": -14.0 * side, "distance": 2.85, "target": Vector3(0.40 * side, 0.52, 0.0)}, _live(), 11.0)
+		_camera.include(_above_the_head(plan))
 		_exchange.look_from(plan.contact)
 		_number(target, str(damage), Color(1.0, 0.84, 0.30), 84, "CRITICAL")
 		_sound(["crit_impact", "crit"])
@@ -570,6 +577,8 @@ func rest(seconds: float) -> void:
 const NUMBER_RISE: float = 0.13
 const NUMBER_HOLD: float = 0.47
 const NUMBER_LIFE: float = 0.73
+## Share of the picture that stays free between a number and the edge.
+const NUMBER_BORDER: float = 0.035
 
 
 func _number(target: DuelActor, text: String, color: Color, font_size: int, caption: String = "") -> void:
@@ -590,6 +599,17 @@ func _number(target: DuelActor, text: String, color: Color, font_size: int, capt
 	box.pivot_offset = box.size * 0.5
 	_shown.append({"box": box, "at": _clear_spot(target, box.size), "since": _real_clock, "from": 1.7 if caption != "" else 1.4})
 	_place_numbers()
+
+
+## Room for a big number above the head of the one who is struck, wherever the blow throws it.
+func _above_the_head(plan: DuelExchange) -> PackedVector3Array:
+	var out: PackedVector3Array = PackedVector3Array()
+	for i: int in range(9):
+		plan.solve(plan.contact + 0.02 + float(i) * 0.06)
+		out.append_array(Transform3D(Basis.IDENTITY, Vector3.UP * 0.26) * plan.target.outline(["head"]))
+	plan.attacker.restore()
+	plan.target.restore()
+	return out
 
 
 ## A place near the target's head where no weapon and no head passes while the number can be read.
@@ -613,7 +633,7 @@ func _clear_spot(target: DuelActor, box: Vector2) -> Vector3:
 	for up: float in [0.46, 0.60, 0.76, 0.30]:
 		for back: float in [0.12, 0.24, 0.0, 0.36, 0.50, -0.14, 0.64]:
 			var at: Vector3 = head + Vector3.UP * up - target.facing() * back
-			var spot: Rect2 = _number_rect(at, box).grow(6.0)
+			var spot: Rect2 = _number_rect(at, box).grow(size.y * (0.045 if _exchange.crit else 0.006))
 			var frame: PackedVector2Array = PackedVector2Array([spot.position, Vector2(spot.end.x, spot.position.y), spot.end, Vector2(spot.position.x, spot.end.y)])
 			var covered: float = 0.0
 			for shape: PackedVector2Array in taken:
@@ -627,9 +647,11 @@ func _clear_spot(target: DuelActor, box: Vector2) -> Vector3:
 	return best
 
 
-func _number_rect(at: Vector3, box: Vector2) -> Rect2:
-	var home: Vector2 = _camera.picture_position(at) * size - box * 0.5
-	return Rect2(home.clamp(Vector2.ONE * 12.0, size - box - Vector2.ONE * 12.0), box)
+## Where a number of this size (as drawn) hangs. It never comes closer to the edge than NUMBER_BORDER.
+func _number_rect(at: Vector3, box: Vector2, rise: float = 0.0) -> Rect2:
+	var home: Vector2 = _camera.picture_position(at) * size - box * 0.5 + Vector2.UP * rise
+	var border: Vector2 = size * NUMBER_BORDER
+	return Rect2(home.clamp(border, (size - box - border).max(border)), box)
 
 
 func _place_numbers() -> void:
@@ -644,5 +666,6 @@ func _place_numbers() -> void:
 		var u: float = clampf(age / NUMBER_RISE, 0.0, 1.0) - 1.0
 		box.scale = Vector2.ONE * lerpf(float(n["from"]), 1.0, 1.0 + 2.7 * u * u * u + 1.7 * u * u)
 		var gone: float = clampf((age - NUMBER_HOLD) / (NUMBER_LIFE - NUMBER_HOLD), 0.0, 1.0)
-		box.position = _number_rect(n["at"], box.size).position + Vector2.UP * 26.0 * gone * gone
+		var drawn: Rect2 = _number_rect(n["at"], box.size * box.scale, 26.0 * gone * gone)
+		box.position = drawn.get_center() - box.pivot_offset
 		box.modulate.a = 1.0 - gone

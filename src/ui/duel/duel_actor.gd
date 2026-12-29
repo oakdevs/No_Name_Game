@@ -4,6 +4,12 @@ extends Node3D
 ## Its own origin never moves; steps, leaps and falls are part of the clips. The right-hand fighter is mirrored
 ## so that both weapon arms face the camera.
 
+## Where on the shaft a blow is stopped: clearly above the fist, below the head of the axe.
+const GUARD_ABOVE_FIST: float = 0.20
+
+## Seconds between two blinks.
+const BLINK_EVERY: float = 2.9
+
 var rig: DuelRig = null
 var style: String = DuelClips.SWORD
 var speed: float = 1.0
@@ -68,7 +74,8 @@ func clip_time() -> float:
 	return _clip_time if _clip != null else INF
 
 
-func advance(delta: float) -> void:
+## `cloth` is the time that passes for capes and hair. They go on sinking while a blow holds everything else still.
+func advance(delta: float, cloth: float = -1.0) -> void:
 	_time += delta * (0.0 if fallen else 1.0)
 	DuelClips.guard(style, _time, _guard)
 	if _clip != null:
@@ -82,7 +89,17 @@ func advance(delta: float) -> void:
 			_clip = null
 	else:
 		_pose.copy_from(_guard)
-	rig.apply(_pose, delta)
+	rig.set_face(_face())
+	rig.apply(_pose, delta if cloth < 0.0 else cloth)
+
+
+## The clip decides; in guard the eyes close for a moment now and then.
+func _face() -> StringName:
+	if fallen:
+		return &"closed"
+	if _clip != null:
+		return _clip.face_at(_clip_time)
+	return &"blink" if fmod(_time, BLINK_EVERY) > BLINK_EVERY - 0.11 else &"normal"
 
 
 ## Blade marks in stage space at a moment slightly before now, for smooth trails.
@@ -167,7 +184,10 @@ func outline(parts: Array[String] = []) -> PackedVector3Array:
 
 ## The spot that stops a blow in the last solved pose: the face of the shield, or the shaft held across.
 func guard_mark() -> Vector3:
-	return bone("shield_face") if rig.has_shield else bone("weapon").lerp(bone("weapon_base"), 0.5)
+	if rig.has_shield:
+		return bone("shield_face")
+	var fist: Vector3 = bone("hand_" + rig.weapon_side)
+	return fist + (bone("weapon_tip") - bone("weapon_base")).normalized() * GUARD_ABOVE_FIST
 
 
 func bone(bone_name: String) -> Vector3:

@@ -39,6 +39,84 @@ class _Shot:
 	var bitten: Array[bool] = [false, false]
 	var grip: Array[float] = [0.0, 0.0]
 	var numbers: Array[Rect2] = []
+	## Which of the numbers were already there before the blow began.
+	var left_over: bool = false
+	## How deep the cape goes into the body beyond the way it rests on it, and into which part.
+	var cape_depth: Array[float] = [0.0, 0.0]
+	var cape_part: Array[String] = ["", ""]
+	## How high the hem of the cape is above the shoulder blades it hangs from (below is negative).
+	var hem_rise: Array[float] = [-1.0, -1.0]
+	## Outermost points of both feet, on the stage.
+	var feet: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+	var cut: bool = false
+
+
+## Corners of a cape, moved with the bones as the card does it, to see where the cloth really is.
+class _Cape:
+	const SAMPLES: int = 160
+	var rig: DuelRig = null
+	var corners: PackedVector3Array = PackedVector3Array()
+	var pulls: Array[Dictionary] = []
+	## For every corner: solid part -> how deep it lies in it when nobody moves.
+	var rest: Array[Dictionary] = []
+
+	func _init(of: DuelRig) -> void:
+		rig = of
+		var names: PackedStringArray = PackedStringArray()
+		for i: int in range(rig._mesh.skin.get_bind_count()):
+			var bone_name: String = rig._mesh.skin.get_bind_name(i)
+			names.append(bone_name if bone_name != "" else rig._skel.get_bone_name(rig._mesh.skin.get_bind_bone(i)))
+		var all: Array[Array] = []
+		for s: int in range(rig._mesh.mesh.get_surface_count()):
+			var arrays: Array = rig._mesh.mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+			var per: int = bones.size() / maxi(verts.size(), 1)
+			for i: int in range(verts.size()):
+				var pull: Dictionary = {}
+				var cloth: float = 0.0
+				for k: int in range(i * per, i * per + per):
+					if weights[k] > 0.0:
+						pull[rig._id[names[bones[k]]]] = weights[k]
+						cloth += weights[k] if names[bones[k]].begins_with("cape_") else 0.0
+				if cloth > 0.9:
+					all.append([verts[i], pull])
+		for i: int in range(0, all.size(), maxi(1, all.size() / SAMPLES)):
+			var deep: Dictionary = {}
+			for solid: DuelRig._Solid in rig._solids:
+				deep[solid.bone] = minf(0.0, rig._distance(solid, rig._rest[solid.bone].affine_inverse() * (all[i][0] as Vector3)))
+			corners.append(all[i][0])
+			pulls.append(all[i][1])
+			rest.append(deep)
+
+	func measure(shot: _Shot, who: int) -> void:
+		if corners.is_empty():
+			return
+		var moved: Dictionary = {}
+		for pull: Dictionary in pulls:
+			for b: int in pull:
+				if not moved.has(b):
+					moved[b] = rig._xf[b] * rig._rest[b].affine_inverse()
+		var inverse: Dictionary = {}
+		for solid: DuelRig._Solid in rig._solids:
+			if not solid.is_arm:
+				inverse[solid] = rig._xf[solid.bone].affine_inverse()
+		for i: int in range(corners.size()):
+			var at: Vector3 = Vector3.ZERO
+			for b: int in pulls[i]:
+				at += (moved[b] as Transform3D * corners[i]) * float(pulls[i][b])
+			for solid: DuelRig._Solid in inverse:
+				var q: Vector3 = inverse[solid] as Transform3D * at
+				if solid.box.has_point(q):
+					var deep: float = float(rest[i][solid.bone]) - rig._distance(solid, q)
+					if deep > shot.cape_depth[who]:
+						shot.cape_depth[who] = deep
+						shot.cape_part[who] = rig._skel.get_bone_name(solid.bone)
+		var last: int = 0
+		while rig.has_bone("cape_l_%d" % (last + 1)):
+			last += 1
+		shot.hem_rise[who] = maxf(rig.bone_position("cape_l_%d" % last).y - rig.bone_position("cape_l_0").y, rig.bone_position("cape_r_%d" % last).y - rig.bone_position("cape_r_0").y)
 
 
 ## Plays a whole duel in a real DuelTheatre, frame by frame, without drawing anything.
@@ -47,6 +125,7 @@ class _Play:
 	var shots: Array[_Shot] = []
 	var theatre: DuelTheatre = DuelTheatre.new()
 	var blade_width: Array[float] = []
+	var _capes: Array[_Cape] = []
 	var _beat: int = -1
 	var _falling: bool = false
 	var _done: bool = false
@@ -69,10 +148,14 @@ class _Play:
 		theatre.set_up(fighters, DuelCasting.PLAIN_MOOD, 1.0)
 		for actor: DuelActor in theatre._actors:
 			blade_width.append(actor.rig.blade_width)
+			_capes.append(_Cape.new(actor.rig))
 
 	func step() -> void:
+		var eye: Vector3 = theatre._camera._eye
 		theatre._process(FRAME)
-		shots.append(_look())
+		var shot: _Shot = _look()
+		shot.cut = eye.distance_to(theatre._camera._eye) > 0.5
+		shots.append(shot)
 
 	func _perform(blows: Array) -> void:
 		await theatre.intro()
@@ -109,9 +192,14 @@ class _Play:
 			shot.blade[i] = theatre._camera.picture_position(actor.bone("weapon_tip").lerp(actor.bone("weapon_base"), 0.5)) * PICTURE
 			shot.bitten[i] = actor._clip != null and actor._clip.moments.has(&"bite") and actor.clip_time() >= actor._clip.time_of(&"bite") and actor.clip_time() <= actor._clip.time_of(&"lift")
 			shot.grip[i] = actor.rig.grip_gap(actor._pose)
+			shot.feet[i * 2] = actor.outline(["foot_l"])
+			shot.feet[i * 2 + 1] = actor.outline(["foot_r"])
+			_capes[i].measure(shot, i)
 		for number: Dictionary in theatre._shown:
 			var box: Control = number["box"]
-			shot.numbers.append(Rect2(box.position, box.size))
+			var drawn: Vector2 = box.size * box.scale
+			shot.numbers.append(Rect2(box.position + box.pivot_offset - drawn * 0.5, drawn))
+			shot.left_over = shot.left_over or theatre._real_clock - float(number["since"]) > FRAME * 1.5
 		return shot
 
 
@@ -156,6 +244,11 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("duel_fallen_do_not_get_up", func() -> void: _test_fall(t))
 	t.run_case("duel_numbers_keep_clear", func() -> void: _test_numbers(t))
 	t.run_case("duel_setup_stays_hidden", func() -> void: _test_curtain(t))
+	t.run_case("duel_capes_hang_and_stay_out_of_the_body", func() -> void: _test_capes(t))
+	t.run_case("duel_blocks_stop_clear_of_the_fist", func() -> void: _test_block_spot(t))
+	t.run_case("duel_numbers_stay_inside_and_end_with_a_cut", func() -> void: _test_number_edges(t))
+	t.run_case("duel_feet_on_the_ground_hold_their_place", func() -> void: _test_soles(t))
+	t.run_case("duel_faces", func() -> void: _test_faces(t))
 
 
 func _keys() -> Array[String]:
@@ -404,3 +497,116 @@ func _test_curtain(t: TestContext) -> void:
 		t.assert_true(ring.distance_to(actor.bone("hips") * Vector3(1, 0, 1)) < 0.25, "A fighter stands on its ring from the first picture on")
 	play.theatre.close()
 	play.theatre.free()
+
+
+func _test_capes(t: TestContext) -> void:
+	for d: int in range(DUELS.size()):
+		for i: int in range(2):
+			if DUELS[d][i] != "rowan":
+				continue
+			var worst: float = 0.0
+			var part: String = ""
+			var inside: int = 0
+			var hem: float = -INF
+			for shot: _Shot in _plays()[d].shots:
+				# On the ground the body lies on its cape.
+				if shot.falling:
+					continue
+				hem = maxf(hem, shot.hem_rise[i])
+				inside += 1 if shot.cape_depth[i] > 0.02 else 0
+				if shot.cape_depth[i] > worst:
+					worst = shot.cape_depth[i]
+					part = shot.cape_part[i]
+			t.assert_true(worst < 0.07, "Duel %d: the cape never cuts deep into the body (%s, %.3f m)" % [d, part, worst])
+			t.assert_true(inside <= 8, "Duel %d: the cape touches the body for a moment at most (%d frames)" % [d, inside])
+			t.assert_true(hem < -0.12, "Duel %d: the hem never flies up to the shoulder blades (%.2f m)" % [d, hem])
+	# Whatever the cape did, it hangs again soon after the body comes to rest.
+	var rig: DuelRig = DuelRig.new()
+	rig.setup("rowan", "player")
+	var pose: DuelPose = DuelPose.new()
+	DuelClips.guard(DuelClips.SWORD, 0.0, pose)
+	rig.settle(pose)
+	var stand: DuelPose = pose.duplicate_pose()
+	var hangs: Vector3 = rig.bone_position("cape_l_5")
+	for i: int in range(24):
+		var on: float = 0.6 * smoothstep(0.0, 9.0, float(i))
+		pose.hips.z = stand.hips.z + on
+		pose.foot_l.z = stand.foot_l.z + on
+		pose.foot_r.z = stand.foot_r.z + on
+		rig.apply(pose, FRAME)
+		if i == 8:
+			t.assert_true(rig.bone_position("cape_l_5").z < hangs.z + 0.6 - 0.12, "The cape lags behind a quick step")
+	for _i: int in range(9):
+		rig.apply(pose, FRAME)
+	t.assert_true(rig.bone_position("cape_l_5").distance_to(hangs + Vector3(0.0, 0.0, 0.6)) < 0.05, "The cape hangs again 0.4 s after the step (%.3f m off)" % rig.bone_position("cape_l_5").distance_to(hangs + Vector3(0.0, 0.0, 0.6)))
+	rig.free()
+
+
+func _test_block_spot(t: TestContext) -> void:
+	for keys: Array in [["rowan", "brigand_1"], ["brigand_1", "brigand_1"]]:
+		var a: DuelActor = _actor(keys[0], DuelClips.SWORD if keys[0] == "rowan" else DuelClips.AXE, true)
+		var b: DuelActor = _actor(keys[1], DuelClips.AXE, false)
+		var plan: DuelExchange = DuelExchange.new(a, b, "block", false, false)
+		plan.solve(plan.contact)
+		var fist: Vector3 = b.bone("hand_" + b.rig.weapon_side)
+		var spots: PackedVector3Array = Geometry3D.get_closest_points_between_segments(a.bone("weapon_base"), a.bone("weapon_tip"), fist, fist + (b.bone("weapon_tip") - b.bone("weapon_base")).normalized() * b.rig.reach * 1.5)
+		var above: float = (spots[1] - fist).dot((b.bone("weapon_tip") - b.bone("weapon_base")).normalized())
+		t.assert_true(above > 0.15, "%s against %s: the blow is stopped clear of the fist (%.2f m above it)" % [keys[0], keys[1], above])
+		t.assert_true(spots[0].distance_to(spots[1]) < 0.14, "%s against %s: weapon meets weapon (%.2f m apart)" % [keys[0], keys[1], spots[0].distance_to(spots[1])])
+		a.free()
+		b.free()
+
+
+func _test_number_edges(t: TestContext) -> void:
+	for d: int in range(DUELS.size()):
+		var least: float = INF
+		var left_over: int = 0
+		for shot: _Shot in _plays()[d].shots:
+			for box: Rect2 in shot.numbers:
+				least = minf(least, minf(minf(box.position.x, PICTURE.x - box.end.x) / PICTURE.x, minf(box.position.y, PICTURE.y - box.end.y) / PICTURE.y))
+			left_over += 1 if shot.cut and shot.left_over else 0
+		t.assert_true(least > 0.03, "Duel %d: numbers keep off the edge of the picture (%.1f %%)" % [d, least * 100.0])
+		t.assert_eq(left_over, 0, "Duel %d: no number outlives a cut" % d)
+
+
+func _test_soles(t: TestContext) -> void:
+	for d: int in range(DUELS.size()):
+		for foot: int in range(4):
+			var run: float = 0.0
+			var worst: float = 0.0
+			var before: PackedVector3Array = PackedVector3Array()
+			for shot: _Shot in _plays()[d].shots:
+				var now: PackedVector3Array = shot.feet[foot]
+				var moved: float = INF
+				for i: int in range(mini(before.size(), now.size())):
+					# A boot may roll, but something of it that touches the ground has to stay where it is.
+					if now[i].y < 0.012 and before[i].y < 0.012:
+						moved = minf(moved, Vector2(now[i].x - before[i].x, now[i].z - before[i].z).length())
+				# Less than a millimetre in a frame is the rounding of the sole.
+				run = run + (moved if moved > 0.0008 else 0.0) if moved < INF else 0.0
+				worst = maxf(worst, run)
+				before = now
+			t.assert_true(worst < 0.01, "Duel %d: foot %d does not slide on the ground (%.1f cm)" % [d, foot, worst * 100.0])
+
+
+func _test_faces(t: TestContext) -> void:
+	var rig: DuelRig = DuelRig.new()
+	rig.setup("rowan", "player")
+	rig.set_face(&"hurt")
+	rig.set_face(&"no_such_face")
+	var skin: StandardMaterial3D = StandardMaterial3D.new()
+	rig._face_count[skin] = 3
+	var seen: Array[float] = []
+	for face: StringName in [&"effort", &"hurt", &"closed", &"blink", &"normal"]:
+		rig.set_face(face)
+		seen.append(snappedf(skin.uv1_offset.x * 3.0, 0.01))
+	t.assert_eq(seen, [1.0, 2.0, 2.0, 0.0, 0.0] as Array[float], "Three faces: normal, effort, hurt; closed eyes borrow hurt, blinking is left out")
+	rig.free()
+	for style: String in [DuelClips.SWORD, DuelClips.GREATAXE]:
+		for crit: bool in [false, true]:
+			var clip: DuelClip = DuelClips.attack(style, crit, 0.5)
+			t.assert_eq(clip.face_at(0.0), &"effort", "The effort shows from the wind-up on")
+			t.assert_eq(clip.face_at(clip.time_of(&"contact")), &"effort", "and lasts until the blow has landed")
+			t.assert_eq(clip.face_at(clip.length), &"normal", "but not into the guard")
+	t.assert_eq(DuelClips.flinch(DuelClips.SWORD).face_at(0.0), &"hurt", "A hit hurts at once")
+	t.assert_eq(DuelClips.death(false).face_at(1.0), &"closed", "The fallen close their eyes")

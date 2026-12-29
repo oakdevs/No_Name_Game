@@ -9,12 +9,17 @@ extends Node3D
 
 const MODEL_DIR: String = "res://assets/models/duel/"
 const SUBSTEP: float = 1.0 / 120.0
+## How far the toe cap reaches beyond the ball of the foot.
+const TOE_CAP: float = 0.05
+## The most distance any cloth keeps from the body.
+const CLOTH_ROOM: float = 0.06
 ## Parts that decide how much room a fighter takes in the picture.
 const OUTLINE: Array[String] = ["weapon", "shield", "head", "chest", "hand_l", "hand_r", "foot_l", "foot_r"]
 ## How far a head on the ground can be pushed towards the chest, in radians.
 const MAX_NOD: float = 0.6
 ## How far a broad back may prop up the trunk of a lying body, in radians. Beyond that it would look half seated.
 const MAX_SLOPE: float = 0.28
+const FACES: Array[StringName] = [&"normal", &"effort", &"hurt", &"closed"]
 const FACTION_CLOTH: Dictionary = {
 	"player": Color(0.05, 0.20, 0.72),
 	"enemy": Color(0.62, 0.045, 0.05),
@@ -43,11 +48,19 @@ var _xf: Array[Transform3D] = []
 var _chains: Array[_Chain] = []
 var _time_left: float = 0.0
 var _overlay: StandardMaterial3D = null
+## Materials that carry several faces -> how many.
+var _face_count: Dictionary = {}
+var _face: StringName = &"normal"
 ## DuelPose.limp of the pose being solved.
 var _limp: float = 0.0
 ## Bone index -> outermost points of that part, in the bone's own space.
 var _hulls: Dictionary = {}
+## Bone index of hanging cloth -> half its width there.
+var _cloth_width: Dictionary = {}
+var _solids: Array[_Solid] = []
+var _probes: Array[_Probe] = []
 static var _hull_cache: Dictionary = {}
+static var _directions: PackedVector3Array = _sides()
 
 
 class _Chain:
@@ -57,16 +70,52 @@ class _Chain:
 	var lengths: PackedFloat32Array = PackedFloat32Array()
 	var anchor: int = -1
 	var partner: _Chain = null
+	## How strongly the cloth falls back to where it hangs. Independent of its length.
 	var stiffness: float = 60.0
-	var drag: float = 3.0
+	var drag: float = 10.0
 	var weight: float = 5.0
 	var radius: float = 0.02
-	## Share of the body's movement the cloth follows at once instead of lagging behind.
+	## Share of the body's movement the cloth follows at once instead of lagging behind (the free end follows less).
 	var carry: float = 0.0
 	var before: Transform3D = Transform3D.IDENTITY
 	var is_cape: bool = false
 	## How much the hanging shape leans with the body part it hangs from.
 	var tilt: float = 0.0
+	## How far it can swing out from where it hangs, in radians.
+	var swing: float = 1.0
+	## Where it hangs seen from the middle of the body; the body pushes it out to that side and never through itself.
+	var outside: Vector3 = Vector3.BACK
+	var half_width: float = 0.0
+	## Row of the cloth -> solids near enough in this frame, as indices.
+	var near: Array[PackedInt32Array] = []
+
+
+## A part of the body that cloth cannot pass, as the distance of its surface in the 26 directions of _sides().
+class _Solid:
+	var bone: int = -1
+	var reach: PackedFloat32Array = PackedFloat32Array()
+	var middle: Vector3 = Vector3.ZERO
+	var radius: float = 0.0
+	## Everything outside this box is far enough away, whatever the cloth.
+	var box: AABB = AABB()
+	# Where the part is in this frame.
+	var at: Vector3 = Vector3.ZERO
+	var inverse: Transform3D = Transform3D.IDENTITY
+	## Arms and shield: cloth stays between them and the body, so it never hides a hand.
+	var is_arm: bool = false
+
+
+## A spot on the cloth that is kept out of the body. It lies between two rows and, on a cape, between the two edges.
+class _Probe:
+	var chain: _Chain = null
+	var row: int = 1
+	var down: float = 1.0
+	var across: float = 0.0
+	## Sideways distance from a single chain.
+	var aside: float = 0.0
+	## Distance to keep from every solid. Smaller where the cloth already rests closer to it.
+	var room: PackedFloat32Array = PackedFloat32Array()
+	var touched: bool = false
 
 
 static func has_model(key: String) -> bool:
@@ -115,7 +164,8 @@ func setup(key: String, faction: String) -> bool:
 func _measure(key: String) -> void:
 	if not _hull_cache.has(key):
 		_hull_cache[key] = _find_hulls()
-	_hulls = _hull_cache[key]
+	_hulls = _hull_cache[key][0]
+	_cloth_width = _hull_cache[key][1]
 	if _id.has("weapon"):
 		var low: Vector3 = Vector3.INF
 		var high: Vector3 = -Vector3.INF
@@ -128,14 +178,18 @@ func _measure(key: String) -> void:
 			blade_width = clampf(maxf(high.x - low.x, high.z - low.z), 0.05, 0.40)
 
 
-func _find_hulls() -> Dictionary:
+## Returns the outlines of the solid parts and the half width of the hanging ones.
+func _find_hulls() -> Array[Dictionary]:
 	var cells: Dictionary = {}
+	var wide: Dictionary = {}
 	var bind_bone: PackedInt32Array = PackedInt32Array()
 	for i: int in range(_mesh.skin.get_bind_count() if _mesh.skin != null else 0):
 		var bone_name: String = _mesh.skin.get_bind_name(i)
 		var b: int = int(_id[bone_name]) if _id.has(bone_name) else _mesh.skin.get_bind_bone(i)
 		bone_name = _skel.get_bone_name(b)
-		bind_bone.append(-1 if bone_name.begins_with("dyn_") or bone_name.begins_with("cape_") else b)
+		bind_bone.append(b)
+		if bone_name.begins_with("dyn_") or bone_name.begins_with("cape_"):
+			wide[b] = 0.0
 	for s: int in range(_mesh.mesh.get_surface_count()):
 		var arrays: Array = _mesh.mesh.surface_get_arrays(s)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -150,17 +204,14 @@ func _find_hulls() -> Dictionary:
 				if weights[k] > weights[most]:
 					most = k
 			var b: int = bind_bone[bones[most]]
-			if b >= 0:
+			if wide.has(b):
+				wide[b] = maxf(wide[b], absf(verts[i].x - _rest[b].origin.x))
+			else:
 				if not cells.has(b):
 					cells[b] = {}
 				# One point per centimetre is plenty.
 				cells[b][Vector3i(verts[i] * 100.0)] = verts[i]
-	var dirs: PackedVector3Array = PackedVector3Array()
-	for x: int in range(-1, 2):
-		for y: int in range(-1, 2):
-			for z: int in range(-1, 2):
-				if x != 0 or y != 0 or z != 0:
-					dirs.append(Vector3(x, y, z).normalized())
+	var dirs: PackedVector3Array = _directions
 	var hulls: Dictionary = {}
 	for b: int in cells:
 		var points: PackedVector3Array = _rest[b].affine_inverse() * PackedVector3Array((cells[b] as Dictionary).values())
@@ -179,7 +230,18 @@ func _find_hulls() -> Dictionary:
 		for q: Vector3 in outer:
 			unique[q] = true
 		hulls[b] = PackedVector3Array(unique.keys())
-	return hulls
+	return [hulls, wide]
+
+
+## The 26 directions in which the parts are measured.
+static func _sides() -> PackedVector3Array:
+	var dirs: PackedVector3Array = PackedVector3Array()
+	for x: int in range(-1, 2):
+		for y: int in range(-1, 2):
+			for z: int in range(-1, 2):
+				if x != 0 or y != 0 or z != 0:
+					dirs.append(Vector3(x, y, z).normalized())
+	return dirs
 
 
 func _prepare_materials(faction: String) -> void:
@@ -198,6 +260,10 @@ func _prepare_materials(faction: String) -> void:
 			m.albedo_color = FACTION_CLOTH[faction]
 		if m.emission_enabled:
 			m.emission_energy_multiplier = minf(m.emission_energy_multiplier, 1.2)
+		var mark: int = src.resource_name.rfind("_faces")
+		if mark >= 0:
+			_face_count[m] = maxi(1, src.resource_name.substr(mark + 6).to_int())
+			m.uv1_scale.x = 1.0 / float(_face_count[m])
 		_mesh.set_surface_override_material(s, m)
 		materials.append(m)
 	_overlay = StandardMaterial3D.new()
@@ -212,6 +278,24 @@ func set_flash(amount: float) -> void:
 		return
 	_overlay.albedo_color.a = clampf(amount, 0.0, 1.0)
 	_mesh.material_overlay = _overlay if amount > 0.01 else null
+
+
+## Shows one of the faces "normal", "effort", "hurt", "closed" or "blink". Models with a single face ignore it.
+##
+## A material called "<name>_faces<n>" carries n equally wide pictures side by side in this order: normal, effort,
+## hurt, closed. The model's UVs are the same as for a single picture. Without a fourth picture "closed" shows "hurt", and nobody blinks.
+func set_face(face: StringName) -> void:
+	if face == _face:
+		return
+	_face = face
+	for m: StandardMaterial3D in _face_count:
+		var count: int = _face_count[m]
+		var cell: int = maxi(FACES.find(face), 0)
+		if face == &"blink" and count >= 4:
+			cell = 3
+		elif cell >= count:
+			cell = 2 if face == &"closed" and count == 3 else 0
+		m.uv1_offset.x = float(cell) / float(count)
 
 
 func bone_position(bone_name: String) -> Vector3:
@@ -464,8 +548,9 @@ func _solve_leg(side: String, offset: Vector3, rot: Vector3, hips_b: Basis) -> v
 	var si: int = _id["shin_" + side]
 	var fi: int = _id["foot_" + side]
 	var hip: Vector3 = _xf[_id["hips"]] * (_rest[ti].origin - _rest[_id["hips"]].origin)
-	var foot: Transform3D = _foot_transform(fi, offset, rot)
-	foot.origin.y += maxf(0.0, _under(fi, foot) - _under(fi, _rest[fi]))
+	# The height of a step counts from the lowest point of the boot, however it is tipped.
+	var foot: Transform3D = _foot_transform(side, offset * Vector3(1, 0, 1), rot)
+	foot.origin.y += maxf(0.0, _under(fi, foot) - _under(fi, _rest[fi])) + offset.y
 	var rest_t: Vector3 = _rest[si].origin - _rest[ti].origin
 	var rest_s: Vector3 = _rest[fi].origin - _rest[si].origin
 	var forward: Vector3 = (foot.basis.z + hips_b.z * 0.6 + Vector3(0.0, 0.15, 0.0)).normalized()
@@ -479,13 +564,18 @@ func _solve_leg(side: String, offset: Vector3, rot: Vector3, hips_b: Basis) -> v
 	_xf[fi].origin.y += maxf(0.0, _under(fi, _xf[fi]) - _under(fi, _rest[fi]))
 
 
-## A lifted heel pivots around the ball of the foot, so the toes stay where they are.
-func _foot_transform(fi: int, offset: Vector3, rot: Vector3) -> Transform3D:
-	var rest: Vector3 = _rest[fi].origin
+## A foot turns on its ball, a lifted heel pivots around it as well and lifted toes around the heel, so that whatever
+## touches the ground stays where it is. `offset` is where the ankle would be with the foot turned as in the guard.
+func _foot_transform(side: String, offset: Vector3, rot: Vector3) -> Transform3D:
+	var rest: Vector3 = _rest[_id["foot_" + side]].origin
 	var ball: Vector3 = Vector3(0.0, -rest.y, 0.09)
+	var pivot: Vector3 = ball if rot.x > 0.0 else Vector3(0.0, -rest.y, -0.05)
+	var stance: Basis = Basis(Vector3.UP, deg_to_rad(6.0 if side == "l" else -40.0))
 	var yaw: Basis = Basis(Vector3.UP, deg_to_rad(rot.y))
 	var b: Basis = yaw * Basis(Vector3.RIGHT, deg_to_rad(rot.x))
-	return Transform3D(b, rest + offset + yaw * ball - b * ball)
+	# Beyond the ball the boot rolls on over its toe cap.
+	var roll: Vector3 = yaw.z * TOE_CAP * (1.0 - cos(deg_to_rad(maxf(rot.x, 0.0))))
+	return Transform3D(b, rest + offset + stance * ball - yaw * ball + yaw * pivot - b * pivot + roll)
 
 
 ## How far the hips must sink so that both legs reach their feet.
@@ -497,7 +587,7 @@ func _drop_to_reach(p: DuelPose, hips_p: Vector3, hips_b: Basis) -> float:
 		var fi: int = _id["foot_" + side]
 		var leg: float = _rest[ti].origin.distance_to(_rest[si].origin) + _rest[si].origin.distance_to(_rest[fi].origin)
 		var hip: Vector3 = hips_p + hips_b * (_rest[ti].origin - _rest[_id["hips"]].origin)
-		var foot: Vector3 = _foot_transform(fi, p.foot_l if side == "l" else p.foot_r, p.foot_l_rot if side == "l" else p.foot_r_rot).origin
+		var foot: Vector3 = _foot_transform(side, p.foot_l if side == "l" else p.foot_r, p.foot_l_rot if side == "l" else p.foot_r_rot).origin
 		var flat: float = Vector2(hip.x - foot.x, hip.z - foot.z).length()
 		var rise: float = sqrt(maxf(leg * leg * 0.985 - flat * flat, 0.0))
 		drop = maxf(drop, hip.y - foot.y - rise)
@@ -533,10 +623,13 @@ static func _arc(from: Vector3, to: Vector3) -> Quaternion:
 func apply(p: DuelPose, delta: float) -> void:
 	solve(p)
 	_time_left = minf(_time_left + delta, 0.05)
+	var moved: bool = false
 	while _time_left >= SUBSTEP:
 		_time_left -= SUBSTEP
-		for c: _Chain in _chains:
-			_step_chain(c, SUBSTEP)
+		_swing_cloth(SUBSTEP)
+		moved = true
+	if moved:
+		_keep_cloth_out()
 	for c: _Chain in _chains:
 		_pose_chain(c)
 	for i: int in range(_xf.size()):
@@ -568,49 +661,170 @@ func _build_chains() -> void:
 		c.last = c.points.duplicate()
 		c.anchor = _parent[c.bones[0]]
 		if tag.begins_with("cape"):
-			c.stiffness = 30.0
-			c.drag = 4.2
-			c.weight = 8.5
+			c.stiffness = 72.0
+			c.drag = 10.5
+			c.weight = 9.0
 			c.tilt = 0.18
-			c.radius = 0.035
-			c.carry = 0.50
+			c.radius = CLOTH_ROOM
+			c.carry = 0.55
+			c.swing = 0.95
 			c.is_cape = true
 		elif tag.contains("hair"):
 			c.stiffness = 95.0
-			c.drag = 5.0
+			c.drag = 9.0
 			c.weight = 6.0
 			c.carry = 0.62
 			c.tilt = 0.6
+			c.swing = 0.9
 		elif tag.contains("bandana"):
 			c.stiffness = 60.0
-			c.drag = 3.5
-			c.weight = 3.0
-			c.carry = 0.4
+			c.drag = 6.0
+			c.weight = 4.0
+			c.carry = 0.45
 			c.tilt = 0.6
+			c.swing = 1.2
 		else:
-			c.stiffness = 45.0
-			c.drag = 4.0
-			c.weight = 6.0
-			c.carry = 0.3
+			c.stiffness = 70.0
+			c.drag = 9.0
+			c.weight = 8.0
+			c.carry = 0.45
 			c.tilt = 0.4
+			c.swing = 1.0
+			c.radius = 0.012
 		groups[tag] = c
 		_chains.append(c)
 	if groups.has("cape_l") and groups.has("cape_r"):
 		(groups["cape_l"] as _Chain).partner = groups["cape_r"]
 		(groups["cape_r"] as _Chain).partner = groups["cape_l"]
+	_build_solids()
+	for c: _Chain in _chains:
+		_build_probes(c)
 
 
-func _step_chain(c: _Chain, dt: float) -> void:
+func _build_solids() -> void:
+	for part: String in ["hips", "chest", "head", "thigh_l", "thigh_r", "shin_l", "shin_r", "foot_l", "foot_r", "farm_l", "farm_r", "hand_l", "hand_r", "shield"]:
+		if not _id.has(part) or not _hulls.has(_id[part]):
+			continue
+		var s: _Solid = _Solid.new()
+		s.bone = _id[part]
+		s.is_arm = part.begins_with("farm") or part.begins_with("hand") or part == "shield"
+		s.reach.resize(_directions.size())
+		s.reach.fill(-INF)
+		var points: PackedVector3Array = _hulls[s.bone]
+		for q: Vector3 in points:
+			s.middle += q / float(points.size())
+		for q: Vector3 in points:
+			s.radius = maxf(s.radius, q.distance_to(s.middle))
+			for d: int in range(_directions.size()):
+				s.reach[d] = maxf(s.reach[d], q.dot(_directions[d]))
+		s.box = AABB(points[0], Vector3.ZERO)
+		for q: Vector3 in points:
+			s.box = s.box.expand(q)
+		s.box = s.box.grow(CLOTH_ROOM)
+		_solids.append(s)
+
+
+## Spreads probes over the cloth, dense enough that no leg fits between them.
+func _build_probes(c: _Chain) -> void:
+	var middle: Vector3 = Vector3.ZERO
+	for b: int in c.bones:
+		middle += _rest[b].origin / float(c.bones.size())
+	if c.partner != null:
+		middle.x = 0.0
+	c.outside = ((middle - _rest[_id["hips"]].origin) * Vector3(1, 0, 1)).normalized()
+	c.near.resize(c.points.size())
+	if c.partner != null and _chains.find(c.partner) < _chains.find(c):
+		return  # the first edge looks after the whole cape
+	for row: int in range(1, c.points.size()):
+		c.half_width = maxf(c.half_width, _cloth_width.get(c.bones[row], 0.0))
+		for down: float in [0.5, 1.0]:
+			var half: float = lerpf(_cloth_width.get(c.bones[row - 1], 0.0), _cloth_width.get(c.bones[row], 0.0), down)
+			for k: int in range(7 if c.partner != null else (3 if half > 0.03 else 1)):
+				var probe: _Probe = _Probe.new()
+				probe.chain = c
+				probe.row = row
+				probe.down = down
+				if c.partner != null:
+					probe.across = float(k) / 6.0
+				elif half > 0.03:
+					probe.aside = (float(k) - 1.0) * half
+				var at: Vector3 = _probe_position(probe)
+				# Folds are deeper towards the hem.
+				var room: float = c.radius * lerpf(0.4, 1.0, (float(row - 1) + down) / float(c.points.size() - 1))
+				for s: _Solid in _solids:
+					probe.room.append(minf(room, _distance(s, _rest[s.bone].affine_inverse() * at)))
+				_probes.append(probe)
+
+
+func _probe_position(probe: _Probe) -> Vector3:
+	var c: _Chain = probe.chain
+	var at: Vector3 = c.points[probe.row - 1].lerp(c.points[probe.row], probe.down)
+	if c.partner != null:
+		return at.lerp(c.partner.points[probe.row - 1].lerp(c.partner.points[probe.row], probe.down), probe.across)
+	if probe.aside != 0.0:
+		at += _xf[c.anchor].basis.x.normalized() * probe.aside
+	return at
+
+
+## Distance of a point (in the bone's own space) from the surface, negative inside.
+func _distance(s: _Solid, q: Vector3) -> float:
+	var far: float = -INF
+	for d: int in range(_directions.size()):
+		far = maxf(far, q.dot(_directions[d]) - s.reach[d])
+	return far
+
+
+func _swing_cloth(dt: float) -> void:
+	for c: _Chain in _chains:
+		_swing_chain(c, dt)
+	for c: _Chain in _chains:
+		_hold_together(c)
+
+
+## Moves all cloth out of the body and off the ground. Once per frame is enough, because the body moves only once.
+func _keep_cloth_out() -> void:
+	for s: _Solid in _solids:
+		s.at = _xf[s.bone] * s.middle
+		s.inverse = _xf[s.bone].affine_inverse()
+	for c: _Chain in _chains:
+		for row: int in range(1, c.points.size()):
+			# Only what is near this strip of the cloth has to be looked at more closely.
+			var bounds: AABB = AABB(c.points[row - 1], Vector3.ZERO).expand(c.points[row])
+			if c.partner != null:
+				bounds = bounds.expand(c.partner.points[row - 1]).expand(c.partner.points[row])
+			else:
+				bounds = bounds.grow(c.half_width)
+			var near: PackedInt32Array = PackedInt32Array()
+			for k: int in range(_solids.size()):
+				var s: _Solid = _solids[k]
+				var closest: Vector3 = s.at.clamp(bounds.position, bounds.end)
+				if s.is_arm:
+					closest.x = s.at.x
+				if closest.distance_squared_to(s.at) < (s.radius + CLOTH_ROOM + 0.02) * (s.radius + CLOTH_ROOM + 0.02):
+					near.append(k)
+			c.near[row] = near
+	for probe: _Probe in _probes:
+		probe.touched = _keep_out(probe)
+	for c: _Chain in _chains:
+		_hold_together(c)
+	for _pass: int in range(3):
+		for probe: _Probe in _probes:
+			if probe.touched:
+				probe.touched = _keep_out(probe)
+	for c: _Chain in _chains:
+		for i: int in range(1, c.points.size()):
+			_shift(c, i, Vector3.UP * maxf(0.0, 0.012 - c.points[i].y))
+
+
+## Moves the free points on: they keep their speed, fall back to where they hang and never swing out too far.
+func _swing_chain(c: _Chain, dt: float) -> void:
 	var anchor: Transform3D = _xf[c.anchor] * _rest[c.anchor].affine_inverse()
 	var n: int = c.points.size()
 	var damp: float = exp(-c.drag * dt)
-	if c.carry > 0.0:
-		var follow: Transform3D = anchor * c.before.affine_inverse()
-		for i: int in range(1, n):
-			var shift: Vector3 = (follow * c.points[i] - c.points[i]) * c.carry
-			c.points[i] += shift
-			c.last[i] += shift
-		c.before = anchor
+	var follow: Transform3D = anchor * c.before.affine_inverse()
+	for i: int in range(1, n):
+		_shift(c, i, (follow * c.points[i] - c.points[i]) * lerpf(1.0, c.carry, float(i) / float(n - 1)))
+	c.before = anchor
 	c.points[0] = anchor * _rest[c.bones[0]].origin
 	# Cloth remembers how it hangs, not how it was tilted: only the heading of the body turns its shape.
 	var ahead: Vector3 = anchor.basis.z * Vector3(1, 0, 1)
@@ -618,49 +832,116 @@ func _step_chain(c: _Chain, dt: float) -> void:
 		ahead = Vector3.BACK
 	var upright: Basis = Basis(_arc(Vector3.BACK, ahead.normalized()))
 	# On a body that lies down cloth is spread along it instead of hanging from the shoulders or the belt.
-	var lying: float = smoothstep(0.65, 0.25, anchor.basis.y.normalized().y)
+	var lying: float = _lying(anchor)
 	var tilt: float = lerpf(c.tilt, 1.0, lying)
 	if tilt > 0.0:
 		upright = Basis(upright.get_rotation_quaternion().slerp(anchor.basis.orthonormalized().get_rotation_quaternion(), tilt))
 	for i: int in range(1, n):
 		var here: Vector3 = c.points[i]
 		var vel: Vector3 = (here - c.last[i]) * damp
-		var home: Vector3 = c.points[0] + upright * (_rest[c.bones[i]].origin - _rest[c.bones[0]].origin)
-		# The shape memory fades towards the free end.
-		var hold: float = c.stiffness * lerpf(1.0, 0.35, float(i) / float(n - 1))
-		var pull: Vector3 = (home - here) * hold + Vector3.DOWN * c.weight * float(i) / float(n)
+		var hang: Vector3 = upright * (_rest[c.bones[i]].origin - _rest[c.bones[0]].origin)
+		# The free end answers a little later, which makes the cloth roll instead of turning like a board.
+		var hold: float = c.stiffness * lerpf(1.25, 0.8, float(i) / float(n - 1))
+		var pull: Vector3 = (c.points[0] + hang - here) * hold + Vector3.DOWN * c.weight * float(i) / float(n)
 		c.last[i] = here
-		c.points[i] = here + vel.limit_length(0.05) + pull * dt * dt
-	for _pass: int in range(2):
-		for i: int in range(1, n):
-			var a: Vector3 = c.points[i - 1]
-			var d: Vector3 = c.points[i] - a
-			c.points[i] = a + d * (c.lengths[i - 1] / maxf(d.length(), 0.0001))
-		for i: int in range(1, n):
-			c.points[i] = _push_out(c.points[i], c.radius)
-			if c.is_cape:
-				c.points[i] = _keep_behind(c.points[i], float(i) / float(n - 1), anchor, lying)
+		c.points[i] = here + vel.limit_length(0.04) + pull * dt * dt
+		var out: Vector3 = c.points[i] - c.points[0]
+		var angle: float = hang.angle_to(out)
+		# The hem stays lower than the part above it, so the cloth sags in an arch even at its highest.
+		var most: float = lerpf(c.swing * lerpf(1.15, 0.85, float(i) / float(n - 1)), PI, lying)
+		if angle > most:
+			_shift(c, i, Basis(hang.cross(out).normalized(), most - angle) * out - out)
+
+
+## 1 for a body that lies on the ground, 0 for one that stands or crouches.
+func _lying(anchor: Transform3D) -> float:
+	return smoothstep(0.65, 0.25, anchor.basis.y.normalized().y)
+
+
+## Moves a point without giving it speed, so that nothing the body does can fling the cloth up.
+func _shift(c: _Chain, i: int, by: Vector3) -> void:
+	c.points[i] += by
+	c.last[i] += by
+
+
+## Cloth neither stretches nor folds up into a strip.
+func _hold_together(c: _Chain) -> void:
+	for i: int in range(1, c.points.size()):
+		var d: Vector3 = c.points[i] - c.points[i - 1]
+		_shift(c, i, d * (c.lengths[i - 1] / maxf(d.length(), 0.0001) - 1.0))
 	if c.partner != null:
-		# Keep the two edges of a cape about as far apart as they were cut.
+		var anchor: Transform3D = _xf[c.anchor] * _rest[c.anchor].affine_inverse()
+		var n: int = c.points.size()
 		for i: int in range(1, n):
 			var o: _Chain = c.partner
 			var want: float = _rest[c.bones[i]].origin.distance_to(_rest[o.bones[i]].origin)
 			var d: Vector3 = c.points[i] - o.points[i]
 			var l: float = maxf(d.length(), 0.0001)
-			c.points[i] += d / l * (want - l) * 0.25
+			_shift(c, i, d / l * (want - l) * 0.5)
+			_shift(o, i, d / l * (l - want) * 0.5)
+			_shift(c, i, _keep_behind(c.points[i], float(i) / float(n - 1), anchor, _lying(anchor)) - c.points[i])
 
 
-## Keeps cloth outside the body and above the ground.
-func _push_out(p: Vector3, r: float) -> Vector3:
-	var hips: Vector3 = _xf[_id["hips"]].origin
-	var neck: Vector3 = _xf[_id["head"]].origin
-	p = _push_capsule(p, hips, hips.lerp(neck, 0.8), body_radius + r)
-	for side: String in ["l", "r"]:
-		var knee: Vector3 = _xf[_id["shin_" + side]].origin
-		p = _push_capsule(p, _xf[_id["thigh_" + side]].origin, knee, 0.075 + r)
-		p = _push_capsule(p, knee, _xf[_id["foot_" + side]].origin, 0.065 + r)
-	p.y = maxf(p.y, 0.012)
-	return p
+## Pushes a spot of the cloth out of the body and moves the points around it along.
+func _keep_out(probe: _Probe) -> bool:
+	var c: _Chain = probe.chain
+	var at: Vector3 = _probe_position(probe)
+	var push: Vector3 = Vector3.ZERO
+	var body: Basis = _xf[_id["hips"]].basis
+	var core: float = _xf[_id["chest"]].origin.x
+	for k: int in c.near[probe.row]:
+		var s: _Solid = _solids[k]
+		var aim: Vector3 = Vector3.ZERO
+		if s.is_arm:
+			# Cloth beside an arm belongs on the side of the body, however far out it is.
+			var side: float = s.at.x - core
+			if absf(side) < 0.06 or (at.x - s.at.x) * signf(side) < -s.radius - CLOTH_ROOM:
+				continue
+			if absf(at.y - s.at.y) > s.radius + CLOTH_ROOM or absf(at.z - s.at.z) > s.radius + CLOTH_ROOM:
+				continue
+			aim = Vector3(-signf(side), 0.0, 0.0)
+		elif at.distance_squared_to(s.at) > (s.radius + CLOTH_ROOM) * (s.radius + CLOTH_ROOM):
+			continue
+		else:
+			aim = body.z.normalized() * c.outside.z + body.x.normalized() * c.outside.x
+		var q: Vector3 = s.inverse * at
+		if not s.is_arm and not s.box.has_point(q):
+			continue
+		aim = aim * _xf[s.bone].basis
+		var room: float = probe.room[k]
+		var least: float = INF
+		var way: Vector3 = Vector3.ZERO
+		for d: int in range(_directions.size()):
+			var dir: Vector3 = _directions[d]
+			var facing: float = dir.dot(aim)
+			if s.is_arm and facing < -0.3:
+				continue
+			var gap: float = room - q.dot(dir) + s.reach[d]
+			if gap < 0.0015:
+				least = INF
+				break
+			if facing > 0.25 and gap < least:
+				least = gap
+				way = dir
+		if least != INF:
+			way = _xf[s.bone].basis * way * (minf(least, 0.03) if s.is_arm else least)
+			at += way
+			push += way
+	if push == Vector3.ZERO:
+		return false
+	var up: float = 1.0 - probe.down if probe.row > 1 else 0.0
+	var low: float = probe.down
+	var near: float = 1.0 - probe.across
+	var total: float = (up * up + low * low) * (near * near + probe.across * probe.across)
+	push /= maxf(total, 0.2)
+	if up > 0.0:
+		_shift(c, probe.row - 1, push * up * near)
+	_shift(c, probe.row, push * low * near)
+	if c.partner != null and probe.across > 0.0:
+		if up > 0.0:
+			_shift(c.partner, probe.row - 1, push * up * probe.across)
+		_shift(c.partner, probe.row, push * low * probe.across)
+	return true
 
 
 ## A cape never comes round to the front: it stays behind a plane through the back.
@@ -678,17 +959,6 @@ func _keep_behind(p: Vector3, down: float, anchor: Transform3D, lying: float) ->
 		p += back * (least - depth)
 		p.y = maxf(p.y, 0.012)
 	return p
-
-
-static func _push_capsule(p: Vector3, a: Vector3, b: Vector3, r: float) -> Vector3:
-	var ab: Vector3 = b - a
-	var t: float = clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
-	var q: Vector3 = a + ab * t
-	var d: Vector3 = p - q
-	var l: float = d.length()
-	if l >= r or l < 0.0001:
-		return p
-	return q + d / l * r
 
 
 func _pose_chain(c: _Chain) -> void:
@@ -723,7 +993,8 @@ func settle(p: DuelPose) -> void:
 			c.points[i] = anchor * _rest[c.bones[i]].origin
 		c.last = c.points.duplicate()
 		c.before = anchor
-	for _i: int in range(45):
-		for c: _Chain in _chains:
-			_step_chain(c, SUBSTEP)
+	for i: int in range(60):
+		_swing_cloth(SUBSTEP)
+		if i % 2 == 1:
+			_keep_cloth_out()
 	apply(p, 0.0)

@@ -11,6 +11,8 @@ enum { LINEAR, IN, IN_HARD, OUT, OUT_HARD, SMOOTH, OVERSHOOT, HOLD }
 var length: float = 0.0
 var tracks: Dictionary = {}
 var moments: Dictionary = {}
+## What the face shows and from when on: [time, name]. See DuelRig.set_face().
+var faces: Array[Array] = []
 ## Feet leave the ground only between two different foot keys; this is the height of that step.
 var step_height: Dictionary = {}
 
@@ -38,6 +40,19 @@ func at(moment: StringName, time: float) -> DuelClip:
 	return self
 
 
+func face(name: StringName, from_time: float = 0.0) -> DuelClip:
+	faces.append([from_time, name])
+	return self
+
+
+func face_at(time: float) -> StringName:
+	var now: StringName = &"normal"
+	for f: Array in faces:
+		if time >= float(f[0]):
+			now = f[1]
+	return now
+
+
 func time_of(moment: StringName, fallback: float = 0.0) -> float:
 	return float(moments.get(moment, fallback))
 
@@ -63,10 +78,11 @@ func sample(time: float, start: DuelPose, guard: DuelPose, out: DuelPose) -> voi
 			if time <= float(k[0]):
 				var span: float = maxf(float(k[0]) - prev_time, 0.0001)
 				var raw: float = clampf((time - prev_time) / span, 0.0, 1.0)
-				value = DuelPose.mix(prev_value, target, ease_value(raw, int(k[2])))
+				var way: float = ease_value(raw, int(k[2]))
+				value = DuelPose.mix(prev_value, target, way)
 				if k.size() > 3:
-					(value as Vector3).y += 0.0
-					value = (value as Vector3) + Vector3.UP * float(k[3]) * 4.0 * raw * (1.0 - raw)
+					# Up before it moves on and down only when it has arrived: a foot never skims the ground.
+					value = (value as Vector3) + Vector3.UP * float(k[3]) * sqrt(maxf(0.0, 4.0 * way * (1.0 - way)))
 				done = true
 				break
 			prev_value = target

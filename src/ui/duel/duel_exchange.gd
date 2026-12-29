@@ -81,11 +81,11 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 			brace_at = contact - DuelClips.DODGE_LEAD
 			brace = DuelClips.dodge(_room_to_dodge())
 		_:
-			brace_at = contact - DuelClips.CAUGHT_LEAD
+			brace_at = contact - DuelClips.caught_lead(target.style)
 			if lethal:
 				reaction = DuelClips.death(crit, target.style)
 			else:
-				reaction = DuelClips.heavy_hit() if crit else DuelClips.flinch(target.style)
+				reaction = DuelClips.heavy_hit(target.style) if crit else DuelClips.flinch(target.style)
 	_target_line.add(brace_at, brace)
 	_target_line.add(contact, reaction)
 	attacker.restore()
@@ -100,7 +100,7 @@ func _guard_front() -> float:
 
 ## Where along the stage an unprotected target's body is met by the blow.
 func _body_front() -> float:
-	target.solve_clip(brace, DuelClips.CAUGHT_LEAD)
+	target.solve_clip(brace, DuelClips.caught_lead(target.style))
 	var forward: float = attacker.facing().x
 	var front: float = INF
 	for q: Vector3 in target.outline(["chest"]):
