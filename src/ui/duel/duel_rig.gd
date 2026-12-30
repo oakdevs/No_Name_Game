@@ -26,8 +26,6 @@ const CLOTH_ROOM: float = 0.06
 const FULL_DRAW: float = 0.33
 ## Where an arrow lies on the bow: beside the grip on the near side, above the fist.
 const ARROW_REST: Vector3 = Vector3(-0.018, 0.05, 0.0)
-## How far the nock is from the middle of the fist at most.
-const IN_FINGERS: float = 0.10
 const OUTLINE: Array[String] = ["weapon", "weapon_l", "shield", "head", "chest", "hand_l", "hand_r", "foot_l", "foot_r", "mount"]
 ## How far a head on the ground can be pushed towards the chest, in radians.
 const MAX_NOD: float = 0.6
@@ -105,6 +103,11 @@ var _broad: bool = false
 var _toe: Dictionary = {}
 ## Bone index of hanging cloth -> half its width there.
 var _cloth_width: Dictionary = {}
+## Vertices which move together, including folds shared by several bones.
+var _patches: Array[_Patch] = []
+## Bone index -> the box around all points it has a part in.
+var _patch_reach: Dictionary = {}
+
 var _hard_push: bool = false
 var _chest: int = -1
 ## Distance kept from the body beyond the usual one.
@@ -113,7 +116,17 @@ var _solids: Array[_Solid] = []
 var _probes: Array[_Probe] = []
 static var _hull_cache: Dictionary = {}
 static var _directions: PackedVector3Array = _sides()
+const OUTERMOST_AXES: int = 50
 const UPDRAFT: Vector3 = Vector3(0.0, 9.0, 0.0)
+
+
+class _Patch:
+	var bones: PackedInt32Array = []
+	var weights: PackedFloat32Array = []
+	var points: PackedVector3Array = []
+	var bounds: AABB
+	## Lifted this much further, to cover what the rounding of the weights leaves out.
+	var margin: float = 0.0
 
 
 class _Chain:
@@ -236,6 +249,8 @@ func _measure(key: String) -> void:
 	for q: Vector3 in _hulls.get(_id["hips"], PackedVector3Array()):
 		_broad = _broad or absf((_rest[_id["hips"]] * q).x) > BROAD * size
 	_cloth_width = _hull_cache[key][1]
+	_patches.assign(_hull_cache[key][2].values())
+	_patch_reach = _hull_cache[key][3]
 	# Find the effective pivot from the sole when the heel is halfway up. A long boot rolls further.
 	for side: String in ["l", "r"]:
 		var fi: int = _id["foot_" + side]
@@ -319,8 +334,9 @@ func weapon_model() -> MeshInstance3D:
 	return shown
 
 
-## Returns the outlines of the solid parts and the half width of the hanging ones.
+## Solid outlines, cloth widths and groups of vertices with the same skin weights.
 func _find_hulls() -> Array[Dictionary]:
+	var patches: Dictionary = {}
 	var cells: Dictionary = {}
 	var wide: Dictionary = {}
 	var bind_bone: PackedInt32Array = PackedInt32Array()
@@ -345,6 +361,27 @@ func _find_hulls() -> Array[Dictionary]:
 				if weights[k] > weights[most]:
 					most = k
 			var b: int = bind_bone[bones[most]]
+			# Keep the blend for the floor. A point halfway between two cape edges can be well below both.
+			# Tenths are fine enough, and they leave a few hundred groups instead of thousands.
+			var blend: int = 0
+			for k: int in range(i * per, i * per + per):
+				var part: int = roundi(weights[k] * 10.0)
+				if part > 0:
+					blend += hash(bind_bone[bones[k]] * 32 + part)
+			if not patches.has(blend):
+				var piece: _Patch = _Patch.new()
+				var sum: float = 0.0
+				for k: int in range(i * per, i * per + per):
+					var part: int = roundi(weights[k] * 10.0)
+					if part > 0:
+						piece.bones.append(bind_bone[bones[k]])
+						piece.weights.append(part)
+						sum += part
+				for k: int in range(piece.weights.size()):
+					piece.weights[k] /= sum
+				piece.margin = 0.0025 if piece.bones.size() == 1 else 0.004
+				patches[blend] = piece
+			(patches[blend] as _Patch).points.append(verts[i])
 			# A robe hangs on several chains at once: it is cloth as soon as they hold a good part of it together.
 			var hanging: float = 0.0
 			for k: int in range(i * per, i * per + per):
@@ -377,7 +414,33 @@ func _find_hulls() -> Array[Dictionary]:
 		for q: Vector3 in outer:
 			unique[q] = true
 		hulls[b] = PackedVector3Array(unique.keys())
-	return [hulls, wide]
+	var reach_of: Dictionary = {}
+	for patch: _Patch in patches.values():
+		patch.points = _outermost(patch.points)
+		patch.bounds = AABB(patch.points[0], Vector3.ZERO)
+		for q: Vector3 in patch.points:
+			patch.bounds = patch.bounds.expand(q)
+		for b: int in patch.bones:
+			reach_of[b] = patch.bounds.merge(reach_of.get(b, patch.bounds))
+	return [hulls, wide, patches, reach_of]
+
+
+## The points furthest out in about a hundred directions. Sorting turned copies is many times faster than comparing one by one.
+static func _outermost(points: PackedVector3Array) -> PackedVector3Array:
+	if points.size() <= _directions.size():
+		return points
+	var found: Dictionary = {}
+	for d: int in range(OUTERMOST_AXES):
+		# Evenly spread over half a sphere, the other half comes with the far end of each axis.
+		var y: float = (d + 0.5) / OUTERMOST_AXES
+		var around: float = d * PI * (3.0 - sqrt(5.0))
+		var axis: Vector3 = Vector3(cos(around) * sqrt(1.0 - y * y), y, sin(around) * sqrt(1.0 - y * y))
+		var turned: Basis = Basis(Quaternion(axis, Vector3.RIGHT))
+		var sorted: PackedVector3Array = Transform3D(turned, Vector3.ZERO) * points
+		sorted.sort()
+		found[(turned.inverse() * sorted[0]).snappedf(0.0001)] = true
+		found[(turned.inverse() * sorted[sorted.size() - 1]).snappedf(0.0001)] = true
+	return PackedVector3Array(found.keys())
 
 
 ## The 26 directions in which the parts are measured.
@@ -671,6 +734,10 @@ func _solve_arms(p: DuelPose, chest: int, chest_b: Basis) -> void:
 		if p.two_hand > 0.001:
 			second = _pulled_string(p.draw) if has_string else _on_shaft(o, chest, _xf[wi].origin - _xf[wi].basis.y * slide, _xf[wi].basis.y, p.apart)
 	var other: Vector3 = p.hand_l if o == "l" else p.hand_r
+	if has_string and weapon_side == "l" and p.two_hand > 0.001 and p.two_hand < 1.0:
+		# On the way to the string the fingers go round the ribs, not along the chord through them.
+		var around: Vector3 = Vector3(-0.16, 0.05, 0.18) * size
+		second += around * (4.0 * (1.0 - p.two_hand))
 	_solve_arm(o, other, chest, chest_b, second, p.shield, false, p.two_hand)
 	if has_string:
 		_bend_bow(p)
@@ -681,6 +748,13 @@ func _solve_arms(p: DuelPose, chest: int, chest_b: Basis) -> void:
 			_solve_arm(o, other, chest, chest_b, second, p.shield, false, p.two_hand, under)
 			_place_shield(p)
 	# A second weapon follows its hand as it was made, until a pose steers it by itself.
+	if p.limp > 0.0 and _id.has("weapon_l"):
+		# Roll the second wrist too, so the dagger comes to rest flat alongside the fingers.
+		var wrist: int = _id["hand_l"]
+		var blade: Basis = _xf[wrist].basis * _rest[wrist].basis.inverse() * _rest[_id["weapon_l"]].basis
+		var flat: Vector3 = Vector3(0.78, 0.0, -0.62).normalized()
+		var roll: Quaternion = _arc(blade.y, flat)
+		_xf[wrist].basis = Basis(Quaternion.IDENTITY.slerp(roll, p.limp)) * _xf[wrist].basis
 	for tag: String in ["weapon_l", "weapon_l_tip", "weapon_l_base"]:
 		if _id.has(tag):
 			var i: int = _id[tag]
@@ -725,10 +799,10 @@ func _bend_bow(p: DuelPose) -> void:
 func arrow(on_string: float, length: float) -> Transform3D:
 	var hand: Transform3D = _xf[_id["hand_l" if weapon_side == "r" else "hand_r"]]
 	# On its way to the string it stays between the fingers.
-	var nock: Vector3 = hand.origin + ((_xf[_id["weapon_string"]].origin - hand.origin) * on_string).limit_length(IN_FINGERS * size)
+	var nock: Vector3 = hand.origin
 	var rest: Vector3 = _xf[_id["weapon"]].origin + _xf[_id["weapon"]].basis.orthonormalized() * ARROW_REST * size
-	var hang: Vector3 = Vector3(-0.25, -0.90, -0.35).normalized()
-	var way: Vector3 = hang.slerp((rest - nock).normalized(), smoothstep(0.0, 1.0, on_string))
+	var hang: Vector3 = Vector3(-0.64, -0.32, 0.84).normalized()
+	var way: Vector3 = hang.slerp((rest - nock).normalized(), smoothstep(0.55, 1.0, on_string))
 	# The point stays above the ground: the lower the hand, the flatter the arrow.
 	var steepest: float = clampf((0.03 - nock.y) / length, -1.0, 0.9)
 	if way.y < steepest:
@@ -948,13 +1022,84 @@ func apply(p: DuelPose, delta: float) -> void:
 		_keep_cloth_out()
 	for c: _Chain in _chains:
 		_pose_chain(c)
+	var landing: bool = p.limp > 0.0 or weapon_grounded or p.plant > 0.0
+	var posed: Array[Transform3D] = []
 	for i: int in range(_xf.size()):
 		var local: Transform3D = _xf[i] if _parent[i] < 0 else _xf[_parent[i]].affine_inverse() * _xf[i]
 		if weapon_gone and i == _id.get("weapon", -1):
 			local = local.scaled_local(Vector3.ONE * 0.0001)
 		_skel.set_bone_pose(i, local)
+		if landing:
+			# Skeleton3D keeps rotation and scale separately. After a squash, the transforms
+			# it actually draws may differ from the ones the arm and leg solvers used.
+			posed.append((Transform3D.IDENTITY if _parent[i] < 0 else posed[_parent[i]]) * _skel.get_bone_pose(i))
+	if landing:
+		_rest_on_floor(posed, p.limp > 0.0)
 	if mount != null:
 		mount.apply(delta)
+
+
+## Project the lowest skinned point of each fold onto the floor. Distribute the correction over
+## its bones, keeping already clear neighbours in place. This does not add velocity to the cloth.
+func _rest_on_floor(posed: Array[Transform3D], fallen: bool) -> void:
+	var skin: Array[Transform3D] = []
+	var lift: PackedFloat32Array = []
+	lift.resize(posed.size())
+	for i: int in range(posed.size()):
+		skin.append(posed[i] * _rest[i].affine_inverse())
+	# A blended point is never lower than the lowest of its bones would carry it.
+	var near_floor: PackedByteArray = []
+	near_floor.resize(posed.size())
+	for b: int in _patch_reach:
+		var down: Vector3 = -Vector3(skin[b].basis.x.y, skin[b].basis.y.y, skin[b].basis.z.y)
+		near_floor[b] = int(skin[b].origin.y - down.dot((_patch_reach[b] as AABB).get_support(down)) < 0.004)
+	var weapon: int = _id.get("weapon", -1)
+	for patch: _Patch in _patches:
+		if not fallen and patch.bones[0] != weapon:
+			continue
+		var near: bool = false
+		for b: int in patch.bones:
+			near = near or near_floor[b] == 1
+		if not near:
+			continue
+		var up: Vector3 = Vector3.ZERO
+		var height_at_origin: float = 0.0
+		for j: int in range(patch.bones.size()):
+			var xf: Transform3D = skin[patch.bones[j]]
+			up += Vector3(xf.basis.x.y, xf.basis.y.y, xf.basis.z.y) * patch.weights[j]
+			height_at_origin += xf.origin.y * patch.weights[j]
+		var deepest: float = -height_at_origin - up.dot(patch.bounds.get_support(-up))
+		if deepest <= -patch.margin:
+			continue
+		var total: float = 0.0
+		for weight: float in patch.weights:
+			total += weight * weight
+		# Skipped where the lift found so far already covers all of it.
+		var covered: bool = true
+		for j: int in range(patch.bones.size()):
+			covered = covered and lift[patch.bones[j]] >= (deepest + patch.margin) * patch.weights[j] / total
+		if covered:
+			continue
+		var depth: float = -patch.margin
+		for q: Vector3 in patch.points:
+			depth = maxf(depth, -height_at_origin - up.dot(q))
+		if depth <= -patch.margin:
+			continue
+		for j: int in range(patch.bones.size()):
+			var b: int = patch.bones[j]
+			lift[b] = maxf(lift[b], (depth + patch.margin) * patch.weights[j] / total)
+	for tag: String in ["weapon", "weapon_l", "shield"]:
+		if _id.has(tag):
+			var item: int = _id[tag]
+			var hand: int = _parent[item]
+			lift[item] = maxf(lift[item], lift[hand])
+			lift[hand] = lift[item]
+	# Move in stage space: an elbow coming up must not also raise the wrist.
+	for i: int in range(posed.size()):
+		var parent: int = _parent[i]
+		if parent >= 0 and lift[i] != lift[parent]:
+			var offset: Vector3 = posed[parent].basis.inverse() * Vector3.UP * (lift[i] - lift[parent])
+			_skel.set_bone_pose_position(i, _skel.get_bone_pose_position(i) + offset)
 
 
 # ---------------------------------------------------------------------------

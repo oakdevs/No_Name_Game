@@ -437,6 +437,10 @@ static func _touches(weapon: PackedVector2Array, body: Dictionary, parts: Array[
 
 
 func run_tests(t: TestContext) -> void:
+	t.run_case("duel_blades_and_bows_clear_the_body", func() -> void: _test_weapon_arc(t))
+	t.run_case("duel_archers_keep_the_nock_in_hand", func() -> void: _test_draw(t))
+	t.run_case("duel_pikes_ease_out_of_guard", func() -> void: _test_brace(t))
+	t.run_case("duel_fallen_mesh_clears_the_floor", func() -> void: _test_floor(t))
 	t.run_case("duel_weapon_returns_clear", func() -> void: _test_withdrawal(t))
 	t.run_case("duel_salute_clears_the_face", func() -> void: _test_salute(t))
 	t.run_case("duel_bow_returns_outside_knee", func() -> void: _test_bow_reset(t))
@@ -1324,9 +1328,34 @@ static func _depth_line(who: DuelActor, part: String, at: Vector3) -> float:
 	return INF
 
 
+## Follow the whole arc, including the first part of the fall from the braced pose.
+func _test_weapon_arc(t: TestContext) -> void:
+	for key: String in ["leona", "archer_1", "goblin_raider"]:
+		var sword: bool = key == "leona"
+		var a: DuelActor = _actor(key, "sword" if sword else "bow", true)
+		var brace: DuelClip = DuelClips.caught(a.style)
+		var clips: Array[DuelClip] = []
+		if sword:
+			clips.append(brace)
+			clips.append(DuelClips.attack(a.style, false, 0.55))
+		else:
+			clips.append(DuelClips.death(false, a.style))
+			a.play(brace)
+			a.advance(0.17)
+		for clip: DuelClip in clips:
+			var gap: float = INF
+			for i: int in range(ceili(minf(clip.length, 1.0) / FRAME)):
+				a.solve_clip(clip, i * FRAME)
+				for q: Vector3 in a.rig.outline(["weapon"]):
+					for part: String in ["head", "chest", "hips", "thigh_l", "thigh_r"]:
+						gap = minf(gap, a.rig.distance_to(part, q))
+			t.assert_gt(gap, 0.0, "%s keeps the weapon clear of the body" % key)
+		a.free()
+
+
 ## A hilt can clear the hood while the cuff below it goes through the face.
 func _test_salute(t: TestContext) -> void:
-	for key: String in ["corvin", "ishiro", "cedric", "rowan", "ice_king", "torgal", "armory_reaver"]:
+	for key: String in ["leona", "corvin", "ishiro", "cedric", "rowan", "ice_king", "torgal", "armory_reaver"]:
 		if not DuelRig.has_model(key):
 			continue
 		var who: DuelActor = _actor(key, "axe" if key in ["torgal", "armory_reaver"] else "sword", true)
@@ -1452,3 +1481,133 @@ func _test_bow_reset(t: TestContext) -> void:
 					room = minf(room, actor.rig.distance_to("thigh_l", point))
 			t.assert_gt(room, 0.0, key + " keeps the bow off the thigh on defence")
 		actor.free()
+
+
+## Mirroring the actor changes which glove the audience sees. Measure in stage space on both sides.
+func _test_draw(t: TestContext) -> void:
+	for key: String in ["archer_1", "goblin_raider", "faye", "lyra", "seren", "silvan", "talia", "wall_archer"]:
+		for left: bool in [true, false]:
+			var a: DuelActor = _actor(key, DuelStyles.SHORTBOW if key == "talia" else DuelStyles.BOW, left)
+			var r: DuelRig = a.rig
+			for other: bool in [true, false]:
+				var clip: DuelClip = DuelClips.shot(a.style, false, 0.2, Vector2.ZERO, other, false)
+				a.solve_clip(clip, clip.time_of(&"release"))
+				var string: Vector3 = a.bone("weapon_string")
+				var nock: Vector3 = a.arrow_at(a.probed_pose()).origin
+				var ends: Vector3 = a.bone("weapon_tip").lerp(a.bone("weapon_base"), 0.5)
+				t.assert_lt(nock.distance_to(string), 0.002, key + " nock follows the string")
+				t.assert_lt(nock.distance_to(a.bone("hand_r")), 0.002, key + " nock stays between the fingers")
+				t.assert_gt((ends - string).dot(a.facing()), 0.16 * r.size, key + " string forms a V")
+				t.assert_lt(r.bone_transform("weapon").basis.y.length(), 0.95, key + " limbs give under load")
+			for clip: DuelClip in [DuelClips.duck(a.style), DuelClips.flinch(a.style), DuelClips.victory(a.style), DuelClips.caught(a.style)]:
+				var gap: float = INF
+				for i: int in range(ceili(minf(clip.length, 0.85) / FRAME)):
+					a.solve_clip(clip, i * FRAME)
+					var pts: PackedVector3Array = r.outline(["weapon"])
+					if a.has_arrow:
+						var arrow: Transform3D = r.arrow(a.probed_pose().two_hand, a.arrow_long)
+						for j: int in range(25):
+							pts.append(arrow * Vector3(0, a.arrow_long * j / 24.0, 0))
+					for q: Vector3 in pts:
+						for part: String in ["chest", "head", "hips", "thigh_l", "thigh_r"]:
+							gap = minf(gap, r.distance_to(part, q))
+				t.assert_true(gap > -0.003, "%s keeps bow and arrow clear (%.3f m)" % [key, gap])
+			if key != "talia":
+				var draw: DuelClip = DuelClips.shot(a.style, false, 0.2, Vector2.ZERO, false, false)
+				a.play(draw)
+				a.advance(draw.time_of(&"take"))
+				t.assert_lt(a.arrow_at(a._pose).basis.y.length(), 0.10, key + " takes the shaft out gradually")
+				a.advance(0.12)
+				t.assert_gt(a.arrow_at(a._pose).basis.y.length(), 0.99, key + " draws it clear")
+			if key == "talia":
+				var foe: DuelActor = _actor("goblin_raider", DuelStyles.BOW, not left)
+				var plan: DuelExchange = DuelExchange.new(a, foe, "hit", false, true)
+				a.play(plan.attack)
+				a.advance(plan.release)
+				var empty: bool = not a.has_arrow
+				while not a.is_idle():
+					a.advance(FRAME)
+					empty = empty and not a.has_arrow
+				a.play(DuelClips.victory(a.style))
+				t.assert_true(empty and not a.has_arrow, "No new arrow after a winning shot")
+				foe.free()
+			a.free()
+
+
+func _test_brace(t: TestContext) -> void:
+	# Two long points can cross as the attacker steps away and the defender reclaims the shaft.
+	for foe: String in ["glacier_castellan", "vargan"]:
+		var one: DuelActor = _actor("eira", "pike", true)
+		var two: DuelActor = _actor(foe, "dragoon" if foe == "vargan" else "pike", false)
+		var plan: DuelExchange = DuelExchange.new(two, one, "hit", false, false)
+		var room: float = INF
+		for i: int in range(22, 73):
+			plan.solve(plan.contact + i * FRAME)
+			var closest: PackedVector3Array = Geometry3D.get_closest_points_between_segments(
+				one.bone("weapon_base"), one.bone("weapon_tip"), two.bone("weapon_base"), two.bone("weapon_tip"))
+			room = minf(room, closest[0].distance_to(closest[1]))
+		t.assert_gt(room, 0.05, "Eira and " + foe + " return to guard without crossing points")
+		one.free()
+		two.free()
+	for key: String in ["vargan", "eira", "glacier_castellan"]:
+		var a: DuelActor = _actor(key, "dragoon" if key == "vargan" else "pike", true)
+		a.solve_clip(DuelClips.victory(a.style), 0.5)
+		t.assert_lt(absf(a.rig.weapon_low_point()[0].y), 0.002, key + " sets the butt on the floor")
+		a.restore()
+		var brace: DuelClip = DuelClips.caught(a.style)
+		var before: Vector3 = a.bone("weapon_tip")
+		var peak: float = 0.0
+		for i: int in range(1, 11):
+			a.solve_clip(brace, i * FRAME)
+			var step: float = a.bone("weapon_tip").distance_to(before)
+			if i == 1:
+				t.assert_lt(step, 0.09, key + " starts to brace gently")
+			peak = maxf(peak, step)
+			before = a.bone("weapon_tip")
+		t.assert_lt(peak, 0.25, key + " turns the shaft over several pictures")
+		a.play(brace)
+		a.advance(DuelClips.caught_lead(a.style))
+		var hit: DuelClip = DuelClips.flinch(a.style)
+		var gap: float = INF
+		for i: int in range(30):
+			a.solve_clip(hit, i * FRAME)
+			var w: Transform3D = a.rig.bone_transform("weapon")
+			for j: int in range(33):
+				var q: Vector3 = w * Vector3(0, lerpf(-a.rig.butt, a.rig.reach, j / 32.0), 0)
+				for part: String in ["chest", "hips", "thigh_r"]:
+					gap = minf(gap, a.rig.distance_to(part, q))
+		t.assert_gt(gap, -0.005, key + " recoils outside the belt")
+		a.free()
+
+
+## Use the actual bind weights, independently of the simplified outlines used to solve the pose.
+func _test_floor(t: TestContext) -> void:
+	for key: String in ["goblin_raider", "glacier_castellan", "brigand_1", "vargan", "ishiro", "leona", "silvan", "eira", "maren", "ice_king", "lyra", "zogzog"]:
+		var style: String = {"glacier_castellan": "pike", "eira": "pike", "vargan": "dragoon", "brigand_1": "axe"}.get(key, "sword")
+		var a: DuelActor = _actor(key, style, false)
+		var r: DuelRig = a.rig
+		a.play(DuelClips.death(false, a.style))
+		for i: int in range(60):
+			a.advance(FRAME)
+		var posed: Array[Transform3D] = []
+		for i: int in range(r._skel.get_bone_count()):
+			var parent: int = r._skel.get_bone_parent(i)
+			posed.append((Transform3D.IDENTITY if parent < 0 else posed[parent]) * r._skel.get_bone_pose(i))
+		var skin: Skin = r._mesh.skin
+		var xf: Array[Transform3D] = []
+		for b: int in range(skin.get_bind_count()):
+			xf.append(posed[r._skel.find_bone(skin.get_bind_name(b))] * skin.get_bind_pose(b))
+		var low: float = INF
+		for s: int in range(r._mesh.mesh.get_surface_count()):
+			var data: Array = r._mesh.mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = data[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array = data[Mesh.ARRAY_WEIGHTS]
+			var per: int = bones.size() / verts.size()
+			for k: int in range(verts.size()):
+				var height: float = 0.0
+				for j: int in range(k * per, k * per + per):
+					height += weights[j] * (xf[bones[j]] * verts[k]).y
+				low = minf(low, height)
+		t.assert_true(low >= -0.0001 and low < 0.01, "%s rests on the floor (%.4f m)" % [key, low])
+		a.free()

@@ -65,6 +65,7 @@ var _speed: float = 1.0
 var _skipped: bool = false
 var _active: bool = false
 var _freeze: float = 0.0
+var _recoil: float = 0.0
 var _slow: float = 0.0
 var _struck: DuelActor = null
 ## The blow on its way: time stops exactly on its contact pose at any frame rate.
@@ -196,6 +197,7 @@ func set_up(fighters: Array[Dictionary], mood: Dictionary, speed: float, distanc
 	_skipped = false
 	_active = true
 	_freeze = 0.0
+	_recoil = 0.0
 	_slow = 0.0
 	_flash = 0.0
 	_trailing = null
@@ -486,7 +488,9 @@ func _process(delta: float) -> void:
 		dt = clampf(_strike_at - _striker.clip_time(), 0.0, dt)
 	_clock += dt
 	for a: DuelActor in _actors:
-		a.advance(dt, maxf(dt, real * CLOTH_IN_FREEZE))
+		var give: float = minf(_recoil, real * INTO_IMPACT / 0.05) if a == _struck else 0.0
+		_recoil -= give
+		a.advance(dt + give, maxf(dt + give, real * CLOTH_IN_FREEZE))
 		a.rig.position = Vector3.ZERO
 	_move_arrows(dt)
 	if _striker != null and _striker.clip_time() >= _strike_at - 0.0005:
@@ -761,8 +765,13 @@ func _land_blow(plan: DuelExchange, damage: int) -> void:
 	if plan.lethal and target.has_arrow:
 		_drop_arrow(target)
 	target.play(plan.reaction)
-	# Already bending when time stops, so the held picture shows the impact.
-	target.advance(INTO_IMPACT)
+	# The held picture shows the impact.
+	if not plan.crit and not plan.lethal and target.style in [DuelStyles.PIKE, DuelStyles.DRAGOON]:
+		# Let the shoulders give during the first three pictures of the pause.
+		_recoil = INTO_IMPACT
+		target.advance(0.0)
+	else:
+		target.advance(INTO_IMPACT)
 	_move_arrows(0.0)
 	var cloth: Array[Color] = []
 	for m: StandardMaterial3D in target.rig.materials:

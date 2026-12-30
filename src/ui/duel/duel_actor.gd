@@ -140,8 +140,9 @@ func play(clip: DuelClip) -> void:
 	_clip = clip
 	_clip_time = 0.0
 	dying = dying or clip.moments.has(&"fall")
-	# Whoever is struck while reaching for the next arrow has it all the same.
-	has_arrow = (style == DuelStyles.CROSSBOW or DuelBowClips.carries_arrow(style)) and not dying
+	# A change of pose cannot put a fresh arrow in an empty hand.
+	if dying or style != DuelStyles.SHORTBOW:
+		has_arrow = style == DuelStyles.CROSSBOW and not dying
 	_fired.clear()
 	empty_handed = false
 
@@ -335,7 +336,12 @@ func arrow_at(pose: DuelPose) -> Transform3D:
 		if lies.determinant() < 0.0:
 			lies.x = -lies.x
 		return Transform3D(lies, held.origin - lies.y * rig.butt)
-	return transform * rig.arrow(pose.two_hand, arrow_long)
+	var held: Transform3D = transform * rig.arrow(pose.two_hand, arrow_long)
+	if pose == _pose and _clip != null and _fired.has(&"take") and style != DuelStyles.CROSSBOW:
+		# Show only the length pulled clear of the quiver. The nock stays in the fingers.
+		var since: float = _clip_time - _clip.time_of(&"take")
+		held.basis.y *= lerpf(0.06, 1.0, smoothstep(0.0, 0.11, since))
+	return held
 
 
 ## Where magic gathers and leaves from, on the stage, in the last solved pose: the head of a staff, above an open palm.

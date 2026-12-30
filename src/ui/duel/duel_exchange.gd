@@ -281,6 +281,8 @@ func _plan_shot() -> void:
 	contact = attack.time_of(&"contact")
 	_attacker_line.add(0.0, attack)
 	brace_at = maxf(contact - lead, 0.0)
+	if lethal and attacker.style == DuelStyles.SHORTBOW:
+		DuelBowClips.last_shot(attack)
 	if outcome == "hit":
 		reaction = DuelClips.death(crit, target.style) if lethal else (DuelClips.heavy_hit(target.style) if crit else DuelClips.flinch(target.style))
 		if DuelStyles.is_pole(target.style) and not DuelStyles.is_mounted(target.style) and not lethal:
