@@ -131,6 +131,7 @@ func set_up(fighters: Array[Dictionary], mood: Dictionary, speed: float, distanc
 		if not DuelRig.has_model(String(f["model"])):
 			return false
 	if _viewport != null:
+		_clear_picture()
 		_viewport.queue_free()
 	_viewport = SubViewport.new()
 	_viewport.own_world_3d = true
@@ -154,10 +155,12 @@ func set_up(fighters: Array[Dictionary], mood: Dictionary, speed: float, distanc
 		var actor: DuelActor = DuelActor.new()
 		_world.add_child(actor)
 		if not actor.setup(String(f["model"]), String(f["faction"]), String(f["style"]), i == 0, DuelMount.home(String(f["model"]), _home)):
+			_clear_picture()
 			_viewport.queue_free()
 			_viewport = null
 			return false
 		if distance > 1 and bool(f.get("strikes", false)) and not DuelStyles.is_far(actor.style) and not actor.take_aim():
+			_clear_picture()
 			_viewport.queue_free()
 			_viewport = null
 			return false
@@ -424,8 +427,10 @@ func close() -> void:
 	visible = false
 	if _viewport != null:
 		_picture.texture = null
+		_clear_picture()
 		_viewport.queue_free()
 		_viewport = null
+	_struck = null
 	_actors.clear()
 	_held.clear()
 	_spent.clear()
@@ -454,6 +459,26 @@ func _notification(what: int) -> void:
 
 func skip() -> void:
 	_skipped = true
+	_clear_picture()
+	for i: int in range(_magic.size()):
+		if is_instance_valid(_magic[i]):
+			_magic[i].queue_free()
+			_magic[i] = null
+
+
+## No after-image crosses a cut, even if we leave during the contact stop.
+func _clear_picture() -> void:
+	for magic: DuelMagic in _magic:
+		if is_instance_valid(magic):
+			magic.clear()
+	_flash = 0.0
+	if is_instance_valid(_struck):
+		_struck.rig.set_flash(0.0)
+	for n: Dictionary in _shown:
+		var box: Control = n["box"]
+		box.hide()
+		box.queue_free()
+	_shown.clear()
 
 
 ## The picture is drawn at screen resolution, not at the size of the UI canvas.
@@ -472,7 +497,7 @@ func _process(delta: float) -> void:
 	if not _active:
 		return
 	ticked.emit()
-	if not _active:
+	if not _active or _skipped:
 		return
 	_fit_viewport()
 	var real: float = minf(delta, 0.05) * _speed
@@ -620,6 +645,7 @@ func intro() -> void:
 		_board_view = get_viewport()
 		_rest_board(true)
 	_mind_the_cards()
+	_clear_picture()
 	_camera.cut_to({"azimuth": -8.0, "distance": 4.9, "elevation": 10.0}, _reach)
 	_camera.glide_to(WIDE, _reach, 7.0)
 	var start: float = _real_clock
@@ -662,9 +688,7 @@ func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damag
 		_land_blow(plan, damage)
 	if crit or plan.shot:
 		# Whatever still hangs in the air belongs to the picture before the cut or the swing of the camera.
-		for n: Dictionary in _shown:
-			(n["box"] as Control).queue_free()
-		_shown.clear()
+		_clear_picture()
 	if crit:
 		var low: Dictionary = CRITICAL.duplicate()
 		low["azimuth"] = float(CRITICAL["azimuth"]) * side
