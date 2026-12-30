@@ -80,6 +80,13 @@ static func model_key(unit: UnitInstance, registry: DataRegistry) -> String:
 	return ""
 
 
+## Lets the figures of these units be read in the background, for a duel that may come.
+static func expect(units: Array[UnitInstance], registry: DataRegistry) -> void:
+	for unit: UnitInstance in units:
+		if unit != null:
+			DuelModels.expect(model_key(unit, registry))
+
+
 ## The light and sky the board is shown in right now, so the duel looks like the same place and time.
 static func mood_of(board_viewport: Viewport) -> Dictionary:
 	var mood: Dictionary = PLAIN_MOOD.duplicate()

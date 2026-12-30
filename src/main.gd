@@ -1946,7 +1946,7 @@ func _on_action_menu_selected(action_id: String) -> void:
 		if first_target != null:
 			_point_at_tile(first_target.pos)
 		var assist_name: String = String(BattleState.ASSIST_LABELS.get(aid, aid.capitalize()))
-		_hud.show_status_toast("Select ally for %s (%d target(s))" % [
+		_hud.show_status_toast("Select ally for %s (%d in reach)" % [
 			assist_name,
 			_assist_targets.size(),
 		])
@@ -2137,6 +2137,8 @@ func _open_combat_forecast(target_id: String) -> void:
 	_active_forecast_panel.weapon_swap_requested.connect(_on_forecast_weapon_swap)
 	_active_forecast_panel.cancelled.connect(_on_forecast_cancelled)
 	_ui_stack.push_screen(_active_forecast_panel)
+	if _settings != null and _settings.combat_animations_enabled:
+		DuelCasting.expect([attacker, defender], _registry)
 
 
 func _on_forecast_weapon_swap(bag_index: int) -> void:
@@ -2405,6 +2407,10 @@ func _play_battle_events(events: Array[Dictionary], session: int) -> void:
 		_values_before.clear()
 		_show_hud_xp_and_level_up(events)
 		return
+
+	# While an attacker still walks up, the figures of both can be read.
+	var start: Dictionary = events[combat_start_idx]
+	DuelCasting.expect([_state.get_unit(String(start.get("attacker_id", ""))), _state.get_unit(String(start.get("defender_id", "")))], _registry)
 
 	# Split into pre-combat, combat cutscene block, and post-combat events.
 	var pre_events: Array[Dictionary] = []
@@ -2785,7 +2791,7 @@ func _request_rollback() -> void:
 		_play_music_track(_battle_music_track_for_map(_current_map_id))
 	_sfx.play("cancel")
 	_refresh_all_hud()
-	_hud.show_status_toast("Rolled back %d step(s)" % rolled)
+	_hud.show_status_toast("Rolled back 1 step" if rolled == 1 else "Rolled back %d steps" % rolled)
 
 
 ## Takes back the rewards, clear record and replay of a result the player just undid,
@@ -3174,6 +3180,8 @@ func _show_notice(title: String, body: String) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_EXIT_TREE:
+		DuelModels.forget()
 	if what != NOTIFICATION_WM_CLOSE_REQUEST or not is_node_ready():
 		return
 	# Closing the window a second time, or with nothing to lose, always quits.

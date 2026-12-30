@@ -172,7 +172,7 @@ static func has_model(key: String) -> bool:
 
 func setup(model_key: String, faction: String) -> bool:
 	key = model_key
-	var scene: PackedScene = load("%sduel_%s.glb" % [MODEL_DIR, key]) as PackedScene
+	var scene: PackedScene = DuelModels.fetch("duel_" + key)
 	if scene == null:
 		return false
 	var model: Node = scene.instantiate()

@@ -112,7 +112,7 @@ static func home(key: String, on_foot: float) -> float:
 
 func setup(key: String, rider: DuelRig) -> bool:
 	var beast: String = beast_of(key)
-	var scene: PackedScene = load("%sbeast_%s.glb" % [MODEL_DIR, beast]) as PackedScene if beast != "" else null
+	var scene: PackedScene = DuelModels.fetch("beast_" + beast) if beast != "" else null
 	if scene == null:
 		return false
 	var model: Node = scene.instantiate()

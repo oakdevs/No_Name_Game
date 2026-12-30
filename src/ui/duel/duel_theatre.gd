@@ -273,8 +273,13 @@ static func ordinary_reach(left: DuelActor, right: DuelActor) -> PackedVector3Ar
 	for pair: Array in [[left, right], [right, left]]:
 		var from: DuelActor = pair[0]
 		var plan: DuelExchange = DuelExchange.new(from, pair[1], "hit", false, false)
-		for i: int in range(int(plan.attack.length / DuelExchange.SAMPLE) + 1):
-			from.solve_clip(plan.attack, float(i) * DuelExchange.SAMPLE)
+		# Riders are costly to solve and move in wide, even arcs: every other moment is enough, and the contact itself.
+		var step: float = DuelExchange.SAMPLE * (2.0 if from.rig.mount != null else 1.0)
+		var times: Array[float] = [plan.contact]
+		for i: int in range(int(plan.attack.length / step) + 1):
+			times.append(float(i) * step)
+		for at: float in times:
+			from.solve_clip(plan.attack, at)
 			out.append_array(from.outline(["weapon", "head", "mount"]))
 	return out
 
