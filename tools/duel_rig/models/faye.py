@@ -25,102 +25,13 @@ F = Fighter("faye", SKELETON, {
 })
 
 # ---------------------------------------------------------------- head
-def head(F):
-    """Face, neck, hair and headgear, all in the head's own space (parts_head.py). Nothing below uses anything from here."""
-    # Outline of the drawn face: height, half width.
-    FACE = ((0.7760, 0.0090), (0.7825, 0.0180), (0.7890, 0.0260), (0.7965, 0.0370), (0.8050, 0.0465), (0.8130, 0.0530), (0.8220, 0.0585), (0.8300, 0.0625), (0.8450, 0.0665), (0.8600, 0.0695), (0.8800, 0.0715), (0.9000, 0.0715), (0.9200, 0.0690), (0.9500, 0.0600))
-    S = 0.103 / 97.5
-    X, Y = lambda u: (u - 196) * S, lambda v: 0.879 - (v - 382) * S
-    H = F.head(scale=0.84, **lady(FACE))
-    px = lambda *q: [(X(u), Y(v)) for u, v in q]
-    drawn_face(H, "faye_face.png", "faces_faye.png", marks=(196, 382, 479.5), outline=FACE, gain=0.95, warm=1.06, rose=0.10, hide=[
-        px((60, 260), (330, 260), (330, 352), (262, 358), (250, 340), (234, 332), (228, 326), (214, 322), (193, 340), (170, 322), (160, 332), (147, 342), (136, 352), (60, 352)),
-        px((60, 345), (131, 345), (128, 372), (128, 392), (140, 399), (146, 412), (136, 424), (138, 440), (60, 440)),
-        px((330, 345), (262, 345), (266, 372), (262, 392), (250, 398), (245, 412), (254, 424), (256, 440), (330, 440))])
-    LINE = [(0, 0.968), (25, 0.963), (50, 0.949), (75, 0.927), (95, 0.908), (120, 0.887), (150, 0.874), (180, 0.871)]
-    above = lambda c: c[:, 1] > np.interp(np.degrees(np.abs(np.arctan2(c[:, 0], c[:, 2] + 0.020))), *np.array(LINE).T) - 0.001
-    H.build(2300, hide=lambda c: above(c) | (c[:, 1] > 0.964 - 0.30 * np.maximum(0.05 - c[:, 2], 0)) | ((c[:, 2] < -0.050) & (c[:, 1] > 0.82)))
-    W1, W2 = ("#1d1011", "#3d2622", "#85584a", "#543430"), ("#190e0f", "#35201e", "#744b3e", "#492c28")
-    ribbons(F.picture("faye_hair.png"), [W1, W2, W1, W2, W1, W2, W1, W2], shine=0.60, dark=0.40)
-
-    H.hair_cap(tint=1.0, uv=(0.06, 0.24), cut=(0.957, 0.062, 0.78, 0.66), radii=(0.099, 0.106, 0.108), center=(0, 0.917, -0.022))
-    M = Mane(H, seed=5)
-    # Combed from the parting to the puffs, the nape combed up to them.
-    for s in (1, -1):
-        for a, e, h, end, w in ((8, 34, .004, (46, 60, .012), .021), (3, 44, .004, (40, 68, .009), .023), (2, 58, .004, (52, 74, .009), .024), (20, 24, .003, (58, 48, .010), .020), (178, 78, .004, (120, 64, .009), .025), (176, 58, .004, (130, 52, .009), .027), (177, 36, .004, (128, 36, .009), .028),
-                                (177, 14, .003, (130, 20, .006), .029), (176, -8, .001, (128, 2, .002), .028), (156, -26, .002, (120, -8, .002), .026)):
-            q = np.linspace(0, 1, 5)
-            a1, e1, h1 = end
-            M.raw([H.point((a + (a1 - a) * t) * s, e + (e1 - e) * t, h + (h1 - h) * t + 0.003 * math.sin(math.pi * t)) for t in q], w, w * 0.26, steps=7, sides=5, root=0.45, belly=0.5, point=5.0)
-    M.done("hair")
-    # The temples: from below the band past the ear.
-    for s in (1, -1):
-        for way, w in ((((46, 17), (62, 9), (79, 1), (95, -7)), .023), (((62, 5), (79, -3), (97, -11), (114, -19)), .021), (((88, 8), (106, -4), (124, -16), (142, -28)), .028), (((98, -10), (116, -22), (134, -33)), .024)):
-            M.raw([H.point(a * s, e, .004 + .003 * i) for i, (a, e) in enumerate(way)], w, w * 0.34, steps=6, sides=5, root=0.6, belly=0.5, point=3.0)
-    C = dict(steps=12, sides=5, root=0.6, belly=0.44, point=2.0)
-    xy = lambda q, h: [(X(u), Y(v), h * min(1, 0.35 + 0.4 * i)) for i, (u, v) in enumerate(q)]
-    for w, h, way in ((.0090, .005, ((166, 308), (150, 326), (138, 340), (129, 358), (124, 372))),
-                      (.0085, .004, ((178, 304), (168, 316), (158, 328), (146, 340))),
-                      (.0095, .004, ((178, 302), (186, 318), (193, 336))),
-                      (.0080, .004, ((207, 302), (202, 316), (193, 334))),
-                      (.0095, .005, ((222, 304), (238, 322), (250, 336), (259, 354), (266, 370))),
-                      (.0045, .005, ((218, 310), (229, 320), (233, 330), (229, 337)))):
-        hook(M, traced(M, xy(way, h)), w, w * 0.80, normals=(0.35 * np.sign(X(way[-1][0])), 0.15, 1), strip=(0, 1, 2, 3), **C)
-    # The curls beside the face, each from its two drawn outlines.
-    for h, one, two in ((.009, ((128, 326), (117, 350), (108, 366), (103, 373), (94, 377), (85, 388), (81, 400), (83, 412), (91, 420), (101, 422), (107, 418)), ((142, 330), (131, 355), (125, 372), (118, 385), (109, 393), (102, 399), (99, 406), (101, 413), (107, 418))),
-                        (.012, ((134, 320), (120, 345), (110, 372), (107, 392), (112, 402), (122, 408), (127, 413), (120, 420), (115, 428), (118, 435), (125, 439), (131, 438)), ((160, 314), (146, 336), (136, 350), (130, 368), (128, 388), (134, 398), (142, 406), (143, 415), (137, 422), (129, 426), (127, 431), (131, 438))),
-                        (.012, ((240, 308), (258, 326), (270, 346), (276, 366), (281, 380), (286, 392), (284, 402), (275, 408), (266, 411), (264, 415), (270, 421), (274, 427), (270, 434), (263, 438), (257, 438)), ((230, 314), (246, 336), (254, 352), (260, 372), (262, 390), (258, 398), (250, 403), (248, 412), (252, 421), (261, 427), (265, 431), (262, 435), (257, 438)))):
-        # Beside the face they hang on level, however far out they swing.
-        one, two = ([v3(p[0], p[1], max(p[2], 0.004 if h < .010 else 0.034 - 0.35 * max(0, abs(p[0]) - 0.074))) for p in traced(M, xy(q, h))] for q in (one, two))
-        between(M, one, two, h=0.85, tall=0.0105, strip=(0, 1, 2, 3), steps=20)
-    # Loose curls at the nape.
-    for u, v, z, w in ((146, 458, -.056, .0165), (247, 458, -.056, .0165)):
-        x, y = X(u), Y(v)
-        M.raw([v3(x * 0.8, y + 0.050, z + .010), v3(x, y + 0.026, z - .006), v3(x * 1.08, y + 0.002, z - .002), v3(x * 0.9, y - 0.010, z + .014)], w, w * 0.70, steps=9, sides=6, root=0.7, belly=0.5, point=3.0)
-    M.done("curls")
-    # The nape, combed to a point.
-    for x in (-.068, -.046, -.023, 0, .023, .046, .068):
-        q = abs(x) / .068
-        M.raw([v3(x, .884, -.024 - .100 * math.sqrt(1 - (x / .084) ** 2)), v3(x * .93, .852, -.026 - .092 * math.sqrt(1 - (x / .086) ** 2)), v3(x * .74, .824 + .006 * q, -.030 - .062 * math.sqrt(1 - (x / .090) ** 2)), v3(x * .50, .796 + .014 * q, -.030 - .040 * math.sqrt(1 - (x / .090) ** 2))],
-              .0205, .0125, steps=7, sides=5, root=0.7, belly=0.4, point=2.2, strip=(0, 1, 2, 3))
-    M.done("nape")
-
-    band = circlet(H, [(0, 0.9680), (25, 0.9630), (50, 0.9490), (75, 0.9270), (95, 0.9080), (120, 0.8870), (150, 0.8740), (180, 0.8710)], "Tabard", w=0.0265, h=0.0085, count=44, name="headband", off=0.0125)
-    for i, a in enumerate((0, 21, -21, 42, -42, 64, -64, 88, -88, 116, -116, 148, -148, 180)):
-        p, n = band(a)
-        b0, b1 = band(a - 5)[0], band(a + 5)[0] if a < 175 else band(-175)[0]
-        d = unit(b1 - b0)
-        n = unit(np.cross(d, v3(0, 1, 0)) * 1.0) if a else n
-        n = n if n @ (p - v3(0, p[1], -0.02)) > 0 else -n
-        k = 1.0 if abs(a) < 30 else 0.92
-        H.F.gem("band_gem", "head", "Gold", H.place(p + n * 0.0070), n, unit(np.cross(n, d)) * (1 if np.cross(n, d)[1] > 0 else -1), 0.0118 * k, 0.0122 * k, 0.0058)
-    # Plume with its golden clip over her right brow.
-    p, n = band(-41)
-    clip = v3(X(123), Y(304), p[2] + 0.017)
-    face = unit(v3(-0.42, 0.05, 1))
-    plume(H.add, clip + v3(0.002, -0.004, -0.004), v3(X(57), Y(157), clip[2] + 0.030), face, 0.0275, ("Turquoise", "Turquoise"), bend=-0.006, ao=0.4)
-    way = unit(v3(0.10, -1, -0.10))
-    side = unit(np.cross(way, face))
-    face = np.cross(side, way)
-    for f in (1, -1):
-        P = np.array([[clip + way * a, clip + side * b, clip + face * 0.0085 * f] for a, b in ((-.026, .010), (.027, .010), (-.026, -.010), (.027, -.010))])
-        P = facing(P, np.broadcast_to(face * f, P.shape))
-        H.add("plume_clip", "Gold", P, corner_normals(P, 8), ao=0.4)
-
-    for s in (1, -1):
-        puff(H, (0.106 * s, 0.996, -0.104), (0.082, 0.093, 0.090), count=34, size=0.47, sides=8, seed=5 if s > 0 else 8, away=((-0.75 * s, -0.55, 0.45), 0.74))
-    hoops(H, r=0.0138, w=0.0042, at_=(0.0800, 0.8440, -0.004), turn=1.5)
-    for s in (1, -1):
-        H.add("ear_bead", "Turquoise", *ball_mesh(v3(0.0805 * s, 0.7925, -0.004), 0.0112, 10, 7), ao=0.4)
-        H.add("ear_link", "Gold", *ball_mesh(v3(0.0805 * s, 0.8060, -0.004), 0.0052, 7, 4), ao=0.4)
-
-
-head(F)
+from head_faye import head
+head(F, F.head(scale=0.84))
 
 # ---------------------------------------------------------------- body
 F.trunk([(0.500, 0.096, 0.080, 0.078), (0.560, 0.092, 0.078, 0.076), (0.637, 0.071, 0.064, 0.062), (0.700, 0.078, 0.074, 0.068), (0.760, 0.088, 0.080, 0.074), (0.815, 0.080, 0.058, 0.066), (0.860, 0.050, 0.044, 0.046)])
 F.cuirass(0.590, 0.858, "Teal", rows=8, count=24)
-for y in (0.7480, 0.7160):  # golden chevrons
+for y in (0.7510, 0.7220):  # golden chevrons
     a = np.array([-32, -16, 0, 16, 32.0])
     p, n = F.T.on(y + 0.026 * np.abs(a) / 32, np.radians(a), 0.0014)
     F.add("chevron", "torso", "Gold", *sweep(p, half_round(0.0078, 0.0044, 5), n, crease=50))
@@ -135,23 +46,23 @@ collar(F, [(0.0530, 0.0550, 0.0500, 0.8900, -0.026), (0.0500, 0.0530, 0.0480, 0.
 # The crescent: a ring that lies on the shoulders, broad and low in front, with a turquoise stone.
 q = np.linspace(0, 2 * np.pi, 33)[:-1]
 f = (1 + np.cos(q)) / 2
-p = np.stack([0.0800 * np.sin(q), 0.8880 - 0.0660 * f ** 1.15, -0.022 + np.where(np.cos(q) > 0, 0.1060, 0.0680) * np.cos(q)], -1)
-out = unit(np.stack([np.sin(q), 0.75 + 0 * q, np.cos(q)], -1))
+p = np.stack([0.0750 * np.sin(q), 0.8830 - 0.0840 * f ** 1.15, -0.022 + np.where(np.cos(q) > 0, 0.0900, 0.0560) * np.cos(q)], -1)
+out = unit(np.stack([np.sin(q), 0.34 + 0 * q, np.cos(q)], -1))
 F.add("crescent_collar", "capelet", "Gold", *sweep(p, bar(0.0260, 0.0145, 0.42, 0.8), out, closed=True, scale=np.interp(f, [0, 0.4, 0.9, 1], [0.55, 0.80, 1.10, 1.12]), crease=40), ao=0.6)
 c, n = p[0] + out[0] * 0.006, unit(v3(0, 0.45, 1))
 F.disc("clasp", "capelet", "Gold", c, n, 0.0250, 0.0100, ring="Gold")
 F.add("clasp_gem", "capelet", "Turquoise", *dome(c + n * 0.0085, n, 0.0180, 0.0100, 14, 3))
 # Strap from the right shoulder to the left hip, with a diamond-shaped buckle.
-a, y = np.linspace(-44, 100, 13), np.linspace(0.812, 0.592, 13)
+a, y = np.interp(np.arange(13), [0,3,5,7,12], [-57,-32,-4,29,100]), np.linspace(0.805, 0.570, 13)
 p, n = F.T.on(y, np.radians(a), 0.0062)
 p[7:] += n[7:] * np.array([0.004, 0.010, 0.0125, 0.0125, 0.0125, 0.0125])[:, None]
-strap(F, p, n, 0.0290, 0.0062, "Leather", edge="Trousers")
-i = 4
-buckle(F, (p[i] + p[i + 1]) / 2 + n[i] * 0.005, n[i], v3(0, 1, 0) * 0 + unit(p[i + 1] - p[i - 1]), (0.0245, 0.0245), wire=0.0095, pin=False)
+strap(F, p, n, 0.0250, 0.0062, "Leather", edge="Trousers")
+i = 5
+buckle(F, (p[i] + p[i + 1]) / 2 + n[i] * 0.005, n[i], v3(0, 1, 0) * 0 + unit(p[i + 1] - p[i - 1]), (0.0190, 0.0190), wire=0.0095, pin=False)
 # Tunic skirt in two tiers with golden hems, the tabard over its opening.
 F.skirt("skirt", 0.630, 0.468, (0.074, 0.067), (0.138, 0.114), "Teal", folds=5, fold=0.005, region="robe", nu=27, nv=5, a0=9, a1=351, trim=("Gold", "b", 0.0135, 0.0050), side_drop=-0.026)
 F.skirt("skirt", 0.632, 0.518, (0.077, 0.070), (0.128, 0.107), "Teal", folds=5, fold=0.004, region="robe", nu=27, nv=4, a0=9, a1=351, trim=("Gold", "b", 0.0150, 0.0052), side_drop=-0.022)
-F.tabard(0.628, 0.384, half=(0.0400, 0.0680), z=([0.63, 0.50, 0.34], [0.094, 0.136, 0.146]), point=0.046, mat="Tabard", trim=("Gold", 0.0130, 0.0048))
+F.tabard(0.642, 0.384, half=(0.0400, 0.0680), z=([0.34, 0.47, 0.52, 0.612, 0.642], [0.130, 0.124, 0.118, 0.081, 0.065]), point=0.046, mat="Tabard", trim=("Gold", 0.0130, 0.0048))
 # Cape with an olive lining, the folds of a lowered hood at its top.
 Q = np.array([[v3(math.sin(b) * w * (1 - 0.16 * abs(b / D(104)) ** 4), y - 0.004 - 0.034 * abs(b / D(104)) ** 4 - drop * math.cos(b / 2) ** 2, -0.020 - math.cos(b) * d) for b in np.linspace(D(-104), D(104), 15)] for y, w, d, drop in ((0.874, 0.082, 0.070, 0.000), (0.878, 0.106, 0.096, 0.010), (0.866, 0.128, 0.118, 0.030), (0.846, 0.130, 0.124, 0.054), (0.832, 0.122, 0.118, 0.066), (0.832, 0.108, 0.098, 0.060))])
 F.plate("hood_down", "capelet", Q, "Teal", (0, 0.80, 0), 0.004)
@@ -164,7 +75,36 @@ for s in (1, -1):
     dip = lambda ph, a=0.014: -a * np.clip(1 - np.abs(ph - 52) / 40, 0, 1)
     F.shoulder_plate("shoulder_cap", s, [(0.001, 0.052), (0.040, 0.046), (0.072, 0.020), (0.096, -0.026)], (-128, 122), mat="Leather", closed=True, squash=0.82, nu=17, dip=dip, trim=("Gold", "b", 0.0130, 0.0058), rivets=((0.24, 0.66, 0.0075), (0.74, 0.66, 0.0075)))
     F.vambrace(s, r=(0.0510, 0.0490, 0.0470, 0.0460), start=0.05, end=0.80, crest=0.006, notch=0.004, trims=(("Gold", 0.0160, 0.0062), ("Gold", 0.0160, 0.0062)), mat="Teal", count=20, rows=4)
-    F.fist(s, "Boot", 0.98, tint=(0.74, 0.68, 0.64), tris=800)
+    # Fingers wrap the bow along its local Y axis. Carry the knuckle
+    # shapes around the outer edge so they separate in both elevations.
+    el, wr, fa = F.forearm_frame(s)[:3]
+    if s == 1:
+        Y, Z = F.bones["weapon"][1][:, 1], F.bones["weapon"][1][:, 2]
+    else:
+        Y = unit(v3(.94, -.34, .1))
+        Z = unit(fa-Y*(fa @ Y))
+    X = np.cross(Y,Z)
+    basis = np.stack([X,Y,Z])
+    def glove(name, points, radii, normal=None):
+        path = wr + np.array(points) @ basis * .001
+        P,N = sweep(path, round_profile(7)*.001, normal, scale=radii, crease=85)
+        across = abs(N @ Y)
+        shade = 1-.64*across**4 if name=="finger" else np.ones_like(across)
+        F.add(name,"hand","Boot",P,N,col=np.broadcast_to(shade[...,None],P.shape),side=TAG[s],ao=.85)
+    wrist = -fa @ basis.T * 53
+    glove("palm",[wrist, wrist*.52+[-7,0,-6],[-17,0,-15],[-22,0,0],[-24,0,13],[-24,0,20]],
+          [(24,23),(28,25),(36,21),(39,16),(37,14),(31,8)],X)
+    if s < 0:
+        glove("palm",[(0,-34,0),(0,-25,0),(0,25,0),(0,34,0)],[12,19,19,12],X)
+    for i,y in enumerate([30,10,-10,-29]):
+        r = [10.7,11,10.6,9.6][i]
+        z = [25,27,26,22][i]
+        glove("finger",[(-27,y,3),(-27,y,17),(-21,y,z),(-6,y,z+2),
+                        (12,y,z),(22,y,17),(26,y,4),(21,y,-8),(14,y,-13),(10,y,-14)],
+              np.array([.76,1,1.02,1.01,1,1.02,1.01,.98,.76,.23])*r,Y)
+    glove("thumb",[(-12,19,-21),(3,30,-27),(19,38,-18),(29,38,-2),
+                   (37,33,14),(39,27,22),(35,18,30),(29,15,33),(26,14,33)],
+          [19,17,15,14,13,12,11,8,3])
 
 # ---------------------------------------------------------------- legs
 F.trousers("Trousers", hip_r=(0.090, 0.058, 0.074), r=(0.052, 0.050, 0.047, 0.040), folds=0.0040, tris=760)
