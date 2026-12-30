@@ -30,70 +30,8 @@ stained(F.picture("fizzik_apron.png"), "#a5603f", "#74402d", [(0.24, 0.24, 0.10)
 potions(F.picture("fizzik_potions.png"), [("#057f88", "#38c2bd", 0.70), ("#e02f34", "#ff8078", 0.56), ("#7e3fc4", "#b98aec", 0.80), ("#f39c12", "#ffd06a", 0.80), ("#4fae37", "#a0e27c", 0.80)])
 
 # ---------------------------------------------------------------- head
-S = 1.12
-FACE = ((0.7700, 0.0080), (0.7800, 0.0300), (0.8000, 0.0500), (0.8200, 0.0650), (0.8400, 0.0730), (0.8600, 0.0780), (0.8800, 0.0820), (0.9000, 0.0820), (0.9400, 0.0800), (0.9700, 0.0760))
-H = goblin_head(F, FACE, scale=S, width=1.00, nose=[((0.896, 0.076), 0.0095), ((0.878, 0.097), 0.0135), ((0.861, 0.121), 0.0142), ((0.845, 0.139), 0.0112), ((0.832, 0.1465), 0.0050)])
-drawn_face(H, "fizzik_face.png", "faces_fizzik.png", marks=(196, 369, 474), outline=FACE, rose=0.0, gain=0.84, warm=0.97,
-           hide=[[(-0.100, 0.975), (0.100, 0.975), (0.100, 0.950), (0.0, 0.952), (-0.100, 0.950)], [(-0.0170, 0.7870), (0.0170, 0.7870), (0.0170, 0.760), (-0.0170, 0.760)],
-                 [(0.0780, 0.935), (0.100, 0.935), (0.100, 0.820), (0.0740, 0.820)], [(-0.0780, 0.935), (-0.100, 0.935), (-0.100, 0.820), (-0.0740, 0.820)],
-                 [(-0.0110, 0.888), (0.0110, 0.888), (0.0175, 0.856), (0.0160, 0.838), (-0.0160, 0.838), (-0.0175, 0.856)]],
-           keep=[[(-0.0750, 0.932), (-0.040, 0.944), (0.040, 0.944), (0.0750, 0.932), (0.0730, 0.870), (0.0560, 0.850), (0.0540, 0.800), (0.030, 0.786), (-0.030, 0.786), (-0.0540, 0.800), (-0.0560, 0.850), (-0.0730, 0.870)]])
-H.build(2600)
-# The hooked nose hangs before the mouth: its end is plain skin in all four faces, or a grin would run over it.
-for q in F.M.parts:
-    if q["name"] == "head":
-        c = H.local(np.asarray(q["P"], float))
-        end = (c[..., 2] > 0.099) & (c[..., 1] < 0.866) & (np.abs(c[..., 0]) < 0.026)
-        q["uv"] = np.where(end.any(1)[:, None, None], np.float32(0.004), q["uv"])
-goblin_ears(H, length=0.190, half=0.052, way=(0.74, 0.16, -0.60), root=(0.074, 0.856, 0.004), curl=-0.004, inner="Skin")
-
-A1, A2, A3 = ("#4d3a35", "#8a6a5e", "#b8968a", "#8d6d61"), ("#463430", "#7e6056", "#a98679", "#80625a"), ("#54403a", "#957468", "#c5a598", "#987768")
-ribbons(F.picture("fizzik_hair.png"), [A1, A2, A3, A1, A2, A3, A2, A1], dark=0.45, shine=0.45)
-L = Locks(seed=4)
-K = dict(center=(0, 0.92, -0.02), steps=8, sides=5, root=0.75, belly=0.40, point=1.5)
-ring = lambda g, r, y, k=0.94, z=-0.020: v3(math.sin(D(g)) * r * k, y, z + math.cos(D(g)) * r)
-# Below the strap: three rows of tufts from ear to ear.
-for y0, r0, low, rl, angles, w in ((0.880, 0.100, 0.792, 0.102, range(-150, 211, 30), 0.036), (0.915, 0.108, 0.822, 0.119, range(-165, 196, 30), 0.036), (0.945, 0.110, 0.852, 0.126, range(-150, 211, 30), 0.036)):
-    for g in angles:
-        h = (g + 180) % 360 - 180
-        if abs(h) < 122:
-            continue
-        L.add([ring(h, r0, y0), ring(h, (r0 + rl) / 2 + 0.008, (y0 + low) / 2 + 0.012), ring(h + 4, rl, low + 0.016), ring(h + 9, rl + 0.010, low)], w, 0.018, **K)
-for s in (1, -1):  # whiskers before the ears, laid on the skin, and the ends that show below the ears
-    for g, y0, low, w in ((84, 0.950, 0.898, 0.024), (74, 0.950, 0.896, 0.022), (80, 0.926, 0.872, 0.024), (71, 0.918, 0.866, 0.020), (78, 0.898, 0.848, 0.021), (71, 0.888, 0.836, 0.017)):
-        q = [H.ring(np.array([y0 + (low - y0) * m]), np.array([D(g + 4 * m) * s])) for m in (0, 0.35, 0.72, 1)]
-        L.add([p[0] + n[0] * o for (p, n), o in zip(q, (0.0015, 0.0045, 0.0055, 0.0100))], w, 0.0075, normals=q[1][1][0], steps=7, sides=4, root=0.8, belly=0.35, point=1.3)
-    L.add([ring(126 * s, 0.089, 0.850, 1.0), ring(126 * s, 0.098, 0.822, 1.0), ring(127 * s, 0.099, 0.790, 1.0), ring(128 * s, 0.106, 0.772, 1.0)], 0.030, 0.012, **K)
-# Combed back from the brow over the crown; behind them the skull is bare down to the strap.
-for x, g, w in ((0.000, 0.0, 0.036), (0.022, 0.3, 0.036), (-0.022, -0.3, 0.036), (0.044, 0.7, 0.034), (-0.044, -0.7, 0.034), (0.063, 1.0, 0.030), (-0.063, -1.0, 0.030)):
-    d = abs(g)
-    L.add([(x * 0.80, 0.986 - 0.004 * d, 0.066 - 0.020 * d), (x * 1.02, 1.008 - 0.010 * d, 0.030 - 0.014 * d), (x * 1.12, 1.015 - 0.012 * d, -0.012), (x * 1.16, 1.013 - 0.012 * d, -0.044), (x * 1.05, 1.005 - 0.010 * d, -0.072)], w, 0.020, **{**K, "steps": 10, "belly": 0.5})
-H.locks(L, hide=False)
-# Goatee
-L = Locks(seed=8)
-for x0, x1, low, z, w in ((0.010, 0.013, 0.754, 0.102, 0.016), (-0.010, -0.013, 0.754, 0.102, 0.016), (0.005, 0.006, 0.740, 0.108, 0.017), (-0.005, -0.005, 0.741, 0.107, 0.017), (0.0, 0.0, 0.725, 0.114, 0.021)):
-    L.add([(x0 * 0.8, 0.791, 0.072), (x0 * 1.15, 0.772, 0.086), (x1, (0.772 + low) / 2, z - 0.002), (x1 * 0.4, low, z + 0.004)], w, 0.015, center=(0, 0.76, 0.06), steps=8, sides=5, root=0.35, belly=0.42, point=1.7)
-H.locks(L, name="goatee", hide=False)
-
-# Strap round the head, tilted back; the goggles sit on its front.
-a = np.linspace(0, 2 * np.pi, 41)[:-1]
-sky = 0.947 + 0.020 * np.cos(a)
-P0 = np.array([H.ring(np.array([y]), np.array([g if g < np.pi else g - 2 * np.pi])) for y, g in zip(sky, a)], dtype=object)
-line = np.array([np.asarray(q[0], float)[0] for q in P0])
-nn = unit(np.array([np.asarray(q[1], float)[0] for q in P0]))
-back = np.clip(-np.cos(a), 0, 1) ** 0.5
-line = line + nn * (0.0060 + 0.0120 * back)[:, None]
-for _ in range(2):
-    line = (np.roll(line, 1, 0) + line * 2 + np.roll(line, -1, 0)) / 4
-    nn = unit(np.roll(nn, 1, 0) + nn * 2 + np.roll(nn, -1, 0))
-tilt = unit(nn * [1, 0.35, 1])
-H.add("strap", "Strap", *sweep(line, bar(0.048, 0.0130, 0.30), tilt, closed=True, crease=42), ao=0.8)
-for g in (66, -66, 180, 140, -140):
-    i = int(round((g % 360) / 9)) % 40
-    H.add("strap_stud", "Gold", *dome(line[i] + tilt[i] * 0.0118, tilt[i], 0.0110, 0.0080, 12, 3))
-for s in (1, -1):
-    goggles(F, H, (0.0480 * s, 0.973, 0.060), (0.30 * s, 0.60, 0.92), r=0.0450, deep=0.040, squash=0.92)
-H.add("bridge", "Strap", *sweep(np.array([(x, 0.976 + 0.004 * (1 - abs(x) / 0.02), 0.095) for x in np.linspace(-0.020, 0.020, 5)]), bar(0.026, 0.014, 0.3), v3(0, 0.45, 0.9), crease=42))
+from head_fizzik import build_head
+build_head(F, F.head(scale=1.12))
 
 # ---------------------------------------------------------------- body
 F.trunk([(0.330, 0.100, 0.088, 0.086), (0.390, 0.100, 0.088, 0.088), (0.440, 0.100, 0.086, 0.088), (0.510, 0.102, 0.084, 0.090), (0.560, 0.104, 0.078, 0.088), (0.605, 0.088, 0.062, 0.072), (0.640, 0.054, 0.050, 0.054)])

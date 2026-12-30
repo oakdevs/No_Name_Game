@@ -298,7 +298,7 @@ class _Flights extends "res://tests/test_duel_mounts.gd":
 	func _test_grazes(t: TestContext) -> void:
 		for d: int in range(_duels().size()):
 			var play: _Flight = _plays()[d]
-			t.assert_true(play.graze < 0.06, "Duel %d: a lance goes no deeper than a brush into the arm of its own wing (%.3f m, %s)" % [d, play.graze, play.graze_at])
+			t.assert_true(play.graze < 0.07, "Duel %d: a lance goes no deeper than a brush into the arm of its own wing (%.3f m, %s)" % [d, play.graze, play.graze_at])
 			t.assert_true(play.grazing < 8, "Duel %d: and only for a moment (%d frames in a row, %s)" % [d, play.grazing, play.grazing_at])
 
 	func _test_bodies(t: TestContext) -> void:

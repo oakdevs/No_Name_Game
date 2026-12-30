@@ -178,6 +178,8 @@ def load_detail(path, texture_dir):
         r, g, b = m["color"]
         # Materials that carry the colour of the side are painted over by the duel (DuelRig.FACTION_CLOTH).
         mat = {"name": name + ("_cloth" if m.get("side_colour") else ""), "pbrMetallicRoughness": {"baseColorFactor": [r, g, b, 1.0], "metallicFactor": m["metallic"], "roughnessFactor": m["roughness"]}}
+        if m.get("alphaMode") == "MASK" or m.get("alpha_mask"):
+            mat["alphaMode"] = "MASK"
         if m.get("glow"):
             # A little light of its own lifts the shadows of skin and cloth.
             mat["emissiveFactor"] = [min(1.0, c * m["glow"]) for c in m.get("glow_color", m["color"])]
@@ -752,6 +754,10 @@ def bind_detail(rig, pieces, J, dyn):
             fn = lambda q, b=r: {b: 1.0}
         else:
             fn = lambda q, b=f"{r}_{s}": {b: 1.0}
+        if r == "neck" and p.share is not None:
+            # Optional head influence for flexible attachments under the jaw.
+            p.weights = [{"head": float(v), "chest": 1 - float(v)} for v in p.share]
+            continue
         if p.share is not None:
             # Shape memory per corner: the share of the chain, the rest stays on the bone the chain hangs from.
             name = r[4:] if r != "cape" else r

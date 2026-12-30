@@ -78,8 +78,8 @@ box("belt_tip", "Leather", (0, -0.036, 0.0030), (0.0170, 0.0160, 0.0090), 0.003)
 # Collar, scarf with three diamonds.
 G = collar(F, [(0.0690, 0.0640, 0.0560, 0.9300, -0.010), (0.0640, 0.0600, 0.0540, 0.8950, -0.010), (0.0600, 0.0620, 0.0560, 0.8480, -0.010)], "Cream", ("Gold", 0.0105, 0.0050), slit=11, deep=0.028, count=31)
 F.cloth("collar_lining", "chest", "Leather", np.array([G[0] * [0.95, 1, 0.95] - [0, 0.003, 0], G[-1] * [0.93, 1, 0.93]]), 0.002, 70, (0, 0.88, -0.01))
-Q = mantle(F, [(0.074, 0.068, 0.078, 0.876, -0.022, 0.0, 0, -0.012), (0.136, 0.086, 0.114, 0.868, -0.022, 0.004, 0, -0.014), (0.166, 0.110, 0.128, 0.843, -0.040, 0.026, 0, -0.016), (0.178, 0.120, 0.131, 0.818, -0.074, 0.070, 0, -0.016), (0.172, 0.122, 0.124, 0.792, -0.086, 0.098, 0.0, -0.015)],
-           "Purple", None, folds=5, depth=0.015, nu=45, fine=17, calm=0.92, name="scarf")
+from fit_armory_acolyte import drape, fit_costume
+Q = drape(F)
 surf = on_grid(Q[:, np.r_[34:44, 0:11]], (0, 0.75, -0.02))
 for x, y, w, h in ((-0.0520, 0.831, 0.0190, 0.0235), (0.0600, 0.831, 0.0190, 0.0235), (0.0045, 0.836, 0.0230, 0.0330)):
     c, n = surf(x, y)
@@ -102,7 +102,7 @@ for s in (1, -1):
     plate = np.array([[base + d * v * 0.048 + b * u * 0.0265 + a * (0.006 * math.sin(math.pi * v) - 0.010 * u * u) for u in np.linspace(-1, 1, 5)] for v in np.linspace(0, 1, 4)])
     F.add("shoulder_tab", "uarm", "Gold", *sheet(plate, 0.009, crease=40, center=sh), side=t, ao=0.6)
 open_hand(F, -1, "Skin", 1.0, tris=800, uv=0.004)
-loose_hand(F, 1, "Skin", 1.0, tris=800, uv=0.004)
+loose_hand(F, 1, "Skin", .94, curl=.70, tris=1160, uv=0.004)
 
 # ---------------------------------------------------------------- legs
 F.trousers("Navy", hip_r=(0.078, 0.045, 0.062), r=(0.031, 0.026, 0.029, 0.033), folds=0.0, tris=560, to=0.92)
@@ -124,4 +124,5 @@ for s in (1, -1):
     for z in (0.052, -0.052):
         q = np.array([o + x * v + Z_ * z - n * (0.0030 + 0.004 * abs(v) / 0.028) for v in np.linspace(-0.018, 0.018, 5)])
         F.add("page_line", "weapon", "Gold", *sweep(q, bar(0.0130, 0.0040, 0.2), n), ao=0.2)
+fit_costume(F)
 F.save()

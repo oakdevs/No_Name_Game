@@ -1,12 +1,9 @@
 """The paladin: silver plate with golden borders, winged helmet with raised visor, ivory tabard, blue cape, lance with a winged
 collar and pennant, heater shield with the sun. He rides (horse_paladin.py), so his cape ends above the croup."""
 from beast import Rider
-from face_drawn import drawn_face
-from hair_paint import ribbons
+from head_paladin import build_head
 from horse import Horse
 from parts import *
-from parts_hair import Mane
-from parts_woman import lady
 
 SWORD = globals().get("SWORD", False)  # set by paladin_sword.py, the same rider with another weapon
 SKELETON = {
@@ -28,125 +25,8 @@ F = Rider("paladin", SKELETON, {
 lily = lambda *a, **k: Horse.lily(F, *a, **k)
 
 # ---------------------------------------------------------------- head
-FACE = ((0.7755, 0.0110), (0.7775, 0.0150), (0.7836, 0.0225), (0.7920, 0.0310), (0.8003, 0.0385), (0.8087, 0.0445), (0.8171, 0.0492), (0.8338, 0.0552), (0.8505, 0.0590), (0.8790, 0.0620), (0.9000, 0.0630), (0.9200, 0.0630), (0.9500, 0.0590))
-H = F.head(scale=1.04, **lady(FACE, width=0.82, nose={"y": 0.8375, "z": 0.1010, "tip": 0.0064, "bridge": 0.0052}, neck=(0.054, 0.048), soft=0.60))
-MID, EYE_ROW, PX = 193, 406, 0.103 / 123
-at_ = lambda x, y: ((x - MID) * PX, 0.879 + (EYE_ROW - y) * PX)
-poly = lambda *p: [at_(*q) for q in p]
-both = lambda *p: [poly(*p), poly(*[(2 * MID - x, y) for x, y in p])]
-drawn_face(H, "paladin_face.png", "faces_paladin.png", marks=(MID, EYE_ROW, 529), outline=FACE, hide=[
-    poly((90, 290), (296, 290), (296, 371), (90, 371)), poly((160, 360), (178, 380), (193, 397), (208, 380), (226, 360)),
-    *both((80, 350), (124, 350), (126, 398), (131, 430), (135, 470), (135, 506), (80, 506))])
-H.build(tris=2100, hide=lambda c: (c[:, 1] > 0.965 - 0.28 * (0.05 - c[:, 2])) | ((c[:, 1] > 0.895) & (c[:, 2] < -0.015)))
-D1, D2 = ("#120c0b", "#33241f", "#6a5046", "#402e27"), ("#0f0a09", "#2b1e1a", "#5b443b", "#372722")
-ribbons(F.picture("paladin_hair.png"), [D1, D2, D1, D2, D1, D2, D1, D2], shine=0.6, dark=0.5)
-H.hair_cap(tint=0.8, uv=(0.06, 0.12), cut=(0.957, 0.062, 0.76, 0.62), radii=(0.090, 0.098, 0.100), center=(0, 0.908, -0.020))
-M = Mane(H, seed=4)
-
-
-def seen(way, w, **k):
-    """One strand by its place in the drawing: (column, row, distance forward)."""
-    M.raw([v3(*at_(x, y), z) for x, y, z in way], w, w * 0.6, **{**dict(steps=7, sides=5, root=0.8, belly=0.35, point=1.8), **k})
-
-
-# A fringe of short points under the visor, the longest in the middle.
-seen([(193, 340, .088), (193, 360, .100), (193, 376, .102), (193, 393, .099)], .0230)
-for s in (1, -1):
-    c_ = lambda *w: [(MID + s * x, y, z) for x, y, z in w]
-    seen(c_((14, 340, .088), (18, 358, .098), (20, 370, .099), (14, 384, .098)), .0170)
-    seen(c_((34, 344, .084), (40, 360, .092), (42, 372, .092), (36, 381, .092)), .0170)
-    seen(c_((54, 348, .076), (60, 364, .080), (62, 378, .079), (58, 389, .080)), .0165)
-    seen(c_((66, 352, .062), (73, 372, .062), (74, 392, .060), (70, 412, .062)), .0165)
-    seen(c_((70, 360, .046), (78, 384, .040), (78, 408, .036), (74, 432, .038)), .0190)
-# Nape: rough points.
-for i, az in enumerate((116, 132, 148, 164, 180, 196, 212, 228, 244)):
-    s = -1 if i % 2 else 1
-    M.flow([(az, .905, .074), (az, .870, .080), (az, .840, .088), (az + 3 * s, .815, .090), (az + 8 * s, .792 + .008 * (i % 3), .102)], .030, h=.018, steps=6, sides=5, root=.9, belly=.35, point=1.8)
-for i, az in enumerate((124, 140, 156, 172, 188, 204, 220, 236)):
-    s = 1 if i % 2 else -1
-    M.flow([(az, .900, .072), (az, .860, .080), (az, .815, .084), (az + 5 * s, .772 + .006 * (i % 2), .098)], .030, h=.018, steps=5, sides=5, root=.9, belly=.35, point=1.8)
-M.done()
-
-# ---------------------------------------------------------------- helmet
-BELL = dict(top=1.026, front=0.936, back=0.858, radii=(0.0975, 0.117), z=-0.014)
-on = H.helmet(**BELL, mat="Steel", band=None, power=0.90, rows=7, count=28)
-
-
-def bell(az, y, off=0.0):
-    """Point and normal of the bell at an angle and a height (also a little below its edge)."""
-    out = []
-    for a, h in zip(np.atleast_1d(az), np.broadcast_to(y, np.shape(np.atleast_1d(az)))):
-        low = on(a, 0.0)[0][1]
-        v = math.asin(np.clip((h - low) / (BELL["top"] - low), 0, 0.98)) * 2 / math.pi
-        p, n = on(a, v)
-        n = unit(n)
-        out.append((p + n * off - v3(0, max(low - h, 0), 0), n))
-    return np.array([q[0] for q in out]), np.array([q[1] for q in out])
-
-
-# Raised visor: a keel in the middle, pointed above, seven dark slots, golden upper border.
-U = np.linspace(-1, 1, 25)
-AZ = 100 * U
-a_ = np.abs(U)
-v_low = 0.9225 - 0.0270 * a_ ** 1.6
-v_top = 1.0080 - 0.0560 * a_ ** 1.05
-stand = lambda v: 0.0085 + 0.0090 * (1 - np.clip(a_ / 0.30, 0, 1)) ** 1.0 * (0.5 + 0.5 * v) + 0.0070 * (1 - v) * (1 - a_)
-visor = np.array([bell(AZ, v_low + (v_top - v_low) * v, 0.0)[0] + unit(bell(AZ, v_low, 0.0)[1] * [1, 0, 1]) * stand(v)[:, None] for v in np.linspace(0, 1, 6)])
-VN = surface_normals(visor, (0, 0.95, BELL["z"]))
-H.add("visor", "Steel", *sheet(visor, 0.0055, crease=38, center=(0, 0.95, BELL["z"])), ao=0.7)
-up_ = unit(visor[-2] - visor[-1])
-H.add("visor_trim", "Gold", *rim(visor[-1], up_, VN[-1], 0.0125, 0.0070), ao=0.7)
-for s in (1, -1):
-    for a0, half_, lo, hi in ((0.110, 0.034, 0.20, 0.80), (0.270, 0.031, 0.21, 0.78), (0.420, 0.027, 0.23, 0.76), (0.560, 0.020, 0.27, 0.70)):
-        q = np.array([[at(visor, 0.5 + s * (a0 + half_ * x * (0.72 if v in (lo, hi) else 1)) / 2, v) + at(VN, 0.5 + s * a0 / 2, v) * 0.0032 for x in (-1, 0, 1)] for v in (lo, lo + 0.05, (lo + hi) / 2, hi - 0.05, hi)])
-        n = np.array([[at(VN, 0.5 + s * a0 / 2, v)] * 3 for v in (lo, lo + 0.05, (lo + hi) / 2, hi - 0.05, hi)])
-        P, N = grid_tris(q), grid_tris(n)
-        bad = (np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]) * N.mean(1)).sum(1) < 0
-        P[bad], N[bad] = P[bad][:, ::-1], N[bad][:, ::-1]
-        H.add("visor_slot", "Slot", P, unit(N), ao=0.3)
-# Crest: a golden prow over the visor that runs out in a silver ridge with a golden line.
-line = np.array([on(0.0, v) for v in (0.55, 0.66, 0.74, 0.82, 0.92)] + [on(180.0, v) for v in (0.93, 0.80, 0.62, 0.40, 0.18, 0.02)])
-fin = np.array([.012, .042, .029, .017, .011, .009, .008, .007, .006, .005, .005])
-wide = np.array([.026, .025, .021, .016, .013, .012, .011, .011, .010, .010, .009])
-wedge = np.array([[-0.5, -0.3], [-0.5, 0.0], [0.0, 1.0], [0.5, 0.0], [0.5, -0.3]])[::-1]
-H.add("crest", "Gold", *sweep(line[:2, 0], wedge, line[:2, 1], scale=np.stack([wide, fin], 1)[:2], crease=25), ao=0.7)
-H.add("crest", "Steel", *sweep(line[1:, 0], wedge, line[1:, 1], scale=np.stack([wide, fin], 1)[1:], crease=25), ao=0.7)
-H.add("crest_line", "Gold", *sweep(line[1:, 0] + line[1:, 1] * fin[1:, None] * 0.86, half_round(0.0065, 0.0035, 4), line[1:, 1], crease=60), ao=0.7)
-# Neck guard and the two cheek plates.
-side = np.linspace(112, 248, 21)
-G = []
-for v in np.linspace(0, 1, 4):
-    p = np.array([on(a, 0.0)[0] for a in side])
-    r = unit((p - v3(0, 0, BELL["z"])) * [1, 0, 1])
-    G.append(p + r * (0.002 + 0.016 * v ** 1.6 * smoothstep(114, 140, np.minimum(side, 360 - side)))[:, None] - v3(0, 0.030 * v - 0.006, 0))
-H.add("neck_guard", "Steel", *sheet(np.array(G), 0.0045, crease=50, center=(0, 0.86, -0.014)), ao=0.75)
-for s in (1, -1):
-    rows = []
-    for y, x0, x1, z0, z1 in ((0.925, .082, .094, .054, -.006), (0.900, .077, .092, .050, -.002), (0.872, .071, .087, .048, .008), (0.845, .067, .083, .049, .014), (0.818, .062, .078, .051, .018), (0.800, .058, .072, .053, .030)):
-        rows.append([v3(s * (x0 + (x1 - x0) * u ** 0.8), y + 0.012 * u * (y < 0.81), z0 + (z1 - z0) * u) for u in np.linspace(0, 1, 5)])
-    G = np.array(rows)
-    c = v3(0, 0.86, 0.02)
-    H.add("cheek", "Steel", *sheet(G, 0.0055, crease=45, center=c), ao=0.7)
-    n = surface_normals(G, c)
-    H.add("cheek_trim", "Gold", *rim(G[1:, 0], unit(G[1:, 1] - G[1:, 0]), n[1:, 0], 0.0070, 0.0040), ao=0.7)
-    # Wing: a round boss and six feathers, swept upwards, outwards and back.
-    p, n = bell(96.0 * s, 0.9180, 0.012)
-    n = unit(n[0] + v3(0, 0, 0.25))
-    o = p[0]
-    H.add("wing_boss", "Gold", *dome(o, n, 0.0165, 0.014, 14, 4), ao=0.7)
-    x = unit(np.cross(n, v3(0, 1, 0)))
-    a = np.linspace(0, 2 * np.pi, 16, endpoint=False)[:, None]
-    H.add("wing_boss", "Gold", *sweep(o + n * 0.002 + (x * np.cos(a) + np.cross(n, x) * np.sin(a)) * 0.0215, round_profile(5) * 0.0046, n, closed=True, crease=80), ao=0.7)
-    flat = unit(v3(0.74 * s, 0.05, 0.66))
-    for pts, w in (([(.091, .935, -.012), (.082, .966, -.026), (.092, 1.004, -.050), (.114, 1.040, -.085), (.127, 1.082, -.118)], .046),
-                   ([(.095, .938, -.018), (.099, .966, -.040), (.120, .994, -.070), (.139, 1.012, -.098), (.151, 1.034, -.122)], .032),
-                   ([(.096, .932, -.020), (.107, .950, -.044), (.128, .966, -.074), (.142, .974, -.098), (.153, .988, -.118)], .030),
-                   ([(.096, .926, -.020), (.109, .934, -.046), (.128, .942, -.072), (.140, .946, -.090), (.149, .956, -.106)], .027),
-                   ([(.095, .918, -.018), (.108, .920, -.042), (.123, .922, -.064), (.133, .926, -.078), (.139, .934, -.090)], .024),
-                   ([(.093, .910, -.014), (.104, .907, -.034), (.114, .906, -.050), (.121, .908, -.060), (.125, .914, -.068)], .020)):
-        t = np.linspace(0, 1, 9)
-        path = spline(np.array(pts) * [s, 1, 1], t)
-        H.add("wing", "Gold", *sweep(path, round_profile(6) * [0.5, 0.17], flat, scale=w * np.interp(t, [0, .25, .6, .85, 1], [.45, .85, 1.0, .62, .04]), crease=70), ao=0.6)
+H = F.head(scale=1.04)
+build_head(F, H)
 
 # ---------------------------------------------------------------- trunk
 F.trunk([(0.558, 0.102, 0.090, 0.082), (0.620, 0.100, 0.092, 0.082), (0.690, 0.110, 0.104, 0.088), (0.762, 0.122, 0.114, 0.094), (0.822, 0.112, 0.092, 0.088), (0.862, 0.076, 0.060, 0.066)])

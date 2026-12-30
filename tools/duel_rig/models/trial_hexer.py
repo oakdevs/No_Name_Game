@@ -1,15 +1,12 @@
 """The Hexer: swept dark violet hair over shaved sides, scar, high collar and long coat with golden flames, wound scarf, burning book."""
-from face_drawn import drawn_face
-from hair_paint import ribbons
 from parts import *
+from kit import grid_tris, round_profile, corner_normals
 from parts_finery import buckle
-from parts_hair import Mane
-from parts_magic import open_hand
-from parts_man import man
+from surfaces import field_mesh, chain, join, bone
 from parts_orc import Orc
-from parts_robe import collar, gown_chains, leave_away, mantle
+from parts_robe import gown_chains
 from parts_shroud import border, coat_half, on_grid, sole_line
-from parts_tome import above_hand, flames, loose_hand, open_tome
+from parts_tome import flames, open_tome
 
 SKELETON = {
     "hip": (0.068, 0.560, 0.000), "knee": (0.100, 0.330, 0.008), "ankle": (0.128, 0.105, -0.012),
@@ -28,62 +25,8 @@ F = Orc("trial_hexer", SKELETON, {
 UP = v3(0, 1, 0)
 
 # ---------------------------------------------------------------- head
-FACE = ((0.7735, 0.0080), (0.7790, 0.0170), (0.7884, 0.0286), (0.8000, 0.0417), (0.8118, 0.0497), (0.8305, 0.0545), (0.8540, 0.0587), (0.8790, 0.0630), (0.8984, 0.0643), (0.9200, 0.0640), (0.9500, 0.0600))
-H = F.head(scale=0.785, **man(FACE, chin=0.005, socket=1.2, ear=1.18))
-drawn_face(H, "trial_hexer_face.png", "faces_trial_hexer.png", marks=(207.3, 431.0, 577.7), outline=FACE, rose=0.10, gain=0.95, warm=1.10, hide=[[(0.0590, 0.935), (0.0590, 0.862), (0.10, 0.862), (0.10, 0.935)]], keep=[
-    [(-0.0670, 0.8690), (-0.0570, 0.8680), (-0.0440, 0.8500), (-0.0400, 0.8120), (-0.0460, 0.8120), (-0.0600, 0.8440)]], spread=[(-1, 0.806, 0.870, 0.012)])
-H.build(2400, hide=lambda c: (c[:, 1] > 0.950 - 0.30 * (0.05 - c[:, 2])) | ((c[:, 2] < -0.050) & (c[:, 1] > 0.86)))
-# Shaved sides with short strokes, then the dark ground of the long hair.
-H.hair_cap(mat="Shaved", radii=(0.1035, 0.108, 0.1115), center=(0, 0.914, -0.022), cut=(0.906, 0.040, 0.86, 0.50), tint=1.0, tris=620)
-rng = np.random.default_rng(3)
-for s in (1, -1):
-    for i in range(20):
-        a, y = 78 + 13 * (i % 5) + rng.uniform(-4, 4), 0.952 - 0.026 * (i // 5) + rng.uniform(-0.005, 0.005)
-        q = [v3(math.sin(D(a + d)) * r * 0.86, y - e, math.cos(D(a + d)) * r - 0.022) for d, e, r in ((0, 0, 0.1125), (4, 0.004, 0.1135), (8, 0.009, 0.1120))]
-        n = unit((q[1] - v3(0, 0.914, -0.022)) * [1, 0.5, 1])
-        H.add("stubble", "Hair", *sweep(np.array(q) * [s, 1, 1] - n * [s, 1, 1] * 0.0035, half_round(0.0026, 0.0022, 3), n * [s, 1, 1], scale=[0.3, 1, 0.2], crease=70), np.full((len(sweep(np.array(q) * [s, 1, 1], half_round(0.0026, 0.0022, 3), n * [s, 1, 1], scale=[0.3, 1, 0.2], crease=70)[0]), 3, 2), 0.02), ao=0.2)
-V1, V2 = ("#1c1119", "#3a2231", "#62405a", "#452b3b"), ("#150c13", "#2f1b28", "#5a384f", "#392331")
-ribbons(F.picture("trial_hexer_hair.png"), [V1, V2, V1, V2, V1, V2, V1, V2], shine=0.80, dark=0.70)
-H.hair_cap(radii=(0.114, 0.098, 0.120), center=(0, 0.948, -0.030), cut=(0.956, 0.082, 0.90, -0.12), tint=0.55, tris=520, ears=False, uv=(0.06, 0.30))
-M = Mane(H, seed=7)
-PX = 0.000234  # the enlarged drawing: middle column 502, pupils in row 843
-
-
-def X(way):
-    return [((x - 502) * PX, 0.879 - (y - 843) * PX, *z) if len(z) == 1 else ((x - 502) * PX, 0.879 - (y - 843) * PX, None, z[1]) for x, y, *z in way]
-
-
-C = dict(steps=14, sides=6, root=0.55, belly=0.40, point=1.45)
-for w, h, way in (
-        # Back to front: the crest, the swept rolls, the tuft in the middle.
-        (.0300, .024, ((720, 300, None, .040), (725, 170, None, .010), (600, 85, None, -.024), (410, 90, None, -.052), (240, 205, None, -.066))),
-        (.0290, .024, ((640, 330, None, .056), (560, 215, None, .040), (410, 160, None, .012), (245, 225, None, -.012))),
-        (.0250, .021, ((660, 340, None, .050), (780, 290, None, .022), (845, 190, None, -.010), (800, 90, None, -.038), (712, 40, None, -.058))),
-        (.0240, .020, ((430, 350, None, .056), (280, 340, None, .036), (155, 285, None, .010), (145, 195, None, -.014), (258, 118, None, -.034))),
-        (.0170, .015, ((250, 390, None, .046), (130, 410, None, .034), (45, 380, None, .022), (30, 310, None, .014), (84, 238, None, .010))),
-        (.0150, .014, ((780, 390, None, .042), (870, 380, None, .030), (918, 310, None, .018), (876, 236, None, .012))),
-        (.0190, .016, ((130, 480, None, .040), (40, 505, None, .024), (-30, 480, None, .010), (-36, 384, None, .000))),
-        (.0190, .016, ((860, 500, None, .036), (950, 520, None, .020), (1010, 480, None, .008), (1000, 390, None, .000))),
-        (.0210, .018, ((120, 560, None, .040), (30, 640, None, .028), (-10, 750, None, .024), (30, 850, None, .026), (92, 912, None, .034))),
-        (.0180, .015, ((60, 540, None, .016), (-40, 610, None, .004), (-80, 700, None, .000), (-72, 780, None, .004))),
-        (.0210, .018, ((620, 590, None, .070), (760, 530, None, .064), (870, 610, None, .048), (912, 750, None, .038), (900, 870, None, .038), (848, 956, None, .044))),
-        (.0180, .015, ((880, 540, None, .018), (970, 600, None, .006), (1010, 690, None, .002), (1000, 780, None, .006))),
-        (.0240, .021, ((540, 625, .004), (610, 480, .030), (730, 405, .040), (850, 420, None, .062), (930, 505, None, .044))),
-        (.0230, .020, ((440, 590, .004), (320, 535, .016), (190, 555, None, .066), (105, 640, None, .050), (70, 725, None, .042))),
-        (.0230, .020, ((400, 470, .024), (270, 370, .034), (140, 430, None, .066), (75, 550, None, .052), (64, 625, None, .046))),
-        (.0240, .021, ((512, 615, .004), (490, 490, .028), (410, 400, .042), (310, 400, .044), (224, 492, .034))),
-        (.0215, .021, ((520, 645, .002), (570, 560, .026), (640, 430, .046), (610, 335, .052), (530, 290, .050), (432, 346, .044)))):
-    M.front(X(way), w, h, **C)
-# Behind: layers that sweep to the rear and flick out, down to a point above the nape.
-K = dict(sides=6, steps=11, root=0.60, belly=0.40, point=1.5)
-for w, way in ((.0330, ((60, 1.010, .070), (105, .990, .108), (140, .965, .132), (158, .985, .160))), (.0330, ((-60, 1.010, .070), (-105, .990, .108), (-140, .965, .132), (-158, .985, .160))),
-               (.0320, ((70, .975, .092), (110, .950, .112), (138, .925, .130), (152, .940, .154))), (.0320, ((-70, .975, .092), (-110, .950, .112), (-138, .925, .130), (-152, .940, .154))),
-               (.0280, ((85, .950, .104), (112, .925, .112), (132, .895, .126), (142, .870, .146))), (.0280, ((-85, .950, .104), (-112, .925, .112), (-132, .895, .126), (-142, .870, .146))),
-               (.0360, ((30, 1.020, .040), (150, 1.020, .070), (172, .985, .118), (188, 1.010, .150))), (.0360, ((-40, 1.025, .040), (-150, 1.020, .078), (-168, .975, .124), (-186, .960, .152))),
-               (.0360, ((140, .995, .092), (158, .955, .120), (170, .915, .128), (184, .885, .134))), (.0360, ((-135, .995, .092), (-154, .950, .120), (-166, .905, .126), (-178, .862, .118))),
-               (.0380, ((168, 1.000, .104), (176, .955, .124), (181, .910, .128), (184, .868, .122))), (.0320, ((120, .960, .108), (145, .915, .122), (160, .885, .122), (172, .868, .116))), (.0320, ((-118, .955, .108), (-142, .912, .122), (-156, .890, .126), (-160, .872, .134)))):
-    M.flow(way, w, h=w * 0.60, **K)
-M.done()
+from head_trial_hexer import build_head
+build_head(F, F.head(scale=0.785))
 
 # ---------------------------------------------------------------- body
 F.trunk([(0.540, 0.084, 0.082, 0.076), (0.620, 0.076, 0.080, 0.070), (0.690, 0.088, 0.088, 0.076), (0.745, 0.096, 0.086, 0.078), (0.790, 0.082, 0.064, 0.066), (0.840, 0.048, 0.044, 0.044)])
@@ -117,31 +60,78 @@ halves = {}
 for s in (1, -1):
     G = coat_half(F, s, 0.606, 0.160, R0, R1, (2.5, 2.0), (180.4, 180.4), "gown:coat", "Maroon", hem=lambda a: 0.026 * np.sin(np.radians(a)) ** 2, folds=6, fold=0.016, nu=29, nv=9, trim=("Gold", "b", 0.0260, 0.0055))
     border(F, G, "gown:coat", "Gold", "l", 0.0110, 0.0052)
-    halves[s] = on_grid(G[:, :12], off=0.0012)
-for s, ways in ((-1, ((0.0150, ((556, 1090), (534, 1050), (520, 983))), (0.0170, ((556, 1240), (535, 1195), (505, 1172), (478, 1200))), (0.0270, ((558, 1410), (520, 1375), (490, 1385), (480, 1418))), (0.0230, ((530, 1392), (486, 1372), (490, 1330), (516, 1294))),
+    halves[s] = G[:, :12]
+for s, ways in ((-1, ((0.0150, ((556, 1090), (534, 1050), (520, 983))), (0.0170, ((556, 1240), (530, 1185), (505, 1174), (487, 1184), (478, 1211))), (0.0270, ((558, 1410), (523, 1375), (498, 1374), (482, 1392), (480, 1424))), (0.0230, ((525, 1382), (498, 1366), (493, 1333), (510, 1284))),
                      (0.0250, ((500, 1640), (538, 1590), (530, 1525), (490, 1476))), (0.0190, ((556, 1480), (548, 1440), (520, 1410))))),
-                (1, ((0.0160, ((578, 1010), (572, 960), (598, 905))), (0.0210, ((582, 1050), (612, 1080), (632, 1095), (628, 1126))), (0.0130, ((600, 1085), (622, 1075), (612, 1052))), (0.0230, ((586, 1310), (620, 1275), (632, 1235), (625, 1195))),
-                     (0.0260, ((594, 1550), (640, 1525), (668, 1480), (640, 1440), (650, 1392))), (0.0130, ((630, 1530), (660, 1525), (660, 1546))), (0.0200, ((584, 1640), (592, 1600), (604, 1540)))))):
+                (1, ((0.0160, ((578, 1010), (572, 960), (598, 905))), (0.0210, ((582, 1050), (612, 1074), (630, 1095), (626, 1130))), (0.0130, ((600, 1085), (622, 1075), (612, 1052))), (0.0230, ((586, 1310), (612, 1296), (635, 1259), (625, 1195))),
+                     (0.0260, ((594, 1550), (639, 1528), (662, 1495), (660, 1466), (645, 1435), (650, 1392))), (0.0130, ((630, 1530), (660, 1525), (660, 1546))), (0.0200, ((584, 1640), (592, 1600), (604, 1540)))))):
     for w, way in ways:
-        lick(halves[s], D2(way), w, "gown:coat")
+        # Project both edges of each curved ribbon onto the folded coat.
+        grid = halves[s]
+        def relief(x,y):
+            row = np.array([[np.interp(y,c[::-1,1],c[::-1,j]) for j in (0,2)]
+                            for c in grid.transpose(1,0,2)])
+            return np.interp(abs(x),abs(row[:,0]),row[:,1])
+        u = np.linspace(0,1,13)
+        path = spline(D2(way),u)
+        dx,dy = unit(np.gradient(path,axis=0)).T
+        half = w*.57*np.interp(u,[0,.25,.56,.82,1],[.97,1,.73,.36,.02])
+        strip = []
+        for k,h in [(-1,-.002),(-1,.003),(-.88,.004),(0,.0045),(.88,.004),(1,.003),(1,-.002)]:
+            xy = path + k*half[:,None]*np.stack((dy,-dx),-1)
+            strip.append([(x,y,relief(x,y)+h) for x,y in xy])
+        P = grid_tris(np.array(strip))
+        if np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0])[:,2].sum()<0:
+            P = P[:,::-1]
+        F.add("flame_trim","gown:coat","Gold",P,corner_normals(P,65))
 
 # Collar, golden edge and curls of flame.
-G = collar(F, [(0.0820, 0.0840, 0.0760, 0.8890, -0.012), (0.0800, 0.0800, 0.0760, 0.8500, -0.010), (0.0790, 0.0780, 0.0760, 0.8080, -0.008)], "Maroon", ("Gold", 0.0100, 0.0050), slit=5, deep=0.034, count=37)
+# Sloping rim, cut away below the jaw, with a narrow opening at centre.
+a = np.radians(np.linspace(5,355,37))
+c = np.cos(a)
+G = np.array([np.stack((w*np.sin(a), y - .006*c - .006*np.maximum(c,0)**6,
+                       np.where(c>0,front,back)*c-.012),-1)
+              for w,front,back,y in [(.080,.073,.029,.877),(.078,.075,.035,.845),(.076,.074,.047,.808)]])
+F.cloth("collar", "chest","Maroon",G,.006,70,(0,.85,-.012),("Gold","ltr",.009,.0045))
 F.cloth("collar_lining", "chest", "Lining", np.array([G[0] * [0.96, 1, 0.96] - [0, 0.002, 0], G[-1] * [0.94, 1, 0.94]]), 0.002, 70, (0, 0.85, -0.01))
 for s in (1, -1):
     on = on_grid(G[:, :10] if s > 0 else G[:, -10:], (0, 0.85, -0.010), off=0.0058)
     for w, way in ((0.0120, ((505, 522), (494, 492), (462, 478), (437, 460), (436, 432), (406, 406))), (0.0110, ((470, 482), (484, 456), (468, 434), (452, 446)))):
-        lick(on, [(abs(x) * s, y) for x, y in [(x, 0.822 + (y - 0.795) * 0.78) for x, y in D2(way, 520)]], w, "chest", steps=10, h=0.0045)
+        lick(on, [(abs(x) * s, y) for x, y in [(x, 0.815 + (y - 0.795) * 0.68) for x, y in D2(way, 520)]], w, "chest", steps=10, h=0.0045)
 
 # Scarf wound round the shoulders: deep folds that meet where its ends cross, over a long cape.
-Q = mantle(F, [(0.092, 0.092, 0.084, 0.832, 0.0, 0.0, 0, -0.014), (0.140, 0.108, 0.104, 0.812, -0.010, 0.010, 0, -0.014), (0.180, 0.124, 0.128, 0.768, 0.000, 0.040, 0, -0.016), (0.206, 0.130, 0.148, 0.712, 0.030, 0.085, 0, -0.018), (0.216, 0.126, 0.156, 0.656, 0.066, 0.092, 0.0, -0.018)],
-           "Maroon", None, folds=5, depth=0.019, nu=45, fine=16, calm=0.90, name="scarf")
-surf = on_grid(Q[:, np.r_[34:44, 0:11]], (0, 0.70, -0.02))
-for w, h, way in ((0.050, 0.0150, ((0.128, 0.808), (0.080, 0.785), (0.020, 0.748), (-0.040, 0.720), (-0.110, 0.694), (-0.170, 0.676))), (0.034, 0.0120, ((0.110, 0.826), (0.060, 0.800), (0.004, 0.772), (-0.050, 0.758), (-0.110, 0.752)))):
-    q = np.array([surf(x, y) for x, y in even(np.array([(*p, 0.0) for p in way], float), np.linspace(0, 1, 13))[:, :2]])
-    prof = np.array([(math.cos(a) * w / 2, max(math.sin(a), -0.25) * h) for a in np.linspace(0, 2 * np.pi, 10, endpoint=False)])
-    F.add("scarf_fold", "capelet", "Maroon", *sweep(q[:, 0], prof, q[:, 1], scale=np.interp(np.linspace(0, 1, 13), [0, 0.15, 0.85, 1], [0.35, 1, 1, 0.35]), crease=70), ao=0.8)
-F.cape("Maroon", width=(0.092, 0.150, 0.212), wrap=(60, 66, 68), depth=(0.060, 0.103, 0.150), z=(-0.055, -0.060, -0.062), top=0.775, hem=0.230, folds=4, fold=0.026, nu=25, nv=9, trim=("Gold", "b", 0.0260, 0.0055), shade=0.35)
+# Three rolled folds. Interpolate the drop independently at neck,
+# shoulder and centre back so the ridges follow the same drape.
+a = np.linspace(0,2*np.pi,45)
+sn,cs = np.sin(a),np.cos(a)
+rear = np.maximum(0,1-np.abs(a-np.pi)/1.65)
+front = np.maximum(cs,0)**2
+rings = []
+for t in np.linspace(0,1,19):
+    roll = np.sin(6*np.pi*t-.6)
+    radius = .010*roll
+    w = np.interp(t,[0,.32,.68,1],[.123,.186,.201,.213])
+    # Clear the shoulder cap even in the valley of the upper fold.
+    w += .008*np.sin(np.pi*min(1,t/.39))
+    h = .828-.150*t - (.043+.110*t)*rear + (.082*t-.019)*front
+    depth = np.where(cs>0,.097+.032*t,.114+.040*t-.008*t**8)
+    rings.append(np.stack(((w+radius)*sn,h+.003*roll,(depth+radius)*cs-.014),-1))
+Q = np.array(rings)
+# Carry the shadow of each rolled edge into its recessed row.
+P,N = sheet(Q,.006,back=False,crease=95,center=(0,.69,-.015))
+row = np.concatenate([np.argmin(np.sum((part[:,None,:]-Q.reshape(-1,3))**2,axis=2),axis=1)
+                      for part in np.array_split(P.reshape(-1,3),64)]).reshape(P.shape[:2]) // len(a)
+tone = .81 + .39*np.sin(np.pi*row/3-.60)
+F.add("scarf","capelet","Maroon",P,N,col=np.repeat(tone[...,None],3,axis=-1))
+# Continue the two ends across the breast, placing the upper end over the other.
+for sign, height in [(1,.112),(-1,.132)]:
+    line = spline(np.array([[sign*x,y,z] for x,y,z in [
+        (-.096,.763,-.027),(-.096,.780,.030),(-.090,.780,.078),(-.046,.770,height-.009),
+        (.026,.735,height),(.114,.709,.092),(.154,.702,.055),(.169,.702,-.009)]]),np.linspace(0,1,17))
+    section = np.array([(.024*np.cos(u),.014*np.sin(u)) for u in np.arange(10)*np.pi/5])
+    F.add("scarf_fold","capelet","Maroon",*sweep(line,section,v3(0,0,1),
+          scale=np.interp(np.linspace(0,1,17),[0,.17,.83,1],[.08,1,1,.15]),crease=70))
+F.cape("Maroon", width=(0.092, 0.147, 0.214), wrap=(60, 66, 68), depth=(0.060, 0.103, 0.150), z=(-0.055, -0.060, -0.062), top=0.775, hem=0.230, wave=0, folds=4, fold=0.020, nu=25, nv=9, trim=("Gold", "b", 0.0260, 0.0055), shade=0.35)
 
 # ---------------------------------------------------------------- arms
 for s in (1, -1):
@@ -151,13 +141,51 @@ for s in (1, -1):
     F.limb_wrap(s, el, wr, 0.22, 0.90, (0.0450, 0.0420), "Maroon", "farm", folds=0, h=0.0, name="cuff")
     for a, b, r0, r1 in ((0.12, 0.26, 0.0440, 0.0440), (0.78, 0.92, 0.0400, 0.0395)):
         F.limb_wrap(s, el, wr, a, b, (r0, r1), "Gold", "farm", folds=1, h=0.0070, name="cuff_band")
-    # One flame on the outside of each cuff.
-    d, out, side_ = F.forearm_frame(s)[2:]
-    for w, way in ((0.0170, ((0.72, -0.34), (0.66, 0.10), (0.56, 0.34), (0.44, 0.22), (0.34, 0.30))), (0.0120, ((0.70, -0.20), (0.56, -0.34), (0.46, -0.30)))):
-        q = np.array([(el + (wr - el) * v + (out * math.cos(a) + side_ * math.sin(a)) * 0.0432, out * math.cos(a) + side_ * math.sin(a)) for v, a in even(np.array([(v, a * 1.4, 0.0) for v, a in way]), np.linspace(0, 1, 8))[:, :2]])
-        F.add("cuff_flame", "farm", "Gold", *sweep(q[:, 0], bar(w, 0.0060, 0.3), q[:, 1], scale=np.interp(np.linspace(0, 1, 8), [0, 0.25, 0.6, 1], [0.9, 1, 0.65, 0.06]), crease=50), side=t)
-open_hand(F, -1, "Glove", 1.12, tris=800)
-loose_hand(F, 1, "Glove", 1.12, tris=800)
+    # Lay the centre of the flame on the outward-facing meridian.
+    d = unit(wr-el)
+    out = unit(v3(s,0,0)-s*d[0]*d)
+    across = s*np.cross(d,out)
+    for w, way in ((.030,[(.74,-.12),(.64,.05),(.55,.25),(.42,.01),(.34,.12),(.31,.46)]),
+                   (.019,[(.69,.0),(.63,-.35),(.54,-.47),(.47,-.39)]),
+                   (.016,[(.72,.04),(.70,.48),(.61,.72),(.51,.77)])):
+        u = np.linspace(0,1,13)
+        v,a = spline(way,u).T
+        a += .34
+        n = np.cos(a[:,None])*out+np.sin(a[:,None])*across
+        q = el+(wr-el)*v[:,None]+n*.045
+        F.add("cuff_flame","farm","Gold",*sweep(q,bar(w,.004,.3),n,
+              scale=np.interp(u,[0,.23,.54,.8,1],[.89,1,.72,.44,.025]),crease=60),side=t)
+# Knit the thumb into the palm, keeping each finger a separate sweep.
+def glove(s):
+    wr = F.j("hand_"+TAG[s])
+    def local(x,y,z):
+        return wr + v3(s*x,y,z)
+    def surface(p):
+        if s>0:
+            d = bone(p,local(-.009,.024,-.005),local(.013,-.048,.007),.027,.034)
+            d = join(d,bone(p,local(.013,-.041,-.021),local(.013,-.042,.034),.023,.024),.008)
+            thumb = [(-.004,-.008,.019),(-.009,-.037,.061),(-.017,-.085,.085)]
+        else:
+            d = bone(p,local(0,.004,0),local(.026,-.005,.074),.028,.037)
+            thumb = [(-.004,.005,.020),(-.025,.018,.057),(-.016,.026,.085)]
+        return join(d,chain(p,[local(*q) for q in thumb],[.018,.015,.012],.004),.008)
+    F.add("glove","hand","Glove",*field_mesh(surface,wr+[-.065,-.11,-.06],wr+[.07,.065,.125],.004,460),side=TAG[s])
+    for i in range(4 if s>0 else 3):
+        if s>0:
+            z = .041-.023*i
+            length = [.112,.124,.117,.098][i]
+            path = [(.011,-.041,z*.78),(.023-.004*i,-.065,z),
+                    (.034-.010*i,-length+.021,z+.006-.002*i),(.026-.011*i,-length,z+.011-.002*i)]
+        else:
+            h = -.044+i*.026
+            path = [(.026,h*.55,.059),(.043,h,.091+h*.36),(.041,h,.133+h*.36),
+                    (.019,h,.145+h*.36),(-.014+.004*i,h+.002,.144+h*.36)]
+        u = np.linspace(0,1,12)
+        line = spline([local(*q) for q in path],u)
+        radius = (.0115 if s>0 else .012)*np.interp(u,[0,.23,.68,.86,.94,1],[.9,1.1,.95,.94,.78,.23])
+        F.add("finger","hand","Glove",*sweep(line,round_profile(7),v3(1,0,0),scale=radius,crease=80),side=TAG[s])
+glove(1)
+glove(-1)
 
 # ---------------------------------------------------------------- legs
 # No trousers: the coat hides the legs, and at a bent knee they came through it. The boot shafts are closed above instead.
@@ -168,10 +196,12 @@ for s in (1, -1):
 
 # ---------------------------------------------------------------- book
 EMBLEM = [([(0.18, -0.36), (0.34, -0.10), (0.42, 0.12), (0.62, 0.22), (0.84, 0.36)], 0.026), ([(0.38, 0.02), (0.60, 0.00), (0.74, 0.10), (0.80, 0.20)], 0.018), ([(0.26, -0.22), (0.46, -0.22), (0.58, -0.14), (0.60, -0.04)], 0.016)]
-B = above_hand(F, 0.086, 0.040)
-open_tome(F, B, page=(0.092, 0.150), rise=28, cover="Maroon", metal_="Gold", emblem=EMBLEM)
+spine = F.j("hand_r") + v3(0,.028,.110)
+B = (spine, v3(1,0,0), v3(0,.342,-.93969), v3(0,.93969,.342))
+open_tome(F, B, page=(0.092, 0.150), rise=17, leaves=1, cover="Maroon", metal_="Gold", emblem=EMBLEM)
 FIRE = [(0.0200, [(0.010, 0.012), (0.034, 0.052), (0.072, 0.074), (0.096, 0.112), (0.086, 0.158), (0.062, 0.196)]),
         (0.0130, [(0.050, 0.050), (0.050, 0.092), (0.030, 0.118), (0.004, 0.112), (0.002, 0.092)]),
         (0.0110, [(0.080, 0.062), (0.108, 0.084), (0.128, 0.082), (0.130, 0.110), (0.112, 0.126)])]
-flames(F, B, [(w * (1.0 if s > 0 else 0.92), [(x * s, y * (1.0 if s > 0 else 0.90), 0.012 * s * (i - 1)) for x, y in way]) for s in (1, -1) for i, (w, way) in enumerate(FIRE)], core="Core", thick=0.80)
+fire_frame = (spine+v3(0,.050,-.018),v3(1,0,0),UP,v3(0,0,1))
+flames(F, fire_frame, [(w * (1.0 if s > 0 else 0.92), [(x * s*.78, y*.90*(1 if s>0 else .90), .018*s*(i-1)+.026*math.sin(y*32+s)+.26*y) for x, y in way]) for s in (1, -1) for i, (w, way) in enumerate(FIRE)], core="Core", thick=.75,steps=10)
 F.save()

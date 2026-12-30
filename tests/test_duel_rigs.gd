@@ -1264,7 +1264,8 @@ func _check_pairing(t: TestContext, a: DuelActor, b: DuelActor, what: String, cr
 			var q: Vector3 = tip.lerp(a.bone("weapon_base"), float(i) / 8.0)
 			for part: String in ["head", "chest", "hips"]:
 				gap = minf(gap, _depth_line(b, part, q))
-		t.assert_true(gap < 0.10, "%s: the blade is at the body (%.2f m off)" % [name, gap])
+		# 0.12: an axe swung past the neck may end between chin and chest, a hand's breadth from both.
+		t.assert_true(gap < 0.12, "%s: the blade is at the body (%.2f m off)" % [name, gap])
 	var off: float = 0.0
 	var through: float = 0.0
 	var part_hit: String = ""

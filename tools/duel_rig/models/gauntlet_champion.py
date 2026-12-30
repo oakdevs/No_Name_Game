@@ -22,51 +22,8 @@ F = Fighter("gauntlet_champion", SKELETON, {
     "Leather": matte("#35302f", 0.62), "Glove": matte("#3f393b", 0.66), "Boot": matte("#40383a", 0.55), "Sole": matte("#3a2f2e", 0.74), "Wood": matte("#643829", 0.55),
 })
 # ---------------------------------------------------------------- head
-FACE = ((0.7760, 0.0110), (0.7800, 0.0200), (0.7850, 0.0325), (0.7920, 0.0470), (0.8000, 0.0560), (0.8100, 0.0600), (0.8200, 0.0610), (0.8400, 0.0604), (0.8600, 0.0602), (0.8800, 0.0618), (0.9000, 0.0600), (0.9200, 0.0570), (0.9400, 0.0500))
-HEAD = man(FACE, chin=0.010, width=0.655, ear=0, socket=1.6, soft=0.45, under=0.28, neck=(0.058, 0.055), nose={"y": 0.8440, "z": 0.1125, "tip": 0.0088, "bridge": 0.0062, "wing": 0.0088, "wing_x": 0.0125})
-
-
-EAR = {"width": 0.740, "ear": 0.95, "ear_low": 0.018, "ear_turn": -38, "ear_from": 0.060}  # small ears that stand off a narrow skull
-
-
-def low(p):
-    """The bald skull is lower and shorter than the one that carries hair."""
-    y, z = p[..., 1], p[..., 2]
-    return np.stack([p[..., 0], y + 0.60 * np.maximum(0, y - 0.900), np.where(z < -0.020, -0.020 + (z + 0.020) * 1.20, z)], -1)
-
-
-def dome_(p, d):
-    """Round bald top, and the beard that stands out below the lip."""
-    d = common(d * 0.8, ball(np.stack([p[..., 0], np.maximum(p[..., 1], 0.872), p[..., 2]], -1), (0, 0.872, 0.0), (0.082, 0.084, 0.112)), 0.014)
-    d = join(d, ball(p, (0, 0.8010, 0.0560), (0.0450, 0.0235, 0.0440)), 0.018)
-    return join(d, human_ear(mirror(p) + v3(0, EAR["ear_low"], 0), EAR["ear"], EAR["width"], EAR["ear_turn"])[0], 0.005)
-
-
-shape, (calm, share) = HEAD["field"], HEAD["soft"]
-HEAD["shape"].update(EAR)
-H = F.head(scale=S_, **{**HEAD, "field": lambda p: dome_(p, shape(low(p))), "soft": (lambda p: dome_(p, calm(low(p))), share)})
-drawn_face(H, "gauntlet_champion_face.png", "faces_gauntlet_champion.png", marks=(197, 369, 578), outline=FACE,
-           hide=[[(-0.085, 0.985), (-0.085, 0.866), (-0.0625, 0.866), (-0.0600, 0.886), (-0.0540, 0.898), (-0.0440, 0.9060), (-0.0265, 0.9060), (0, 0.9220),
-                  (0.0265, 0.9060), (0.0440, 0.9060), (0.0540, 0.898), (0.0600, 0.886), (0.0625, 0.866), (0.085, 0.866), (0.085, 0.985)]],
-           keep=[[(0.054, 0.842), (0.054, 0.868), (0.026, 0.874), (0.026, 0.842)], [(-0.056, 0.842), (-0.056, 0.858), (-0.028, 0.871), (-0.026, 0.864), (-0.046, 0.842)], [(-0.075, 0.76), (-0.075, 0.856), (-0.050, 0.856), (0.050, 0.856), (0.075, 0.856), (0.075, 0.76)]],
-           spread=[(1, 0.770, 0.841, 0.042), (-1, 0.770, 0.841, 0.042)])
-H.build(2900)
-band = circlet(H, [(0, 0.9320), (17, 0.9170), (34, 0.9180), (52, 0.9120), (72, 0.9010), (100, 0.8900), (180, 0.8660)], "Gold", w=0.0130, h=0.0075, count=60, off=0.0030)
-# The mask: pushed up on the brow, leaning back, two eye holes.
-top = np.array([(0, 0, 0.9725, 0.052), (15, 0.0170, 0.9675, 0.052), (30, 0.0330, 0.9605, 0.048), (45, 0.0470, 0.9520, 0.040), (62, 0.0590, 0.9420, 0.026), (76, 0.0660, 0.9280, 0.012)])
-
-
-def mask(a, v, off=0.0):
-    """Point and normal of the mask: a degrees to the left, v from the band (0) to the upper edge (1)."""
-    def p(a, v):
-        b, n = band(a)
-        t = np.array([math.copysign(1, a) * np.interp(abs(a), top[:, 0], top[:, 1]), np.interp(abs(a), top[:, 0], top[:, 2]), np.interp(abs(a), top[:, 0], top[:, 3])])
-        return b + n * 0.001 + (t - b) * v + (n * 0.9 + v3(0, 0.5, 0)) * 0.0110 * math.sin(math.pi * v) + v3(0, 0, 0.0040) * max(0, 1 - abs(a) / 11)
-    q = p(a, v)
-    e = p(min(a + 2, 76), v) - p(max(a - 2, -76), v), p(a, min(v + 0.03, 1)) - p(a, max(v - 0.03, 0))
-    n = unit(np.cross(*e))
-    n = n if n @ v3(0, 0.3, 1) > 0 else -n
-    return q + n * off, n
+from head_gauntlet_champion import build_head
+build_head(F, F.head(scale=S_))
 
 
 def petal(name, region, a, b, n, w, h):
@@ -78,33 +35,6 @@ def petal(name, region, a, b, n, w, h):
     P, N = sheet(G, 0.0022, crease=24, center=(a + b) / 2 - n * 0.05, back=region == "head")
     F.add(name, region, "Gold", P, N, ao=0.5)
 
-
-az = np.array([-76, -64, -52, -42, -32, -22, -11, 0, 11, 22, 32, 42, 52, 64, 76.0])
-G = np.array([[mask(a, v)[0] for a in az] for v in np.linspace(1, 0, 6)])
-H.add("mask", "Gold", *sheet(G, 0.0040, crease=28, center=v3(0, 0.90, -0.02)), ao=0.5)
-e, n = zip(*(mask(a, 0.985, 0.0005) for a in az))
-H.add("mask_edge", "Gold", *sweep(np.array(e), half_round(0.0075, 0.0034, 4), np.array(n), crease=60), ao=0.5)
-e, n = zip(*(mask(0, v, 0.0005) for v in np.linspace(0.02, 1, 7)))
-H.add("mask_keel", "Gold", *sweep(np.array(e), half_round(0.0060, 0.0030, 4), np.array(n), crease=30), ao=0.5)
-for s in (1, -1):
-    q = np.linspace(0, 2 * np.pi, 18, endpoint=False)
-    u, w = 15.0 * np.cos(q), 0.29 * np.sin(q) * (1 + 0.18 * np.cos(q) * -1)
-    pts, ns = zip(*(mask(s * (22.5 + i), 0.50 - 0.0125 * i + j, 0.0008) for i, j in zip(u, w)))
-    pts, ns = np.array(pts), np.array(ns)
-    mid = np.array(mask(s * 22.5, 0.50, 0.0014)[0])
-    inner = [np.array([mask(s * (22.5 + i * k), 0.50 + (-0.0125 * i + j) * k, 0.0012)[0] for i, j in zip(u, w)]) for k in (1.0, 0.55)]
-    P = np.concatenate([grid_tris(np.array(inner), wrap_u=True), [[inner[1][i], inner[1][(i + 1) % 18], mid] for i in range(18)]])
-    P = facing(P, np.broadcast_to(ns.mean(0), P.shape))
-    H.add("mask_hole", "Hole", P, corner_normals(P, 60), ao=0.3)
-    H.add("mask_hole_rim", "Gold", *sweep(pts, half_round(0.0052, 0.0044, 4), ns, closed=True, crease=60), ao=0.5)
-    # Laurel: (root z, y), (tip x, y, z), half width; from the boss above the ear forwards and up.
-    for (rx, ry, rz), (tx, ty, tz), w in (((.0740, .9215, .0080), (.0480, .9680, .0330), .0072), ((.0780, .9240, .0010), (.0680, .9660, .0040), .0080), ((.0790, .9120, .0060), (.0670, .9430, .0320), .0070),
-                                          ((.0800, .9130, -.0030), (.0830, .9450, -.0130), .0076), ((.0800, .9030, .0040), (.0760, .9230, .0260), .0062), ((.0810, .9020, -.0090), (.0890, .9240, -.0250), .0070),
-                                          ((.0810, .8930, -.0100), (.0920, .9040, -.0290), .0060)):
-        a, b = H.place(v3(rx * s, ry, rz)), H.place(v3(tx * s, ty, tz))
-        petal("laurel", "head", a, b, v3(s * 0.8, 0.10, 0.62), w * S_ * 1.18, 0.0050)
-    c = H.place(v3(0.0815 * s, 0.8950, -0.0030))
-    turned_piece(F, "laurel_boss", "head", "Gold", [(0.0170, -0.010), (0.0170, 0.0040), (0.0140, 0.0062), (0.0118, 0.0040), (0.0100, 0.0042), (0.0070, 0.0090), (0.0004, 0.0105)], c, v3(s, 0.05, 0.10), 14)
 
 # ---------------------------------------------------------------- trunk
 F.trunk([(0.520, 0.116, 0.110, 0.098), (0.590, 0.116, 0.112, 0.100), (0.675, 0.126, 0.122, 0.104), (0.750, 0.140, 0.130, 0.110), (0.812, 0.134, 0.112, 0.104), (0.860, 0.096, 0.080, 0.084)])

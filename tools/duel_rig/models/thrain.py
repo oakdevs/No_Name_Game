@@ -32,79 +32,8 @@ F = Fighter("thrain", SKELETON, {
 })
 
 
-def head(F):
-    """Face, beard with braids, helmet with horns and plume."""
-    SKIN = "#f09a6a"
-    H = F.head(shape={"round": 0.8, "crown": 0.066, "jaw": 0.062, "chin": 0.024, "long": 0.010, "brow": 1.5, "ear": 0,
-                      "nose": {"bridge": 0.0085, "tip": 0.0185, "y": 0.8625, "z": 0.1150, "wing": 0.0105, "wing_x": 0.0155},
-                      "mouth": (0.043, 0.036, 0.8150), "neck": (0.055, 0.050)}, scale=1.10)
-    H.paint("thrain_face.png", skin=SKIN,
-            eyes=dict(shape="stern", x=0.0190, y=0.8765, width=0.037, height=0.0150, r=0.0088, iris=("#6a3606", "#c47a12", "#ffd257"), lid=0.0040, under=0.8, crow=0.6),
-            brows=dict(points=[(0.0105, 0.8935), (0.028, 0.8995), (0.050, 0.9110), (0.076, 0.9060)], width=[0.0080, 0.0150, 0.0145, 0.0025], color="#c04a0c", hairs="#ff9236", frown=0.8),
-            mouth=dict(kind="line", y=0.8190, width=0.056, corner=-0.0020), blush=0.42, nose=dict(y=0.8500, width=0.034),
-            faces={"effort": {"mouth": dict(y=0.8125, width=0.086, height=0.029, folds=False)}, "hurt": {"mouth": dict(y=0.8085, width=0.086, height=0.050, folds=False)}},
-            extras=[wrinkles([(0.024, 0.858), (0.046, 0.850), (0.056, 0.834)]), freckles(30, spread=0.075, y=0.866)])
-    # Helmet and beard cover most of the skin.
-    H.build(3000, hide=lambda c: (c[:, 1] > 0.944) | (c[:, 2] < -0.020) & (c[:, 1] > 0.83) | (c[:, 1] < 0.780) & (c[:, 2] > -0.050))
-    O1, O2 = ("#8a2606", "#d9560f", "#ff9236", "#a8360a"), ("#7a2005", "#cc4a0c", "#f58228", "#9a2e08")
-    columns(F.picture("thrain_hair.png"), [O1, O2, O1, O2, O1, O2, O1, O2])
-
-    # Beard: a solid body and locks over it, from the ears down to the point between the braids.
-    BEARD = ((0, 0.762, 0.034), (0.112, 0.092, 0.084))
-    H.beard_body(BEARD, y=0.8155, mouth=(0.050, 0.032))
-    L = Locks(seed=8)
-
-    def curl(w, *way, **k):
-        H.lay(L, w, *way, about=BEARD, open_=True, **k)
-
-    for s in (1, -1):
-        for az, w, end, out in ((98, .022, -38, .022), (78, .024, -54, .010), (57, .024, -68, .004), (36, .023, -80, .012)):  # lowest row, shorter to the sides
-            curl(w, (az * s, 8, .000), ((az - 4) * s, end * .30, .018), ((az - 12) * s, end * .66, .012), ((az - 26) * s, end, out))
-        for az, w, end, out in ((104, .023, -12, .040), (84, .025, -26, .026), (63, .025, -40, .018), (43, .022, -52, .014)):
-            curl(w, (az * s, 38, .000), ((az + 3) * s, 12, .020), ((az - 2) * s, 12 + (end - 12) * .5, .022), ((az - 14) * s, end, out))
-        for az, w, out in ((98, .023, .046), (76, .022, .034), (57, .018, .024)):
-            curl(w, (az * s, 62, .000), ((az + 4) * s, 40, .016), ((az + 6) * s, 14, .022), ((az + 2) * s, -8, out))
-        # Down from the lower lip into the braids.
-        curl(.024, (24 * s, 24, -.004), (29 * s, -2, .018), (25 * s, -36, .020), (20 * s, -62, .022), root=0.7)
-        curl(.017, (12 * s, 22, -.006), (15 * s, 0, .016), (15 * s, -32, .022), (20 * s, -58, .026))
-        # Curls that spring out from under the helmet.
-        for z, y, out, up in ((0.018, 0.808, 0.154, 0.004), (-0.020, 0.804, 0.160, 0.012), (-0.056, 0.800, 0.146, 0.006)):
-            L.add([(0.080 * s, y + 0.034, z + 0.012), (0.106 * s, y + 0.008, z + 0.004), (0.128 * s, y - 0.018, z - 0.012), ((out - 0.010) * s, y - 0.022 + up * 0.4, z - 0.032), (out * s, y - 0.014 + up, z - 0.054)], 0.031, 0.015, center=(0, y - 0.03, z))
-    curl(.027, (0, 22, -.006), (1, -2, .020), (0, -38, .030), (0, -66, .022), root=0.6)
-    for s in (1, -1):  # sideburns close the gap between the cheek and the helmet
-        for z, w in ((0.040, 0.017), (0.018, 0.020)):
-            L.add([(0.074 * s, 0.926, z), (0.086 * s, 0.900, z + 0.004), (0.092 * s, 0.862, z + 0.006), (0.100 * s, 0.822, z + 0.002)], w * 1.25, 0.013, center=(0, 0.88, z))
-    for az in (118, 142, 166, 190, 214, 240):  # hair at the neck
-        a = D(az)
-        d = v3(math.sin(a), 0, math.cos(a))
-        L.add([d * 0.088 + v3(0, 0.845, -0.012), d * 0.106 + v3(0, 0.812, -0.012), d * 0.118 + v3(0, 0.790, -0.012), d * 0.148 + v3(0.012, 0.782, -0.012)], 0.026, 0.016, center=(0, 0.80, -0.012))
-    H.locks(L)
-    H.moustache(strip=0, y=0.8465, reach_=0.112, w=0.0185, z=0.112, lift=0.020, drop=0.013, back=0.052, curl=0.008)
-    for i, s in ((0, 1), (1, -1)):
-        path = H.local([(0.036 * s, 0.640 + UP, 0.150), (0.041 * s, 0.596 + UP, 0.160), (0.039 * s, 0.556 + UP, 0.163)])
-        H.braid(path, 0.0275, region=f"dyn:hairbraid{i}", count=4, taper=0.80, tail=0.062, ring=("Gold", 0.036, 0.90))
-
-    # ---------------------------------------------------------------- helmet
-    surf = H.helmet(0.992, 0.933, 0.852, radii=(0.108, 0.109), z=-0.006, mat="Dark", band=("Gold", 0.027, 0.0075), rivets=14,
-                    guard=dict(open=66, corner=112, length=(0.066, 0.034), flare=0.020, back=False, trim=("Steel", 0.007, 0.003)), ridge=("Dark", 0.012, 0.004))
-    p, n = surf(0, 0.20)
-    F.gem("helmet_gem", "head", "Ruby", H.place(p + n * 0.003), unit(n + v3(0, 0.38, 0)), (0, 1, 0), 0.0205, 0.0285, 0.0125, "Gold", 0.0080)
-    for s in (1, -1):
-        H.horn([(0.092 * s, 0.918, -0.030), (0.134 * s, 0.930, -0.036), (0.160 * s, 0.968, -0.036), (0.146 * s, 1.008, -0.030), (0.104 * s, 1.040, -0.022)], 0.0290, socket=("Gold", 0.026, 1.0))
-    # Plume: a tail of thick strands from the crown.
-    T = Locks(seed=2)
-    for x, mid, end, w in ((0.000, (0.004, 0.930, -0.196), (0.012, 0.712, -0.176), .037), (0.016, (0.026, 0.912, -0.176), (0.052, 0.762, -0.214), .031), (-0.016, (-0.028, 0.912, -0.180), (-0.046, 0.736, -0.160), .032),
-                           (0.010, (0.012, 0.956, -0.208), (0.034, 0.806, -0.284), .028)):
-        # Down, forwards, and out again at the tip: a lazy S.
-        m, end = np.array(mid), np.array(end)
-        T.add([(x * 0.3, 0.968, -0.040), (x * 0.8, 0.987, -0.110), m, (m + end) / 2 + [-x * 0.4, 0.006, 0.010], m * 0.22 + end * 0.78 + [x * 0.5, -0.006, 0.020], end], w, w * 0.62, normals=(0, 0.35, -1), steps=11, root=0.42, belly=0.45, point=1.8, flat=0.5)
-    H.locks(T, "Plume", "plume", "dyn:hairplume0", swing=0.95, start=0.12, hide=False)
-    P, N = dome(H.place((0, 0.978, -0.052)), (0, 1, -0.45), 0.026, 0.022, 12, 3)
-    F.add("plume_knot", "head", "Plume", P, N)
-
-
-head(F)
-
+from head_thrain import head
+head(F, F.head(scale=1.10))
 # ---------------------------------------------------------------- trunk
 F.trunk([(0.370, 0.132, 0.126, 0.108), (0.440, 0.146, 0.146, 0.114), (0.505, 0.150, 0.152, 0.116), (0.580, 0.144, 0.138, 0.112), (0.645, 0.120, 0.108, 0.100), (0.695, 0.080, 0.070, 0.072)], power=2.2)
 F.cuirass(0.405, 0.685, "Steel")
