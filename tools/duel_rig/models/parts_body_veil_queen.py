@@ -14,13 +14,19 @@ def leg(F,s):
         for y,c,w,f,b in rows:
             G.append(np.stack([s*(c+w*x),y+0*x,(f+b+(f-b)*z)/2],-1))
         G = np.array(G)*.001
-        if name in ("shaft","breeches"):
+        if name == "shaft":
             G[:,:,0] = s*(G[:,:,0]*s - np.interp(G[:,:,1],[.15,.28,.395],[0,.018,.019]))
             G[:,:,0] += s*(.79-1)*x*np.array([r[2] for r in rows])[:,None]*.001
             G[:,:,2] = (G[:,:,2]+.009)*.76-.009
         if region in ("boot", "foot"):
             dx = s*G[:,:,0]-.083
             dz = G[:,:,2]+.012
+            if s < 0:
+                # In guard the trailing foot turns outwards. Set its heel
+                # further inside the swept hem without moving the joint.
+                inset = np.clip((.275-G[:,:,1])/.14,0,1)
+                dx -= .016*inset
+                dz += .021*inset
             dz -= .245*np.maximum(dz-.032,0)
             angle = .105*np.clip((.15-G[:,:,1])/.07,0,1)
             G[:,:,0] = s*(.083+dx*np.cos(angle)+dz*np.sin(angle))
@@ -41,13 +47,11 @@ def leg(F,s):
                 N = np.broadcast_to(v3(0,d,0),P.shape)
                 F.add(name+"_cap",region,mat,facing(P,N),N,side=tag)
 
-    loft("breeches","leg","Panel",[
-        (570,51,35,37,-46),(511,55,43,48,-53),(466,57,42,52,-43),
-        (395,62,33,43,-28),(345,65,29,38,-23),(325,67,28,36,-25),
-        (280,70,32,27,-46),(230,74,30,23,-47),(179,78,23,15,-39)],12)
+    # Cover the extended shin in the dodge. Taper inside the lining
+    # below the knee, which would cut through the panel during a cast.
     loft("shaft","boot","Glove",[
-        (202,76,29,22,-47),(155,80,26,18,-42),(101,83,25,16,-42),
-        (78,83,27,21,-43)],12)
+        (275,70,22,5,-43),(226,73,28,14,-46),(166,79,26,18,-42),(101,83,25,16,-42),
+        (78,83,27,21,-43)],12,close=True)
     loft("vamp","boot","Glove",[
         (108,83,24,14,-39),(87,83,27,22,-43),(62,83,30,43,-45),
         (51,83,32,75,-46),(45,83,34,91,-46),(35,83,35,98,-45),
@@ -130,69 +134,89 @@ def relaxed_hand(F):
 def gown(F):
     from parts import grid_tris
     region = "gown:robe"
-    # Continuous dark lining. Broaden the sagittal section around each
-    # knee, with a return below the hip and a separate kick at the hem.
+    # All layers share one flared profile. Offsets taper into the sash.
     rows = np.array([
-        [63,143,167],[125,135,149],[205,116,126],[290,103,114],
-        [340,104,114],[390,103,113],[455,97,103],[505,94,100],
-        [555,91,88],[590,85,79],[625,71,65],[660,54,50],[693,44,44]])*.001
+        [96,185,173],[150,174,163],[210,162,152],[280,148,140],
+        [350,135,128],[420,120,114],[490,104,98],[550,88,82],
+        [590,78,72],[625,67,61],[660,54,50],[693,44,44]])*.001
 
-    def point(a,y,off=0,pleat=0):
+    def point(a,y,off=0):
         r,d = (np.interp(y,rows[:,0],q) for q in rows.T[1:])
-        v = np.clip((.69-y)/.28,0,1)
-        c,s = np.cos(a),np.sin(a)
-        fold = (.011*np.cos(12*a)+.004*np.cos(24*a))*np.clip((.48-y)/.36,0,1)*np.clip(abs(s)*3,0,1)
-        extra = off*np.clip((.696-y)/.11,0,1)+fold+pleat
-        return np.stack([(r+extra)*s,y,(d+extra)*c*(1+.42*v*s*s)-.005*v+.018*np.clip((.21-y)/.14,0,1)
-                         -.014*np.clip(-c*2,0,1)*np.clip((.24-y)/.085,0,1)],-1)
+        fold = .006*np.cos(10*a)*np.clip((.50-y)/.38,0,1)
+        extra = off*np.clip((.698-y)/.21,0,1)+fold
+        # The back foot plants behind the body during recoil. Cut a
+        # longer sweep into the back half without widening the front.
+        back = np.clip((.48-y)/.38,0,1)*np.maximum(-np.cos(a),0)
+        return np.stack([(r+extra)*np.sin(a),y+0*a,(d+extra)*np.cos(a)-.006-(.057+.025*np.sin(2*a)**2)*back],-1)
 
-    def face(name,mat,G):
+    def face(name,mat,G,tint=None):
         G = np.array(G)
         T = facing(grid_tris(G),grid_tris(surface_normals(G,(0,.4,0))))
         F.add(name,region,mat,T,corner_normals(T,60))
+        if tint is not None:
+            F.M.parts[-1]["col"] = np.broadcast_to(tint,T.shape).copy()
 
-    a = np.linspace(0,2*np.pi,61)
-    base = [point(a,y-.004*np.cos(10*a)*max(0,1-y/.18)) for y in rows[::-1,0]]
-    F.cloth("robe",region,"Robe",base,.004,75,(0,.4,0),("Gold","b",.017,.004))
-    # Each wrap curls back around the trailing panel. A second grid
-    # follows its lower edge, keeping the border continuous in motion.
+    a = np.linspace(0,2*np.pi,81)
+    # Keep the seam away from the centre front.
+    base = [point(a+np.pi,y) for y in rows[::-1,0]]
+    F.cloth("robe",region,"Robe",base,.004,75,(0,.4,0),("Gold","b",.019,.004))
+
     for side in [-1,1]:
+        # Join the lilac insets at the side, beneath the two swags.
         for name,off,start,low,trim in [
-            ("robe_long",.010,49,[.177,.204,.158,.113,.128],"Gold"),
-            ("drape_low",.020,14,[.658,.423,.349,.283,.542],"Violet"),
-            ("drape",.030,12,[.689,.523,.467,.441,.644],"Gold")]:
-            a = np.radians(side*np.linspace(start,169,25))
-            low = np.interp(abs(np.degrees(a)),[start,68,103,139,169],low)
-            def wrap(y,delta=0):
-                pleat = .007*np.sin(9*a*side+9*y)*np.clip((.69-y)*6,0,1)
-                if name == "robe_long":
-                    pleat *= np.clip((abs(np.degrees(a))-80)/18,0,1)
-                return point(a,y,off+delta,pleat)
-            face(name,"Robe",[wrap(.693+(low-.693)*t) for t in np.linspace(0,1,12)])
-            face(name+"_trim",trim,[wrap(low+np.minimum(.692-low,.015)*t,.0025) for t in [1,.5,0]])
-        # Wide lilac inset, with a turned gold hem and a single lozenge.
-        u = np.linspace(0,1,9)
-        a = side*np.radians(49+31*u)
-        low = .175+.027*np.sin(2*u)
-        Q = np.array([point(a,.51+(low-.51)*t,.017) for t in np.linspace(0,1,12)])
-        face("gauze","Violet",Q)
-        F.M.parts[-1]["col"] = np.broadcast_to([1.32,1.65,1.40],F.M.parts[-1]["P"].shape).copy()
-        face("gauze_trim","Gold",[point(a,low+h,.020) for h in [.015,0]])
-        n = surface_normals(Q,(0,.4,0))
-        F.gem("gauze_diamond",region,"Gold",at(Q,.5,.85),at(n,.5,.85),v3(0,1,0),.012,.021,.006)
+            ("robe_long",.006,67,[.221,.202,.194,.202,.221],"Gold"),
+            ("drape_low",.014,16,[.676,.297],"Violet"),
+            ("drape",.021,16,[.685,.446],"Gold")]:
+            end = 113 if name=="robe_long" else 180
+            angle = np.linspace(start,end,31)
+            a = np.radians(side*angle)
+            if name=="robe_long":
+                knots = np.linspace(start,end,len(low))
+                low = np.interp(angle,knots,low)
+            else:
+                # Ease the hanging edges into the centre back.
+                t = (angle-start)/(end-start)
+                low = low[0]+(low[-1]-low[0])*np.sin(t**.69*np.pi/2)
+            face(name,"Robe",[point(a,.693+(low-.693)*t,off) for t in np.linspace(0,1,10)])
+            width = np.minimum(.692-low,.022 if trim=="Violet" else .016)
+            face(name+"_trim",trim,[point(a,low+width*t,off+.002) for t in [1,.5,0]])
+
+        for rear in (False, True):
+            def inset(u,t,off):
+                a = side*np.radians(31+37*u)
+                if rear:
+                    a = side*np.pi-a
+                low = .182+.039*np.minimum(u*1.35,1)
+                return point(a,.565+(low-.565)*t,off)
+
+            u = np.linspace(0,1,11)
+            t = np.linspace(0,1,13)
+            Q = np.array([inset(u,v,.008) for v in t])
+            # The pale material accepts a lilac tint without changing the sash.
+            face("gauze","Paper",Q,[.62,.37,.76])
+            P = F.M.parts[-1]["P"]
+            angle = np.arctan2(abs(P[...,0]),abs(P[...,2]+.006))
+            sheen = .84+.16*np.cos(9*(angle-.80))
+            F.M.parts[-1]["col"] *= sheen[...,None]
+            face("gauze_trim","Gold",[inset(u,v,.011) for v in [.953,1]])
+            face("gauze_edge","Gold",[inset(np.array([0,.13]),v,.011) for v in t])
+            n = surface_normals(Q,(0,.4,0))
+            F.gem("gauze_diamond",region,"Gold",at(Q,.56,.82),at(n,.56,.82),v3(0,1,0),.016,.024,.009)
 
     for side in [1,-1]:
         G = []
         for y in np.linspace(.694,.288,14):
             u = np.linspace(-1,1,7)
-            x = u*np.interp(y,[.288,.45,.57,.694],[.045,.035,.025,.014])
+            x = u*np.interp(y,[.288,.45,.57,.694],[.058,.048,.032,.014])
             h = y-.066*(1-abs(u))*np.clip((.39-y)/.102,0,1)
             a = np.arcsin(x/np.interp(h,rows[:,0],rows[:,1]))
-            Q = point(a if side>0 else np.pi-a,h,.007 if side>0 else .018)
+            # Let the rear tab settle onto the skirt below the swags.
+            off = .009 if side>0 else np.interp(h,[.22,.31,.44],[.008,.021,.033])
+            Q = point(a if side>0 else np.pi-a,h,off)
             Q[:,0] = x
             G.append(Q)
         Q = np.array(G)
-        F.cloth("panel",region,"Panel",Q,.003,60,(0,.4,0),("Gold","blr",.010,.003))
+        F.cloth("panel",region,"Panel",Q,.003,60,(0,.4,0),("Gold","blr",.013,.003))
         N = surface_normals(Q,(0,.4,0))
         def spot(y):
             t = np.interp(-y,-Q[:,3,1],np.linspace(0,1,len(Q)))
@@ -200,6 +224,6 @@ def gown(F):
             return at(Q,.5,t)+n*.001,n
         q = np.array([spot(y) for y in np.linspace(.686,.500,8)])
         F.add("panel_line",region,"Gold",*sweep(q[:,0],bar(.008,.004,.3),q[:,1],scale=[1]*7+[.15]))
-        for y,w,h,mat in ((.466,.012,.0215,"Gold"),(.3825,.0235,.044,"Amethyst"),(.296,.0115,.0205,"Gold")):
+        for y,w,h,mat in ((.466,.012,.0215,"Gold"),(.3825,.029,.047,"Amethyst"),(.296,.0115,.0205,"Gold")):
             p,n = spot(y)
             F.gem("panel_gem",region,mat,p,n,v3(0,1,0),w,h,.006,"Gold" if mat=="Amethyst" else None,.006)

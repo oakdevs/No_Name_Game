@@ -11,7 +11,7 @@ SKELETON = {
     "hip": (0.051, 0.580, -0.006), "knee": (0.066, 0.335, 0.008), "ankle": (0.083, 0.105, -0.012),
     "shoulder": (0.090, 0.798, -0.003), "elbow": (0.141, 0.660, -0.010), "hand": (0.210, 0.536, 0.024),
     "neck": (0, 0.918, -0.009), "waist": 0.676,
-    "skirt": {"follow": 1.0, "swing": 1.0},
+    "skirt": {"follow": 0.60, "swing": 0.14},
     # The book floats over the open right hand: the palm looks along +Y, the fingers point along +Z.
     "weapon": {"hand": "r", "way": (0, 0.10, 1), "edge": (0, -1, 0), "tip": 0.150, "base": 0.060},
     "chains": {**gown_chains("robe", (-150, -90, -30, 30, 90, 150), 0.640, 0.120, (0.065, 0.060), (0.161, 0.125), z=-0.010, joints=4, bulge=0.012),
@@ -56,9 +56,6 @@ for y in (0.771, 0.749, 0.729):  # three pairs of bars that point down to the pi
         a = np.array([1.5, 9.0, 16.0]) * s
         p, n = F.T.on(np.array([y - .010, y - .002, y + .006]), np.radians(a), 0.0010)
         F.add("bar", "torso", "Gold", *sweep(p, bar(0.0078, 0.0044, 0.3), n))
-for s in (1, -1):
-    p, n = F.T.on(np.array([0.778]), np.radians([34.0 * s]), 0.0008)
-    F.add("stud", "torso", "Gold", *dome(p[0], n[0], 0.0056, 0.0044, 8, 2))
 F.trunk_band("sash", 0.702, 0, 360, "Violet", 0.022, 0.005, 0.002, 28, closed=True)
 # Inner collar with a stone, the mantle, the high collar that stands open to the front, the clasp.
 a = np.radians(np.linspace(-180, 180, 29))
@@ -122,5 +119,4 @@ F.gem("tome_gem", "weapon", "Amethyst", book[0] - book[3] * (PAGE[1] / 2 + .0095
 # ---------------------------------------------------------------- legs
 for s in (1, -1):
     leg(F, s)
-leave_away(F, "breeches", lambda c: c[:, 1] > .400)
 F.save()
