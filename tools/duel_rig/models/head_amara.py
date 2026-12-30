@@ -24,10 +24,10 @@ def head(F, H):
         (132,62,115,115,121,144,188,255),
         (144,62,114,115,120,143,188,253),
         (151,62,115,117,124,147,188,250),
-        (158,62,117,121,130,155,187,248),
-        (165,62,117,122,133,157,186,246),
-        (171,61,114,120,130,153,186,244),
-        (177,60,110,116,124,147,186,240),
+        (158,62,117,122,132,154,187,248),
+        (165,62,117,122,132,155,186,246),
+        (171,61,114,121,132,155,186,244),
+        (177,60,110,117,128,151,186,240),
         (185,58,104,113,121,143,185,235),
         (191,57,98,111,119,141,184,231),
         (195,56,93,110,118,139,183,227),
@@ -50,12 +50,14 @@ def head(F, H):
         (258,2,120,120,121,122,123,124)]
     y,w,r,b,m,o,t,h = np.array(rows,float).T[:,:,None]
     f = np.array([0,.075,.15,.23,.32,.42,.52,.62,.72,.82,.90,.96,1])
+    w *= np.interp(y,[185,210,230,247,258],[1,.96,.90,.85,1])
     x = w*f
     d = np.where(f<.5,b+(m-b)*(f/.5)**1.5,
         np.where(f<.84,m+(o-m)*(f-.5)/.34,o+(t-o)*np.maximum(0,(f-.84)/.16)**1.75))
     d += (r-b)*np.exp(-(x/np.interp(y,[150,170,190,198,206,215],[14,9,6,7,6,12]))**2)
+    d -= 3.8*np.exp(-((x-27)/13)**2-((y-165)/11)**2)
     d -= 3.6*np.exp(-((x-8)/4)**2-((y-201)/3)**2)
-    d += np.exp(-((y-220)/15)**2)*np.interp(f,[0,.23,.52,.78,1],[0,4,9,4,0])
+    d += np.exp(-((y-220)/15)**2)*np.interp(f,[0,.23,.52,.78,1],[0,5,14,5,0])
     d[:,1:-1] = .5*d[:,1:-1]+.25*(d[:,:-2]+d[:,2:])
     a = np.linspace(0,np.pi/2,6)[1:]
     X = np.column_stack((x,w*np.cos(a)))
@@ -63,6 +65,7 @@ def head(F, H):
     U = np.column_stack((x,w*(1+a)))
     mirror = lambda q,s: np.column_stack((s*q[:,1:][:,::-1],q))
     X,D,U = mirror(X,-1),mirror(D,1),mirror(U,-1)
+    X *= 1-.22*np.clip((145-y)/27,0,1)*np.clip((D-141)/32,0,1)
     Y = y+0*X
     P = world(np.stack((X,Y,D),-1))
     uv = np.stack((192+U/p.ratio,360+(Y-p.sy)/p.ratio),-1)
@@ -91,7 +94,7 @@ def head(F, H):
         if i==1:
             row = np.interp(v,[-360,45,55,90,115],[-360,45,51,90,115])
         lift = np.clip((u-35)/30,0,1)*np.clip((22-abs(v))/10,0,1)
-        rgb = pick(np.asarray(src,float),353+dy+row+6*lift,214.5+dx+xx-192)
+        rgb = pick(np.asarray(src,float),353+dy+row+1.5*lift,214.5+dx+xx-192)
         edge = np.interp(v,[-80,-40,-20,-9,4,12,24,42,56,80,103],
                          [26,53,66,75,73,62,49,44,48,44,21])
         alpha = np.clip((edge-u)/np.where((v>-14)&(v<11),6,14),0,1)
@@ -103,8 +106,8 @@ def head(F, H):
         # The brow is interrupted by a different curl in each cell.
         # Trace the whole arch so a turn never exposes a cut through it.
         arches = [
-            [(-16,0),(-18,4),(-22,5),(-27,5),(-31,4),(-31,2),(-28,0)],
-            [(-2,0),(-2,5),(-6,5),(-13,5),(-21,4),(-26,2),(-25,0)],
+            [(-14,0),(-19,4),(-23,5),(-27,5),(-31,4),(-31,2),(-28,0)],
+            [(-8,0),(-10,4),(-13,4),(-18,4),(-23,4),(-26,2),(-25,0)],
             [(-41,0),(-36,5),(-31,5),(-27,5),(-24,4),(-22,2),(-20,0)],
             [(-18,0),(-21,4),(-23,5),(-26,5),(-27,4),(-26,2),(-23,0)]]
         arch = spline(np.array(arches[i]),np.clip((u-11)/55,0,1).ravel()).reshape(u.shape+(2,))
@@ -128,13 +131,42 @@ def head(F, H):
         pigment = [65,7,27]+np.exp(-((dist+1.4)/2.7)**2)[...,None]*[55,13,29]
         paint += (pigment-paint)*ink[...,None]
         if i in (0,1):
-            # Taper the wing along the receding temple.
-            wing = np.interp(u,[43,53,61,70],[-7,-10,-12,-15])
-            width = np.interp(u,[43,50,58,70],[0,4,3,0])
-            line = np.clip(width-abs(v-wing)+.45,0,1)*np.clip(width,0,1)
-            erase = np.clip((u-54)/6,0,1)*np.clip((v+23)/5,0,1)*np.clip((9-v)/6,0,1)
-            paint += (base-paint)*erase[...,None]
-            paint += ([19,2,14]-paint)*line[...,None]
+            # Ink the aperture independently of the arch. Leave white at
+            # the far corner and keep the iris vertical on the socket.
+            def layer(col, mask):
+                paint[:] += (col-paint)*np.clip(mask,0,1)[...,None]
+            lid = np.interp(u,[16,23,31,42,51,58,68],[5,-1,-4,-5,-5,-6,-12])
+            lid += (i==1)*np.interp(u,[16,32,56],[3,2,0])
+            low = np.interp(u,[16,26,41,52,59],[6,6.5,6,3,-6])
+            eye = np.minimum(v-lid,low-v)
+            iris = np.hypot((u-37)*.98,v+2)
+            mask = np.minimum(np.minimum(u-15,60-u),eye)
+            wipe = np.minimum.reduce([u-9,78-u,v-lid+8,12-v])/4
+            if i==1:
+                wipe = np.maximum(wipe,np.minimum.reduce([29-u,v+10,14-v])/5)
+            layer(base,wipe)
+            layer([56,9,25],mask+1.7)
+            layer(np.array([235,202,202])-np.clip(4-v+lid,0,5)[...,None]*[16,20,17],mask+.5)
+            layer([43,2,33],np.minimum(mask+.6,11.6-iris))
+            violet = [124,5,143]+np.clip((v+4)/9,0,1)[...,None]*[130,91,104]
+            layer(violet,np.minimum(mask+.5,10-iris))
+            layer([41,1,43],np.minimum(mask+.5,4.1-np.hypot(u-37,v+2)))
+            layer([255,210,255],np.minimum(mask,2.25-np.hypot(u-41,v+1)))
+            width = np.interp(u,[16,29,44,54,68],[0,4,5.2,6.5,0])
+            layer([19,2,14],np.minimum(v-lid+width+.7,lid+1.8-v)*np.clip(width,0,1))
+        if i in (0,3):
+            # Red lower lip and fine smile line turned up at both corners.
+            clean = np.clip((v-51)/7,0,1)*np.clip((u-16)/6,0,1)
+            paint += (base-paint)*clean[...,None]
+            lip = np.interp(u,[0,6,14,22,30],[70,70,70,68,65])
+            bottom = np.interp(u,[0,6,14,22,30],[82,82,78,71,66])
+            fill = np.clip(np.minimum(v-lip,bottom-v)+.5,0,1)*np.clip(26-u,0,1)
+            red = [159,9,45]+np.exp(-((v-77)/3)**2-(u/10)**2)[...,None]*[92,69,64]
+            paint += (red-paint)*fill[...,None]
+            line = np.clip(1.8-abs(v-lip),0,1)*np.clip(27-u,0,1)
+            paint += ([61,1,21]-paint)*line[...,None]
+        hairline = np.clip((u-58)/15,0,1)*np.clip((-v-41)/17,0,1)
+        paint += ([68,3,30]-paint)*hairline[...,None]
         atlas.paste(Image.fromarray(np.uint8(np.clip(paint,0,255))))
         ImageDraw.Draw(atlas).rectangle((0,0,22,22),skin)
         atlas.paste(p.side.crop((180,100,400,300)),(400,545))
@@ -142,47 +174,60 @@ def head(F, H):
             (190,64,9,183,217),(199,64,8,185,212),(207,63,7,187,205),
             (212,62,4,191,198)],12)
 
-    # Seamless circumferential paint. The filaments travel along each curl.
-    V,A = np.mgrid[:768,:768]/768
-    theta = 2*np.pi*A + .12*np.sin(11*V)
-    streak = .50-.50*np.cos(2*theta-.45)
-    silk = (.55+.45*np.cos(8*np.pi*V+theta))
-    g = (.015+.44*streak+.67*streak**3*silk+
-         .052*np.sin(33*theta+5*V)+.018*np.sin(86*theta-13*V))
-    color = [42,1,20]+g[...,None]*[145,34,80]+np.maximum(0,g-.7)[...,None]*[80,94,85]
+    # Broad pigment bands follow the lock. Offset the highlight on each bend.
+    F.M.materials['Hair']['roughness'] = 1.
+    V,A = np.mgrid[:768,:1024]
+    V = V/768
+    angle = 2*np.pi*A/1024 + .065*np.sin(11*V) + .04*np.cos(18*V)
+    # Offset groups of strokes along the flow, with quieter secondary reflections.
+    bloom = (.5+.5*np.cos(7*np.pi*V+.9*np.cos(angle)))**2
+    ridge = (.5-.5*np.cos(2*angle+.32))**1.6
+    ridge += .36*np.cos(angle-.2)**8
+    grain = sum(np.cos(k*angle+.6*np.sin(k*.3+10*V)+k*k) for k in
+                (17,23,29,36,51,67,81,97,112,135,157))
+    g = ridge*(.42+.46*bloom+.046*grain)+.1*np.sin(7*angle)*ridge
+    g += .12*np.sin(3*angle+1)**4+.012*grain
+    color = [49,1,24]+g[...,None]*[148,32,80]+(bloom*ridge**3)[...,None]*[30,42,38]
     Image.fromarray(np.uint8(np.clip(color,0,255))).save(F.picture('amara_hair.png'))
 
-    def wave(path,steps,normal,chain=None,s=1,gain=1,sides=8,depth=1):
+    def wave(path,steps,normal,chain=None,s=1,gain=1,sides=8,depth=1,ear_curl=False):
         # Orient the broad axis of each (x, y, d, radius) section
         # across the flow as seen by the designated portrait.
         t = np.linspace(0,1,steps)
         q = spline(np.array(path,float),t)
-        # Below the portrait, fit the fall to the back of the full-length sheet.
-        q[:,1] -= .32*np.maximum(0,q[:,1]-380)
-        # Ease the longest ends back toward the spine below the shoulders.
-        fan = np.clip((q[:,1]-160)/200,0,1)
-        q[:,0] *= 1+.065*fan
-        q[:,3] *= 1+.09*fan
-        q[:,2] -= 19*np.clip((q[:,1]-410)/185,0,1)
         c = world(q[:,:3]*[s,1,1])
         r = np.maximum(q[:,3],.15)[:,None,None]*scale
         _,n,b = frames(c,np.array(normal)*[s,1,1])
-        # Broad waves turn faster than the radius of a tube. Ease their
-        # section normals toward horizontal to prevent the inside folding.
         if chain:
-            blend = np.interp(t,[0,.21,.33,.86,.94],[0,0,.57,.57,0])[:,None]
+            # Keep a fixed viewing axis for each layer. Turn the section in
+            # the portrait plane so a change in depth cannot roll the paint.
+            n = np.broadcast_to(unit(np.array(normal,float)*[s,1,1]),c.shape)
+            b = unit(np.cross(np.gradient(c,axis=0),n))
+            blend = np.interp(t,[0,.18,.82,.96],[0,.12,.12,0])[:,None]
             b = unit(b*(1-blend)+unit(b*[1,0,1])*blend)
-            n = unit(n*(1-blend)+unit(n*[1,0,1])*blend)
         a = np.linspace(0,2*np.pi,sides+1)
         R = c[:,None]+r*(np.cos(a)[:,None]*b[:,None]+depth*np.sin(a)[:,None]*n[:,None])
         # Press the waves under the setting, including the clearance
         # for the hinged pendant. Smoothly release above and below it.
         lateral,row,back = ((R-p.origin)/[scale,-scale,-scale]+[0,p.sy,p.zero]).transpose(2,0,1)
         seat = np.clip((row-25)/40,0,1)*np.clip((246-row)/40,0,1)
-        seat *= np.clip((lateral-15)/42,0,1)*np.clip((back-129)/45,0,1)
-        inset = np.logaddexp(0,(lateral-96-.82*(back-220))/5)*5*seat
-        R -= inset[...,None]*scale*np.array([.58,0,.52])
-        for _ in range(4 if chain else 2):
+        seat *= np.clip((lateral-10)/30,0,1)*np.clip((back-140)/34,0,1)
+        if ear_curl:
+            seat *= np.clip((167-row)/24,0,1)*np.clip((back-154)/24,0,1)
+        # Under the anterior horn taper the scalp and lay the temple
+        # strands along the setting. Release them below its lower edge.
+        seat *= 1-.8*np.clip((row-136)/24,0,1)*np.clip((210-back)/30,0,1)
+        inset = np.logaddexp(0,(lateral-72-.85*(back-220)-.42*np.maximum(0,211-back))/5)*5*seat
+        R -= inset[...,None]*scale*np.array([.98,0,.05])
+        if chain:
+            # Follow the collar, shoulders and skirt, easing the inside
+            # surface onto the clearance envelope before smoothing.
+            center = np.interp(row,[218,254,308,347,450,507,550,600,660],
+                               [185,266,277,257,257,269,269,287,304])
+            edge = np.interp(row,[218,263,306,352,450,600],[192,211,229,244,244,261])
+            limit = center+(edge-center)*np.clip((abs(lateral)-25)/66,0,1)
+            R[...,2] -= scale*6*np.logaddexp(0,(limit-back)/6)*np.clip((row-213)/27,0,1)
+        for _ in range(5 if chain else 3):
             R[1:-1] = .25*(R[:-2]+2*R[1:-1]+R[2:])
         uv = np.stack(np.meshgrid(a/(2*np.pi),.005+.99*t),-1)
         Q = grid_tris(R)
@@ -194,63 +239,70 @@ def head(F, H):
         (104,-66,66,151,289,26),(144,-75,75,167,298,49),
         (189,-76,76,215,302,26),(245,-73,73,240,309,30),
         (320,-79,79,284,331),(425,-82,82,298,345),(510,-38,38,307,322)],
-        18,chain='hair1',mode=(850,800))
+        12,chain='hair1',mode=(850,800))
     for atlas in p.atlas:
         ImageDraw.Draw(atlas).rectangle((820,760,900,850),(63,5,29))
 
     front = (0,0,1)
-    side = (1,0,0)
-    wave([(3,110,129,1),(-6,86,125,17),(-32,65,128,25),(-55,79,121,24),
-          (-76,104,123,24),
-          (-89,124,161,23),(-88,132,194,18),(-78,151,213,12),(-83,181,235,0)],31,(-.55,0,1),sides=10)
-    wave([(1,106,153,10),(-10,53,166,29),(-46,44,168,30),(-86,78,167,30),
-          (-109,97,190,25),(-109,120,220,20),(-97,145,245,0)],29,(-.6,0,1),sides=10)
-    wave([(1,108,129,3),(23,88,140,25),(55,103,165,26),(75,131,189,24),
-          (88,140,207,19),(92,146,225,13),(94,160,249,0)],20,(.55,0,1))
-    wave([(2,103,126,8),(17,70,160,30),(57,63,206,37),(86,79,233,33),
-          (93,111,270,31),(115,141,311,23),(129,171,331,0)],29,(.6,0,1),sides=10)
-    wave([(-12,66,159,16),(-35,41,198,29),(-49,62,249,33),(-74,109,269,32),
-          (-99,139,292,23),(-104,176,314,0)],24,(-1,0,0),sides=10)
-    wave([(1,109,127,1),(-2,96,125,10),(-9,78,136,17),(-16,69,157,12),
-          (-22,70,173,0)],16,front,sides=7)
+    # The raised rolls turn out of the part, forward, then down the far cheek.
+    wave([(0,108,136,3),(-9,74,118,19),(-30,61,105,24),(-54,86,104,25),
+          (-65,119,108,22),(-85,128,151,19),(-86,166,185,15),
+          (-77,186,173,10),(-59,196,165,6),(-52,212,175,0)],37,(-.42,0,1),sides=10)
+    wave([(-2,96,145,8),(-10,51,143,26),(-39,51,143,30),(-73,66,145,27),
+          (-84,105,154,24),(-106,120,190,25),(-117,120,216,16),(-122,99,227,0)],32,(-.65,0,1),sides=10)
+    wave([(1,105,141,4),(26,88,138,23),(50,105,159,28),(62,138,184,24),
+          (76,151,210,20),(91,144,229,11),(94,155,249,0)],23,(.55,0,1))
+    wave([(2,104,135,4),(14,72,138,24),(43,52,185,30),(73,66,237,32),
+          (82,99,282,33),(102,131,307,24),(120,172,341,0)],29,(.6,0,1),sides=10)
+    wave([(-8,87,148,8),(-18,36,167,31),(-41,40,202,30),(-67,65,249,32),
+          (-85,110,274,29),(-103,161,306,0)],26,(-1,0,0),sides=10)
+    wave([(-16,70,101,6),(-31,91,89,9),(-48,119,100,7),(-64,141,116,5),
+          (-73,149,148,0)],16,front,sides=6)
+    # Inner rolls cover the scalp behind the free ends of the forelocks.
+    for sign in [-1,1]:
+        wave([(21,76,144,9),(47,82,157,26),(57,99,174,26),
+              (53,122,183,23),(61,142,198,17),(58,155,217,0)],
+             16,(1,0,.25),s=sign,sides=8,ear_curl=True)
+    # Tuck the root of the roll into the hairline over each temple.
+    for s in [-1,1]:
+        wave([(6,96,134,5),(34,92,143,18),(55,117,158,20),(65,146,183,19),
+              (72,152,216,16),(64,141,243,0)],20,(1,0,.15),s=s,sides=9,ear_curl=True)
     for s,ch,outer in [(1,'hair0','hair3'),(-1,'hair2','hair4')]:
         if s==1:
-            wave([(0,86,140,6),(29,91,129,8),(34,110,120,6),(25,126,116,5),
-                  (14,137,115,4),(9,150,119,2),(12,159,133,0)],16,front,sides=6)
-        wave([(73,122,169,6),(77,149,184,12),(70,172,184,10),(60,188,166,7),
-              (60,202,165,4),(61,212,179,0)],20,(.9,0,.7),s=s,sides=7)
-        wave([(52,100,177,10),(78,125,199,19),(94,160,223,20),
-              (92,200,237,23),(119,237,254,25),(116,268,256,23),
-              (95,306,269,17),(102,337,276,10),(122,353,270,0)],
-             33,(.48,0,1),outer,s,.94,8)
-        # The roll over the temple flows behind the pendant and then
-        # returns, well clear of the raised collar.
-        wave([(16,105,144,7),(56,113,177,22),(77,135,197,27),(87,130,234,32),
-              (91,161,247,31),(93,203,253,33),(108,235,287,36),
-              (123,268,294,37),(118,307,273,34),(104,339,281,31),
-              (117,376,294,24),(134,413,308,17),(125,444,292,8),(102,445,284,0)],
-             53,(1,0,.28),outer,s,1,10,1.08)
-        wave([(25,98,151,12),(54,90,199,32),(79,110,253,38),(109,143,285,37),
-              (126,147,324,41),(128,181,356,40),(114,232,303,33),
-              (106,284,321,37),(118,342,374,39),(126,380,349,35),
-              (99,429,302,30),(88,475,343,24),(111,502,358,12),(127,481,349,0)],
-              54,(1,0,-.5),ch,s,.90,10,1.04)
-        wave([(8,84,149,15),(31,60,209,35),(52,84,270,41),(72,137,297,41),
-              (89,158,331,43),(65,201,317,41),(85,242,356,42),
-              (98,272,373,43),(71,325,329,38),(96,383,383,42),
-              (102,425,382,38),(48,477,325,36),(65,539,390,30),
-              (84,583,383,25),(63,625,337,14),(34,606,337,0)],
-              56,(.45,0,-1),ch,s,.91,10)
-        wave([(3,64,184,15),(13,51,242,33),(35,75,284,36),(29,129,315,39),
-              (14,190,326,39),(42,249,348,43),(33,275,366,39),
-              (9,335,320,37),(40,414,354,41),(43,466,390,39),
-              (20,535,372,39),(35,597,352,36),(46,653,377,28),
-              (24,694,392,18),(4,689,405,0)],47,(0,0,-1),ch,s,.8,10)
-    wave([(-33,49,181,10),(-8,53,239,33),(19,84,297,35),(-19,151,332,39),
-          (32,220,313,38),(-32,249,356,41),(-44,294,340,39),(19,365,315,40),
-          (48,428,392,41),(-30,504,334,39),(-54,559,367,37),(9,616,401,38),
-          (38,676,366,33),(-14,731,325,30),(-29,792,344,24),(-8,817,374,17),
-          (14,809,398,9),(18,784,410,0)],65,(0,0,-1),'hair1',gain=1,sides=9)
+            wave([(0,88,134,5),(24,98,126,9),(33,108,116,8),(25,123,110,6),
+                  (17,136,107,5),(21,146,110,3),(35,153,124,0)],18,front,sides=6)
+        wave([(65,126,180,4),(72,150,188,10),(70,169,181,9),(60,188,166,7),
+              (60,202,165,4),(61,212,179,0)],20,(.9,0,.7),s=s,sides=7,ear_curl=True)
+        # Three nested side sweeps. The foremost wave turns clear of
+        # the collar and ends in a reverse curl at the shoulder.
+        wave([(58,126,193,5),(75,171,215,23),(100,210,222,34),
+              (125,230,266,38),(133,268,293,40),(106,312,253,40),
+              (109,344,246,36),(137,372,286,34),(119,399,282,22),
+              (101,408,253,11),(97,392,236,0)],47,(1,0,0),outer,s,1,10,.76)
+        wave([(33,96,158,7),(57,115,207,26),(84,148,256,35),
+              (104,166,290,38),(118,195,337,39),(112,230,315,38),
+              (85,255,293,38),(102,293,345,38),(120,325,321,39),
+              (115,359,307,38),(95,404,275,36),(116,450,308,34),
+              (127,479,313,20),(116,470,285,0)],53,(1,0,0),outer,s,.96,10,.84)
+        wave([(16,86,146,7),(53,82,204,24),(79,91,249,31),
+              (91,124,289,32),(87,147,333,31),(76,181,300,36),
+              (79,211,310,39),(78,258,366,41),(84,286,379,41),
+              (85,323,333,38),(78,360,296,39),(85,402,345,39),
+              (87,434,363,40),(62,480,311,36),(68,512,347,32),
+              (94,520,370,14),(102,501,361,0)],55,(1,0,0),ch,s,.94,10,.86)
+        # Distinct phases distribute the turns across the back.
+        shift = 10*s
+        wave([(7,73,168,12),(38,48,230,31),(57,71,276,36),(44,108,307,36),
+              (83,150+shift,317,39),(52,210+shift,320,42),(111,264+shift,389,44),
+              (59,332+shift,331,43),(125,384+shift,351,42),(90,438+shift,386,42),
+              (45,487+shift,322,40),(77,518+shift,332,38),(63,554+shift,367,25),
+              (34,571+shift,362,14),(23,555+shift,354,0)],
+              54,(0,0,-1),ch,s,1,10,.9)
+    wave([(-41,47,207,13),(-12,43,259,32),(26,78,306,37),(26,115,338,38),
+          (-28,165,348,41),(-24,201,351,42),(21,244,393,42),(29,282,421,42),
+          (-21,342,358,41),(-18,375,352,42),(30,417,406,41),(26,461,396,39),
+          (-19,511,344,37),(-25,552,362,35),(11,593,398,30),(19,622,382,25),
+          (-6,644,345,14),(-31,627,327,0)],69,(0,0,-1),'hair1',gain=.80,sides=10,depth=.82)
 
     # A convex crescent with a painted filigree face and gold edges.
     outside = [(212,69),(230,69),(245,76),(256,88),(261,105),(258,121),
@@ -261,8 +313,8 @@ def head(F, H):
     l = np.linspace(0,1,5)[:,None,None]
     chart = spline(inside,k)*(1-l)+spline(outside,k)*l
     d,y = chart.transpose(2,0,1)
-    normal = unit(np.array([1.,0,.82]))
-    plate = world(np.stack((102+.82*(d-220),y,d),-1))
+    normal = unit(np.array([1.,0,.79]))
+    plate = world(np.stack((79+.85*(d-220)+.42*np.maximum(0,211-d),y,d),-1))
     top = plate+normal*scale*(4+3*np.sin(np.pi*l))
     high = Image.open(F.picture('drawn/profile_amara.png')).convert('RGB')
     for atlas in p.atlas:
@@ -276,7 +328,7 @@ def head(F, H):
         edge = np.stack([top[j],plate[j]-normal*.006])
         p.add('moon_edge',grid_tris(edge,flip if j==0 else not flip),mat='Gold')
     drops_start = len(F.M.parts)
-    c = world((116,144,236))
+    c = world((84,144,231))
     for i in range(2):
         a = np.linspace(0,2*np.pi,10,endpoint=False)[:,None]
         ring = c+scale*((9*i+5+5*np.cos(a))*[0,-1,0]+5*np.sin(a)*np.cross([0,1,0],normal))

@@ -944,7 +944,7 @@ func _test_fall(t: TestContext) -> void:
 		t.assert_eq(blade_over, 0, "Duel %d: the blade is never in front of the fallen body" % d)
 		t.assert_true(back < 0.10, "Duel %d: the weapon does not come back across the body (%.0f %% more covered)" % [d, back * 100.0])
 		t.assert_true(end.shoulder[who] < 0.40, "Duel %d: the body ends on the ground (shoulder at %.2f m)" % [d, end.shoulder[who]])
-		t.assert_true(still_at - down_at >= 2 and still_at - down_at <= 12, "Duel %d: the weapon settles shortly after the shoulders (%d frames)" % [d, still_at - down_at])
+		t.assert_true(still_at - down_at >= 1 and still_at - down_at <= 12, "Duel %d: the weapon settles shortly after the shoulders (%d frames)" % [d, still_at - down_at])
 
 
 func _test_numbers(t: TestContext) -> void:

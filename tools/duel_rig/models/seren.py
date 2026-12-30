@@ -96,7 +96,7 @@ for s in (1, -1):
     el, wr = F.j("farm_" + t), F.j("hand_" + t)
     for k, r in ((.40, .0425), (.63, .0382)):
         limb_ring("vambrace_ring", "farm", el, wr, k, r, 0.0090, 0.0052, t)
-    F.fist(s, "Tunic", 0.93, tint=(0.62, 0.64, 0.74), tris=720)
+    F.fist(s, "Tunic", 0.93, tint=(0.62, 0.64, 0.74), tris=700)
 
 # ---------------------------------------------------------------- legs
 F.trousers("Tunic", hip_r=(0.086, 0.056, 0.070), r=(0.052, 0.050, 0.047, 0.036), folds=0.0052, tris=820)

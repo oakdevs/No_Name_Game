@@ -1,12 +1,12 @@
 """Samira. Measurements in the 430 square profile, positive depth towards the tail."""
 import math
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
 from face_drawn import pick
-from kit import corner_normals, unit, v3, sweep, spline, frames, round_profile
+from kit import grid_tris, corner_normals, unit, v3, sweep, spline, frames, round_profile
 from parts_profile import Profile
 from parts_props import turned_piece
-from parts_dancer import ray, sun, tuft, engraved_band, hang
+from parts_dancer import ray, sun, engraved_band, hang
 from hair_paint import ribbons
 
 
@@ -36,13 +36,13 @@ def head(F, H):
         (241,40,99,102,109,128,161,191),
         (244,38,103,104,108,127,158,187),
         (248,35,102,104,109,126,155,181),
-        (251,32,103,106,111,125,151,176),
-        (256,30,107,109,114,125,146,170),
-        (262,25,108,109,113,122,139,161),
-        (268,18,107,108,111,119,130,148),
-        (272,12,108,109,111,116,124,135),
-        (275,7,111,112,113,116,119,124),
-        (276,1,115,115,115,116,116,117)],
+        (251,32,103,106,111,126,153,179),
+        (256,29,107,109,114,126,148,174),
+        (262,24,108,109,113,124,141,166),
+        (268,18,107,108,112,121,134,155),
+        (272,12,109,110,113,119,127,142),
+        (274,7,112,113,115,118,122,132),
+        (275,1,118,118,119,120,121,123)],
         [(300,9),(343,50),(370,74),(389,80),(406,76),(425,66),(443,67),(470,56),(510,22)],
         wing=(225,7,4,3), socket=[(160,11),(194,6),(221,5),(230,4),(238,14)],
         lip=(242,16,.6), exceptions=[
@@ -55,7 +55,7 @@ def head(F, H):
     height = 196 + (p.origin[1]-pos[...,1])/scale
     lateral = np.abs(pos[...,0])/scale
     depth = 165 + (p.origin[2]-pos[...,2])/scale
-    target = np.interp(lateral,[0,8,16,22,28,34,40,46,53],[108,110,116,119,121,124,133,146,161])
+    target = np.interp(lateral,[0,8,16,22,28,34,40,46,53],[108,109,113,116,121,128,137,148,161])
     mix = np.interp(height,[160,177,187,202,212],[0,.65,1,1,0])*np.clip((167-depth)/17,0,1)
     pos[...,2] += (depth-target)*scale*mix
     face['N'] = corner_normals(pos,100)
@@ -73,7 +73,7 @@ def head(F, H):
             pixels += (np.array(p.skin)-pixels)*weight[...,None]
         if i != 2:
             # Thin line of painted bang at the inside brow.
-            fade = np.clip((13-x)/5,0,1)*np.clip(x/5,0,1)*np.clip((351-y)/8,0,1)
+            fade = np.clip((15-x)/5,0,1)*np.clip(x/5,0,1)*np.clip((351-y)/8,0,1)
             pixels += (pixels[:,::-1]-pixels)*fade[...,None]
         # Feather away the painted sideburn outside the lashes.
         fade = np.clip((y-374)/12,0,1)*np.clip((np.abs(x)-50)/9,0,1)
@@ -97,6 +97,60 @@ def head(F, H):
             pixels = pick(pixels,y+dy,x+192-0.48*dy*np.clip(x/6,-1,1))
         ink = np.clip((126-pixels[...,0])/76,0,1)*np.clip((379-y)/9,0,1)
         pixels *= 1-.54*ink[...,None]
+        # Fade the drawn silhouette before it wraps under the jaw.
+        ax = np.abs(x)
+        fade = np.clip((y-468+.82*ax)/13,0,1)
+        pixels += ([199,89,49]-pixels)*fade[...,None]
+        if i in (0,1):
+            # Narrow and raise only the outer third of the lash.
+            w = np.clip((ax-53)/14,0,1)
+            row = y + w*(7+1.2*(y-344))
+            taper = np.clip((ax-61)/8,0,1)
+            lid = pick(pixels,row,x+192)
+            lid += (np.array(p.skin)-lid)*taper[...,None]
+            mask = np.clip((y-331)/8,0,1)*np.clip((380-y)/10,0,1)
+            pixels += (lid-pixels)*mask[...,None]
+            # Draw the wing as a narrowing curve past the outer canthus.
+            t = np.clip((ax-50)/19,0,1)
+            line = 349-2*t-12*t*t
+            fill = np.clip((ax-54)/7,0,1)*np.clip((y-332)/6,0,1)*np.clip((362-y)/8,0,1)
+            pixels += (np.array(p.skin)-pixels)*fill[...,None]
+            wing = np.clip(5*(1-t)+.68-np.abs(y-line),0,1)*np.clip((ax-47)/5,0,1)*(ax<70)
+            pixels += ([26,4,19]-pixels)*wing[...,None]
+        if i in (0,1):
+            # Repaint the arch independently of the lash, leaving a skin gap.
+            edge = np.interp(ax,[0,18,33,48,68,82],
+                             [354,352,343,337,331,331] if not i else [375,370,358,348,335,330])
+            clear = np.clip((edge-y+4)/3,0,1)*np.clip((y-288)/9,0,1)
+            skin = np.array(p.skin)+np.exp(-((ax-25)/28)**2)[...,None]*[12,16,9]
+            pixels += (skin-pixels)*clear[...,None]
+            t = np.clip((ax-12)/55,0,1)
+            arch = (344-71*t+53*t*t if not i else 359-39*t-3*np.sin(np.pi*t))
+            half = 3.55*np.sin(np.pi*t)**.66
+            brow = np.clip(half+.6-abs(y-arch),0,1)*(t>0)*(t<1)
+            pixels += ([48,7,32]-pixels)*brow[...,None]
+            if not i:
+                # Lift the outer corner and narrow the iris toward the bridge.
+                src = np.interp(ax,[0,17,32,46,55,72],[0,17,36,49,55,72])
+                lift = np.interp(ax,[0,19,33,50,62],[0,-2,-1,4,3])
+                lid = pick(pixels,y+lift,192+np.sign(x)*src)
+                mask = np.clip((y-edge-3)/5,0,1)*np.clip((389-y)/10,0,1)
+                pixels += (lid-pixels)*mask[...,None]
+            else:
+                # Asymmetric smile, a single uninterrupted wedge of enamel.
+                neutral = np.asarray(p.atlas[0].crop((0,0,384,500)),float)
+                mask = np.clip((y-408)/8,0,1)*np.clip((50-ax)/10,0,1)
+                pixels += (neutral-pixels)*mask[...,None]
+                t = np.clip((x+31)/70,0,1)
+                seam = 428+5*np.sin(np.pi*t)-12*t**3
+                span = np.sin(np.pi*t)**.85
+                dy = y-seam
+                for low,high,col in [(-7*span,14*span,[154,6,54]),
+                                     (-4*span,12*span,[218,22,78]),
+                                     (-2*span,8*span,[75,4,31]),
+                                     (-.8*span,6.5*span,[255,246,226])]:
+                    alpha = np.clip(np.minimum(dy-low,high-dy)+.5,0,1)*(t>0)*(t<1)
+                    pixels += (col-pixels)*alpha[...,None]
         atlas.paste(Image.fromarray(pixels.astype('uint8')))
     p.paint(lambda r,g,b:(b>g*1.22)&(r>g*1.22)&(b>r*.58)&(r<146),
             lambda r,g,b:(r>g*1.42)&(r>b*1.6)&(g>b)&(r>88))
@@ -104,33 +158,66 @@ def head(F, H):
     p.neck(.0335,.030,-.023,.813,.923)
     p.ears([(186,53,2,197,204),(189,61,7,192,210),(196,62,10,188,214),
             (205,62,10,185,213),(216,60,8,183,206),(225,59,6,184,198),(228,58,2,189,194)])
-    # Deep wine in the unlit grooves between the swept-back sections.
-    p.clean = np.clip((p.clean-[56,22,47])*1.32+[53,16,42], 5, 245)
-    p.front = np.clip((p.front-[56,22,47])*1.15+[54,16,43], 5, 245)
-    # Suppress isolated flecks of the painted rim light in the hair part.
-    front = Image.fromarray(p.front.astype('uint8'))
-    p.front = np.asarray(front.filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.GaussianBlur(2)),float)
-    p.volume('crown',[
-        (72,-22,14,136,170),(77,-42,32,122,219),(89,-61,49,112,259),
-        (104,-77,60,106,278),(122,-81,68,105,284,9),(143,-88,75,111,289,24),
-        (162,-85,79,122,292,38),(181,-74,72,153,291,40),
-        (199,-68,66,178,287,25),(218,-68,63,191,279,18),
-        (238,-69,61,201,267,12),(252,-63,53,200,254,12),
-        (262,-56,44,201,239),(273,-43,32,199,231),(277,-26,18,205,223),
-        (280,-10,6,207,214)],n=28)
-    # Profile-pigmented topknot, leaning back over the first tie.
-    p.volume('bun',[(9,-24,-6,245,264),(13,-46,14,228,281),(23,-63,30,212,298),
-                    (38,-77,40,202,308),(53,-84,43,204,319),(69,-80,40,227,324),
-                    (83,-67,31,247,321),(94,-54,24,254,310),(99,-34,12,273,301)],n=22)
-    # Wrap the painted arch over both the front and rear of the bun.
-    bun = F.M.parts[-1]
-    x = bun['P'][...,0]/scale + 20
-    depth = bun['uv'][...,0]*1024-400
-    bun['uv'][...,0] = (655 + .59*x + .28*(depth-259))/1024
-    p.volume('gather',[(42,-39,19,203,257),(55,-55,28,189,270),
-                       (75,-57,30,189,284),(88,-55,39,181,310),
-                       (101,-39,33,226,323),(111,-34,32,248,328)],n=18)
-    engraved_band(F,p.world((-14,68,231)),(.04,1,-.17),47*scale,27*scale,region='head',zigs=10,sides=20,ao=.5)
+    # Stack the knot along the tilt of the upper cuff. The first
+    # coordinate is height, the next two give the centre and half-width.
+    def mass(name,rows,n,tilt=0):
+        y,x,w,d,r,cut = np.array(rows,float).T[:,:,None]
+        a = np.linspace(0,2*np.pi,n+1)
+        D = d-r*np.cos(a)+cut*np.maximum(np.cos(a),0)**5
+        X = x+w*np.sin(a)
+        Y = y+tilt*(D-240)
+        if name=='bun':
+            Y += np.clip((y-18)/26,0,1)*(9*((X+12)/52)**2-.12*(D-240)*np.clip((55-y)/32,0,1))
+        G = p.world(np.stack([X,Y,D],-1))
+        if name=='crown':
+            # Keep the hair below the underside of the sloped rim.
+            floor = 86+.15*(D-240)-.10*(X+12)+10*((X+12)/52)**2
+            edge = np.hypot(X+12,D-240)
+            G[...,1] -= scale*np.maximum(floor-Y,0)*np.exp(-((edge-50)/20)**2)
+        if name in ('bun','tie'):
+            u = .80+.17*(D-260)/80
+            v = .225+.0058*(Y-.008*(D-254)**2-.006*(X+12)**2+.18*X)
+        else:
+            u = .49+.14*(D-202)/110
+            v = .07+.0028*(Y+.009*(D-214)**2+.001*X**2)
+        T = grid_tris(np.stack([u,v],-1),True)
+        p.add(name,grid_tris(G,True),T,'Hair')
+    mass('crown',[
+        (67,-10,.05,219,.05,0),(76,-9,37,198,42,0),(81,-9,54,189,64,0),
+        (90,-9,64,188,78,0),(107,-9,74,189,87,4),(125,-6,80,192,89,12),
+        (143,-6,82,198,91,24),(162,-3,82,207,85,38),(181,-1,73,222,69,40),
+        (199,-1,67,232,54,25),(218,-2,66,235,44,18),(238,-4,65,234,33,12),
+        (252,-5,58,227,27,12),(262,-6,50,220,19,0),(273,-5,37,215,16,0),
+        (280,-2,.05,211,.05,0)],24)
+    mass('bun',[
+        (8,-15,.05,250,.05,0),(11,-16,25,250,21,0),(20,-18,43,249,38,0),
+        (31,-20,60,246,49,0),(43,-18,63,243,53,0),(51,-15,58,240,50,0),
+        (59,-13,45,240,44,0),(68,-12,44,240,42,0),(78,-11,45,239,43,0),
+        (87,-9,45,235,43,0),(96,-7,34,231,33,0)],22,.15)
+    # The tail turns down behind the broad band into the narrow one.
+    mass('tie',[(31,-13,.05,264,.05,0),(38,-13,29,276,24,0),
+                (52,-9,34,288,29,0),(69,-5,32,299,25,0),
+                (82,-2,28,304,20,0),(94,0,25,300,17,0),(106,0,22,300,15,0)],16)
+    def cuff(*args,**kwargs):
+        engraved_band(F,*args,**kwargs)
+        ring = F.M.parts[-2]
+        c,axis,r,h = args
+        axis = unit(v3(*axis))
+        offset = ring['P']-c
+        axial = offset@axis
+        radial = offset-axial[...,None]*axis
+        bulge = np.interp(abs(axial)/h,[0,.24,.42,.50],[1,1,1.061,.951])
+        ring['P'] = c+axial[...,None]*axis+unit(radial)*(r*bulge[...,None])
+        ring['N'] = corner_normals(ring['P'],115)
+
+    cuff(p.world((-12,69,240)),(-.10,1,-.15),52*scale,26*scale,region='head',zigs=10,sides=24,ao=.5)
+
+    # Bow the two rims and their engraving together over the forehead.
+    for part in F.M.parts[-2:]:
+        offset = (part['P'][...,0]/scale+12)/52
+        part['P'][...,1] -= scale*(12*offset**2-1)
+        part['N'][...,0] += (24/52)*offset*part['N'][...,1]
+        part['N'] = unit(part['N'])
 
     # Follow the curl centreline with a varying elliptical section. The strip
     # coordinate is measured across each section so highlights turn with it.
@@ -142,8 +229,21 @@ def head(F, H):
     v,u = np.mgrid[:hair.height,:hair.width]
     phase = 2*np.pi*(u/128 + .018*np.sin(v*.023))
     grain = 1+.06*np.sin(phase*9)+.045*np.cos(phase*16+v*.009)
-    Image.fromarray(np.uint8(np.asarray(hair)*grain[...,None])).save(F.picture('samira_hair.png'))
-    def wave(points, normal=(0,0,1), chain=None, strip=0, steps=18, sides=8):
+    rgb = np.asarray(hair)*grain[...,None]
+    # A continuous combed pattern for the swept crown and bun.
+    t = v/512
+    a = 2*np.pi*(t*7+.06*np.sin(u*.033)+.08*np.cos(t*25+u*.012))
+    glow = (.5+.5*np.cos(a))**1.65
+    strands = 1+.19*np.sin(a*8)+.09*np.cos(a*4+u*.013)+.12*np.sin(a*13)
+    rgb[:,256:] = (([48,1,44]+glow[...,None]*[58,8,52])*strands[...,None])[:,256:]
+    # Longitudinal fibres and a transverse highlight around each lobe.
+    q = (u-320)/60
+    glint = np.exp(-((t-.41+.025*q*q)/.111)**2)
+    color = [44,5,34]+(np.sin(np.pi*t)**2)[...,None]*[33,9,29]+glint[...,None]*[33,11,30]
+    color *= (grain*(1-.38*q*q)*(1+.12*np.cos(13*q)))[...,None]
+    rgb[:,256:360] = color[:,256:360]
+    Image.fromarray(np.uint8(np.clip(rgb,0,255))).save(F.picture('samira_hair.png'))
+    def wave(points, normal=(0,0,1), chain=None, strip=0, steps=17, sides=8):
         t = np.linspace(0,1,steps)
         q = spline(points,t)
         centers = p.world(q[:,:3])
@@ -162,59 +262,70 @@ def head(F, H):
         u = ((tri-centers[j])*across[j]).sum(-1)/radii[j,0]
         uv = np.stack(((strip+.5+.46*np.clip(u,-1,1))/8,.05+.9*t[j]),-1)
         p.add('wave',tri,uv,'Hair',chain=chain)
-    wave([(18,142,122,7,9),(8,125,110,16,18),(-9,125,107,19,19),
-          (-24,140,104,18,17),(-60,145,119,18,19),(-78,151,169,16,15),
-          (-79,199,216,17,14),(-101,231,229,17,16),(-113,257,224,13,13),
-          (-105,278,218,7,8),(-92,273,211,.4,.4)],chain='hair1',steps=31,sides=10)
-    wave([(33,118,147,10,16),(9,102,130,19,22),(-23,102,120,24,22),
-          (-58,129,119,22,22),(-91,125,152,21,21),(-104,143,191,19,20),
-          (-99,184,201,15,17),(-115,201,211,10,12),(-126,194,210,5,5),
-          (-124,185,207,.3,.3)],chain='hair1',strip=1,steps=27,sides=10)
+    wave([(18,143,126,6,8),(12,128,113,12,14),(0,117,105,15,19),
+          (-16,119,107,17,18),(-25,132,110,14,16),(-49,137,112,14,18),
+          (-69,149,112,15,18),(-78,145,157,14,16),(-79,168,215,17,14),
+          (-101,231,229,17,16),(-113,257,224,13,13),(-105,278,218,7,8),
+          (-92,273,211,.4,.4)],chain='hair1',steps=33,sides=8)
+    wave([(41,114,151,10,16),(23,99,136,18,21),(0,96,121,21,23),
+          (-26,100,115,21,21),(-50,115,110,22,21),(-73,122,115,22,22),
+          (-89,140,146,21,22),(-98,161,182,17,18),(-103,189,200,14,16),
+          (-117,201,211,10,12),(-128,194,210,5,5),(-126,185,207,.3,.3)],
+         chain='hair1',strip=1,steps=30,sides=8)
+    wave([(-50,137,118,8,8),(-56,147,110,13,13),(-64,149,102,13,12),
+          (-67,158,99,9,10),(-62,163,107,6,6),(-54,158,123,.3,.3)],strip=1,steps=12,sides=8)
     wave([(-56,189,234,16,14),(-65,218,242,20,22),(-67,253,233,21,19),
           (-88,275,226,18,17),(-93,298,221,13,12),(-83,311,213,7,8),
           (-72,307,208,.3,.3)],chain='hair1')
     wave([(14,127,129,9,12),(23,117,126,15,15),(36,127,162,14,14),
-          (54,149,195,15,16),(70,166,217,15,16),(66,199,240,15,17),
-          (82,233,242,11,12),(84,252,234,6,7),(73,256,225,.4,.4)],chain='hair2',steps=25,sides=10)
+          (43,138,183,14,14),(49,144,204,13,13),(48,139,226,12,12),
+          (41,123,245,9,9),(32,112,255,6,6),(26,95,275,.4,.4)],chain='hair2',steps=15,sides=8)
     wave([(24,133,122,6,6),(27,145,108,5,5),(13,162,104,3,3),(7,181,109,.2,.2)],steps=12)
     for s in (-1,1):
         wave([(49*s,147,148,12,9),(55*s,174,171,15,10),(56*s,194,181,14,9),
               (51*s,208,166,10,7),(46*s,218,153,8,6),(45*s,230,152,6,5),
               (46*s,243,163,5,4),(44*s,252,161,3,3),(39*s,257,151,.3,.3)],
-             (s,0,0),strip=1,steps=22)
-    for s in (-1,1):
-        wave([(45*s,200,231,14,15),(54*s,240,233,24,21),
-              (60*s,268,235,27,19),(69*s,291,236,24,18),
-              (59*s,306,235,16,12),(38*s,307,232,3,3)],
-             chain='hair1' if s<0 else 'hair2',strip=1,steps=15)
-        # Wrap the underside around the collar, including the rear lip.
-        curl = F.M.parts[-1]
-        points = curl['P']
-        offset = points[...,::2] - [0,-.022]
-        radius = np.linalg.norm(offset,axis=-1)
-        clearance = np.interp(points[...,1],[.815,.84,.864,.875],[.062,.055,.051,0])
-        points[...,::2] += offset*np.maximum(clearance/radius-1,0)[...,None]
-        curl['N'] = corner_normals(points,95)
+             (s,0,0),strip=1,steps=20)
+    # On the sun side the low wave returns into the tail above the collar.
+    wave([(54,177,210,13,13),(70,196,226,18,17),(84,216,242,18,18),
+          (85,222,257,15,16),(72,217,270,13,14),(52,203,275,11,12),(28,185,276,.3,.3)],
+         normal=(1,0,0),chain='hair2',strip=1,steps=16)
+    wave([(-45,200,231,14,15),(-54,231,253,21,19),
+          (-60,259,247,24,18),(-69,291,236,24,18),
+          (-59,306,235,16,12),(-38,307,232,3,3)],
+         chain='hair1',strip=1,steps=11)
+    # Wrap the underside around the collar, including the rear lip.
+    curl = F.M.parts[-1]
+    points = curl['P']
+    offset = points[...,::2] - [0,-.022]
+    radius = np.linalg.norm(offset,axis=-1)
+    clearance = np.interp(points[...,1],[.815,.84,.864,.875],[.062,.055,.051,0])
+    points[...,::2] += offset*np.maximum(clearance/radius-1,0)[...,None]
+    curl['N'] = corner_normals(points,95)
     # Tail centres follow the existing seven-joint chain.
-    for i,(y,r,h,z) in enumerate(((.990,.061,.049,-.137),(.888,.061,.053,-.146),
-                                  (.780,.060,.055,-.151),(.669,.059,.056,-.158),
-                                  (.557,.057,.056,-.174),(.436,.057,.065,-.194))):
-        tuft(F,(0,y,z),r,h,ribs=9,strip=1,tip=.018 if i==5 else 0)
-        # Bulb shoulders taper inside the gold collars.
-        lobe = F.M.parts[-1]
-        pos = lobe['P']
-        v = (pos[...,1]-y)/h
-        old = np.array([1,.86,.58,.20,-.20,-.58,-.86,-1])
-        if i < 5:
-            factor = np.interp(v,old[::-1],[1,.79,.87,.99,1,.92,.76,1])
-        else:
-            factor = np.interp(v,[-1.5,-1.3,-.8,-.34,.12,.52,.84,1],[1,1.48,1.08,1.04,1,.94,.78,1])
-        pos[...,0] *= factor
-        pos[...,2] = z+(pos[...,2]-z)*factor
-        lobe['N'] = corner_normals(pos,80)
-    for y,r,z in ((1.04,.033,-.139),(.941,.034,-.143),(.835,.032,-.149),
+    for i,(y,r,h,z) in enumerate(((.990,.050,.049,-.137),(.888,.049,.053,-.146),
+                                  (.780,.049,.055,-.151),(.669,.048,.056,-.158),
+                                  (.557,.047,.056,-.174),(.436,.046,.065,-.194))):
+        r *= .90
+        angle = np.linspace(0,2*np.pi,21)
+        lat = np.linspace(1.14,-1.14,10)[:,None]
+        v = np.sin(lat)/np.sin(1.14)
+        radius = r*np.cos(lat)**1.24
+        if i==5:
+            v,radius = np.array([(1,.43),(.85,.70),(.63,.91),(.36,1),(.08,.98),
+                                 (-.2,.85),(-.51,.62),(-.86,.31),(-1.13,.12),(-1.42,.005)]).T[:,:,None]
+            radius *= r
+        G = np.stack([radius*np.sin(angle),y+v*h+0*angle,z+radius*np.cos(angle)],-1)
+        U = np.stack([np.broadcast_to((2.45+.31*np.cos(angle*5))/8,G.shape[:2]),
+                      .5-.38*v+0*angle],-1)
+        P = grid_tris(G,True)
+        N = corner_normals(P,100)
+        if i<5:
+            N = unit((P-[0,y,z])/[r*r,(h/np.sin(1.14))**2,r*r])
+        F.add('tuft','dyn:hairtail0','Hair',P,N,grid_tris(U,True))
+    for y,r,z in ((1.044,.033,-.139),(.941,.034,-.143),(.835,.032,-.149),
                   (.725,.030,-.154),(.613,.029,-.166),(.501,.029,-.184)):
-        engraved_band(F,(0,y,z),(0,1,.04),r,.022,zigs=5,sides=14)
+        cuff((0,y,z),(0,1,.04),r*.90,.022,zigs=5,sides=13)
     hang(F,'dyn:hairtail0',1,.86)
     n = unit(v3(1, 0.04, 1))
     centre = p.world((67,128,157))
@@ -222,11 +333,11 @@ def head(F, H):
     turned_piece(F,'sun_back','head','Gold',[(.003,-.029),(.021,-.007),(.025,.004)],
                  centre,n,sides=18,ao=.5)
     up = unit(v3(0,1,0)-n*n[1])
-    for angle,length in [(-6,.083),(34,.066),(74,.061),(114,.065),(154,.056),
-                         (194,.056),(234,.057),(274,.061),(314,.067)]:
+    for angle,length in [(-6,.083),(34,.066),(74,.061),(114,.065),(154,.050),
+                         (194,.052),(234,.057),(274,.061),(314,.067)]:
         a = math.radians(angle)
         direction = math.cos(a)*up + math.sin(a)*np.cross(n,up)
-        ray(F,centre,n,direction,.0198,length,.014,wave=.0047,steps=10,
+        ray(F,centre,n,direction,.0198,length,.014,wave=.0056,steps=10,
             region='head',name='sun_ray',ao=.5)
     sun(F,centre,n,up,.023,[],region='head',ao=.5)
     # Broaden the relief along its horizontal tangent so both orthogonal
@@ -235,14 +346,16 @@ def head(F, H):
     for part in F.M.parts[start:]:
         part['P'] += .32*((part['P']-centre)@tangent)[...,None]*tangent
         part['N'] = unit(part['N']-(.32/1.32)*(part['N']@tangent)[...,None]*tangent)
+        if part['name'] in ('sun','sun_curl'):
+            part['P'] += (.76*((part['P']-centre)@n-.004))[...,None]*n
+            part['N'] = unit(part['N']-.43*(part['N']@n)[...,None]*n)
         if part['name'] == 'sun_curl':
-            part['col'] = np.broadcast_to([.72,.48,.29],part['P'].shape)
+            part['col'] = np.broadcast_to([.85,.55,.23],part['P'].shape)
         if part['name'] == 'sun_ray':
-            part['P'] += .004*n
-        if part['name'] == 'sun':
-            part['col'] = np.broadcast_to([1,.78,.46],part['P'].shape)
+            part['P'] += .001*n
+            part['N'] = corner_normals(part['P'],100)
         if part['name'] == 'sun_rim':
-            part['col'] = np.broadcast_to([.82,.52,.26],part['P'].shape)
+            part['P'] += .0033*n
     for s in (1, -1):
         c, m = p.world((59*s,250,192)), unit(v3(1.12 * s, 0, 1))
         x = np.cross(v3(0, 1, 0), m)
@@ -257,7 +370,18 @@ def head(F, H):
                                   [1,.95,1],[.56,.30,.50])
     # Slight amber shading along the lower faces of the chased metal.
     for part in F.M.parts[first:]:
+        if part['name'] in ('sun','sun_ray','band','sun_rim'):
+            # A polished ridge runs along each ray and both cuff rims.
+            normal = part['N']
+            if part['name']=='band':
+                shine = np.exp(-((normal[...,1:2]-.24)/.35)**2)
+            else:
+                shine = np.clip(normal@unit(n+.30*up),0,1)[...,None]**4
+            part['col'] = [.87,.45,.12]+shine*[.13,.55,.88]
+            part['ao'] = .12
+            if part['name']=='sun':
+                part['col'] = [.94,.74,.34]+shine*[.06,.26,.66]
         if part['mat'] == 'Gold' and part['region'] in ('head','dyn:hairtail0') and part['col'] is None:
             lit = np.clip(.6+.55*part['N'][...,1:2],0,1)
-            part['col'] = np.array([.81,.47,.24])+lit*[.19,.49,.56]
+            part['col'] = np.array([.74,.37,.12])+lit*[.26,.61,.64]
     p.finish()
