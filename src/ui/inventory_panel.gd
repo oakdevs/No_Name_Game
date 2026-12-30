@@ -12,6 +12,8 @@ signal trade_requested(partner_id: String, give_index: int, take_index: int)
 signal closed()
 
 const CONTENT_WIDTH: float = 872.0
+## The item area has its height after this many frames at the latest.
+const OPENING_FRAMES: int = 10
 ## Below this height the item area no longer shrinks to fit the screen.
 const MIN_BODY_HEIGHT: float = 160.0
 const ICON_SIZE: float = 32.0
@@ -138,6 +140,7 @@ func on_pushed() -> void:
 	_ensure_ui_built()
 	_focus_default_control()
 	_play_open_animation()
+	_start_at_the_top()
 
 
 func on_revealed() -> void:
@@ -542,6 +545,23 @@ func _queue_fit() -> void:
 		return
 	_fit_pending = true
 	_fit_body.call_deferred()
+
+
+## The first focus falls while the item area has no height yet, and scrolls it down for nothing.
+func _start_at_the_top() -> void:
+	for i: int in range(OPENING_FRAMES):
+		if not is_inside_tree():
+			return
+		await get_tree().process_frame
+		var height: float = _body_scroll.custom_minimum_size.y
+		if height > 0.0 and not _fit_pending and _body_scroll.size.y >= height - 0.5:
+			break
+	if not is_inside_tree():
+		return
+	_body_scroll.scroll_vertical = 0
+	var focus: Control = _default_focus_control
+	if focus != null and is_instance_valid(focus) and _body_holder.is_ancestor_of(focus):
+		_body_scroll.ensure_control_visible(focus)
 
 
 ## The item area is as high as its content, or scrolls if the screen has less room.
