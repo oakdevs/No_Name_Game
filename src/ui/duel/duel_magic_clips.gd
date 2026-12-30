@@ -429,12 +429,12 @@ static func caught(style: String) -> DuelClip:
 	var c: DuelClip = DuelClips.caught(DuelStyles.SWORD).without(HANDS)
 	match style:
 		STAFF, ROD:
-			c.key(0.09, {&"hand_r": _at(-4.0, -0.62, -0.30, 0.34), &"weapon": _shaft(-0.42, 0.90, 0.04), &"hand_l": _at(-4.0, 0.52, -0.50, 0.28), &"two_hand": 0.0}, DuelClip.OUT)
+			c.key(0.16, {&"hand_r": _at(-4.0, -0.62, -0.30, 0.34), &"weapon": _shaft(-0.42, 0.90, 0.04), &"hand_l": _at(-4.0, 0.52, -0.50, 0.28), &"two_hand": 0.0}, DuelClip.SMOOTH)
 		GRIMOIRE:
-			c.key(0.09, {&"hand_r": _at(-4.0, -0.66, -0.44, 0.22), &"weapon": _palm(-0.30, 0.94, 0.0, 0.2, 0.0, 1.0), &"hand_l": _at(-4.0, 0.50, -0.42, 0.36)}, DuelClip.OUT)
+			c.key(0.16, {&"hand_r": _at(-4.0, -0.66, -0.44, 0.22), &"weapon": _palm(-0.30, 0.94, 0.0, 0.2, 0.0, 1.0), &"hand_l": _at(-4.0, 0.50, -0.42, 0.36)}, DuelClip.SMOOTH)
 		_:
-			c.key(0.09, {&"hand_r": _at(-4.0, -0.64, -0.52, 0.18), &"weapon": _palm(-0.30, 0.90, 0.30, 0.2, -0.2, 0.9), &"hand_l": _at(-4.0, 0.60, -0.44, 0.24), &"shield": _book(0.80, -0.05, 0.5)}, DuelClip.OUT)
-	return DuelClips.stand_still(c, 0.15)
+			c.key(0.16, {&"hand_r": _at(-4.0, -0.64, -0.52, 0.18), &"weapon": _palm(-0.30, 0.90, 0.30, 0.2, -0.2, 0.9), &"hand_l": _at(-4.0, 0.60, -0.44, 0.24), &"shield": _book(0.80, -0.05, 0.5)}, DuelClip.SMOOTH)
+	return DuelClips.stand_still(c, DuelClips.caught_lead(DuelStyles.SWORD) + 0.05)
 
 
 static func flinch(style: String) -> DuelClip:

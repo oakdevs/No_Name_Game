@@ -259,8 +259,8 @@ static func _leap(flight: float, aim: Vector2, near: bool) -> DuelClip:
 
 static func caught(_style: String) -> DuelClip:
 	var c: DuelClip = DuelClips.caught(DuelStyles.SWORD).without(HANDS)
-	c.key(0.09, {&"hand_l": _at(-4.0, 0.72, -0.44, 0.40), &"weapon": _aim(0.34, 0.86, 0.10, 0.2, -0.1, 1), &"hand_r": _at(-4.0, -0.56, -0.50, -0.20), &"two_hand": 0.0, &"draw": 0.0}, DuelClip.OUT)
-	return DuelClips.stand_still(c, 0.15)
+	c.key(0.16, {&"hand_l": _at(-4.0, 0.72, -0.44, 0.40), &"weapon": _aim(0.34, 0.86, 0.10, 0.2, -0.1, 1), &"hand_r": _at(-4.0, -0.56, -0.50, -0.20), &"two_hand": 0.0, &"draw": 0.0}, DuelClip.SMOOTH)
+	return DuelClips.stand_still(c, DuelClips.caught_lead(DuelStyles.SWORD) + 0.05)
 
 
 static func flinch(_style: String) -> DuelClip:

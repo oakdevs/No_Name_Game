@@ -57,6 +57,8 @@ const SPEED_THROWN_CRITICAL: float = 6.8
 const HEAD_OF_IT: float = 0.86
 const MIDDLE_OF_IT: float = 0.62
 const EDGE_DEEP: float = 0.04
+## How far towards the camera, where all weapon arms are, a thrown weapon is aimed at a rider.
+const BESIDE_THE_NECK: float = 0.10
 const CLEAR_OF_THE_GROUND: float = 0.06
 ## Length of an arrow, and how deep it goes in.
 const ARROW: float = 0.515
@@ -238,6 +240,9 @@ func _plan_shot() -> void:
 			brace = DuelClips.caught(target.style)
 			lead = DuelClips.caught_lead(target.style)
 			stop = _body_front()
+			if attacker.throws and target.rig.mount != null and target.style != DuelStyles.WYVERN:
+				# Past the neck of the horse, on the side of the arm that threw.
+				stop = _on_the_surface(stop + Vector3(0.0, 0.0, BESIDE_THE_NECK))
 	var near: bool = absf(attacker.position.x - target.position.x) < 2.0
 	var time: float = maxf(absf(stop.x - attacker.position.x) - 0.6, 0.2) / speed()
 	var deep: float = DEEP if outcome == "hit" else (DEEP * 0.4 if outcome == "block" and target.rig.has_shield else 0.0)
@@ -272,6 +277,8 @@ func _plan_shot() -> void:
 	brace_at = maxf(contact - lead, 0.0)
 	if outcome == "hit":
 		reaction = DuelClips.death(crit, target.style) if lethal else (DuelClips.heavy_hit(target.style) if crit else DuelClips.flinch(target.style))
+		if DuelStyles.is_pole(target.style) and not DuelStyles.is_mounted(target.style) and not lethal:
+			DuelPoleClips.from_afar(brace, reaction)
 	_target_line.add(brace_at, brace)
 	_target_line.add(contact, reaction)
 	if outcome == "hit" and not spell.is_empty():

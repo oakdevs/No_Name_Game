@@ -440,6 +440,17 @@ static func flinch(style: String) -> DuelClip:
 	return c
 
 
+## Hit by something that came flying: nobody stands close, so the shaft need not swing out of the way and stays up in
+## front, leaning away from the head.
+static func from_afar(brace: DuelClip, reaction: DuelClip) -> void:
+	brace.without([&"weapon"])
+	brace.key(0.14, {&"weapon": _aim(-0.40, 0.70, 0.60, 0.0, -0.6, 0.7)}, DuelClip.OUT)
+	reaction.without([&"weapon"])
+	reaction.key(0.10, {&"weapon": _aim(-0.52, 0.80, 0.30, 0.0, -0.3, 0.8)}, DuelClip.OUT)
+	reaction.key(0.32, {&"weapon": _aim(-0.30, 0.72, 0.62, 0.0, -0.6, 0.7)}, DuelClip.SMOOTH)
+	reaction.key(maxf(reaction.length - 0.02, 0.50), {&"weapon": null}, DuelClip.SMOOTH)
+
+
 static func heavy_hit(style: String) -> DuelClip:
 	var both: bool = DuelStyles.two_hands(style)
 	var c: DuelClip = DuelClips.heavy_hit(DuelStyles.SWORD).without(HANDS)

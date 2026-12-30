@@ -56,10 +56,10 @@ static func _arm(c: DuelClip, t: float, crit: bool, pole: bool, aim: Vector2) ->
 		c.key(t - 0.09, {&"hand_r": _v(-0.92, 0.44, -0.48), &"weapon": _level(aim + Vector2(0.0, 0.03))}, DuelClip.SMOOTH)
 		c.key(t, {&"hand_r": _v(-0.52, 0.50, 0.78), &"weapon": _level(aim)}, DuelClip.IN)
 	else:
-		c.key(back * 0.55, {&"hand_r": _v(-0.50, 0.30, 0.45), &"weapon": _aim(-0.25, 0.96, 0.10, 0.0, -0.1, 1.0)}, DuelClip.SMOOTH)
-		c.key(back, {&"hand_r": _v(-0.38, 0.86, -0.42), &"weapon": _aim(-0.10, 0.45, -0.89, 0.0, 0.89, 0.45)}, DuelClip.OUT)
-		c.key(t - 0.09, {&"hand_r": _v(-0.36, 0.90, -0.42), &"weapon": _aim(-0.08, 0.36, -0.93, 0.0, 0.93, 0.36)}, DuelClip.SMOOTH)
-		c.key(t, {&"hand_r": _v(-0.20, 0.72, 0.72), &"weapon": _aim(-0.04, 0.90, 0.43, 0.0, -0.43, 0.90)}, DuelClip.IN)
+		c.key(back * 0.55, {&"hand_r": _v(-0.72, 0.30, 0.42), &"weapon": _aim(-0.25, 0.96, 0.10, 0.0, -0.1, 1.0)}, DuelClip.SMOOTH)
+		c.key(back, {&"hand_r": _v(-0.66, 0.78, -0.40), &"weapon": _aim(-0.10, 0.45, -0.89, 0.0, 0.89, 0.45)}, DuelClip.OUT)
+		c.key(t - 0.09, {&"hand_r": _v(-0.64, 0.82, -0.40), &"weapon": _aim(-0.08, 0.36, -0.93, 0.0, 0.93, 0.36)}, DuelClip.SMOOTH)
+		c.key(t, {&"hand_r": _v(-0.34, 0.68, 0.72), &"weapon": _aim(-0.04, 0.90, 0.43, 0.0, -0.43, 0.90)}, DuelClip.IN)
 	c.key(back * 0.7, {&"two_hand": 0.0, &"slide": 0.0}, DuelClip.SMOOTH)
 	# The other arm points at the mark and is pulled back when the throw comes.
 	c.key(back, {&"hand_l": _v(0.06, 0.02, 0.96), &"shield": DuelPose.face(_v(0.45, 0.05, 0.9))}, DuelClip.OUT)

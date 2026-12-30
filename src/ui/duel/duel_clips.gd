@@ -457,7 +457,10 @@ static func caught_lead(style: String) -> float:
 		return DuelMountClips.CAUGHT_LEAD
 	if DuelStyles.is_pole(style):
 		return DuelPoleClips.CAUGHT_LEAD
-	return 0.05 if style == GREATAXE else 0.10
+	if style == DuelStyles.CROSSBOW:
+		return 0.10
+	# Long enough to be seen as a movement: in less than this the whole body seems to jump from one picture to the next.
+	return 0.10 if style == GREATAXE else 0.17
 
 
 ## Too late to parry. A shield is still low and outside when the blow arrives; a two-handed axe has only just begun to
@@ -477,14 +480,14 @@ static func caught(style: String) -> DuelClip:
 		return DuelMagicClips.caught(style)
 	var c: DuelClip = DuelClip.new()
 	if style == GREATAXE:
-		c.key(0.05, {&"hips": _v(-0.01, -0.05, -0.02), &"hips_rot": _v(1, -20, 0), &"chest": _v(0, 0, 1), &"head": _v(-2, -10, 0)}, DuelClip.OUT)
-		c.key(0.05, {&"hand_r": _v(-0.34, -0.22, 0.44), &"weapon": _aim(-0.34, 0.80, -0.50, 0.1, 0.5, 0.8), &"slide": 0.22, &"two_hand": 1.0}, DuelClip.IN)
+		c.key(0.09, {&"hips": _v(-0.01, -0.05, -0.02), &"hips_rot": _v(1, -20, 0), &"chest": _v(0, 0, 1), &"head": _v(-2, -10, 0)}, DuelClip.SMOOTH)
+		c.key(0.09, {&"hand_r": _v(-0.34, -0.22, 0.44), &"weapon": _aim(-0.34, 0.80, -0.50, 0.1, 0.5, 0.8), &"slide": 0.22, &"two_hand": 1.0}, DuelClip.SMOOTH)
 		return stand_still(c, caught_lead(style) + 0.05)
-	c.key(0.09, {&"hips": _v(0.0, -0.06, -0.03), &"hips_rot": _v(-2, -14, 0), &"chest": _v(-5, 10, 2), &"head": _v(-4, -6, 0), &"stretch": 0.98}, DuelClip.OUT)
-	c.key(0.09, {
+	c.key(0.16, {&"hips": _v(0.0, -0.06, -0.03), &"hips_rot": _v(-2, -14, 0), &"chest": _v(-5, 10, 2), &"head": _v(-4, -6, 0), &"stretch": 0.98}, DuelClip.SMOOTH)
+	c.key(0.16, {
 		&"hand_r": _v(-0.80, -0.66, -0.22), &"weapon": _aim(-0.45, -0.42, -0.20, 0.0, -0.3, 0.9),
 		&"hand_l": _v(0.48, -0.84, -0.46), &"shield": DuelPose.face(_v(0.80, 0.05, -0.60)), &"two_hand": 0.0, &"slide": 0.0,
-	}, DuelClip.OUT)
+	}, DuelClip.SMOOTH)
 	return stand_still(c, caught_lead(style) + 0.05)
 
 
