@@ -76,7 +76,7 @@ static func guard(style: String, time: float, p: DuelPose) -> void:
 		p.hips_rot = _v(1.0, -30.0, 1.0 * sway)
 		p.chest = _v(-3.0 + 1.6 * breath, -12.0, -0.8 * sway)
 		p.head = _v(2.0 - 1.0 * late, 10.0, 0.0)
-		p.hand_l = _at(-42.0, 0.30, -0.80 + 0.02 * late, 0.44)
+		p.hand_l = _at(-42.0, 0.44, -0.78 + 0.02 * late, 0.46)
 		p.weapon = _aim(0.10, 0.56, 0.82 + 0.03 * late, 0.0, -0.82, 0.56)
 		p.hand_r = _at(-42.0, -0.34, -0.88 + 0.02 * late, -0.06)
 		p.two_hand = 0.0
@@ -128,16 +128,21 @@ static func _shot(flight: float, aim: Vector2, other: bool) -> DuelClip:
 	_reach_back(c, 0.15, -58.0, 0.35)
 	c.key(0.20, {&"hand_l": _at(-60.0, 0.10, -0.55, 0.74), &"weapon": _aim(-0.10, 0.84, 0.50, 0, -0.5, 0.84)}, DuelClip.SMOOTH)
 	c.step(&"foot_l", 0.20, 0.36, _v(0.04, 0.0, 0.25), 0.05)
+	c.key(0.20, {&"foot_l_rot": &"stay"}, DuelClip.HOLD)
 	c.key(0.36, {&"foot_l_rot": _v(0, -4, 0)}, DuelClip.SMOOTH)
 	c.key(0.35, {&"hips": _v(0, -0.045 + low, 0.0), &"hips_rot": _v(2, -54, 0), &"chest": _v(2 - 60.0 * low, -24, 0), &"head": _v(0, 38, 0)}, DuelClip.SMOOTH)
-	c.key(0.35, {&"hand_l": _at(-78.0, -0.16, -0.22, 0.84), &"weapon": _sight(aim * 0.5 + Vector2(0.0, -0.12), cant), &"draw": 0.04}, DuelClip.SMOOTH)
+	# Carry the nock past the outside of the chest as the bow comes up.
+	c.key(0.35, {&"hand_l": _at(-78.0, -0.60, -0.22, 0.84), &"weapon": _sight(aim * 0.5 + Vector2(0.0, -0.12), cant), &"draw": 0.04}, DuelClip.SMOOTH)
 	# Both arms part: the bow goes forward while the string comes back.
 	c.key(0.50, {&"hips": _v(0, -0.060 + low, 0.045), &"hips_rot": _v(2, -58, 0), &"chest": _v(-2 - 60.0 * low, -28, -2), &"head": _v(2, 44, 0)}, DuelClip.SMOOTH)
-	c.key(0.50, {&"hand_l": _at(-86.0, -0.30, 0.10, 0.98), &"weapon": _sight(aim, cant), &"draw": FULL * 0.93}, DuelClip.OUT)
+	c.key(0.50, {&"hand_l": _at(-86.0, -0.57, 0.10, 0.98), &"weapon": _sight(aim, cant), &"draw": FULL * 0.93}, DuelClip.OUT)
 	c.key(0.61, {&"draw": FULL, &"chest": _v(-3 - 60.0 * low, -30, -2)}, DuelClip.SMOOTH)
 	_let_go(c, 0.62, -88.0)
 	_after_the_shot(c, 0.62, aim, cant, low)
-	_home(c, 0.62 + maxf(flight, 0.10) + 0.14)
+	var back: float = 0.62 + maxf(flight, 0.10) + 0.14
+	c.key(back, {&"foot_l_rot": &"stay"}, DuelClip.HOLD)
+	c.key(back, {&"hand_l": _at(-68.0, 0.52, -0.30, 0.76)}, DuelClip.SMOOTH)
+	_home(c, back)
 	c.at(&"contact", 0.62 + flight).at(&"free", 0.62 + flight + 0.50)
 	return c
 
@@ -145,7 +150,7 @@ static func _shot(flight: float, aim: Vector2, other: bool) -> DuelClip:
 ## Looks after the arrow: the bow arm stays up for a moment, the weight comes forward, then the bow drops.
 static func _after_the_shot(c: DuelClip, t: float, aim: Vector2, cant: float, low: float) -> void:
 	c.key(t + 0.05, {&"hips": _v(0, -0.055 + low, 0.06), &"chest": _v(2 - 60.0 * low, -34, -4), &"weapon": _sight(aim + Vector2(0.0, 0.02), cant), &"hand_l": _at(-90.0, -0.30, 0.12, 1.0)}, DuelClip.OUT_HARD)
-	c.key(t + 0.20, {&"hand_l": _at(-84.0, -0.20, 0.02, 0.98), &"weapon": _aim(-cant, 0.86, 0.50, 0, -0.50, 0.86), &"hips": _v(0, -0.05 + low, 0.065), &"head": _v(2, 40, 0)}, DuelClip.SMOOTH)
+	c.key(t + 0.20, {&"hand_l": _at(-84.0, 0.12, 0.04, 1.01), &"weapon": _aim(-cant, 0.99, 0.06, 0, -0.50, 0.86), &"hips": _v(0, -0.05 + low, 0.065), &"head": _v(2, 40, 0)}, DuelClip.SMOOTH)
 
 
 static func _home(c: DuelClip, t: float) -> void:
@@ -292,7 +297,7 @@ static func block(_style: String) -> DuelClip:
 
 static func dodge(_style: String, more: float) -> DuelClip:
 	var c: DuelClip = DuelClips.dodge(more, DuelStyles.SWORD).without(HANDS)
-	c.key(0.15, {&"hand_l": _at(-58.0, 0.44, -0.34, 0.10), &"weapon": _aim(0.42, 0.88, 0.10, 0.2, -0.1, 0.9), &"hand_r": _at(-58.0, -0.62, -0.20, -0.44), &"two_hand": 0.0, &"draw": 0.0}, DuelClip.OUT)
+	c.key(0.15, {&"hand_l": _at(-58.0, 0.84, -0.34, 0.38), &"weapon": _aim(0.22, 0.88, 0.10, 0.2, -0.1, 0.9), &"hand_r": _at(-58.0, -0.62, -0.20, -0.44), &"two_hand": 0.0, &"draw": 0.0}, DuelClip.OUT)
 	c.key(0.46, {&"hand_l": _at(-46.0, 0.34, -0.44, 0.30), &"weapon": _aim(0.06, 0.92, 0.20, 0.0, -0.2, 1), &"hand_r": _at(-46.0, -0.46, -0.56, -0.10)}, DuelClip.SMOOTH)
 	c.key(0.74, {&"hand_r": null, &"hand_l": null, &"weapon": null, &"two_hand": null, &"draw": null}, DuelClip.SMOOTH)
 	return c

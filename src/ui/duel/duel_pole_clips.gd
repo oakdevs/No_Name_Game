@@ -123,7 +123,15 @@ static func guard(style: String, time: float, p: DuelPose) -> void:
 static func attack(style: String, crit: bool, a: float, rise: float, other: bool = false) -> DuelClip:
 	if not crit:
 		# From above or from the hip; whoever strikes twice does the other one next.
-		return _stab(style, a, rise) if (style == SPEAR) != other else _thrust(style, a, rise)
+		var c: DuelClip = _stab(style, a, rise) if (style == SPEAR) != other else _thrust(style, a, rise)
+		if DuelStyles.two_hands(style):
+			# Let the shaft run out of the leading hand. Holding on would pull the butt into the breastplate.
+			c.without([&"two_hand"])
+			c.key(0.27, {&"two_hand": &"stay"}, DuelClip.HOLD)
+			c.key(0.35, {&"two_hand": 0.0}, DuelClip.SMOOTH)
+			c.key(0.46, {&"two_hand": 0.0}, DuelClip.HOLD)
+			c.key(0.60, {&"two_hand": 1.0}, DuelClip.SMOOTH)
+		return c
 	match style:
 		SPEAR, LANTERN:
 			return _wheel(style, a, rise)
@@ -147,7 +155,7 @@ static func _thrust(style: String, a: float, rise: float) -> DuelClip:
 	if not both:
 		# The elbow goes out first, so that the shaft passes beside the chest.
 		c.key(0.12, {&"hand_r": _at(-46.0, -0.94, -0.34, -0.10), &"weapon": _aim(-0.10, 0.12, 1.0)}, DuelClip.IN)
-	c.key(0.22, {&"hand_r": _at(-76.0, -0.38 if both else -0.52, -0.42, -0.70), &"weapon": _aim(0.08, 0.06 + rise * 0.5, 1.0), &"apart": 0.40, &"slide": 0.0 if both else -0.14}, DuelClip.OUT)
+	c.key(0.22, {&"hand_r": _at(-76.0, -0.62, -0.42, -0.64), &"weapon": _aim(0.08, 0.06 + rise * 0.5, 1.0), &"apart": 0.40, &"slide": 0.0 if both else -0.14}, DuelClip.OUT)
 	if not both:
 		c.key(0.20, {&"hand_l": _at(-76.0, 0.20, -0.10, 0.80), &"shield": DuelPose.face(_v(0.10, 0.05, 1))}, DuelClip.OUT)
 	# The lunge: the front foot reaches out, the rear one pushes and is dragged along.
@@ -162,15 +170,15 @@ static func _thrust(style: String, a: float, rise: float) -> DuelClip:
 	c.key(0.36, {&"hips": _v(0, -0.115 + low, a), &"hips_rot": _v(17, 2, 0), &"stretch": 1.0}, DuelClip.LINEAR)
 	c.key(0.30, {&"chest": _v(6, -24, 2)}, DuelClip.LINEAR)
 	c.key(0.37, {&"chest": _v(14, 18, -4), &"head": _v(-8, -16, 0)}, DuelClip.IN)
-	c.key(0.29, {&"hand_r": _at(-46.0, -0.32, -0.46, -0.46), &"weapon": _aim(0.06, 0.02 + rise, 1.0), &"apart": 0.40}, DuelClip.IN)
-	c.key(0.36, {&"hand_r": _at(18.0, 0.10, -0.12, 1.04), &"weapon": _aim(0.04, 0.02 + rise, 1.0), &"apart": 0.14}, DuelClip.LINEAR)
+	c.key(0.29, {&"hand_r": _at(-46.0, -0.56, -0.46, -0.46), &"weapon": _aim(0.06, 0.02 + rise, 1.0), &"apart": 0.40}, DuelClip.IN)
+	c.key(0.36, {&"hand_r": _at(18.0, -0.16, -0.12, 1.04), &"weapon": _aim(0.04, 0.02 + rise, 1.0), &"apart": 0.14}, DuelClip.LINEAR)
 	if not both:
 		# The light swings back and gives the thrust its counterweight.
 		c.key(0.36, {&"hand_l": _at(18.0, 0.55, -0.35, -0.60), &"shield": DuelPose.face(_v(0.95, 0.05, 0.3))}, DuelClip.SMOOTH)
 	# A little deeper with the weight that arrives, a moment of stillness, then out along the same line.
 	c.key(0.41, {&"hips": _v(0, -0.125 + low, a + 0.035), &"chest": _v(16, 20, -4)}, DuelClip.OUT)
-	c.key(0.45, {&"hips": _v(0, -0.12 + low, a + 0.03), &"hand_r": _at(20.0, 0.10, -0.14, 1.02), &"weapon": _aim(0.04, 0.0 + rise, 1.0), &"chest": _v(15, 19, -4)}, DuelClip.SMOOTH)
-	c.key(0.53, {&"hand_r": _at(-30.0, -0.30, -0.46, -0.10), &"weapon": _aim(0.06, 0.06 + rise, 1.0), &"apart": 0.30}, DuelClip.IN)
+	c.key(0.45, {&"hips": _v(0, -0.12 + low, a + 0.03), &"hand_r": _at(20.0, -0.16, -0.14, 1.02), &"weapon": _aim(0.04, 0.0 + rise, 1.0), &"chest": _v(15, 19, -4)}, DuelClip.SMOOTH)
+	c.key(0.53, {&"hand_r": _at(-30.0, -0.46, -0.46, -0.10), &"weapon": _aim(0.06, 0.06 + rise, 1.0), &"apart": 0.30}, DuelClip.IN)
 	_withdraw(c, 0.54, a, both)
 	c.at(&"push", 0.24).at(&"swing", 0.27).at(&"land", 0.335).at(&"contact", 0.36).at(&"free", 0.82)
 	return c
@@ -198,9 +206,10 @@ static func _stab(style: String, a: float, rise: float) -> DuelClip:
 	if style == HALBERD:
 		# From low in front the shaft comes up past the chest, not through it.
 		c.key(0.07, {&"hand_r": _at(-58.0, -0.60, 0.0, -0.30)}, DuelClip.OUT)
-	c.key(0.21, {&"hand_r": _at(-64.0, -0.50, 0.44, -0.68), &"weapon": _aim(0.12, 0.02 + rise * 0.4, 1.0, 0.0, 1.0, 0.0), &"slide": -0.24}, DuelClip.OUT)
+	c.key(0.21, {&"hand_r": _at(-64.0, -0.62, 0.44, -0.68), &"weapon": _aim(0.12, 0.02 + rise * 0.4, 1.0, 0.0, 1.0, 0.0), &"slide": -0.24}, DuelClip.OUT)
 	if both:
 		c.key(0.20, {&"apart": 0.30}, DuelClip.OUT)
+		c.key(0.35, {&"apart": 0.12}, DuelClip.IN)
 	else:
 		c.key(0.20, {&"hand_l": _v(-0.06, -0.16, 0.98), &"shield": DuelPose.face(_v(0.06, 0.10, 1))}, DuelClip.OUT)
 	c.step(&"foot_l", 0.17, 0.315, _v(0.03, 0.0, a + 0.18), 0.08, DuelClip.SMOOTH)
@@ -214,13 +223,13 @@ static func _stab(style: String, a: float, rise: float) -> DuelClip:
 	c.key(0.37, {&"hips": _v(0, -0.10, a), &"hips_rot": _v(18, 12, 0), &"stretch": 0.98}, DuelClip.LINEAR)
 	c.key(0.29, {&"chest": _v(-12, -24, 4)}, DuelClip.LINEAR)
 	c.key(0.375, {&"chest": _v(18, 18, -6), &"head": _v(-10, -20, 0)}, DuelClip.IN)
-	c.key(0.30, {&"hand_r": _at(-50.0, -0.24, 0.70, -0.36), &"weapon": _aim(0.05, -0.10 + rise, 1.0, 0.0, 1.0, 0.0)}, DuelClip.IN)
-	c.key(0.37, {&"hand_r": _at(30.0, 0.06, 0.34, 1.02), &"weapon": _aim(0.05, -0.30 + rise, 1.0, 0.0, 1.0, 0.0)}, DuelClip.LINEAR)
+	c.key(0.30, {&"hand_r": _at(-50.0, -0.46, 0.70, -0.36), &"weapon": _aim(0.05, -0.10 + rise, 1.0, 0.0, 1.0, 0.0)}, DuelClip.IN)
+	c.key(0.37, {&"hand_r": _at(30.0, -0.20, 0.34, 1.02), &"weapon": _aim(0.05, -0.30 + rise, 1.0, 0.0, 1.0, 0.0)}, DuelClip.LINEAR)
 	if not both:
 		c.key(0.38, {&"hand_l": _v(0.34, -0.40, 0.62), &"shield": DuelPose.face(_v(0.55, 0.05, 0.8))}, DuelClip.SMOOTH)
-	c.key(0.42, {&"hips": _v(0, -0.115, a + 0.035), &"chest": _v(22, 20, -6), &"hand_r": _at(32.0, 0.06, 0.22, 1.02), &"weapon": _aim(0.05, -0.34 + rise, 1.0, 0.0, 1.0, 0.0)}, DuelClip.OUT)
+	c.key(0.42, {&"hips": _v(0, -0.115, a + 0.035), &"chest": _v(22, 20, -6), &"hand_r": _at(32.0, -0.20, 0.22, 1.02), &"weapon": _aim(0.05, -0.34 + rise, 1.0, 0.0, 1.0, 0.0)}, DuelClip.OUT)
 	c.key(0.46, {&"hips": _v(0, -0.11, a + 0.03), &"chest": _v(20, 19, -6)}, DuelClip.SMOOTH)
-	c.key(0.46, {&"hand_r": _at(32.0, 0.06, 0.22, 1.0)}, DuelClip.SMOOTH)
+	c.key(0.46, {&"hand_r": _at(32.0, -0.20, 0.22, 1.0)}, DuelClip.SMOOTH)
 	c.key(0.53, {&"hand_r": _at(-20.0, -0.40, 0.30, 0.10), &"weapon": _aim(0.06, -0.10 + rise, 1.0, 0.0, 1.0, 0.0)}, DuelClip.SMOOTH)
 	_withdraw(c, 0.54, a, both)
 	c.at(&"push", 0.22).at(&"swing", 0.28).at(&"land", 0.315).at(&"contact", 0.37).at(&"free", 0.82)
@@ -288,9 +297,10 @@ static func _wheel(style: String, a: float, rise: float) -> DuelClip:
 	c.key(0.46, {&"chest": _v(4, -14, 0), &"head": _v(0, 14, 0)}, DuelClip.SMOOTH)
 	c.key(0.60, {&"chest": _v(2, -24, 0), &"head": _v(0, 20, 0)}, DuelClip.SMOOTH)
 	c.key(0.67, {&"chest": _v(10, 16, -4), &"head": _v(-4, -18, 0)}, DuelClip.IN)
+	# A long spear has to stand steeper, or its point reaches the opponent during the turn.
 	# Hand and shaft are given for a body that turns with them.
-	c.key(0.47, {&"hand_r": _v(-0.66, -0.30, -0.16), &"weapon": _level(-60.0, 0.85)}, DuelClip.IN)
-	c.key(0.52, {&"hand_r": _v(-0.72, -0.22, -0.10), &"weapon": _level(40.0, 0.90)}, DuelClip.LINEAR)
+	c.key(0.47, {&"hand_r": _v(-0.66, -0.30, -0.16), &"weapon": _level(-60.0, 1.25)}, DuelClip.IN)
+	c.key(0.52, {&"hand_r": _v(-0.72, -0.22, -0.10), &"weapon": _level(40.0, 1.30)}, DuelClip.LINEAR)
 	c.key(0.57, {&"hand_r": _v(-0.92, -0.16, 0.00), &"weapon": _level(140.0, -0.04)}, DuelClip.LINEAR)
 	c.key(0.62, {&"hand_r": _v(-0.90, -0.12, 0.20), &"weapon": _level(256.0, -0.02 + rise * 0.6)}, DuelClip.LINEAR)
 	c.key(0.665, {&"hand_r": _at(28.0, -0.06, -0.06, 0.98), &"weapon": _level(357.0, -0.02 + rise)}, DuelClip.LINEAR)
@@ -468,7 +478,7 @@ static func block(with_shield: bool, style: String, up: float, across: float) ->
 	var hit: float = DuelClips.BLOCK_LEAD
 	var c: DuelClip = DuelClips.block(with_shield, DuelStyles.SWORD, up, across).without([&"hand_r", &"weapon", &"slide"])
 	if with_shield:
-		c.key(hit - 0.02, {&"hand_r": _at(-30.0, -0.80, -0.44, -0.30), &"weapon": _aim(-0.42, 0.84, -0.20, 0.0, 0.2, 1.0)}, DuelClip.OUT)
+		c.key(hit - 0.02, {&"slide": -0.04, &"hand_r": _at(-30.0, -0.88, -0.44, -0.30), &"weapon": _aim(-0.42, 0.84, -0.20, 0.0, 0.2, 1.0)}, DuelClip.OUT)
 	else:
 		var post: Vector3 = _at(-4.0, 0.16, -0.50, 0.96)
 		c.key(hit - 0.02, {&"hand_r": post, &"weapon": _aim(-0.10, 0.97, 0.24, 0.0, -0.2, 1.0), &"apart": 0.26, &"slide": 0.0}, DuelClip.OUT)
@@ -485,11 +495,11 @@ static func block(with_shield: bool, style: String, up: float, across: float) ->
 static func dodge(style: String, more: float) -> DuelClip:
 	var c: DuelClip = DuelClips.dodge(more, DuelStyles.SWORD).without(HANDS)
 	if DuelStyles.two_hands(style):
-		c.key(0.15, {&"hand_r": _at(-58.0, -0.76, -0.40, 0.06), &"weapon": _aim(-0.30, 0.92, -0.16, 0.0, 0.3, 0.9), &"apart": 0.24}, DuelClip.OUT)
+		c.key(0.15, {&"slide": 0.06, &"hand_r": _at(-58.0, -0.76, -0.40, 0.06), &"weapon": _aim(-0.30, 0.92, -0.16, 0.0, 0.3, 0.9), &"apart": 0.24}, DuelClip.OUT)
 	else:
 		c.key(0.15, {&"hand_r": _at(-56.0, -0.62, -0.36, -0.40), &"weapon": _aim(-0.30, 0.86, -0.42, 0.0, 0.4, 0.9)}, DuelClip.OUT)
 		c.key(0.14, {&"hand_l": _v(0.34, -0.42, 0.12), &"shield": DuelPose.face(_v(0.55, 0.1, 0.8))}, DuelClip.OUT)
-	c.key(0.46, {&"hand_r": _at(-46.0, -0.46, -0.50, -0.14), &"weapon": _aim(-0.10, 0.70, 0.62)}, DuelClip.SMOOTH)
+	c.key(0.46, {&"hand_r": _at(-46.0, -0.90, -0.46, -0.14), &"weapon": _aim(-0.24, 0.70, 0.62)}, DuelClip.SMOOTH)
 	c.key(0.74, {&"hand_r": null, &"hand_l": null, &"weapon": null, &"shield": null, &"apart": null, &"slide": null}, DuelClip.SMOOTH)
 	return c
 
@@ -518,6 +528,7 @@ static func victory(style: String) -> DuelClip:
 	var c: DuelClip = DuelClips.victory(DuelStyles.SWORD).without(HANDS)
 	match style:
 		SPEAR:
+			c.key(0.14, {&"slide": 0.0}, DuelClip.OUT)
 			c.key(0.38, {&"hand_r": _v(-0.34, 0.92, 0.22), &"weapon": _aim(-0.24, 0.96, 0.10, 0.0, 0.0, 1.0), &"hand_l": _v(0.10, -0.42, 0.80), &"shield": DuelPose.face(_v(0.2, 0.1, 1))}, DuelClip.OVERSHOOT)
 		HALBERD:
 			# Thrown onto the shoulder.

@@ -141,6 +141,7 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("magic_of_every_tome", func() -> void: _test_table(t))
 	t.run_case("magic_arrives_when_the_target_reacts", func() -> void: _test_spells(t))
 	t.run_case("magic_hands_stay_on_the_staff", func() -> void: _test_hands(t))
+	t.run_case("magic_clear_windup", func() -> void: _test_windup(t))
 	t.run_case("magic_replay_is_the_same", func() -> void: _test_replay(t))
 	t.run_case("magic_stays_in_the_picture", func() -> void: _duels()._test_framing(t))
 	t.run_case("magic_nothing_goes_under_the_ground", func() -> void: _duels()._test_ground(t))
@@ -303,3 +304,43 @@ func _test_table(t: TestContext) -> void:
 
 static func _weapon(d: Dictionary) -> ItemDef:
 	return ItemDef.from_dict(d)
+
+
+## An orb may pass beside the hood in depth and still disappear behind it
+## in the side view. Keep it ahead of the face as the arm draws back.
+func _test_windup(t: TestContext) -> void:
+	for key: String in ["malakor", "zogzog"]:
+		var a: DuelActor = DuelActor.new()
+		a.setup(key, "enemy", DuelStyles.TOME, false, 1.3)
+		for other: bool in [false, true]:
+			var c: DuelClip = DuelMagicClips.attack(a.style, false, 0.2, Vector2.ZERO, other)
+			var forward: float = INF
+			var face: float = INF
+			var belt: float = INF
+			var hand: float = -INF
+			for frame: int in range(ceili(c.length * 60.0)):
+				var time: float = frame / 60.0
+				a.solve_clip(c, time)
+				var grip: float = INF
+				for point: Vector3 in a.rig.outline(["weapon"]):
+					face = minf(face, a.rig.distance_to("head", point))
+					belt = minf(belt, a.rig.distance_to("hips", point))
+					if key == "malakor":
+						grip = minf(grip, a.rig.distance_to("hand_r", point))
+				hand = maxf(hand, grip)
+				if time >= c.time_of(&"charge") and time <= c.time_of(&"release"):
+					forward = minf(forward, (a.focus() - a.bone("head")).dot(a.facing()))
+			t.assert_gt(face, 0.0, key + " keeps the weapon outside the face")
+			t.assert_gt(belt, -0.005, key + " keeps the butt outside the belt")
+			if key == "malakor":
+				t.assert_gt(forward, 0.05, "the gathering light stays in front of the hood")
+				t.assert_lt(hand, 0.005, "the book rests on the palm")
+		var win: DuelClip = DuelMagicClips.victory(a.style, -1.0)
+		var room: float = INF
+		for frame: int in range(36):
+			a.solve_clip(win, frame / 60.0)
+			for point: Vector3 in a.rig.outline(["weapon"]):
+				for part: String in ["head", "chest"]:
+					room = minf(room, a.rig.distance_to(part, point))
+		t.assert_gt(room, 0.0, key + " lifts the weapon clear in victory")
+		a.free()

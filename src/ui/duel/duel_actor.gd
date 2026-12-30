@@ -221,7 +221,10 @@ func fitted_attack(crit: bool, stop: Vector3, point_first: bool = false, through
 				mark = maxf(mark, q.x * side)
 		var short: float = stop.x * side - mark
 		_approach += short / rig.size
-		if DuelStyles.is_pole(style):
+		# A halberd coming down like an axe lands on its edge. Raising or lowering
+		# the point of a thrust cannot bring that edge down to a smaller opponent.
+		var chop: bool = clip.moments.has(&"lift") and not clip.thrust and not upward and stop.y < rig.height * 0.5
+		if DuelStyles.is_pole(style) and not chop:
 			var fist: Vector3 = bone("hand_" + rig.weapon_side)
 			rise = clampf(rise + (stop.y - tip.y) / maxf(absf(tip.x - fist.x), 0.3), -MAX_RISE, STEEP if upward else MAX_RISE)
 			if beside != 0.0:
@@ -234,7 +237,9 @@ func fitted_attack(crit: bool, stop: Vector3, point_first: bool = false, through
 			if beside == 0.0:
 				var off: float = edge.y - stop.y
 				off -= clampf(off, -leeway, leeway)
-				tilt = clampf(tilt + rad_to_deg(off / reach), -MAX_TILT, MAX_TILT)
+				# A long haft is held in both fists and can only tip a little.
+				var limit: float = 8.0 if DuelStyles.is_pole(style) else MAX_TILT
+				tilt = clampf(tilt + rad_to_deg(off / reach), -limit, limit)
 			else:
 				# Up to the rider, across to him, and level: else the point would be in the horse's back.
 				leap = clampf(leap + (stop.y - edge.y) / rig.size, 0.0, MAX_LEAP)

@@ -10,6 +10,7 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("Dolgrim | bolt and lock", func() -> void: _cycle(t))
 	t.run_case("Dolgrim | release to contact", func() -> void: _exchanges(t))
 	t.run_case("Dolgrim | working crank", func() -> void: _hardware(t))
+	t.run_case("Dolgrim | sleeve and bolt", func() -> void: _reload(t))
 
 
 func _motion(t: TestContext) -> void:
@@ -262,3 +263,34 @@ func _hardware(t: TestContext) -> void:
 	t.assert_lt(furthest, 0.001)
 	t.assert_gt(absf(turn), deg_to_rad(330))
 	actor.free()
+
+
+## The bell of each sleeve surrounds the arm even when it goes over the head.
+## Measure at the model's hem, and check the bolt itself as it comes out of the quiver.
+func _reload(t: TestContext) -> void:
+	var a: DuelActor = DuelActor.new()
+	a.setup("dolgrim", "player", STYLE, true, 1.3)
+	var r: DuelRig = a.rig
+	var c: DuelClip = DuelClips.shot(STYLE, false, 0.18, Vector2.ZERO, false, false)
+	var offset: float = 0.0
+	var shortest: float = INF
+	var gap: float = 0.0
+	for i: int in range(ceili(c.length * 60)):
+		var at: float = i * FRAME
+		a.solve_clip(c, at)
+		for side: String in ["l", "r"]:
+			var sleeve: String = "pauldron_" + side
+			var hem: Vector3 = Vector3(0.184 if side == "l" else -0.184, 0.468, -0.012) * r.size
+			hem = r.bone_transform(sleeve) * (hem - r.rest_position(sleeve))
+			var arm: Vector3 = Geometry3D.get_closest_point_to_segment(hem, r.bone_position("uarm_" + side), r.bone_position("farm_" + side))
+			offset = maxf(offset, hem.distance_to(arm))
+		if at >= c.time_of(&"take") and a.probed_pose().two_hand < 0.8:
+			var bolt: Transform3D = a.arrow_at(a.probed_pose())
+			var tip: Vector3 = bolt * (Vector3.UP * a.arrow_long)
+			var hand: Vector3 = a.bone("hand_r")
+			shortest = minf(shortest, tip.distance_to(bolt.origin))
+			gap = maxf(gap, hand.distance_to(Geometry3D.get_closest_point_to_segment(hand, bolt.origin, tip)))
+	t.assert_lt(offset, 0.02, "upper sleeve stays around the arm")
+	t.assert_gt(shortest, 0.10, "the bolt shows beyond the glove")
+	t.assert_lt(gap, 0.025, "bolt in the fist until it meets the rail")
+	a.free()

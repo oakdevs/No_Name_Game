@@ -167,6 +167,11 @@ class StockRig extends DuelRig:
 			var wrist: Vector3 = bone_position("hand_r").lerp(loose, p.limp)
 			_solve_arm("r", Vector3.ZERO, chest, chest_b, wrist, p.weapon.slerp(p.shield, p.limp), true, 1.0)
 
+		# The soft upper sleeve hangs from the shoulder bone.
+		# Carry its hem with the upper arm as the hand turns the wheel.
+		for side: String in ["l", "r"]:
+			_xf[_id["pauldron_" + side]].basis = _xf[_id["uarm_" + side]].basis
+
 	func _bend_bow(_p: DuelPose) -> void:
 		var p: DuelPose = _stock_pose
 		var stock: Transform3D = bone_transform("weapon")
@@ -187,11 +192,11 @@ class StockRig extends DuelRig:
 			return Transform3D(Basis(DuelPose.aim(way, -stock.basis.z)), rail)
 		# Draw point first from the quiver. Only the exposed shaft shows.
 		var travel: float = clampf(on_string * 2, 0, 1)
-		var seat: float = smoothstep(0.52, 1.0, on_string)
+		var seat: float = smoothstep(0.72, 1.0, on_string)
 		var up: Vector3 = Vector3(-0.36, 0.93, -0.05).normalized()
 		var dir: Vector3 = up.slerp(way, smoothstep(0.10, 0.68, on_string))
-		var exposed: float = lerpf(0.16, 1.0, travel)
-		var behind: float = lerpf(0.045, 0.17, travel) * size
+		var exposed: float = lerpf(0.55, 1.0, travel)
+		var behind: float = lerpf(0.10, 0.15, travel) * size
 		var nock: Vector3 = (bone_position("hand_r") - dir * behind).lerp(rail, seat)
 		var axis: Basis = Basis(DuelPose.aim(dir, -stock.basis.z))
 		axis.y *= exposed

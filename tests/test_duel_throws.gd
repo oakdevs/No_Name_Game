@@ -72,6 +72,14 @@ func _measure(t: TestContext, a: DuelActor, b: DuelActor, outcome: String, crit:
 	var plan: DuelExchange = DuelExchange.new(a, b, outcome, crit, false)
 	t.assert_true(plan.shot, label + ": is thrown")
 	t.assert_gt(plan.contact, plan.release + 0.10, label + ": it can be seen flying")
+	if not crit and outcome == "hit" and a.rig.key in ["bram", "thrain"] and b.rig.key == "knight_boss":
+		var room: float = INF
+		for frame: int in range(ceili(plan.release * 120.0)):
+			plan.solve(frame / 120.0)
+			for point: Vector3 in a.rig.outline(["weapon"]):
+				for part: String in ["chest", "head", "hips"]:
+					room = minf(room, a.rig.distance_to(part, point))
+		t.assert_gt(room, 0.0, label + ": the butt passes outside the body")
 	plan.solve(plan.release)
 	var hand: Transform3D = a.arrow_at(a.current_pose())
 	var leaves: Transform3D = plan.arrow_at(plan.release)

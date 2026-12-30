@@ -392,6 +392,11 @@ func _over_the_head() -> Vector3:
 	for q: Vector3 in target.outline(["head", "chest"]):
 		top = maxf(top, q.y)
 		front = maxf(front, q.x * ahead)
+	# A missed javelin starts falling as soon as the point passes. Allow for the drop
+	# until the butt has gone over the rider as well.
+	if not crit and attacker.throws and not tumbles and target.style == DuelStyles.WYVERN:
+		var past: float = long / speed()
+		top += 0.5 * DuelArrow.GRAVITY * past * past
 	# At a rider it comes from below, and he leans far forward: it has to be high enough where it meets him first.
 	return Vector3(front * ahead if target.rig.mount != null else target.position.x, top + OVER_THE_HEAD, 0.0)
 
@@ -502,6 +507,9 @@ func _follow_the_recoil() -> void:
 		var depth: float = TOUCH if attack.thrust or DuelStyles.is_mounted(attacker.style) else -0.005
 		if attacker.rig.size > DuelMount.GIANT:
 			depth = maxf(depth, INTO_THE_SMALL)
+		# A tall swordsman cuts down over the brow. Let the edge follow the head as it rocks away.
+		if not crit and attacker.style == DuelStyles.SWORD and attacker.rig.size > target.rig.size:
+			depth = maxf(depth, DEPTH * (attacker.rig.size - target.rig.size) + TOUCH)
 		if DuelStyles.is_mounted(target.style):
 			depth = INTO_THE_SADDLE
 		var over: float = minf(gap + depth, _room_behind())

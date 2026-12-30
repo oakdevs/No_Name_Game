@@ -591,13 +591,20 @@ func _solve_arms(p: DuelPose, chest: int, chest_b: Basis) -> void:
 		if p.plant > 0.001:
 			# The blade is stuck: swing the shaft towards the hand and move the hand onto it.
 			var grip: Vector3 = _xf[_parent[wi]].origin
+			# When the elbow is straight the hand can no longer follow the haft.
+			# Turn it towards the shoulder before the arm runs out of reach.
+			var shoulder: Vector3 = _xf[_id["uarm_" + w]].origin
+			var reach: float = _arm_length(w) * 1.17
 			var free: Basis = Basis(held)
 			var turned: Basis = free
 			for _pass: int in range(4):
 				turned = Basis(_arc(free * (p.plant_on + Vector3.UP * slide), p.plant_at - grip)) * free
 				# The butt of a long shaft has to stay above the ground as well.
 				var sunk: float = _under(wi, Transform3D(turned, p.plant_at - turned * p.plant_on))
-				if sunk < 0.0005:
+				var to_hand: Vector3 = p.plant_at - turned * (p.plant_on + Vector3.UP * slide) - shoulder
+				if to_hand.length() > reach:
+					grip = shoulder + to_hand.limit_length(reach)
+				elif sunk < 0.0005:
 					break
 				grip.y += sunk * 1.1
 			held = held.slerp(turned.get_rotation_quaternion(), p.plant)
@@ -1217,7 +1224,13 @@ func _keep_out(probe: _Probe) -> bool:
 		var q: Vector3 = s.inverse * at
 		if not beside and not s.box.has_point(q):
 			continue
-		var room: float = probe.room[k] + (maxf(_spare, CAPE_ROOM) if c.is_cape else 0.0)
+		var room: float = probe.room[k]
+		if c.is_cape:
+			# On a larger figure the folds at the hem are deeper by the same proportion.
+			var hem: float = CAPE_ROOM + c.radius * maxf(0.0, size - 1.0)
+			if s.bone == _id["foot_r"] or s.bone == _id["foot_l"]:
+				hem += 0.01
+			room += maxf(_spare, hem)
 		var last: int = probe.clear[k]
 		var still_clear: bool = room - q.dot(_directions[last]) + s.reach[last] < 0.0015
 		if still_clear and not beside:

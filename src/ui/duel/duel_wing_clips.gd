@@ -282,7 +282,7 @@ static func _dive(a: float, rise: float, crit: bool) -> DuelClip:
 	c.key(tc - 0.08, {&"weapon": _aim(0.16, slope, 1.0), &"hand_r": _v(-0.46, -0.48, -0.28), &"chest": _v(18, -2, 0), &"hips_rot": _v(14, 0, 0)}, DuelClip.SMOOTH)
 	c.key(tc, {&"weapon": _aim(0.21, slope, 1.0), &"hand_r": _v(-0.34, -0.42, 0.64), &"chest": _v(20, 20, 0), &"hips_rot": _v(16, 4, 0), &"head": _v(-14, -18, 0), &"hips": _v(0, 0.030, 0.045)}, DuelClip.IN_HARD)
 	c.at(&"swing", tc - 0.16).at(&"contact", tc)
-	_past(c, tc, a)
+	_past(c, tc, a, crit)
 	return c
 
 
@@ -292,7 +292,7 @@ static func _paws(c: DuelClip, t: float, up: float, ahead: float = 0.0) -> void:
 
 
 ## After the contact: the wings snap open, it is carried past the target on the near side, turns there and flies home.
-static func _past(c: DuelClip, tc: float, a: float) -> void:
+static func _past(c: DuelClip, tc: float, a: float, crit: bool) -> void:
 	var low: float = c.tracks[&"ride"].back()[1].y
 	var home: float = tc + 0.70 + 0.10 * a
 	var there: float = home + 0.30
@@ -300,8 +300,12 @@ static func _past(c: DuelClip, tc: float, a: float) -> void:
 	# The flight goes on from the speed of the dive, so the line begins a little before the contact.
 	var from: float = c.tracks[&"ride"].back()[0]
 	assert(absf(from - tc) < 0.001)
+	# Start back before the downstroke. At the near edge of the turn even a wing well in front of
+	# the other fighter can sweep across the face in the picture.
+	var back: float = 0.0 if crit else minf(0.90, a * 0.48)
 	_join(c, &"ride", tc, _v(-0.60, 0.3, 3.2), [
-		[tc + 0.12, _v(-0.32, 0.24 + low, a + 0.14)], [tc + 0.27, _v(-0.84, 0.62 + low, a + 0.06)], [tc + 0.42, _v(-1.02, 0.70 + low * 0.5, a - 0.12)], [tc + 0.58, _v(-0.86, 0.58, a * 0.72 - 0.16)],
+		[tc + 0.12, _v(-0.32, 0.24 + low, a + 0.14)], [tc + 0.27, _v(-0.84, 0.62 + low, a + 0.06 - 0.36 * back)],
+		[tc + 0.42, _v(-1.02, 0.70 + low * 0.5, a - 0.12 - back)], [tc + 0.58, _v(-0.86, 0.58, a * 0.72 - 0.16 - 0.64 * back)],
 		[home, _v(-0.16, HOVER + 0.10, 0.02)], [there, _v(0.0, HOVER, 0.0)],
 	])
 	_join(c, &"ride_rot", tc, _v(-60, -30, 0), [

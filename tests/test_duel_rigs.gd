@@ -437,6 +437,10 @@ static func _touches(weapon: PackedVector2Array, body: Dictionary, parts: Array[
 
 
 func run_tests(t: TestContext) -> void:
+	t.run_case("duel_weapon_returns_clear", func() -> void: _test_withdrawal(t))
+	t.run_case("duel_salute_clears_the_face", func() -> void: _test_salute(t))
+	t.run_case("duel_bow_returns_outside_knee", func() -> void: _test_bow_reset(t))
+	t.run_case("duel_whole_shafts_clear_the_body", func() -> void: _test_whole_shaft(t))
 	t.run_case("duel_rigs_are_complete", func() -> void: _test_rigs(t))
 	t.run_case("duel_blows_reach_the_target", func() -> void: _test_reach(t))
 	t.run_case("duel_planted_feet_do_not_slide", func() -> void: _test_feet(t))
@@ -1246,13 +1250,16 @@ func _test_pairings(t: TestContext) -> void:
 			# Shots are looked at in _test_shots.
 			if one == other or DuelStyles.is_bow(_Play.style_of(one)) or not DuelRig.has_model(_Play.model_of(one)) or not DuelRig.has_model(_Play.model_of(other)):
 				continue
+			# Planning only poses the bones. Put them back between blows and load each pair just once.
+			var a: DuelActor = _actor(_Play.model_of(one), _Play.style_of(one), true)
+			var b: DuelActor = _actor(_Play.model_of(other), _Play.style_of(other), false)
 			for blow: Array in [["hit", false, false], ["hit", true, false], ["block", false, false], ["miss", false, false], ["miss", true, false], ["hit", false, true], ["block", false, true], ["miss", false, true]]:
-				var a: DuelActor = _actor(_Play.model_of(one), _Play.style_of(one), true)
 				a.other_way = blow[2]
-				var b: DuelActor = _actor(_Play.model_of(other), _Play.style_of(other), false)
 				_check_pairing(t, a, b, blow[0], blow[1])
-				a.free()
-				b.free()
+				a.restore()
+				b.restore()
+			a.free()
+			b.free()
 
 
 func _check_pairing(t: TestContext, a: DuelActor, b: DuelActor, what: String, crit: bool) -> void:
@@ -1285,13 +1292,24 @@ func _check_pairing(t: TestContext, a: DuelActor, b: DuelActor, what: String, cr
 			if i == 0 and time > plan.contact - 0.05 and what != "miss":
 				continue
 			var foe: DuelActor = b if i == 0 else a
-			for k: int in range(9):
-				var q: Vector3 = who.bone("weapon_tip").lerp(who.bone("hand_" + who.rig.weapon_side), float(k) / 9.0)
-				for part: String in ["head", "chest", "hips"]:
-					var deep: float = -_depth_line(foe, part, q)
-					if deep > through:
-						through = deep
-						part_hit = "%s at %.2f of %.2f" % [part, time, plan.contact]
+			var tip_at: Vector3 = who.bone("weapon_tip")
+			var fist_at: Vector3 = who.bone("hand_" + who.rig.weapon_side)
+			for part: String in ["head", "chest", "hips"]:
+				var bone: int = foe.rig._id[part]
+				var back: Transform3D = (foe.transform * foe.rig._xf[bone]).affine_inverse()
+				for solid: DuelRig._Solid in foe.rig._solids:
+					if solid.bone != bone:
+						continue
+					# All six faces of the box are among the hull directions. A point outside
+					# this padded box cannot add to the depth of penetration.
+					for k: int in range(9):
+						var local: Vector3 = back * tip_at.lerp(fist_at, float(k) / 9.0)
+						if not solid.box.has_point(local):
+							continue
+						var deep: float = -foe.rig._distance(solid, local)
+						if deep > through:
+							through = deep
+							part_hit = "%s at %.2f of %.2f" % [part, time, plan.contact]
 	t.assert_true(off < 0.05, "%s: both hands stay on the shaft (%.2f m off)" % [name, off])
 	t.assert_true(through < 0.02, "%s: no weapon goes through the other (%s, %.2f m)" % [name, part_hit, through])
 
@@ -1303,3 +1321,133 @@ static func _depth_line(who: DuelActor, part: String, at: Vector3) -> float:
 		if solid.bone == b:
 			return who.rig._distance(solid, (who.transform * who.rig._xf[b]).affine_inverse() * at)
 	return INF
+
+
+## A hilt can clear the hood while the cuff below it goes through the face.
+func _test_salute(t: TestContext) -> void:
+	for key: String in ["corvin", "ishiro", "cedric", "rowan", "ice_king", "torgal", "armory_reaver"]:
+		if not DuelRig.has_model(key):
+			continue
+		var who: DuelActor = _actor(key, "axe" if key in ["torgal", "armory_reaver"] else "sword", true)
+		who.advance(0.0)
+		var clip: DuelClip = DuelClips.victory(who.style)
+		var gap: float = INF
+		for i: int in range(34):
+			who.solve_clip(clip, i * FRAME)
+			for q: Vector3 in who.rig.outline(["weapon", "hand_r", "farm_r"]):
+				gap = minf(gap, who.rig.distance_to("head", q))
+		t.assert_gt(gap, 0.0, "%s: the salute clears the face" % key)
+		who.free()
+
+
+## The far end of the haft, below both hands, must pass outside the belt as the blade comes up.
+func _test_withdrawal(t: TestContext) -> void:
+	for key: String in ["oswin", "torgal", "brug_chieftain", "armory_reaver", "brigand_1", "crag", "trial_reaver", "corvin", "ishiro", "thrain", "orc_warlord", "samira"]:
+		if not DuelRig.has_model(key):
+			continue
+		var sword: bool = key in ["corvin", "ishiro", "samira"]
+		var who: DuelActor = _actor(key, "sword" if sword else "axe", true)
+		var other: DuelActor = _actor("rowan", "sword", false)
+		var across: Transform3D = other.transform.affine_inverse() * who.transform
+		who.advance(0.0)
+		other.advance(0.0)
+		var plan: DuelExchange = DuelExchange.new(who, other, "hit", false, false)
+		var gap: float = INF
+		for i: int in range(ceili(plan.attack.length / FRAME)):
+			var time: float = i * FRAME
+			plan.solve(time)
+			for q: Vector3 in who.rig.outline(["weapon_l"]):
+				for part: String in ["head", "chest", "hips", "thigh_l"]:
+					gap = minf(gap, who.rig.distance_to(part, q))
+			for q: Vector3 in who.rig.outline(["weapon"]):
+				for part: String in ["head", "chest", "hips"]:
+					gap = minf(gap, who.rig.distance_to(part, q))
+				if not sword:
+					gap = minf(gap, who.rig.distance_to("thigh_r", q))
+				if not sword and time >= 0.54 and time <= 0.90:
+					for part: String in ["shin_r", "thigh_r", "foot_r", "shin_l", "thigh_l", "foot_l"]:
+						gap = minf(gap, other.rig.distance_to(part, across * q))
+				if time > 0.65:
+					gap = minf(gap, who.rig.distance_to("shin_r", q))
+		if not sword:
+			var duck: DuelClip = DuelClips.dodge(0.0, who.style)
+			for i: int in range(ceili(duck.length / FRAME)):
+				who.solve_clip(duck, i * FRAME)
+				for q: Vector3 in who.rig.outline(["weapon"]):
+					gap = minf(gap, who.rig.distance_to("thigh_r", q))
+		t.assert_gt(gap, -0.005, "%s: weapon clears the body (%.3f m)" % [key, gap])
+		who.free()
+		other.free()
+
+
+## Both ends matter. The butt can pass through the chest even when the point is well clear.
+func _test_whole_shaft(t: TestContext) -> void:
+	for key: String in ["trial_commander", "boneguard", "draven", "krex", "highland_scaleblade", "knight_boss", "eira", "sigrun"]:
+		if not DuelRig.has_model(key):
+			continue
+		var who: DuelActor = _actor(key, "lantern" if key == "draven" else "pike", false)
+		var other: DuelActor = _actor("rowan", "sword", true)
+		for action: String in ["thrust", "second", "dodge", "victory", "block"]:
+			who.other_way = action == "second"
+			var clip: DuelClip
+			if action == "victory":
+				clip = DuelClips.victory(who.style)
+			elif action == "block":
+				clip = DuelClips.block(who.rig.has_shield, who.style)
+			elif action == "dodge":
+				clip = DuelClips.dodge(0.0, who.style)
+			else:
+				clip = DuelExchange.new(who, other, "hit", false, false).attack
+			var gap: float = INF
+			for i: int in range(int(minf(clip.length, 1.0) * 60.0) + 1):
+				who.solve_clip(clip, i / 60.0)
+				var held: Transform3D = who.rig.bone_transform("weapon")
+				var butt: Vector3 = held.origin - held.basis.y * who.rig.butt
+				var tip: Vector3 = who.rig.bone_position("weapon_tip")
+				for part: String in ["head", "chest", "hips"]:
+					var body: Vector3 = who.rig.bone_position(part)
+					for j: int in range(33):
+						var at: Vector3 = butt.lerp(tip, j / 32.0)
+						if at.distance_squared_to(body) < 0.25:
+							gap = minf(gap, who.rig.distance_to(part, at))
+			t.assert_true(gap > -0.005, "%s: %s keeps the whole shaft clear of the body (%.3f m)" % [key, action, gap])
+		who.free()
+		other.free()
+
+
+## When the leading foot comes back after a shot, its toe waits for the foot to lift.
+## The bow comes around the knee as the archer settles back into the guard.
+func _test_bow_reset(t: TestContext) -> void:
+	for key: String in ["lyra", "archer_1"]:
+		var actor: DuelActor = DuelActor.new()
+		actor.setup(key, "player", DuelStyles.BOW, true, 1.3)
+		var shot: DuelClip = DuelClips.shot(actor.style, false, 0.2, Vector2.ZERO, false, false)
+		var gap: float = INF
+		var slip: float = 0.0
+		actor.solve_clip(shot, 0.36)
+		var plant: Vector3 = actor.bone("foot_l")
+		var shaft: float = INF
+		for frame: int in range(ceili(shot.time_of(&"take") / FRAME), ceili(shot.time_of(&"release") / FRAME)):
+			actor.solve_clip(shot, frame * FRAME)
+			var arrow: Transform3D = actor.transform.affine_inverse() * actor.arrow_at(actor.probed_pose())
+			for j: int in range(25):
+				var point: Vector3 = arrow * Vector3(0, actor.arrow_long * j / 24.0, 0)
+				shaft = minf(shaft, actor.rig.distance_to("chest", point))
+		t.assert_gt(shaft, 0.0, key + " draws the arrow outside the chest")
+		for frame: int in range(22, ceili(shot.length * 60)):
+			var time: float = frame / 60.0
+			actor.solve_clip(shot, time)
+			if time < 0.96:
+				slip = maxf(slip, actor.bone("foot_l").distance_to(plant))
+			for point: Vector3 in actor.rig.outline(["weapon"]):
+				gap = minf(gap, actor.rig.distance_to("thigh_l", point))
+		t.assert_lt(slip, 0.002, key + " keeps the leading boot still through release")
+		t.assert_gt(gap, 0.0, key + " lowers the bow outside the leading knee")
+		for c: DuelClip in [DuelClips.duck(actor.style), DuelClips.flinch(actor.style)]:
+			var room: float = INF
+			for frame: int in range(ceili(c.length * 60)):
+				actor.solve_clip(c, frame / 60.0)
+				for point: Vector3 in actor.rig.outline(["weapon"]):
+					room = minf(room, actor.rig.distance_to("thigh_l", point))
+			t.assert_gt(room, 0.0, key + " keeps the bow off the thigh on defence")
+		actor.free()

@@ -60,7 +60,13 @@ static func _arm(c: DuelClip, t: float, crit: bool, pole: bool, aim: Vector2) ->
 		c.key(back, {&"hand_r": _v(-0.66, 0.78, -0.40), &"weapon": _aim(-0.10, 0.45, -0.89, 0.0, 0.89, 0.45)}, DuelClip.OUT)
 		c.key(t - 0.09, {&"hand_r": _v(-0.64, 0.82, -0.40), &"weapon": _aim(-0.08, 0.36, -0.93, 0.0, 0.93, 0.36)}, DuelClip.SMOOTH)
 		c.key(t, {&"hand_r": _v(-0.34, 0.68, 0.72), &"weapon": _aim(-0.04, 0.90, 0.43, 0.0, -0.43, 0.90)}, DuelClip.IN)
-	c.key(back * 0.7, {&"two_hand": 0.0, &"slide": 0.0}, DuelClip.SMOOTH)
+	# Take the axe near the butt so the handle goes past the ribs on the way up.
+	if not pole and not crit:
+		c.key(back * 0.7, {&"two_hand": 0.0, &"slide": 0.26}, DuelClip.SMOOTH)
+		c.key(t - 0.09, {&"slide": &"stay"}, DuelClip.HOLD)
+		c.key(t, {&"slide": 0.0}, DuelClip.SMOOTH)
+	else:
+		c.key(back * 0.7, {&"two_hand": 0.0, &"slide": 0.0}, DuelClip.SMOOTH)
 	# The other arm points at the mark and is pulled back when the throw comes.
 	c.key(back, {&"hand_l": _v(0.06, 0.02, 0.96), &"shield": DuelPose.face(_v(0.45, 0.05, 0.9))}, DuelClip.OUT)
 	c.key(t - 0.06, {&"hand_l": &"stay"}, DuelClip.HOLD)

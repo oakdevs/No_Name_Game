@@ -29,6 +29,7 @@ func run_tests(t: TestContext) -> void:
 	var flights: _Flights = _Flights.new()
 	t.run_case("wyvern_blows_arrive_and_only_then", func() -> void: flights._test_contact(t))
 	t.run_case("wyvern_arrows_find_riders", func() -> void: flights._test_arrows(t))
+	t.run_case("wyvern_ducks_the_whole_javelin", func() -> void: _test_javelin(t))
 	t.run_case("wyvern_miss_shows_daylight", func() -> void: flights._test_daylight(t))
 	t.run_case("wyvern_fights_above_the_ground", func() -> void: flights._test_ground(t))
 	t.run_case("wyvern_lances_keep_clear_of_the_animals", func() -> void: flights._test_shafts(t))
@@ -305,10 +306,12 @@ class _Flights extends "res://tests/test_duel_mounts.gd":
 		t.assert_eq(_duels().size(), FLIGHTS.size(), "All fighters of these duels have models")
 		for d: int in range(_duels().size()):
 			var play: _Flight = _plays()[d]
+			t.assert_eq(play.covered, 0, "Duel %d: frames where a returning wing covers the face of the fighter just struck" % d)
 			t.assert_true(play.deepest < 0.03, "Duel %d: no part of a wyvern goes through the other fighter (%.3f m, %s)" % [d, play.deepest, play.deepest_at])
 
 
 	class _Flight extends _Ride:
+		var covered: int = 0
 		var deepest: float = 0.0
 		var deepest_at: String = ""
 		var graze: float = 0.0
@@ -364,6 +367,17 @@ class _Flights extends "res://tests/test_duel_mounts.gd":
 				var other: DuelActor = theatre._actors[1 - i]
 				if not actor.rig.mount is DuelWyvern:
 					continue
+				# A wing well clear of the head can still hide it from the camera during the turn.
+				var plan: DuelExchange = theatre._exchange
+				if plan != null and plan.attacker == actor and plan.outcome == "hit" and not plan.crit and not plan.lethal and shot.since > 0.0:
+					var face: Vector2 = theatre._camera.picture_position(other.bone("head") + Vector3.UP * 0.05 * other.rig.size)
+					for side: String in ["l", "r"]:
+						var rim: PackedVector2Array = PackedVector2Array()
+						for key: String in ["a0", "a2", "a4", "g0m", "g0e", "f1e", "g1e", "f0e", "c4", "c2", "c0"]:
+							rim.append(theatre._camera.picture_position(actor.transform * actor.rig.mount.bone("skin_%s_%s" % [key, side])))
+						if Geometry2D.is_point_in_polygon(face, rim):
+							covered += 1
+							break
 				var to: Transform3D = other.transform.affine_inverse() * actor.transform
 				for part: int in _few[i]:
 					var on: Transform3D = to * actor.rig.mount._xf[part]
@@ -376,3 +390,28 @@ class _Flights extends "res://tests/test_duel_mounts.gd":
 								deepest = deep
 								deepest_at = "%s of %d in %s, blow %d, %.2f s" % [actor.rig.mount._skel.get_bone_name(part), i, body, shot.beat, shot.since]
 			return shot
+
+
+## The tip missed at contact. Follow the falling shaft until the butt is past too.
+func _test_javelin(t: TestContext) -> void:
+	var rider: DuelActor = DuelActor.new()
+	var target: DuelActor = DuelActor.new()
+	rider.setup("aldric", "player", DuelStyles.RIDER, true, DuelMount.HOME)
+	target.setup("vexis", "enemy", DuelStyles.WYVERN, false, DuelMount.HOME)
+	rider.take_aim()
+	var plan: DuelExchange = DuelExchange.new(rider, target, "miss", false, false)
+	var spear: DuelArrow = DuelArrow.thrown_by(rider)
+	spear.transform = plan.arrow_at(plan.contact)
+	var way: Vector3 = plan.flies_to()
+	spear.let_loose(way * plan.speed(), Vector3.UP.cross(way) * 0.3, 1.6)
+	var gap: float = INF
+	for i: int in range(1, 25):
+		spear.advance(STEP)
+		plan.solve(plan.contact + i * STEP)
+		for k: int in range(41):
+			var at: Vector3 = spear.transform.origin.lerp(spear.point(), float(k) / 40.0)
+			gap = minf(gap, target.rig.distance_to("head", target.transform.affine_inverse() * at))
+	t.assert_gt(gap, 0.02, "Aldric's javelin passes above Vexis (%.3f m)" % gap)
+	spear.free()
+	target.free()
+	rider.free()
