@@ -4,10 +4,13 @@ head() holds face, hair and headgear and nothing else, body() everything from th
 from hair_paint import ribbons
 from parts_orc import *
 from parts_tufts import fur_cuff, tufts
+from parts_body_trial_reaver import fit_head, shoulder, panels, thigh_bands, mount, tread, fit_breeches, rivet, elbow_clearance, hip_shell, wrist, grip_hand, boot_back
 from head_trial_reaver import head
 
-SKELETON = orc_table(shoulder=(0.205, 0.800, -0.010), elbow=(0.272, 0.652, -0.028), hand=(0.310, 0.480, 0.010), neck=(0, 0.872, 0.002), waist=0.590, hip=(0.098, 0.500, 0.0), knee=(0.126, 0.300, 0.008), tip=(0.370, 0.140), base=(0.110, 0.135),
-                     chains={"tabard0": ("hips", 4, [(0, 0.555, 0.180), (0, 0.410, 0.188), (0, 0.262, 0.188)]), "tabard1": ("hips", 4, [(0, 0.555, -0.146), (0, 0.410, -0.166), (0, 0.262, -0.172)])})
+SKELETON = orc_table(shoulder=(.218, .803, -.042), elbow=(.301, .620, -.051), hand=(.312, .430, .020),
+                     neck=(0, .867, .014), waist=.590, hip=(.101, .507, -.006),
+                     knee=(.128, .287, .007), ankle=(.153, .115, -.012), tip=(0.370, 0.140), base=(0.110, 0.135),
+                     chains={"tabard0": ("hips", 4, [(0, 0.555, 0.161), (0, 0.410, 0.166), (0, 0.262, 0.165)]), "tabard1": ("hips", 4, [(0, 0.555, -0.153), (0, 0.410, -0.137), (0, 0.262, -0.133)])})
 F = Orc("trial_reaver", SKELETON, {
     "Skin": painted("trial_reaver_face.png", 0.58, 0.05, faces=4), "Hair": painted("trial_reaver_hair.png", 0.66, 0.06), "Fur": painted("trial_reaver_fur.png", 0.88, 0.03),
     "Steel": metal("#aca2a4", 0.36, 0.72), "Gold": GOLD, "Red": matte("#a82420", 0.74), "Cloth": matte("#b41c1a", 0.78),
@@ -18,11 +21,14 @@ SKIN = "#a3a82a"
 
 def body(F):
     # ---------------------------------------------------------------- trunk
-    F.trunk([(0.500, 0.150, 0.150, 0.120), (0.580, 0.156, 0.160, 0.126), (0.680, 0.166, 0.168, 0.132), (0.750, 0.176, 0.166, 0.137), (0.812, 0.172, 0.144, 0.130), (0.868, 0.132, 0.112, 0.108), (0.905, 0.094, 0.090, 0.086)], power=2.25)
+    F.trunk([(.494,.159,.144,.139), (.555,.156,.148,.132), (.606,.150,.149,.126),
+             (.640,.155,.157,.130), (.704,.179,.171,.151), (.760,.195,.177,.165),
+             (.806,.195,.169,.163), (.852,.171,.149,.138), (.885,.101,.105,.092),
+             (.908,.087,.098,.084)], power=2.26)
     F.waist(0.500, 0.600, "Dark")
-    pec = lambda y, a: 0.010 * np.exp(-((np.abs(np.angle(np.exp(1j * a))) - 0.55) / 0.42) ** 2 - ((y - 0.755) / 0.045) ** 2)
-    F.bare_trunk(0.560, 0.902, "Red", bulge=pec, rows=12, count=32)
-    F.sash("panel", [(0, 0.585), (0, 0.680), (0, 0.780), (0, 0.875)], "Dark", w=0.042, h=0.0040, n=10, off=0.0015)
+    pec = lambda y, a: 0.007 * np.exp(-((np.abs(np.angle(np.exp(1j * a))) - 0.55) / 0.42) ** 2 - ((y - 0.755) / 0.045) ** 2)
+    F.bare_trunk(0.560, 0.859, "Red", bulge=pec, rows=15, count=30)
+    F.sash("panel", [(0, 0.585), (0, 0.680), (0, 0.780), (0, 0.849)], "Dark", w=0.042, h=0.0040, n=10, off=0.0015)
     F.sash("panel", [(180, 0.585), (180, 0.680), (180, 0.780), (180, 0.875)], "Dark", w=0.038, h=0.0040, n=10, off=0.0015)
     for m, q in ((0, 1), (180, 1)):
         F.sash("panel", [(m - 72, 0.770), (m - 36, 0.766), (m, 0.764), (m + 36, 0.766), (m + 72, 0.770)], "Dark", w=0.024, h=0.0045, n=15, off=0.0015)
@@ -30,20 +36,20 @@ def body(F):
             F.sash("panel", [(m + 52 * s, 0.768), (m + 50 * s, 0.815), (m + 46 * s, 0.865)], "Dark", w=0.026, h=0.0045, n=7, off=0.0015)
     # Collar under the neck.
     a = np.linspace(0, 2 * np.pi, 24, endpoint=False)
-    c = np.stack([np.sin(a) * 0.106, 0.884 + 0.018 * (1 - np.cos(a)) / 2, np.cos(a) * 0.106 + 0.004], -1)
-    F.add("neckline", "torso", "Dark", *sweep(c, round_profile(7) * 0.0145, unit(c * [1, 0, 1]), closed=True, crease=80))
+    c = np.stack([np.sin(a) * 0.138, 0.855 + 0.024 * np.sin(a)**2, np.cos(a) * 0.137 + 0.014], -1)
+    F.add("neckline", "torso", "Dark", *sweep(c, round_profile(7) * 0.013, unit(c * [1, 0, 1]), closed=True, crease=80))
     for x, y in ((-0.118, 0.812), (-0.122, 0.712), (0.088, 0.704), (0.138, 0.712), (0.078, 0.638), (0.132, 0.642), (-0.060, 0.812)):
         p, n = F.on_front(np.array([(x, y)]), 0.001)
-        F.pyramid("stud", "torso", "Steel", p[0], n[0], 0.0175, 0.0205, 0.0140)
+        rivet(F, p[0], n[0])
     for g, y in ((136, 0.712), (-140, 0.712), (152, 0.640), (-160, 0.800), (-139, 0.805), (128, 0.640)):
         p, n = F.skin_at(np.array([y]), np.array([D(g)]), 0.001)
-        F.pyramid("stud", "torso", "Steel", p[0], n[0], 0.0175, 0.0205, 0.0140)
+        rivet(F, p[0], n[0])
     # Baldric from the left shoulder to the right hip.
-    F.sash("baldric", [(66, 0.868), (48, 0.832), (24, 0.782), (-4, 0.726), (-32, 0.668), (-62, 0.606)], "Leather", w=0.046, h=0.0080, n=22, off=0.0060)
-    F.sash("baldric", [(112, 0.862), (140, 0.800), (172, 0.730), (204, 0.664), (240, 0.606)], "Leather", w=0.046, h=0.0080, n=18, off=0.0060)
+    F.sash("baldric", [(66, 0.868), (48, 0.832), (24, 0.782), (-4, 0.726), (-32, 0.668), (-62, 0.606)], "Leather", w=0.054, h=0.0080, n=22, off=0.0060)
+    F.sash("baldric", [(112, 0.862), (140, 0.800), (172, 0.730), (204, 0.664), (240, 0.606)], "Leather", w=0.054, h=0.0080, n=18, off=0.0060)
     for g, y in ((52, 0.842), (33, 0.801), (-48, 0.634), (180, 0.712), (222, 0.634)):
         p, n = F.skin_at(np.array([y]), np.array([D(g)]), 0.0135)
-        F.add("baldric_stud", "torso", "Steel", *dome(p[0], n[0], 0.0100, 0.0070, 10, 2))
+        F.add("baldric_stud", "torso", "Steel", *dome(p[0], n[0], 0.0125, 0.0090, 10, 2))
     # Six-sided plate with a steel point where the straps meet.
     z0 = F.on_front(np.array([(0.0, 0.736)]), 0.0)[0][0][2] + 0.016
     z0 += 0.007
@@ -51,82 +57,69 @@ def body(F):
     F.slab("hexagon", "torso", "Dark", [(0.052 * math.sin(D(60 * i)), 0.736 + 0.054 * math.cos(D(60 * i))) for i in range(6)], on, thick=0.018, size=0.09, back="Dark", border=("Dark", 0.0100, 0.0040))
     F.pyramid("hexagon_point", "torso", "Steel", (0, 0.736, z0), (0, 0, 1), 0.0200, 0.0240, 0.0150)
     F.belt(0.567, "Dark", w=0.060, off=0.008, buckle=None)
+    mount(F)
     z1 = F.T.on(np.array([0.567]), np.array([0.0]), 0.036)[0][0][2]
-    F.pyramid("buckle", "torso", "Steel", (0, 0.565, z1 - 0.006), (0, 0, 1), 0.0480, 0.0500, 0.0130)
-    F.pyramid("buckle_gem", "torso", "Cloth", (0, 0.565, z1 + 0.0015), (0, 0, 1), 0.0360, 0.0380, 0.0165)
+    F.pyramid("buckle", "hips", "Steel", (0, 0.565, z1 - 0.006), (0, 0, 1), 0.0480, 0.0500, 0.0130)
+    F.pyramid("buckle_gem", "hips", "Cloth", (0, 0.565, z1 + 0.0015), (0, 0, 1), 0.0360, 0.0380, 0.0165)
 
     # Necklace of fangs on brown beads.
-    B = [(-0.112, 0.872, 0.044), (-0.064, 0.853, 0.050), (0.0, 0.843, 0.070), (0.058, 0.851, 0.050), (0.100, 0.868, 0.044)]
+    B = [(-.095,.849,.047), (-0.064, 0.830, 0.050), (0.0, 0.820, 0.060), (0.058, 0.830, 0.050), (.095,.849,.047)]
     cord = spline(np.array([(-0.126, 0.888)] + [b[:2] for b in B] + [(0.120, 0.884)]), np.linspace(0, 1, 26))
-    p, n = F.on_front(cord, 0.016)
+    p, n = F.on_front(cord, 0.024)
     F.add("necklace", "torso", "Leather", *sweep(p, round_profile(7) * 0.0085, n, scale=1 + 0.16 * np.cos(np.arange(26) * np.pi), crease=80))
     for x, y, ln in B:
-        c, n = (q[0] for q in F.on_front(np.array([(x, y)]), 0.020))
-        d = unit(v3(x * 1.8, -1, 0))
-        lower = F.on_front(np.array([(x + d[0] * ln, y - ln)]), 0.016)[0][0]
-        F.tooth("necklace_fang", "torso", [c + UP * 0.004, c * 0.6 + lower * 0.4 + n * 0.010, lower], 0.0165 if x else 0.0195, ao=0.6)
+        c, n = (q[0] for q in F.on_front(np.array([(x, y)]), 0.027))
+        d = unit(v3(x * 5.1, -1, 0))
+        lower = F.on_front(np.array([(x + d[0] * ln, y - ln)]), 0.023)[0][0]
+        F.tooth("necklace_fang", "torso", [c + UP * 0.004, c * 0.6 + lower * 0.4 + n * 0.010, lower], 0.0165 if x else 0.0195, steps=6, sides=7, ao=0.6)
         F.add("fang_ring", "torso", "Leather", *dome(c - n * 0.002, n, 0.0115, 0.0100, 9, 3))
 
     # ---------------------------------------------------------------- fur over the right shoulder and round the neck
     T1, T2, T3 = ("#7a5a3a", "#bf9a6c", "#e6c89c", "#d3b283"), ("#705235", "#b38e62", "#dbbb8e", "#c8a677"), ("#815f3f", "#c9a476", "#eed2a8", "#dabb8d")
-    ribbons(F.picture("trial_reaver_fur.png"), [T1, T2, T3, T1, T2, T3, T2, T1], dark=0.40, shine=0.55, at_=(0.45, 0.72))
-    KEYS = [(34, (0.066, 0.912, 0.086), (0.100, 0.850, 0.124)), (70, (0.092, 0.935, 0.042), (0.150, 0.888, 0.044)), (110, (0.090, 0.955, -0.030), (0.164, 0.866, -0.078)), (145, (0.062, 0.965, -0.068), (0.130, 0.806, -0.148)),
-            (180, (0.0, 0.968, -0.080), (0.0, 0.758, -0.172)), (215, (-0.062, 0.965, -0.068), (-0.165, 0.782, -0.158)), (250, (-0.092, 0.955, -0.028), (-0.262, 0.790, -0.085)), (285, (-0.098, 0.940, 0.032), (-0.282, 0.788, 0.020)),
-            (314, (-0.088, 0.918, 0.080), (-0.208, 0.784, 0.112)), (332, (-0.074, 0.900, 0.100), (-0.128, 0.806, 0.142))]
-    tufts(F, "shawl", KEYS, ((0.56, 0.52, 17), (0.32, 0.54, 16), (0.06, 0.54, 14), (-0.16, 0.46, 11)), w=0.0470, thick=0.34, point=1.8, jitter=0.18, lean=10, longest=(180, 1.10, 30), base=0.66, steps=6, bulge=0.046, lift=0.012, hook=0.10, seed=12)
+    ribbons(F.picture("trial_reaver_fur.png"), [T1, T2, T3, T1, T2, T3, T2, T1], dark=.24, shine=.71, at_=(0.45, 0.72))
+    KEYS = [(34, (.094,.891,.065), (.132,.832,.102)), (70, (0.092, 0.935, 0.042), (0.150, 0.888, 0.044)), (110, (0.090, 0.955, -0.030), (0.164, 0.866, -0.078)), (145, (0.062, 0.965, -0.068), (0.130, 0.806, -0.148)),
+            (180, (0.0, 0.968, -0.080), (0.0, 0.797, -0.193)), (215, (-0.062, 0.965, -0.068), (-0.165, 0.812, -0.166)), (250, (-0.092, 0.955, -0.028), (-0.286, 0.810, -0.101)), (285, (-0.098, 0.940, 0.032), (-0.288, 0.821, 0.020)),
+            (314, (-.114,.910,.057), (-0.196, 0.798, 0.132)), (332, (-.097,.889,.067), (-.151,.805,.119))]
+    tufts(F, "shawl", KEYS, ((.33,.74,15), (.045,.68,13), (-.085,.50,10)), w=.055, thick=.35, point=1.45, jitter=0.18, lean=10, longest=(180, 1.10, 30), base=0.75, steps=6, bulge=0.029, lift=0.016, hook=0.10, seed=12)
 
     # ---------------------------------------------------------------- spiked plates on the left shoulder
-    LEAN = (0.46, 0.88, 0.02)
-    F.shoulder_plate("low_pad", 1, [(0.100, 0.052), (0.126, 0.022), (0.141, -0.008), (0.148, -0.034)], (-92, 92), center=(0.0, 0.010, 0.0), lean=LEAN, mat="Dark", thick=0.010, nu=17, nv=4, back=True, trim=("Steel", "lbr", 0.0150, 0.0055))
-    G = F.shoulder_plate("pad", 1, [(0.004, 0.103), (0.076, 0.096), (0.118, 0.062), (0.134, 0.020)], (-104, 104), center=(-0.004, 0.016, 0.0), lean=LEAN, mat="Dark", closed=True, thick=0.011, nu=19, nv=7, back=True, trim=("Steel", "b", 0.0150, 0.0060))
-    ax, out, fwd = F.shoulder_frame(1, LEAN)
-    c0 = F.j("uarm_l") + v3(-0.004, 0.016, 0)
-    NG = surface_normals(G, c0)
-    for g, v, r, ln in ((56, 0.44, 0.0250, 0.092), (-4, 0.34, 0.0290, 0.118), (-58, 0.46, 0.0250, 0.092)):
-        u = (g + 104) / 208
-        n = unit(at(NG, u, v))
-        F.spike("pad_spike", "pauldron", at(G, u, v), unit(n + UP * 0.45), r, ln, side="l", sides=16, base=("Steel", 1.18))
-    for g, v, r in ((-72, 0.80, 0.0115), (72, 0.80, 0.0115)):
-        p, n = at(G, (g + 104) / 208, v), unit(at(NG, (g + 104) / 208, v))
-        F.add("pad_rivet", "pauldron", "Steel", *dome(p, n, r, 0.0085, 10, 3), side="l")
-    p, n = at(G, 0.5, 0.80), unit(at(NG, 0.5, 0.80))
-    F.pyramid("pad_point", "pauldron", "Steel", p, n, 0.0190, 0.0220, 0.0140, side="l")
-    for g in (-56, 0, 56):
-        d = out * math.cos(D(g)) + fwd * math.sin(D(g))
-        F.add("pad_rivet", "pauldron", "Steel", *dome(F.j("uarm_l") + UP * 0.010 + d * 0.1420 - ax * 0.008, d, 0.0110, 0.0080, 10, 2), side="l")
+    shoulder(F)
 
     # ---------------------------------------------------------------- arms
     for s in (1, -1):
         sh, el, wr = (F.j(b + TAG[s]) for b in ("uarm_", "farm_", "hand_"))
-        F.bare_arm(s, r=(0.074, 0.064, 0.064, 0.050), tris=520, to=0.95, top=(0.43, "Red", None))
-        F.limb_wrap(s, sh, el, 0.10 if s > 0 else 0.13, 0.40, (0.082, 0.083) if s < 0 else (0.080, 0.081), "Red", "uarm", folds=1, h=0.004, name="sleeve")
-        F.limb_wrap(s, sh, el, 0.34 if s < 0 else 0.38, 0.56, (0.083, 0.082), "Cloth", "uarm", folds=1, h=0.008, name="sleeve_cuff")
-        F.vambrace(s, r=(0.076, 0.072, 0.067, 0.066), start=0.10, end=0.72, crest=0.0, notch=0.0, trims=(("Steel", 0.0165, 0.0075), ("Steel", 0.0165, 0.0080)), mat="Dark")
+        F.bare_arm(s, r=(.081,.073,.079,.052), muscle=.026, tris=956, to=.62, top=(0.32, "Red", None))
+        F.limb_wrap(s, sh, el, 0.05, 0.36, (.087,.086), "Red", "uarm", folds=1, h=0.004, name="sleeve")
+        F.limb_wrap(s, sh, el, .31,.475, (.086,.082), "Cloth", "uarm", folds=1, h=0.008, name="sleeve_cuff")
+        F.vambrace(s, r=(.092,.089,.082,.072), start=.20, end=.60, crest=0.0, notch=0.0, trims=(("Steel", 0.0165, 0.0075), ("Steel", 0.0165, 0.0080)), mat="Dark")
         _, _, fa, o, side = F.forearm_frame(s)
         L_ = np.linalg.norm(wr - el)
         for i, g in enumerate(range(-150, 180, 60)):
             d = o * math.cos(D(g)) + side * math.sin(D(g))
-            F.add("bracer_stud", "farm", "Steel", *dome(el + fa * L_ * 0.41 + d * 0.0710, d, 0.0145, 0.0110, 10, 3), side=TAG[s])
-        F.fist(s, "Skin", 1.52, grip=0.0225, tris=1080, uv=0.004, tint=(0.70, 0.72, 0.60), **({} if s < 0 else {"second": True}))
-
+            F.add("bracer_stud", "farm", "Steel", *dome(el + fa * L_ * .42 + d * .085, d, .016, .012, 7, 2), side=TAG[s])
+        elbow_clearance(F, s)
+        grip_hand(F, s)
+    wrist(F)
     # ---------------------------------------------------------------- hips and legs
-    F.trousers("Trousers", hip_r=(0.146, 0.070, 0.126), r=(0.080, 0.082, 0.080, 0.066), tris=900, folds=0.0050)
+    F.trousers("Trousers", hip_r=(0.146, 0.070, 0.126), r=(.086,.087,.087,.069), tris=1360, folds=.003, puff=.002, to=.415)
     for s in (1, -1):
         t = TAG[s]
-        G = F.tasset("flap", s, 0.548, lambda u: 0.452 + 0.012 * (2 * u - 1) ** 6 - 0.006 * np.sin(np.pi * u), 27, 152, r=(0.150, 0.148), flare=0.16, off=0.020, mat="Dark", trim=("Leather", "lbr", 0.0120, 0.0045), nu=14, nv=4)
-        for u, v in ((0.14, 0.36), (0.16, 0.74), (0.42, 0.42), (0.64, 0.42), (0.88, 0.36), (0.86, 0.74)):
-            p, n = at(G, u, v), at(surface_normals(G, (0, 0.48, 0)), u, v)
-            F.pyramid("flap_stud", "tasset", "Steel", p, n, 0.0115, 0.0135, 0.0100, side=t)
-        hp, kn = F.j("thigh_" + t), F.j("shin_" + t)
-        for tilt in (0.072, -0.072):  # straps that cross on the thigh
-            F.limb_wrap(s, hp, kn, 0.42, 0.56, (0.096, 0.094) if tilt > 0 else (0.0945, 0.0925), "Leather", "leg", folds=1, h=0.004, tilt=tilt, phase=0.0, name="thigh_strap")
-        F.stomper(s, mat="Leather", toe="Steel", sole="Dark", strap=False, rivets=(30, 52, 128, 150), tint=(0.86, 0.86))
-        F.leg_ring("boot_shaft", s, "Leather", ((0.078, 0.200), (0.088, 0.170), (0.089, 0.140), (0.092, 0.112)), col=0.86)
+        G = hip_shell(F, s)
+        for u in (.10,.345,.655,.90):
+            for v in (.34,.69):
+                p, n = at(G, u, v), at(surface_normals(G, (0, 0.48, 0)), u, v)
+                F.add("flap_stud", "hips", "Steel", *dome(p-unit(n)*.002, unit(n), .013, .011, 6, 2), side=t)
+        thigh_bands(F, s)
+        kn = F.j("shin_" + t)
+        F.stomper(s, turn=0, shift=.002, top=.135, instep=("Leather",.013,.004,"Leather"), mat="Leather", toe="Steel", sole="Dark", strap=False, rivets=(30, 52, 128, 150), tint=(0.86, 0.86))
+        F.M.parts[:] = [part for part in F.M.parts if part["name"] != "sole" or part["extra"].get("side") != t]
+        tread(F,s)
+        boot_back(F,s)
         an = F.j("foot_" + t)
         c = an + (kn - an) * (0.205 - an[1]) / (kn[1] - an[1])
-        fur_cuff(F, "boot_fur", c, 0.244, 0.172, 0.074, 0.099, rows=((0.36, 0.70, 11), (0.02, 0.76, 10), (-0.20, 0.60, 9)), w=0.0340, bulge=0.018, thick=0.17, lift=0.005, jitter=0.12, base=0.84, point=2.2, hook=0.0, region="shin", side=t, steps=5, seed=5 + s)
-    F.tabard(0.548, 0.258, half=(0.072, 0.074), z=((0.25, 0.41, 0.56), (0.176, 0.178, 0.176)), point=0.0, mat="Cloth", trim=None, nv=8)
-    F.tabard(0.548, 0.258, half=(0.076, 0.078), z=((0.25, 0.41, 0.56), (0.154, 0.153, 0.146)), point=0.0, mat="Cloth", trim=None, nv=8, chain="tabard1", front=-1)
+        fur_cuff(F, "boot_fur", c, 0.231, 0.156, 0.080, 0.095, rows=((.17,.83,11), (-.12,.88,10)), w=.047, bulge=0.015, thick=0.42, lift=0.005, jitter=0.12, base=0.84, point=.85, hook=0.0, region="shin", side=t, steps=5, seed=5 + s)
+    fit_breeches(F)
+    panels(F)
 
     # ---------------------------------------------------------------- axe
     F.lathe("haft", "Wood", [(0.0225, -0.332), (0.0225, -0.20), (0.0225, 0.0), (0.0225, 0.190)], 12)
@@ -156,5 +149,6 @@ def body(F):
 
 if __name__ == "__main__":
     head(F)
+    fit_head(F)
     body(F)
     F.save()

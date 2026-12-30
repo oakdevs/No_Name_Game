@@ -2,21 +2,22 @@
 from face_drawn import _shift
 from hair_paint import ribbons
 from parts import *
+from parts_body_ice_king import mantle, sabaton, shoulders, king_fist
 from parts_hair import Mane
-from parts_ice import crystal_on, ice_blade, ice_picture, split_cape, stone, prismatic_ice
+from parts_ice import crystal_on, ice_blade, ice_picture, stone, prismatic_ice
 from parts_poles import outline_blade
 from parts_props import stand_collar
 from PIL import Image, ImageDraw
 
-NECK = (0, 0.9175, -0.030)
+NECK = (0, 0.940, -0.004)
 SKELETON = {
-    "hip": (0.094, 0.565, 0.000), "knee": (0.110, 0.322, 0.008), "ankle": (0.134, 0.125, -0.008),
-    "shoulder": (0.172, 0.812, -0.014), "neck": NECK, "waist": 0.610,
-    "elbow": (0.240, 0.660, -0.030), "hand": (0.288, 0.512, 0.024),
+    "hip": (0.105, 0.565, -0.014), "knee": (0.146, 0.322, 0.038), "ankle": (0.165, 0.125, -0.016),
+    "shoulder": (0.208, 0.832, -0.008), "neck": NECK, "waist": 0.610,
+    "elbow": (0.266, 0.651, -0.036), "hand": (0.316, 0.496, 0.071),
     "weapon": {"hand": "r", "way": (0, 0.10, 1), "edge": (0, -1, 0), "tip": 0.620, "base": 0.130},
-    "cape": [(0.120, 0.800, -0.100), (0.165, 0.575, -0.140), (0.262, 0.165, -0.130)],
+    "cape": [(0.151, 0.847, -0.105), (0.252, 0.542, -0.155), (0.350, 0.175, -0.198)],
     "skirt": {"follow": 0.9, "swing": 0.3},
-    "chains": {"tabard0": ("hips", 4, [(0, 0.590, 0.134), (0, 0.45, 0.156), (0, 0.330, 0.162)]),
+    "chains": {"tabard0": ("hips", 4, [(0, 0.590, 0.144), (0, 0.45, 0.143), (0, 0.330, 0.142)]),
                "tabard1": ("hips", 4, [(0, 0.590, -0.120), (0, 0.45, -0.132), (0, 0.330, -0.136)]),
                "hair0": ("head", 5, [(0, 0.985, -0.150), (0, 0.82, -0.205), (0, 0.620, -0.180)]),
                "hair1": ("head", 5, [(0.095, 0.985, -0.090), (0.130, 0.86, -0.140), (0.120, 0.720, -0.150)]),
@@ -35,7 +36,9 @@ ice_picture(F, "ice_king_ice.png", "drawn/blade_ice_king.png", BLADE, middle=(73
 # ---------------------------------------------------------------- head
 # The front drawing supplies lateral distances in pixels from the midline.
 # Each section lists the corresponding columns in the side drawing.
+# Build at the original anchor for the world-space mane fitting below.
 H = F.head(scale=1.10)
+H.origin = v3(0,.9175,-.030)
 def complexion():
     sheet = Image.open(F.picture("drawn/faces_ice_king.png")).convert("RGB")
     cell = sheet.width//4
@@ -313,89 +316,112 @@ for i in range(12):
         crystal_on(F,"crown_crystal","head",crown(az,0,.016),normal,up,w,h,depth,place=H.place)
 
 # ---------------------------------------------------------------- trunk
-F.trunk([(0.540, 0.116, 0.106, 0.096), (0.606, 0.114, 0.106, 0.096), (0.660, 0.110, 0.104, 0.094), (0.740, 0.134, 0.126, 0.110), (0.805, 0.138, 0.114, 0.110), (0.855, 0.100, 0.080, 0.088)])
-F.cuirass(0.565, 0.850, "Suit", rows=4, count=18)
-F.trunk_plate("breast", lambda a: np.interp(np.abs(a), [0, 32, 80], [0.690, 0.714, 0.700]), 0.832, -84, 84, mat="Plate", off=0.007, keel=0.004)
-F.trunk_plate("back", 0.690, 0.832, 96, 264, mat="Plate", off=0.006, nu=11,nv=3)
+# Move all finished head pieces together after the original mane fit.
+for part in F.M.parts:
+    part["P"][:] = (part["P"] - H.origin) * (.99/H.s) + NECK
+
+F.trunk([
+    (.530,.156,.116,.121), (.600,.149,.122,.119),
+    (.653,.142,.130,.116), (.702,.167,.157,.125),
+    (.762,.193,.181,.133), (.806,.201,.169,.137),
+    (.850,.183,.126,.119), (.891,.115,.080,.092),
+    (.904,.080,.065,.062)])
+F.cuirass(0.533, 0.904, "Suit", rows=10, count=24)
+F.trunk_plate("breast", lambda a: np.interp(np.abs(a), [0, 32, 80], [0.690, 0.714, 0.700]), 0.866, -89, 89, mat="Plate", off=0.007, keel=0.006, nv=8, nu=23)
+F.trunk_plate("back", 0.690, 0.862, 91, 269, mat="Plate", off=0.006, nu=11,nv=3)
 F.trunk_plate("belly", 0.606, lambda a: np.interp(np.abs(a), [0, 32, 80], [0.690, 0.714, 0.700]), -84, 84, mat="Suit", off=0.003, keel=0.002)
 for s in (1, -1):
-    def band(name, ang, hh, w=0.0150, h=0.0080, off=0.0115, n=11):
+    def band(name, ang, hh, w=0.0150, h=0.0080, off=0.0115, n=8):
         a = np.array(ang, float) * s
         o = np.argsort(a)
         F.trunk_band(name, lambda q: np.interp(q, a[o], np.array(hh, float)[o]), a.min(), a.max(), "Silver", w, h, off, n)
-    band("rib", (2, 14, 30, 44), (0.806, 0.816, 0.834, 0.846), 0.0120, off=0.0100)
-    band("rib", (12, 24, 48), (0.774, 0.782, 0.786))
-    band("rib", (12, 22, 36, 52, 78), (0.738, 0.748, 0.753, 0.748, 0.734), 0.0135)
-F.trunk_band("breast_line", lambda a: np.interp(np.abs(a), [0, 10, 22, 34, 50, 82], [0.6790, 0.6930, 0.7100, 0.7150, 0.7080, 0.6900]), -82, 82, "Silver", 0.0235, 0.0095, 0.0105, 33)
-F.trunk_band("belt_top", lambda a: 0.632 + 0.006 * np.minimum(np.abs(a) / 60, 1), -178, 182, "Silver", 0.020, 0.009, 0.0100, 30, closed=True)
-F.trunk_plate("waist", lambda a: np.interp(np.abs(a), [0, 30, 70, 180], [0.566, 0.580, 0.596, 0.598]), 0.634, -180, 180, mat="Plate", off=0.0090, nu=33, nv=3)
-F.trunk_band("belt_low", lambda a: np.interp(np.abs(a), [0, 30, 70, 180], [0.560, 0.578, 0.596, 0.598]), -178, 182, "Silver", 0.022, 0.010, 0.0150, 36, closed=True)
-for y, off in ((0.752, 0.014), (0.604, 0.031)):
-    p, n = F.T.on(np.array([y]), np.array([0.0]), off)
-    n = unit(n[0] * [0, .35, 1])
-    # Solid bevel from the belt or breastplate to the projecting setting.
-    cross = np.array([(0,.041,0),(.027,0,0),(0,-.041,0),(-.027,0,0)])
-    base = p[0] - n*(off+.006)
-    Q = grid_tris(np.array([base+cross*.86,p[0]-n*.001+cross]),wrap_u=True,flip=True)
-    F.add("diamond_mount","torso","Plate",Q,corner_normals(Q,30))
-    stone(F, "diamond", "torso", p[0], n, (0, 1, 0), 0.0270, 0.0405, 0.0150, setting_w=0.0120)
+    band("rib", (0, 14, 30, 44), (0.817, 0.837, 0.851, 0.860), 0.0120, off=0.0100)
+    band("rib", (5, 24, 55), (0.780, 0.798, 0.804))
+    band("rib", (5, 22, 36, 52, 70), (0.729, 0.750, 0.761, 0.757, 0.743), 0.0135)
+F.trunk_band("breast_line", lambda a: np.interp(np.abs(a), [0, 10, 22, 34, 50, 82], [0.6960, 0.7010, 0.7090, 0.7140, 0.7070, 0.6940]), -82, 82, "Silver", 0.0185, 0.0095, 0.0105, 29)
+# Sink the ends of the open bands into the breastplate under the arms.
+for part in F.M.parts:
+    if part["name"] in ("rib","breast_line"):
+        P = part["P"]
+        radial = P*[1,0,1]
+        turn = np.abs(np.arctan2(radial[...,0],radial[...,2]))
+        inset = smoothstep(turn.max()-.23,turn.max(),turn)
+        P -= unit(radial)*(.016*inset)[...,None]
+F.trunk_band("belt_top", lambda a: 0.615 + 0.006 * np.minimum(np.abs(a) / 60, 1), -178, 182, "Silver", 0.020, 0.009, 0.0100, 24, closed=True)
+F.trunk_plate("waist", lambda a: np.interp(np.abs(a), [0, 30, 70, 180], [0.566, 0.580, 0.596, 0.598]), 0.618, -180, 180, mat="Plate", off=0.0090, nu=25, nv=3)
+F.trunk_band("belt_low", lambda a: np.interp(np.abs(a), [0, 30, 70, 180], [0.560, 0.578, 0.596, 0.598]), -178, 182, "Silver", 0.022, 0.010, 0.0150, 28, closed=True)
+# A recessed seat, a broad sloped shoulder and a raised silver lip.
+for y,z,slope,h in ((.763,.209,.175,.064),(.598,.164,.075,.056)):
+    n = unit(v3(0,slope,1))
+    up = v3(0,n[2],-n[1])
+    c = v3(0,y,z)
+    cross = np.array([up*h,v3(.047,0,0),-up*h,v3(-.047,0,0)])
+    rings = [c+cross*r+n*dz for r,dz in
+             ((.87,-.062),(1,-.017),(.97,-.008),(.80,.002),(.68,-.002))]
+    for patch,mat in [(rings[:2],"Plate"),(rings[1:],"Silver")]:
+        Q = grid_tris(np.array(patch),wrap_u=True,flip=True)
+        F.add("diamond_mount","torso",mat,Q,corner_normals(Q,25))
+    crystal_on(F,"diamond_ice","torso",c,n,up,.034,h*.74,.016)
 a = np.linspace(0, 2 * np.pi, 20, endpoint=False)
-F.tube("neck_cloth", "neck", "Suit", [np.stack([np.sin(a) * r, 0 * a + y, np.cos(a) * r - 0.013], -1) for y, r in ((0.898, 0.058), (0.892, 0.0665), (0.860, 0.0670), (0.825, 0.076))])
-stand_collar(F, 0.822, 0.896, (0.096, 0.086), (0.084, 0.086), -0.026, open_=3.0, open_top=11, mat="Plate", trim=("Silver", 0.0110, 0.0060), notch=0.008)
+F.tube("neck_cloth", "neck", "Suit", [np.stack([np.sin(a) * r, 0 * a + y, np.cos(a) * r - 0.013], -1) for y, r in ((0.932, 0.059), (0.917, 0.074), (0.880, 0.085), (0.844, 0.106))])
+stand_collar(F, 0.850, 0.917, (0.122, 0.123), (0.094, 0.091), -0.005, open_=3.0, open_top=11, mat="Plate", trim=("Silver", 0.0110, 0.0060), notch=0.008)
 
 # ---------------------------------------------------------------- cape in two tails, spine plates between them
-split_cape(F, "Cloak", gap=(0.0, 0.10, 0.135), width=(0.151, 0.207, 0.274), wrap=(60, 72, 84), depth=(0.045, 0.078, 0.120), z=(-0.080, -0.096, -0.110), hem=0.150, top=0.815, folds=3, fold=0.026, nu=12, nv=8, wave=-0.014, slant=0.022, trim=("Silver", "lbr", 0.036, 0.008))
-F.tabard(0.600, 0.345, half=(0.052, 0.050), z=([0.60, 0.50, 0.30], [0.112, 0.124, 0.132]), point=0.026, mat="Plate", trim=None, chain="tabard1", front=-1)
-for y in (0.590, 0.468, 0.346):  # a chevron on each of the spine plates
-    z = -np.interp(y, [0.30, 0.50, 0.60], [0.132, 0.124, 0.112]) - 0.004
-    F.add("spine_chevron", "dyn:tabard1", "Silver", *sweep(np.array([(0.052, y, z + .008), (0.030, y - 0.011, z + .002), (0, y - 0.027, z), (-0.030, y - 0.011, z + .002), (-0.052, y, z + .008)]), bar(0.0165, 0.0080, 0.3), v3(0, 0, -1), crease=30))
+mantle(F)
+F.tabard(0.600, 0.402, half=(0.052, 0.040), nv=8, z=([0.30, 0.50, 0.60], [0.121, 0.135, 0.124]), point=0.026, mat="Plate", trim=None, chain="tabard1", front=-1)
+for y in (0.582, 0.491, 0.403):  # a chevron on each of the spine plates
+    z = -np.interp(y, [0.30, 0.50, 0.60], [0.121, 0.135, 0.124]) - 0.004
+    F.add("spine_chevron", "dyn:tabard1", "Silver", *sweep(np.array([(.041, y, z + .006), (0.030, y - 0.011, z + .002), (0, y - 0.027, z), (-0.030, y - 0.011, z + .002), (-.041, y, z + .006)]), bar(0.0165, 0.0080, 0.3), v3(0, 0, -1), crease=30))
 
 # ---------------------------------------------------------------- arms
 for s in (1, -1):
     t = TAG[s]
-    # A square-ended lower plate, tilted out from the sleeve.
-    F.shoulder_plate("lame",s,[(.074,.005),(.087,-.045),(.095,-.095)],
-                     (-84,84),region="lame",lean=(-.055,.99,0),nv=4,nu=15,
-                     dip=lambda ph:-.021*(ph/84)**2,
-                     mat="Plate",trim=("Silver","lbr",.019,.008))
-    F.shoulder_plate("pauldron", s, [(.002,.060),(.054,.049),(.090,.012),(.108,-.023)],
-                     (-119,119),nu=21,nv=5,center=(.022,0,0),lean=(.06,1,0),
-                     mat="Plate",dip=lambda ph: -.051*(np.abs(ph)/102)**2,
-                     trim=("Silver","lbr",.025,.010))
-    for foot, peak, w, d in (((.222,.831,.012),(.246,.945,.018),.042,.042),
-                              ((.251,.807,-.032),(.292,.905,-.075),.033,.036)):
-        prismatic_ice(F,"shoulder_spike","pauldron",v3(*foot)*[s,1,1],v3(*peak)*[s,1,1],
-                      v3(.25*s,0,1),w,d,.24,bed=v3(-.41*s,0,-.36 if foot[2]>0 else .53),side=t)
-    F.shoulder_plate("elbow_lame",s,[(.054,-.087),(.066,-.120),(.071,-.138)],
-                     (-100,100),region="lame",nu=11,nv=3,mat="Plate",
-                     trim=("Silver","b",.013,.006))
-    F.arm(s, "Suit", r=(0.056, 0.055, 0.050, 0.040), to=0.80,tris=240)
-    V = F.vambrace(s, r=(0.066, 0.058, 0.051, 0.052), start=0.14, end=0.86, crest=0.048, notch=0.0, mat="Plate", trims=(("Silver", 0.033, 0.010), ("Silver", 0.025, 0.009)), rows=5, count=18)
+    shoulders(F, s)
+    F.arm(s, "Suit", r=(0.062, 0.064, 0.060, 0.039), to=0.63,tris=380)
+    V = F.vambrace(s, r=(0.085, 0.082, 0.060, 0.055), start=0.14, end=0.705, crest=0.044, notch=0.0, mat="Plate", trims=(("Silver", 0.033, 0.010), ("Silver", 0.021, 0.009)), rows=5, count=18)
     el, wr, fa, out, side = F.forearm_frame(s)
+    # Turn the lip inward to meet the wrist under the silver cuff.
+    F.tube("gauntlet_lining", "farm", "Suit", [V[-1], V[-1].mean(0) + (V[-1]-V[-1].mean(0))*.54 - fa*.009], side=t)
     W = np.concatenate([V, V[:, :1]], 1)
     for q in (1, -1):  # strips that run from the crest to the wrist
         pts = np.array([at(W, ((b * q) % 360) / 360, k) for b, k in ((96, 0.10), (66, 0.34), (52, 0.66), (50, 0.96))])
         nn = unit(pts - el - fa * ((pts - el) @ fa)[:, None])
         F.add("arm_strip", "farm", "Silver", *sweep(spline(pts, np.linspace(0, 1, 7)), bar(0.020, 0.007, 0.3), spline(nn, np.linspace(0, 1, 7)), crease=40), side=t)
-    F.fist(s, "Skin", 1.12, tris=650, uv=0.004, second=s > 0, tint=(0.74, 0.72, 0.80))
+    # A smaller version of the breast setting on the outside of each arm.
+    socket = at(W, (s*24 % 360)/360, .51)
+    normal = unit(socket-el-fa*((socket-el) @ fa))
+    stone(F, "bracer_ice", "farm", socket+normal*.003, normal, -fa, .018, .032, .009, setting_w=.006, side=t)
+    king_fist(F,s)
 
 # ---------------------------------------------------------------- hips and legs
-F.trousers("Suit", hip_r=(0.118, 0.062, 0.098), r=(0.060, 0.066, 0.062, 0.050), tris=430)
+F.trousers("Suit", hip_r=(0.136, 0.057, 0.102), r=(0.054, 0.079, 0.066, 0.047), tris=800, to=0.42)
+# Tuck the upper thigh into the waist where the hip pivots under the belt.
+for part in F.M.parts:
+    if part["name"] == "trousers":
+        points = part["P"]
+        tuck = smoothstep(.470, .557, points[...,1])
+        points[...,0] *= 1-.07*tuck
+        points[...,2] *= 1-.11*tuck
 for s in (1, -1):
     t = TAG[s]
-    F.tasset("tasset_low", s, 0.550, lambda u: np.interp(u, [0, 0.30, 0.60, 1], [0.462, 0.440, 0.424, 0.432]), 14, 150, r=(0.122, 0.108), off=0.014, flare=0.36, nu=13, mat="Plate", trim=("Silver", "b", 0.024, 0.009))
-    F.tasset("tasset", s, 0.586, lambda u: np.interp(u, [0, 0.10, 0.45, 0.60, 1], [0.545, 0.520, 0.498, 0.508, 0.510]), 26, 150, r=(0.122, 0.106), off=0.018, flare=0.36, nu=13, mat="Plate", trim=("Silver", "lbr", 0.026, 0.010))
-    F.greave(s, r=(0.074, 0.069, 0.064, 0.060, 0.064), dip=0.066, wide=78, top=-0.026, mat="Plate", trims=(("Silver", 0.0270, 0.0090), None))
+    F.tasset("tasset_low", s, 0.550, lambda u: np.interp(u, [0, 0.30, 0.60, 1], [0.462, 0.440, 0.424, 0.432]), 19, 143, r=(0.178, 0.125), off=0.014, flare=0.39, nu=12, mat="Plate", trim=("Silver", "b", 0.024, 0.009))
+    F.tasset("tasset", s, 0.586, lambda u: np.interp(u, [0, 0.10, 0.45, 0.60, 1], [0.545, 0.520, 0.498, 0.508, 0.510]), 24, 145, r=(0.161, 0.126), off=0.018, flare=0.48, nu=12, mat="Plate", trim=("Silver", "lbr", 0.026, 0.010))
+    F.greave(s, r=(0.078, 0.081, 0.073, 0.061, 0.067), dip=0.050, wide=78, count=16, top=-0.026, mat="Plate", trims=(("Silver", 0.0270, 0.0090), None))
     kn = F.j("shin_" + t)
+    # Rolled dark lining under the V where the knee rides over the greave.
+    angle = np.linspace(0, 2*np.pi, 16, endpoint=False)
+    lining = [kn + np.stack([r*np.sin(angle), 0*angle+h, r*np.cos(angle)+z], -1)
+              for h,r,z in ((.018,.060,0),(-.028,.070,-.004),
+                            (-.060,.069,-.012),(-.091,.060,-.020))]
+    F.tube("knee_lining", "shin", "Suit", lining, side=t)
     q = np.linspace(-84, 84, 15)
-    hi = np.interp(np.abs(q), [0, 34, 62, 84], [0.066, 0.040, 0.032, 0.042])
+    hi = np.interp(np.abs(q), [0, 34, 62, 84], [0.053, 0.032, 0.030, 0.036])
     lo = -0.038 - 0.050 * np.clip(1 - np.abs(q) / 78, 0, 1)
-    G = [np.stack([kn[0] + np.sin(np.radians(q)) * r, kn[1] + hi + (lo - hi) * v, kn[2] + np.cos(np.radians(q)) * r + 0.014 * np.exp(-(q / 16) ** 2) * math.sin(math.pi * (.12 + .8 * v)) + 0.004], -1) for v, r in ((0, .0725), (.3, .0745), (.65, .0720), (1, .0590))]
+    G = [np.stack([kn[0] + np.sin(np.radians(q)) * r, kn[1] + hi + (lo - hi) * v, kn[2] + np.cos(np.radians(q)) * r + 0.010 * np.exp(-(q / 16) ** 2) * math.sin(math.pi * (.12 + .8 * v)) + 0.004], -1) for v, r in ((0, .074), (.3, .080), (.65, .076), (1, .0520))]
     F.plate("knee_plate", "kneecap", np.array(G), "Plate", kn, 0.005, trim=("Silver", "t", 0.0235, 0.0095), side=t)
-    F.boot(s, (1.42, 1.08, 1.08), toe="Silver", mat="Plate")
-    F.boot_cuff(s, 0.160, 0.122, 0.0700, 0.0780, mat="Silver", thick=0.009, name="boot_band")
-F.tabard(0.576, 0.322, half=(0.050, 0.064), z=([0.26, 0.40, 0.50, 0.555, 0.60], [0.162, 0.158, 0.146, 0.124, 0.116]), point=0.044, mat="Plate", trim=("Silver", 0.026, 0.008))
-crystal_on(F, "tabard_crystal", "dyn:tabard0", (0, 0.408, 0.160), (0, 0.05, 1), (0, 1, 0), 0.0220, 0.0400, 0.0150, low=1.05)
+    sabaton(F, s)
+F.tabard(0.576, 0.346, half=(0.052, 0.053), nv=9, z=([0.26, 0.40, 0.50, 0.555, 0.60], [0.139, 0.145, 0.149, 0.131, 0.120]), point=0.044, mat="Plate", trim=("Silver", 0.017, 0.006))
+crystal_on(F, "tabard_crystal", "dyn:tabard0", (0, 0.384, 0.147), (0, 0.05, 1), (0, 1, 0), 0.0220, 0.0400, 0.0150, low=1.05)
 
 # ---------------------------------------------------------------- greatsword
 SC, HAND = 0.00086, 745

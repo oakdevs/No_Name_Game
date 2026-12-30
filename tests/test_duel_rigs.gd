@@ -950,7 +950,8 @@ func _test_fall(t: TestContext) -> void:
 		t.assert_eq(blade_over, 0, "Duel %d: the blade is never in front of the fallen body" % d)
 		t.assert_true(back < 0.10, "Duel %d: the weapon does not come back across the body (%.0f %% more covered)" % [d, back * 100.0])
 		t.assert_true(end.shoulder[who] < 0.40, "Duel %d: the body ends on the ground (shoulder at %.2f m)" % [d, end.shoulder[who]])
-		t.assert_true(still_at - down_at >= 1 and still_at - down_at <= 12, "Duel %d: the weapon settles shortly after the shoulders (%d frames)" % [d, still_at - down_at])
+		# A book may lie there a moment before a tall fighter does.
+		t.assert_true(still_at - down_at >= -4 and still_at - down_at <= 12, "Duel %d: the weapon settles together with the shoulders (%d frames)" % [d, still_at - down_at])
 
 
 func _test_numbers(t: TestContext) -> void:
@@ -1382,7 +1383,7 @@ func _test_withdrawal(t: TestContext) -> void:
 
 ## Both ends matter. The butt can pass through the chest even when the point is well clear.
 func _test_whole_shaft(t: TestContext) -> void:
-	for key: String in ["trial_commander", "boneguard", "draven", "krex", "highland_scaleblade", "knight_boss", "eira", "sigrun"]:
+	for key: String in ["trial_commander", "boneguard", "draven", "krex", "highland_scaleblade", "knight_boss", "eira", "sigrun", "gauntlet_champion", "glacier_castellan", "citadel_warden"]:
 		if not DuelRig.has_model(key):
 			continue
 		var who: DuelActor = _actor(key, "lantern" if key == "draven" else "pike", false)

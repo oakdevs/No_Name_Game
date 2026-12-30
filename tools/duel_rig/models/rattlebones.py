@@ -2,25 +2,24 @@
 from parts import *
 from parts_props import *
 from parts_poles import outline_blade
-from parts_shroud import loft, shroud
-from parts_skeleton import gloved_bones, knee, rib_cage, shin, skull, skull_faces, skull_mesh, spine
-from parts_tattered import Weathered, ragged, torn, unseen, valleys
+from parts_skeleton import rib_cage, skull
+from parts_tattered import Weathered
 
-SCALE, NECK = 1.03, v3(0, 0.873, -0.040)
+SCALE, NECK = 1.075, v3(0, 0.874, -0.042)
 AT = lambda x, y, z: tuple(NECK + SCALE * (v3(x, y, z) - v3(0, 0.801, -0.042)))  # the head's space in the model's
 SKELETON = {
-    "hip": (0.080, 0.520, 0.000), "knee": (0.106, 0.330, 0.010), "ankle": (0.128, 0.122, -0.006),
-    "shoulder": (0.150, 0.778, -0.012), "neck": tuple(NECK), "waist": 0.560,
-    "elbow": (0.232, 0.640, -0.026), "hand": (0.236, 0.580, 0.120),       # the shield arm rests bent
-    "elbow_r": (-0.224, 0.640, -0.022), "hand_r": (-0.286, 0.484, 0.022),  # the other one hangs
+    "hip": (0.078, 0.526, -0.024), "knee": (0.108, 0.329, 0.0395), "ankle": (0.132, 0.146, -0.008),
+    "shoulder": (0.145, 0.783, -0.029), "neck": tuple(NECK), "waist": 0.560,
+    "elbow": (0.211, 0.643, -0.036), "hand": (0.236, 0.580, 0.120),       # the shield arm rests bent
+    "elbow_r": (-0.209, 0.644, -0.047), "hand_r": (-0.277, 0.473, -0.003),  # the other one hangs
     "weapon": {"hand": "r", "way": (0, 0.10, 1), "edge": (0, -1, 0), "tip": 0.500, "base": 0.120},
     "shield": {"hand": "l", "out": (0.12, 0, 1), "face": 0.080, "held": -0.010},
-    "cape": [(0.120, 0.800, -0.090), (0.178, 0.570, -0.135), (0.270, 0.170, -0.140)],
+    "cape": [(0.115, 0.818, -0.082), (0.171, 0.570, -0.107), (0.249, 0.150, -0.096)],
     "chains": {"tabard0": ("hips", 4, [(0, 0.545, 0.118), (0, 0.42, 0.140), (0, 0.280, 0.148)])},
 }
 F = Fighter("rattlebones", SKELETON, {
     "Skin": painted("rattlebones_face.png", 0.66, 0.16, faces=4), "Bone": matte("#e6c8a2", 0.62), "Suit": matte("#2b2628", 0.82),
-    "Rust": {**painted("rattlebones_metal.png", 0.46, 0.05), "metallic": 0.35}, "Cloak": matte("#9e1720", 0.84), "Leather": matte("#74331f", 0.60),
+    "Rust": {**painted("rattlebones_metal.png", 0.46, 0.05), "metallic": 0.35}, "Cloak": matte("#b21425", 0.84), "Leather": matte("#74331f", 0.60),
     "Steel": metal("#bdb2b6", 0.34, 0.6), "Boot": matte("#3b3132", 0.58), "Grip": matte("#4f2c20", 0.66), "Wood": matte("#9a5a34", 0.70), "Lining": matte("#3a0a10", 0.90),
 })
 Weathered(F, "rattlebones_metal.png", "Rust", swap={"Gold": "Steel"}, steel=("#8c7e84", "#9c5a3e", 0.055), blade=("#cbbfc4", "#ae6440", 0.035), border=("#a58d86", "#9c5a3c", 0.10), cuff=("#7a605c", "#8e5038", 0.05))
@@ -32,87 +31,57 @@ build_head(F, H)
 turned_piece(F, "neck_core", "neck", "Suit", [(0.034, 0), (0.034, 0.075), (0.040, 0.105), (0.052, 0.135), (0.0005, 0.150)], NECK + v3(0, -0.075, 0.012), (0, 1, 0), 14)
 
 # ---------------------------------------------------------------- trunk
-F.trunk([(0.500, 0.096, 0.086, 0.080), (0.560, 0.096, 0.086, 0.080), (0.630, 0.098, 0.092, 0.084), (0.700, 0.108, 0.098, 0.090), (0.760, 0.112, 0.092, 0.090), (0.805, 0.090, 0.068, 0.078), (0.835, 0.060, 0.046, 0.054)])
-F.cuirass(0.520, 0.832, "Suit", count=24)
-rib_cage(F, 0.776, 0.612, [(0.738, 0.716, 72), (0.700, 0.668, 74), (0.664, 0.626, 66)], breast=(0.0195, 0.0120), plate=(0.0120, 0.0225), collar=(0.768, 0.784, 62))
-spine(F, 0.780, 0.590)
-turned_piece(F, "neck_ring", "chest", "Rust:steel", [(0.050, -0.017), (0.062, -0.018), (0.066, -0.013), (0.066, 0.013), (0.062, 0.018), (0.050, 0.017), (0.049, -0.002)], (0, 0.832, -0.012), (0, 1, 0.06), 22, crease=38)
+from parts_body_rattlebones import gloved_bones, legs, mantle, skirts
+F.trunk([(0.490,.103,.088,.092),(.554,.099,.091,.091),(.597,.094,.084,.087),
+         (.630,.100,.087,.089),(.688,.117,.098,.090),(.732,.120,.093,.096),
+         (.772,.110,.076,.099),(.803,.098,.066,.092),(.842,.052,.040,.072)])
+F.cuirass(.510,.841,"Suit",count=24,rows=12)
+rib_cage(F,.774,.612,[(.733,.716,56),(.699,.667,55),(.666,.636,48)],
+         breast=(.020,.014),plate=(.014,.022),collar=(.762,.781,56),off=.003)
+turned_piece(F, "neck_ring", "chest", "Rust:steel", [(0.050, -0.017), (0.062, -0.018), (0.066, -0.013), (0.066, 0.013), (0.062, 0.018), (0.050, 0.017), (0.049, -0.002)], (0, 0.836, -0.012), (0, 1, 0.06), 22, crease=38)
 for i in range(7):
     a = D(-84 + 28 * i)
     d = v3(math.sin(a), 0, math.cos(a))
-    F.add("neck_stud", "chest", "Steel", *dome(v3(0, 0.832 - 0.06 * d[2] * 0.066, -0.012) + d * 0.0655, d, 0.0062, 0.0045, 7, 2))
+    F.add("neck_stud", "chest", "Steel", *dome(v3(0, 0.836 - 0.06 * d[2] * 0.066, -0.012) + d * 0.0655, d, 0.0062, 0.0045, 7, 2))
 # Belt in two layers with its big buckle.
-F.belt(0.561, w=0.052, off=0.020, buckle="Steel", size=(0.039, 0.036))
+F.belt(0.566, w=0.052, off=0.018, buckle="Steel", size=(0.039, 0.036))
 for s in (1, -1):
-    F.trunk_band("belt_wing", 0.561, *sorted((40 * s, 112 * s)), "Leather", 0.062, 0.0080, 0.026, 11)
-    p, n = F.T.on(np.array([0.561]), np.array([D(58) * s]), 0.034)
+    F.trunk_band("belt_wing", 0.566, *sorted((40 * s, 112 * s)), "Leather", 0.062, 0.0080, 0.026, 11)
+    p, n = F.T.on(np.array([0.566]), np.array([D(58) * s]), 0.034)
     F.add("belt_stud", "torso", "Steel", *dome(p[0], n[0], 0.0105, 0.0080, 10, 3))
-    p, n = F.T.on(np.array([0.561, 0.561]), np.array([D(27) * s, D(34) * s]), 0.0285)
+    p, n = F.T.on(np.array([0.566, 0.566]), np.array([D(27) * s, D(34) * s]), 0.0285)
     for q, m in zip(p, n):
         F.add("belt_hole", "torso", "Suit", *dome(q, m, 0.0036, 0.0010, 7, 1))
 
 # ---------------------------------------------------------------- cape, folds behind, clasp
-MID = (0, 0.45, 0.10)
-with unseen(F):
-    G = F.cape(mat="Cloak", width=(0.118, 0.190, 0.262), wrap=(62, 84, 98), depth=(0.056, 0.092, 0.160), z=(-0.076, -0.088, -0.098), hem=0.128, top=0.806, folds=5, fold=0.044, wave=0.004, nu=45, nv=11)
-HEM = [(0, .84), (.03, .97), (.065, .82), (.09, .90), (.13, .80), (.17, .93), (.215, .80), (.25, .94), (.29, .84), (.335, .97), (.375, .82), (.41, .90), (.44, .86), (.50, 1.0), (.545, .84), (.58, .91), (.62, .80), (.665, .96), (.71, .84), (.75, .92), (.79, .79), (.835, .95), (.87, .82), (.91, .92), (.94, .80), (.97, .98), (1, .86)]
-G, v = ragged(G, HEM)
-torn(F, "cape", "cape", "Cloak", G, MID, slits=[(5, 5, 9, 0.016), (14, 6, 9, 0.014), (28, 5, 9, 0.016), (38, 5, 8, 0.016)], tone=valleys(G, MID, 0.55, 0.009), share=smoothstep(0.0, 0.35, v))
-F.cowl([
-    v_roll(0.108, 0.098, 0.826, front=0.044, back=0.010, z=-0.030, r=0.019, r_front=0.014, wide=(82, 80)),
-    v_roll(0.128, 0.110, 0.804, front=0.040, back=0.044, z=-0.030, r=0.019, r_front=0.013, wide=(78, 85)),
-    v_roll(0.118, 0.102, 0.782, front=0.006, back=0.080, z=-0.040, r=0.016, r_front=0.004, wide=(80, 85)),
-], base=None, tris=1250)
-c, n = v3(0.082, 0.742, 0.094), unit(v3(0.42, 0.10, 1))
+mantle(F)
+c, n = v3(0.082, 0.744, 0.093), unit(v3(0.42, 0.10, 1))
 x = unit(np.cross(v3(0, 1, 0), n))
 y = np.cross(n, x)
 F.add("clasp", "chest", "Steel", *solid([(-0.0215, 0.022), (0.0215, 0.022), (0.004, -0.030), (-0.004, -0.030)], 0.0100, (c, x, y, n), 0.18))
 F.add("clasp_heart", "chest", "Rust:border", *solid([(-0.0125, 0.014), (0.0125, 0.014), (0.0, -0.018)], 0.0075, (c + n * 0.0075, x, y, n), 0.30, 0.5))
 
 # ---------------------------------------------------------------- arms
-corner = lambda ph: -0.016 * np.clip(1 - np.abs(np.abs(ph) - 92) / 40, 0, 1) + 0.006 * np.cos(np.radians(ph))
+mount = dict(lean=(-.42,.90,.08), center=(.004,.003,0), region="uarm")
+corner = lambda ph: -0.004 * np.clip(1 - np.abs(np.abs(ph) - 92) / 40, 0, 1) - 0.029 * np.cos(np.radians(ph))
 for s in (1, -1):
     t = TAG[s]
-    F.shoulder_plate("lame", s, [(0.062, -0.004), (0.078, -0.034), (0.088, -0.070)], (-118, 118), region="lame", nv=4, nu=17, dip=corner, mat="Rust:steel", trim=("Rust:border", "lbr", 0.0165, 0.0065), rivets=[(0.90, 0.50, 0.0068), (0.10, 0.50, 0.0068)], rivet_mat="Steel")
-    F.shoulder_plate("pauldron", s, [(0.001, 0.052), (0.044, 0.045), (0.074, 0.020), (0.088, -0.016)], (-122, 122), closed=True, nu=19, dip=corner, mat="Rust:steel", trim=("Rust:border", "b", 0.0165, 0.0070), rivets=[(0.86, 0.72, 0.0110), (0.14, 0.72, 0.0110)], rivet_mat="Steel")
-    F.arm(s, "Suit", r=(0.046, 0.044, 0.040, 0.034), to=0.80, tris=420)
-    V = F.vambrace(s, r=(0.058, 0.050, 0.045, 0.050), start=0.02, end=0.72, crest=0.034, notch=0.0, mat="Rust:steel", trims=(("Rust:border", 0.0190, 0.0070), ("Rust:border", 0.0170, 0.0070)))
+    F.shoulder_plate("lame", s, [(.057, .002), (.055, -.034), (.048, -.068)], (-166, 166), **mount, nv=4, nu=17, dip=corner, mat="Rust:steel", trim=("Rust:border", "b", 0.013, 0.005), rivets=[(0.90, 0.50, 0.0075), (0.10, 0.50, 0.0075)], rivet_mat="Steel")
+    F.shoulder_plate("pauldron", s, [(0.001, 0.061), (0.040, 0.050), (0.065, 0.023), (.071, -.033)], (-145, 145), closed=True, **mount, nu=19, dip=corner, mat="Rust:steel", trim=("Rust:border", "b", 0.015, 0.0080), rivets=[(0.84, 0.72, 0.0130), (0.16, 0.72, 0.0130)], rivet_mat="Steel")
+    F.arm(s, "Suit", r=(0.034, 0.040, 0.035, 0.027), to=0.75, tris=530)
+    V = F.vambrace(s, r=(0.049, 0.044, 0.041, 0.045), start=0.02, end=0.72, count=16, crest=0.026, notch=0.0, mat="Rust:steel", trims=(("Rust:border", 0.0190, 0.0070), ("Rust:border", 0.0170, 0.0070)))
     el, wr, fa = F.forearm_frame(s)[:3]
     W = np.concatenate([V, V[:, :1]], 1)
     for a, k, r in ((52, 0.22, 0.0100), (-52, 0.22, 0.0100), (18, 0.40, 0.0085)):
         p = at(W, (a % 360) / 360, k)
         n = unit(p - el - fa * ((p - el) @ fa))
         F.add("vambrace_stud", "farm", "Steel", *dome(p + n * 0.001, n, r, r * 0.65, 9, 3), side=t)
-    gloved_bones(F, s, scale=1.06, sides=7 if s < 0 else 5)
+    gloved_bones(F, s, scale=1.15, core_scale=.65, fat=1.06, sides=6)
 
 # ---------------------------------------------------------------- hips and legs
-F.trousers("Suit", hip_r=(0.098, 0.060, 0.086), r=(0.056, 0.064, 0.052, 0.046), to=0.70, tris=1050)
-with unseen(F):
-    G = F.skirt("rags", 0.552, 0.352, (0.112, 0.106), (0.160, 0.146), "Cloak", folds=11, fold=0.030, nu=57, nv=8, flare=0.9)
-G, v = ragged(G, [(a, 1.0 - q) for a, q in zip(np.linspace(0, 1, 27), (.30, .05, .34, .10, .42, .20, .46, .12, .40, .05, .30, .10, .34, .02, .34, .10, .30, .05, .40, .12, .46, .20, .42, .10, .34, .05, .30))])
-torn(F, "rags", "robe", "Cloak", G, (0, 0.45, 0), tone=valleys(G, (0, 0.45, 0), 0.40, 0.007))
-# The long strips in the middle hang free.
-with unseen(F):
-    G = F.tabard(0.548, 0.270, half=(0.052, 0.068), z=([0.56, 0.50, 0.40, 0.26], [0.118, 0.136, 0.152, 0.156]), point=0.0, trim=None, nv=9)
-g = np.linspace(0, 1, 19)
-G = np.stack([np.stack([np.interp(g, np.linspace(0, 1, 9), row[:, a]) for a in range(3)], -1) for row in G])
-G[..., 2] += 0.0100 * np.cos(g * 2 * np.pi * 3)[None] * np.linspace(0.3, 1, 9)[:, None]
-G, v = ragged(G, [(0, .52), (.08, .66), (.16, .88), (.24, .62), (.30, .70), (.36, .58), (.44, .80), (.56, 1.0), (.64, .74), (.70, .82), (.78, .54), (.90, .66), (1, .50)])
-torn(F, "rag_strip", "dyn:tabard0", "Cloak", G, (0, 0.42, 0), slits=[(5, 4, 6, 0.0045)], tone=valleys(G, (0, 0.42, 0), 0.55, 0.005))
+skirts(F)
 for s in (1, -1):
-    t = TAG[s]
-    F.tasset("hip_flap", s, 0.548, lambda u: np.interp(u, [0, 0.25, 0.6, 1], [0.528, 0.490, 0.462, 0.470]), 24, 128, r=(0.116, 0.108), off=0.018, flare=0.42, nu=13, nv=4, mat="Leather", trim=("Leather", "lbr", 0.0130, 0.0055))
-    q = D(74) * s
-    F.add("flap_stud", "tasset", "Steel", *dome(v3(0.150 * math.sin(q), 0.508, 0.142 * math.cos(q)), unit(v3(math.sin(q), 0.35, math.cos(q))), 0.0110, 0.0085, 10, 3), side=t)
-    knee(F, s, w=0.053, up=0.050, down=0.036, out=0.072, lift=0.004)
-    shin(F, s, 0.306, 0.188, r=0.0172, out=0.048, gap=0.0175)
-    F.boot(s, (1.42, 1.16, 1.06), toe="Rust:cuff", sole="Boot", shaft=0.010, shift=0.006)
-    F.boot_cuff(s, 0.200, 0.128, 0.068, 0.073, mat="Rust:cuff", name="boot_band", thick=0.008, trim=((1, "Rust:cuff", 0.0120, 0.0050), (3, "Rust:cuff", 0.0160, 0.0060)))
-    kn, an = F.j("shin_" + t), F.j("foot_" + t)
-    c = an + (kn - an) * (0.164 - an[1]) / (kn[1] - an[1])
-    for a in (-100, -50, 0, 50, 100, 150, 200):
-        d = v3(math.sin(D(a + 25)), 0, math.cos(D(a + 25)))
-        F.add("boot_stud", "shin", "Steel", *dome(c + d * 0.0715, d, 0.0110, 0.0080, 9, 2), side=t)
+    legs(F,s)
 
 # ---------------------------------------------------------------- sword
 K = 0.00066  # metres per pixel of the drawn sword, the fist round row 785

@@ -170,6 +170,7 @@ static func _kneel(flight: float, aim: Vector2) -> DuelClip:
 	# The front foot goes out, the rear knee goes down.
 	c.step(&"foot_l", 0.14, 0.30, _v(0.03, 0.0, 0.25), 0.07)
 	c.step(&"foot_r", 0.22, 0.36, _v(-0.05, 0.0, -0.22), 0.04)
+	c.key(0.22, {&"foot_r_rot": &"stay"}, DuelClip.HOLD)
 	c.key(0.36, {&"foot_r_rot": _v(48, -30, 0)}, DuelClip.SMOOTH)
 	c.key(0.36, {&"hips": _v(0, -0.29, 0.02), &"hips_rot": _v(4, -50, 0), &"stretch": 0.96}, DuelClip.IN)
 	c.key(0.42, {&"hips": _v(0, -0.275, 0.02), &"stretch": 1.0, &"chest": _v(8, -24, 0), &"head": _v(-2, 36, 0)}, DuelClip.SMOOTH)

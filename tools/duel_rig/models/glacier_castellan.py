@@ -4,9 +4,9 @@ from parts_poles import outline_blade
 from parts_props import *
 
 SKELETON = {
-    "hip": (0.094, 0.552, 0.000), "knee": (0.116, 0.312, 0.008), "ankle": (0.144, 0.124, -0.006),
-    "shoulder": (0.164, 0.790, -0.012), "neck": (0, 0.914, -0.030), "waist": 0.600,
-    "elbow": (0.232, 0.642, -0.022), "hand": (0.298, 0.468, 0.022),
+    "hip": (.086,.540,-.006), "knee": (.112,.305,.022), "ankle": (.128,.114,.012),
+    "shoulder": (.161,.784,-.020), "neck": (0,.918,-.020), "waist": .620,
+    "elbow": (.256,.648,-.038), "hand": (.3168,.478,.001),
     "weapon": {"hand": "r", "way": (0, 0.10, 1), "edge": (0, -1, 0), "tip": 0.860, "base": 0.500},
     "cape": [(0.126, 0.800, -0.095), (0.180, 0.570, -0.130), (0.285, 0.165, -0.122)],
     "chains": {"tabard0": ("hips", 4, [(0, 0.560, 0.122), (0, 0.44, 0.142), (0, 0.300, 0.150)]),
@@ -14,18 +14,22 @@ SKELETON = {
 }
 F = Fighter("glacier_castellan", SKELETON, {
     "Skin": painted("glacier_castellan_face.png", 0.62, faces=4), "Hair": painted("glacier_castellan_hair.png", 0.52, 0.06),
-    "Steel": metal("#a5a0b2", 0.32, 0.60), "Silver": metal("#ddd6dc", 0.30, 0.55), "Ice": metal("#4c9fe4", 0.14, 0.25, glow=0.10), "Frost": metal("#c4e8ff", 0.14, 0.25, glow=0.20),
-    "White": metal("#f0f4fb", 0.25, 0.30), "Bronze": metal("#a8763e", 0.34, 0.60), "Cloak": matte("#46258a", 0.80), "Shirt": matte("#24284e", 0.82), "Wood": matte("#2a2f66", 0.45),
+    "Steel": metal("#9894ad", 0.32, 0.60), "Silver": metal("#ddd6dc", 0.30, 0.55), "Ice": metal("#4c9fe4", 0.14, 0.25, glow=0.10), "Frost": metal("#c4e8ff", 0.14, 0.25, glow=0.20),
+    "White": metal("#f0f4fb", 0.25, 0.30), "Bronze": metal("#a8763e", 0.34, 0.60), "Cloak": matte("#412079", 0.80), "Shirt": matte("#2e2c57", 0.82), "Wood": matte("#2a2f66", 0.45),
     "Leather": matte("#4a342e", 0.62), "Boot": matte("#65443a", 0.60), "Sole": matte("#55362c", 0.75),
 })
 # ---------------------------------------------------------------- head
 from head_glacier_castellan import build_head
-build_head(F, F.head(scale=1.06))
+build_head(F, F.head(scale=1.13))
 
 # ---------------------------------------------------------------- trunk
-F.trunk([(0.500, 0.114, 0.106, 0.094), (0.590, 0.106, 0.102, 0.090), (0.665, 0.116, 0.112, 0.094), (0.735, 0.130, 0.122, 0.100), (0.795, 0.122, 0.102, 0.094), (0.840, 0.088, 0.070, 0.074)])
-F.cuirass(0.575, 0.830, "Shirt")
-F.trunk_plate("breast", lambda a: 0.634 + 0.00020 * np.abs(a), lambda a: 0.754 - 0.00042 * np.abs(a), -58, 58, off=0.008, keel=0.010, trim=("Silver", "tlr", 0.0125, 0.0055))
+from parts_body_glacier_castellan import mantle, sash, tassets, lance_hand, cape, free_hand, knee_shell, sabaton
+F.trunk([(.486,.133,.101,.107),(.556,.132,.121,.106),(.605,.126,.128,.097),
+         (.660,.131,.145,.094),(.719,.147,.150,.107),(.766,.159,.119,.117),
+         (.801,.145,.099,.110),(.843,.084,.074,.078)])
+F.cuirass(.509,.843,"Shirt",rows=10)
+F.trunk_plate("breast",.592,lambda a: .796-.00072*np.abs(a),-73,73,off=.009,keel=.008,
+              trim=("Silver","tlrb",.0125,.0055))
 
 
 def snow(c, n, up, h, region, name, w=0.235, first=1.0, deep=0.0090, **k):
@@ -51,23 +55,14 @@ def on(y, a, off=0.0):
     return p[0], n[0]
 
 
-p, n = on(0.708, -8, 0.0135)
+p, n = on(.708, 0, .016)
 snow(p, n, (0, 1, 0), 0.0560, "torso", "breast_star", first=1.12)
 
 # ---------------------------------------------------------------- mantle, sash, collar of ice
-F.cape(mat="Cloak", width=(0.130, 0.198, 0.296), wrap=(62, 88, 104), depth=(0.040, 0.090, 0.165), z=(-0.076, -0.084, -0.090), hem=0.158, top=0.806, folds=5, fold=0.036, wave=-0.020, nu=25, nv=8, trim=("Silver", "blr", 0.0270, 0.0060))
-F.cowl([
-    cloth_roll(0.132, 0.112, 0.838, front=0.048, back=0.010, r=0.021, z=-0.030),
-    cloth_roll(0.180, 0.130, 0.826, front=0.056, back=0.048, r=0.0265, r_front=0.017, z=-0.028, turn=-8),
-    cloth_roll(0.222, 0.138, 0.818, front=0.060, back=0.106, point=0.35, r=0.0310, r_front=0.016, r_back=0.029, z=-0.030, turn=-14),
-    cloth_roll(0.240, 0.138, 0.796, front=0.048, back=0.144, point=0.45, r=0.0270, r_front=0.012, r_back=0.029, z=-0.034, turn=-18),
-], base=(0.172, 0.036, 0.088), base_y=0.812, blend=0.009, tris=1700)
-for q, h in ((((52, .748), (24, .730), (-6, .686), (-40, .644), (-84, .610)), .0150), (((54, .730), (28, .706), (0, .658), (-36, .616), (-88, .582)), .0185),
-             (((56, .710), (32, .682), (6, .632), (-30, .588), (-92, .554)), .0190), (((58, .690), (36, .658), (12, .608), (-24, .568), (-94, .552)), .0180), (((58, .672), (38, .636), (18, .588), (-18, .552), (-90, .540)), .0150)):
-    q = spline(np.array(q, float), np.linspace(0, 1, 15))
-    p, n = F.T.on(q[:, 1], np.radians(q[:, 0]), 0.0130 + 0.026 * np.linspace(0, 1, 15) ** 2)
-    F.add("sash", "torso", "Cloak", *sweep(p, half_round(0.0400, h, 6), n, scale=np.linspace(0.72, 1.05, 15), crease=70))
-stand_collar(F, 0.790, 0.878, (0.074, 0.074), (0.070, 0.068), -0.024, open_=3, open_top=9, mat="Shirt", trim=("Silver", 0.0120, 0.0055), notch=0.012)
+cape(F)
+mantle(F)
+sash(F)
+stand_collar(F, 0.790, 0.912, (0.081, 0.086), (0.074, 0.083), -0.013, open_=3, open_top=9, mat="Shirt", trim=("Silver", 0.0120, 0.0055), notch=0.012)
 
 
 def crystal_(name, region, foot, way, out, w, h, deep, mats=("Ice", "Frost")):
@@ -91,21 +86,21 @@ for i, a in enumerate(np.linspace(20, 340, 17)):
     q = D(a)
     d = v3(math.sin(q), 0, math.cos(q))
     back = (1 - math.cos(q)) / 2
-    foot = v3(0.098 * d[0], 0.792 + 0.024 * back, 0.092 * d[2] - 0.026)
-    crystal_("ice_collar", "chest", foot, v3(0, 1, 0) + d * (0.40 + 0.10 * (i % 2)), d, 0.0235, 0.104 + 0.026 * back + 0.014 * (i % 2), 0.0090)
+    foot = v3(0.109 * d[0], 0.810 + 0.035 * back, 0.116 * d[2] - 0.010)
+    crystal_("ice_collar", "chest", foot, v3(0, 1, 0) + d * (0.40 + 0.10 * (i % 2)), d, 0.0265, 0.076 + 0.045 * back + 0.014 * (i % 2), 0.0090)
 
 # The clasp with the ring and four keys.
-cc, cn = v3(0.098, 0.806, 0.134), unit(v3(0.34, 0.16, 1))
-turned_piece(F, "clasp", "chest", "Silver", [(0.0400, -0.014), (0.0400, 0.004), (0.0345, 0.0085), (0.0300, 0.0085), (0.0285, 0.0055), (0.0004, 0.0060)], cc, cn, 8, crease=25)
+cc, cn = v3(0.109, 0.808, 0.142), unit(v3(0.34, 0.28, 1))
+turned_piece(F, "clasp", "chest", "Silver", [(0.0400, -0.037), (0.0400, 0.004), (0.0345, 0.0085), (0.0300, 0.0085), (0.0285, 0.0055), (0.0004, 0.0060)], cc, cn, 8, crease=25)
 cx = unit(np.cross(v3(0, 1, 0), cn))
 cy = np.cross(cn, cx)
 snow(cc + cn * 0.006, cn, cy, 0.0270, "chest", "clasp_star", deep=0.006)
-ring(F, "key_ring", "dyn:keys0", "Bronze", cc - cy * 0.066 + cn * 0.004, cn, 0.0330, 0.0062, 6, 18, share=np.full((216, 3), 0.10))
+ring(F, "key_ring", "dyn:keys0", "Bronze", cc - cy * 0.069 + cn * 0.004, cn, 0.0330, 0.0062, 6, 18, share=np.full((216, 3), 0.10))
 for i, a in enumerate((-15, -5, 6, 16)):
     t = D(a)
     d = unit(-cy * math.cos(t) + cx * math.sin(t))
     b = np.cross(d, cn)
-    top = cc - cy * 0.066 + cn * 0.004 + unit(-cy + cx * math.sin(t) * 1.6) * 0.0340
+    top = cc - cy * 0.069 + cn * 0.004 + unit(-cy + cx * math.sin(t) * 1.6) * 0.0340
     put = lambda name, P, N: F.add(name, "dyn:keys0", "Bronze", P, N, share=np.clip(0.10 + 1.1 * ((top - P) @ cy) / 0.10, 0.10, 1.0))
     o = np.linspace(0, 2 * np.pi, 10, endpoint=False)
     put("key", *sweep(top + d * 0.010 + (b * np.sin(o)[:, None] + d * np.cos(o)[:, None]) * 0.0095, round_profile(5) * 0.0036, cn, closed=True, crease=70))
@@ -116,22 +111,24 @@ for i, a in enumerate((-15, -5, 6, 16)):
 
 # ---------------------------------------------------------------- arms
 for s in (1, -1):
-    F.shoulder_plate("lame", s, [(0.072, -0.010), (0.086, -0.040), (0.094, -0.074)], (-118, 118), region="lame", nv=4, trim=("Silver", "lbr", 0.0130, 0.0055))
-    F.shoulder_plate("pauldron", s, [(0.034, 0.006), (0.068, 0.000), (0.089, -0.014), (0.101, -0.042)], (-116, 116), trim=("Silver", "b", 0.0165, 0.0062), rivets=[(0.24, 0.78, 0.0100), (0.76, 0.78, 0.0100)], rivet_mat="Silver")
-    F.arm(s, r=(0.046, 0.045, 0.042, 0.034), to=0.66, tris=300)
-    F.vambrace(s, r=(0.058, 0.046, 0.041, 0.047), trims=(("Silver", 0.0190, 0.0066), ("Silver", 0.0170, 0.0068)))
-    F.fist(s, "Skin", 1.04, uv=0.004, tris=960, **({} if s < 0 else {"second": True}))
+    F.shoulder_plate("pauldron",s,[(.049,.021),(.078,-.008),(.097,-.043),(.104,-.084)],
+                     (-103,103),dip=lambda a: -.032*(np.abs(a)/103)**3,lean=(-.19,.98,0),center=(.017,.014,-.002),nu=15,trim=("Silver","lbr",.015,.005),
+                     rivets=[(.18,.72,.011),(.82,.72,.011)],rivet_mat="Silver",back=True)
+    F.arm(s, r=(.050, .042, .039, .030), to=0.66, tris=406)
+    F.vambrace(s, end=.810 if s>0 else .76, count=16, r=(.063,.056,.045,.048), trims=(("Silver", 0.0190, 0.0066), ("Silver", 0.0170, 0.0068)))
+    if s < 0:
+        lance_hand(F)
+    else:
+        free_hand(F)
 
-# ---------------------------------------------------------------- hips and legs
-F.trousers("Shirt", hip_r=(0.112, 0.062, 0.094), r=(0.058, 0.067, 0.060, 0.045), tris=760)
-for s in (1, -1):
-    F.tasset("tasset_low", s, 0.510, lambda u: 0.402 - 0.030 * np.clip(u / 0.40, 0, 1) + 0.014 * u, 26, 150, r=(0.120, 0.104), flare=0.46, off=0.017, back=True, trim=("Silver", "lb", 0.0145, 0.0058))
-    F.tasset("tasset", s, 0.590, lambda u: 0.478 - 0.026 * np.clip(u / 0.40, 0, 1) + 0.012 * u, 24, 148, r=(0.116, 0.100), flare=0.42, off=0.024, back=True, trim=("Silver", "lb", 0.0145, 0.0058), rivets=[(0.26, 0.22, 0.0088), (0.26, 0.66, 0.0088)], rivet_mat="Silver")
-    F.greave(s, r=(0.064, 0.063, 0.059, 0.055, 0.061), trims=(("Silver", 0.0180, 0.0064), ("Silver", 0.0180, 0.0072)))
-    F.kneecap(s, w=0.060, full=True, trim=("Silver", 0.0135, 0.0060))
-    F.boot(s, (1.24, 1.02, 1.04))
-F.tabard(0.580, 0.300, half=(0.040, 0.066), z=([0.59, 0.50, 0.40, 0.30], [0.112, 0.136, 0.146, 0.150]), mat="Shirt", trim=("Silver", 0.0145, 0.0055), gem=None)
-snow(v3(0, 0.396, 0.1545), (0, 0.04, 1), (0, 1, 0), 0.0400, "dyn:tabard0", "tabard_star", first=1.25, deep=0.006, share=0.62)
+F.trousers("Shirt",hip_r=(.121,.076,.089),r=(.056,.057,.056,.042),tris=980)
+for s in (1,-1):
+    tassets(F,s)
+    sabaton(F,s)
+    knee_shell(F,s)
+F.tabard(.599,.366,half=(.046,.068),point=.054,z=([.317,.40,.51,.61],[.130,.131,.135,.137]),
+         mat="Shirt",trim=("Silver",.0145,.0055),gem=None,nv=7)
+snow(v3(0,.415,.132), (0,.02,1), (0,1,0), .047,"dyn:tabard0","tabard_star",first=1.24,deep=.006)
 
 # ---------------------------------------------------------------- lance of ice
 F.lathe("shaft", "Wood", [(0.0160, y) for y in np.linspace(-0.300, 0.400, 5)], 12)

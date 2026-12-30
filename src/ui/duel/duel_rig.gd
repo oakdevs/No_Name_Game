@@ -17,8 +17,6 @@ const CAPE_ROOM: float = 0.006
 const SPARE: float = 0.03
 ## Cloth this much further away than it has to be cannot come too close within one frame.
 const NEAR: float = 0.02
-## How far the toe cap reaches beyond the ball of the foot.
-const TOE_CAP: float = 0.05
 ## Least distance between two hands on the same shaft.
 const FIST: float = 0.09
 ## The most distance any cloth keeps from the body.
@@ -35,6 +33,13 @@ const OUTLINE: Array[String] = ["weapon", "weapon_l", "shield", "head", "chest",
 const MAX_NOD: float = 0.6
 ## How far a broad back may prop up the trunk of a lying body, in radians. Beyond that it would look half seated.
 const MAX_SLOPE: float = 0.28
+## Half the width of the hips from which on a long shaft is held further out, and the points looked at along the shaft.
+const BROAD: float = 0.155
+const SHAFT_POINTS: int = 32
+## The furthest it is moved.
+const MOST_ASIDE: float = 0.08
+## How far the second hand may be short of the shaft for it.
+const OFF_THE_SHAFT: float = 0.048
 const FACES: Array[StringName] = [&"normal", &"effort", &"hurt", &"closed"]
 const FACTION_CLOTH: Dictionary = {
 	"player": Color(0.05, 0.20, 0.72),
@@ -47,6 +52,8 @@ const FACTION_CLOTH: Dictionary = {
 var key: String = ""
 var weapon_side: String = "r"
 var has_shield: bool = false
+## A spear or another pole is kept off broad hips.
+var hold_aside: bool = false
 ## The weapon is a bow with a string that can be drawn.
 var has_string: bool = false
 ## A shield, a lantern or anything else is in the hand without the weapon.
@@ -92,6 +99,10 @@ var _face: StringName = &"normal"
 var _limp: float = 0.0
 ## Bone index -> outermost points of that part, in the bone's own space.
 var _hulls: Dictionary = {}
+## Whether the hips are so wide that a long shaft has to be held further out.
+var _broad: bool = false
+## Where each boot rolls onto its toe, measured from the ankle.
+var _toe: Dictionary = {}
 ## Bone index of hanging cloth -> half its width there.
 var _cloth_width: Dictionary = {}
 var _hard_push: bool = false
@@ -222,7 +233,14 @@ func _measure(key: String) -> void:
 	if not _hull_cache.has(key):
 		_hull_cache[key] = _find_hulls()
 	_hulls = _hull_cache[key][0]
+	for q: Vector3 in _hulls.get(_id["hips"], PackedVector3Array()):
+		_broad = _broad or absf((_rest[_id["hips"]] * q).x) > BROAD * size
 	_cloth_width = _hull_cache[key][1]
+	# Find the effective pivot from the sole when the heel is halfway up. A long boot rolls further.
+	for side: String in ["l", "r"]:
+		var fi: int = _id["foot_" + side]
+		var tipped: Transform3D = Transform3D(Basis(Vector3.RIGHT, PI / 6.0), Vector3.ZERO)
+		_toe[side] = (_depth(fi, tipped) - _rest[fi].origin.y * cos(PI / 6.0)) / sin(PI / 6.0)
 	if _id.has("weapon"):
 		var low: Vector3 = Vector3.INF
 		var high: Vector3 = -Vector3.INF
@@ -620,6 +638,27 @@ func _solve_arms(p: DuelPose, chest: int, chest_b: Basis) -> void:
 				pinned = _xf[_parent[wi]].origin + gap * p.two_hand
 				_solve_arm(w, hand, chest, chest_b, pinned, held, true, 1.0)
 				_place_weapon(held, slide)
+		if hold_aside and _broad and p.plant < 0.001 and p.limp < 0.001:
+			# On broad hips the shaft is held a little further out, or it runs through them, as far as both hands stay on it.
+			var aside: Vector3 = (_xf[chest].basis.x * (-1.0 if w == "r" else 1.0) * Vector3(1, 0, 1)).normalized()
+			var from: Vector3 = _xf[_parent[wi]].origin
+			var was: Vector3 = pinned
+			var out: float = 0.0
+			for _pass: int in range(3):
+				var inside: float = _shaft_inside(wi)
+				if inside < 0.002 or out >= MOST_ASIDE * size:
+					break
+				out = minf(out + inside * 1.15, MOST_ASIDE * size)
+				pinned = from + aside * out
+				_solve_arm(w, hand, chest, chest_b, pinned, held, true, 1.0)
+				_place_weapon(held, slide)
+			for _pass: int in range(5):
+				if out == 0.0 or p.two_hand < 0.001 or _short_of_shaft(o, chest, _xf[wi].origin - _xf[wi].basis.y * slide, _xf[wi].basis.y, p.apart).length() * p.two_hand < OFF_THE_SHAFT:
+					break
+				out = out * 0.6 if _pass < 4 else 0.0
+				pinned = from + aside * out if out > 0.0 else was
+				_solve_arm(w, hand, chest, chest_b, pinned, held, true, 0.0 if pinned == Vector3.INF else 1.0)
+				_place_weapon(held, slide)
 		var lift: float = 0.0
 		for _pass: int in range(3):
 			var under: float = _under(wi, _xf[wi])
@@ -646,6 +685,20 @@ func _solve_arms(p: DuelPose, chest: int, chest_b: Basis) -> void:
 		if _id.has(tag):
 			var i: int = _id[tag]
 			_xf[i] = _xf[_parent[i]] * (_rest[_parent[i]].affine_inverse() * _rest[i])
+
+
+## How deep the shaft runs in the own hips or chest.
+func _shaft_inside(wi: int) -> float:
+	var butt_at: Vector3 = _xf[wi].origin - _xf[wi].basis.y * butt
+	var tip: Vector3 = _xf[_id["weapon_tip"]].origin
+	var out: float = 0.0
+	for part: String in ["hips", "chest"]:
+		var middle: Vector3 = _xf[_id[part]].origin
+		for j: int in range(SHAFT_POINTS + 1):
+			var at: Vector3 = butt_at.lerp(tip, float(j) / SHAFT_POINTS)
+			if at.distance_squared_to(middle) < 0.16 * size * size:
+				out = maxf(out, -distance_to(part, at))
+	return out
 
 
 ## The middle of the string when it is pulled back by `draw`.
@@ -786,9 +839,13 @@ func _solve_arm(side: String, target_rel: Vector3, chest: int, chest_b: Basis, s
 	elif second_weight > 0.5 and _id.has("weapon"):
 		hb = _xf[_id["weapon"]].basis * _rest[_id["weapon"]].basis.inverse()
 	_xf[hi] = Transform3D(hb, hold[1])
-	if chest_b.y.y < 0.5:
-		# Whatever the arm can reach: the hand itself never goes into the ground.
-		_xf[hi].origin.y += _under(hi, _xf[hi])
+	# Even upright a fist can touch down before the axe, or on the way back to the shaft.
+	if _xf[hi].origin.y < 0.20 * size:
+		var sunk: float = _under(hi, _xf[hi])
+		if sunk > 0.0005 and lift == 0.0 and chest_b.y.y >= 0.5:
+			_solve_arm(side, target_rel, chest, chest_b, second, held, is_weapon, second_weight, sunk)
+			return
+		_xf[hi].origin.y += sunk
 	var pi: int = _id["pauldron_" + side]
 	var follow: Quaternion = chest_b.get_rotation_quaternion().slerp(ub.get_rotation_quaternion(), 0.38)
 	_xf[pi] = Transform3D(Basis(follow), shoulder)
@@ -833,7 +890,7 @@ func _foot_transform(side: String, offset: Vector3, rot: Vector3) -> Transform3D
 	var yaw: Basis = Basis(Vector3.UP, deg_to_rad(rot.y))
 	var b: Basis = yaw * Basis(Vector3.RIGHT, deg_to_rad(rot.x))
 	# Beyond the ball the boot rolls on over its toe cap.
-	var roll: Vector3 = yaw.z * TOE_CAP * size * (1.0 - cos(deg_to_rad(maxf(rot.x, 0.0))))
+	var roll: Vector3 = yaw.z * (float(_toe[side]) - ball.z) * (1.0 - cos(deg_to_rad(maxf(rot.x, 0.0))))
 	return Transform3D(b, rest + offset + stance * ball - yaw * ball + yaw * pivot - b * pivot + roll)
 
 

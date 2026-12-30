@@ -54,7 +54,7 @@ def build_head(F, H):
     p.volume('underhair',[(46,-25,25,165,224),(67,-67,67,119,269),
              (107,-91,91,112,296),(132,-94,94,119,308,22),
              (158,-94,94,128,308,44),(183,-87,87,163,302,53),
-             (203,-76,76,198,296,24),(223,-54,54,231,280)],14,mode=(950,510))
+             (203,-76,76,198,296,24),(223,-54,54,231,280)],8,mode=(950,510))
     # Pull the inner lid down and keep the amber centre on the
     # flatter part of the orbital section. Raise the outer smile.
     from face_drawn import pick
@@ -106,12 +106,17 @@ def build_head(F, H):
     dye = np.array([67,40,66])+shade[...,None]*[177,168,163]
     Image.fromarray(np.uint8(np.clip(dye,0,255))).save(F.picture('vexis_hair.png'))
 
-    def wave(points, normal, tone=1, hanging=False, steps=16, sides=7):
+    def wave(points, normal, tone=1, hanging=False, steps=16, sides=7, extend=True):
         # Each knot gives lateral offset, height, depth, radius.
         t = np.linspace(0,1,round(.89*steps))
         path = spline(points,t)
-        if hanging:
-            path[:,2] += np.interp(path[:,1], [205,250,280,310,355,390,420], [0,13,24,34,60,91,96])
+        if hanging and extend:
+            # Give the roots room above the collar and space out the
+            # flowing lower sections without stretching the high locks.
+            path[:,2] += np.interp(path[:,1], [145,190,222,255,290,329,370,420,467],
+                                    [0,14,19,12,-9,-16,-3,-7,-12])
+            path[:,1] += np.interp(path[:,1], [155,210,255,307,360,420,467],
+                                    [0,-9,1,35,48,44,49])
         c = p.world(path[:,:3])
         # A fixed light direction can line up with a tangent and flip
         # adjacent rings. Smooth the twist in a transported frame.
@@ -129,6 +134,46 @@ def build_head(F, H):
         P,T = grid_tris(rings),grid_tris(uv)
         keep = np.linalg.norm(np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]),axis=1)>1e-11
         p.add('wave',P[keep],T[keep],'Hair',tone,'hair0' if hanging else None)
+
+    # Nape. Cross sections from the occiput to the inside of the hanging
+    # waves. The shoulder feathers sit higher than the centre of the ruff.
+    from kit import corner_normals
+    rows = [
+        # depth, top, width, lower edge at cheek, quarter and centre
+        (208,199,48,254,251,247),
+        (238,177,65,269,267,261),
+        (259,166,78,269,268,284),
+        (285,166,77,265,266,266),
+        (305,175,75,265,272,270),
+        (329,183,75,273,290,302),
+        (351,195,78,289,291,305),
+        (375,213,80,304,305,323),
+        (384,221,79,315,317,334),
+        (400,231,77,354,359,408),
+        (432,246,62,391,389,418)]
+    rings, tex = [], []
+    for d,top,w,edge,quarter,mid in rows:
+        # Two broad ridges on each cheek with a recessed line between.
+        side = [(.76*w,top),(.97*w,.71*top+.29*edge),
+                (1.09*w,.54*top+.46*edge),(.91*w,.39*top+.61*edge),
+                (1.02*w,.23*top+.77*edge),(.94*w,edge-5),
+                (.81*w,edge),(.48*w,quarter),(0,mid)]
+        section = side + [(-x,y) for x,y in side[-2::-1]]
+        rings.append([(x,y,d-({259:9,285:14}.get(d,0) if x==0 else 0)+max(0,245-d)*max(0,249-y)*.009) for x,y in section])
+        u = [.08,.32,.50,.14,.46,.28,.1,.06,.01]
+        tex.append([(a,(d-207)/226) for a in u+u[-2::-1]])
+    rings = p.world(rings)
+    def closed(grid):
+        grid = np.asarray(grid)
+        ends = [np.stack([np.repeat(row.mean(0)[None],len(row),0),row,
+                          np.roll(row,-1,axis=0)],1) for row in (grid[0],grid[-1])]
+        return np.concatenate([grid_tris(grid,wrap_u=True),ends[0][:,::-1],ends[1]])
+    skin = closed(rings)
+    # Follow the head under the ear, blending to the chest where the
+    # hair rests on the fur, so the collar can rise during a forward bend.
+    share = np.clip((skin[...,1]-.925)/.069,0,1)
+    p.model.add('nape','neck','Hair',skin,corner_normals(skin,80),closed(tex),
+                np.full_like(skin,.64),ao=.28,share=share)
 
     # Parting, lifted crest and the forward curl on his right.
     wave([(22,146,143,0),(31,100,140,30),(20,70,162,34),
@@ -160,21 +205,25 @@ def build_head(F, H):
               (73,181,166,13),(68,203,159,8),(59,218,146,0)],(.85,.1,.65))
         lock([(67,144,169,0),(81,175,193,15),(78,208,185,12),(68,231,173,6),(61,243,163,0)],
              (.9,0,.6),.83,steps=12)
-        # Outside curl above the mantle, then the longer nape waves.
-        lock([(68,114,213,0),(90,154,249,26),(109,181,293,27),(120,185,343,26),
-              (130,195,375,17),(126,234,395,0)],(.95,.6,-.2),.94,True,19)
-        lock([(68,151,236,0),(85,192,269,28),(98,216,325,33),
-              (111,240,364,29),(122,277,363,21),(122,309,320,13),(111,328,283,0)],
+        # The near lock sweeps over the darker nape into the long mane.
+        lock([(56,161,232,0),(72,199,255,21),(79,211,284,22),
+              (83,211,319,19),(84,231,356,18),(79,253,383,14),(73,281,412,0)],
+             (.97,.18,.25),.80,True,9,6,extend=False)
+        # The lower waves turn out over the fur before dropping behind it.
+        lock([(68,114,213,0),(90,146,278,26),(109,171,323,27),(120,183,370,26),
+              (130,198,412,17),(126,235,454,0)],(.95,.6,-.2),.94,True,19)
+        lock([(68,151,236,0),(85,188,285,28),(98,211,343,33),
+              (111,223,403,29),(122,265,448,21),(122,302,460,13),(111,341,450,0)],
              (.97,.45,-.35),.76,True,21)
-        lock([(56,174,230,0),(77,217,264,25),(93,239,310,30),
-              (103,271,344,30),(107,306,336,26),(109,340,313,20),(106,373,267,13),(128,395,278,0)],
+        lock([(56,174,230,0),(77,201,291,25),(93,232,353,30),
+              (103,256,409,30),(107,280,459,26),(109,316,490,20),(106,343,499,13),(128,365,475,0)],
              (.97,.4,-.35),.76,True,24)
-        lock([(42,197,222,0),(66,240,252,25),(79,267,291,28),(87,304,305,28),
-              (88,339,290,24),(90,371,260,18),(81,397,254,11),(103,414,277,0)],
+        lock([(42,174,232,0),(66,196,297,25),(79,228,366,28),(87,268,430,28),
+              (88,319,456,24),(90,371,449,18),(81,402,456,11),(103,420,478,0)],
              (1,.32,.25),.86,True,23)
-        lock([(18,68,214,0),(31,95,265,37),(48,151,290,40),
-              (58,189,318,40),(56,230,340,38),(50,279,343,30),(39,347,303,0)],
+        lock([(18,68,214,0),(31,95,265,37),(48,131,351,40),
+              (58,185,355,40),(56,230,399,38),(50,279,449,30),(39,375,467,0)],
              (.55,.3,-1),.74,True,20)
-    wave([(-2,87,226,0),(-22,136,299,35),(-14,194,341,39),(14,242,361,34),
-          (23,285,335,34),(4,335,310,31),(-26,385,279,17),(3,422,306,0)],
+    wave([(-2,87,226,0),(-22,136,320,35),(-14,194,387,39),(14,242,424,34),
+          (23,292,450,34),(-15,351,461,33),(-44,409,447,18),(3,476,432,0)],
          (0,.35,-1),.84,True,26,9)

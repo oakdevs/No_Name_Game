@@ -510,15 +510,21 @@ static func duck(style: String) -> DuelClip:
 
 static func death(hard: bool, style: String) -> DuelClip:
 	var c: DuelClip = DuelClips.death(hard, DuelStyles.SWORD)
-	# On short legs the front foot would be dragged along: it comes clearly off the ground.
+	# With a wide robe keep the knees bent so the hem does not prop up the back. With a staff the
+	# legs stretch out together, or the rear shin pushes the shoulders back up as the foot comes down.
 	var far: float = DuelClips.DEATH_FAR.y if hard else DuelClips.DEATH_FAR.x
+	var front: float = -0.23 if style == GRIMOIRE else (0.14 if style == STAFF else 0.02)
 	c.without([&"foot_l"])
 	c.step(&"foot_l", 0.03, 0.20, _v(0.04, 0.0, -0.06 - far), 0.26, DuelClip.SMOOTH)
-	c.step(&"foot_l", 0.205, 0.68, _v(0.09, 0.0, 0.02 - far), 0.10, DuelClip.SMOOTH)
+	c.step(&"foot_l", 0.205, 0.68, _v(0.09, 0.0, front - far), 0.10, DuelClip.SMOOTH)
+	if style in [GRIMOIRE, STAFF]:
+		c.without([&"foot_r"])
+		c.step(&"foot_r", 0.02, 0.22, _v(-0.06, 0.0, -0.42 - far), 0.24, DuelClip.SMOOTH)
+		c.step(&"foot_r", 0.44, 0.66, _v(-0.08, 0.0, (-0.30 if style == GRIMOIRE else -0.08) - far), 0.08, DuelClip.SMOOTH)
 	if not has_shaft(style):
 		# The arm with the light or the book falls past the head and not across the body, and is the last to lie still.
 		c.without([&"weapon", &"hand_r"])
-		c.key(0.13, {&"hand_r": _v(-0.50, 0.98, 0.02), &"weapon": _palm(-0.30, 0.94, 0.10, 0.0, 0.1, -1.0)}, DuelClip.OUT)
+		c.key(0.13, {&"hand_r": _v(-0.24, 1.12, -0.32), &"weapon": _palm(-0.30, 0.94, 0.10, 0.0, 0.1, -1.0)}, DuelClip.OUT)
 		c.key(0.44, {&"hand_r": _v(-0.62, 1.0, -0.50), &"weapon": _palm(-0.25, 0.96, 0.05, -0.2, 0.1, -1.0)}, DuelClip.SMOOTH)
 		c.key(0.66, {&"hand_r": _v(-0.60, 1.02, -0.50), &"weapon": _palm(-0.10, 1.0, 0.0, -0.5, 0.0, -0.85)}, DuelClip.IN)
 	if style == TOME:

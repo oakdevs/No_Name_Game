@@ -1,26 +1,20 @@
 """Seren, the night ranger: silver-violet hair with a straight fringe, a high ponytail in waves, navy mantle and cape with silver hems under a moon clasp, recurved bow with silver horns."""
-from face_drawn import drawn_face
-from hair_paint import ribbons
 from parts import *
 from parts_bow import arrow, bow, bow_table, quiver
 from parts_finery import strap
-from parts_fringe import core, fringe, over_skull
-from parts_hair import Mane
-from parts_locks import PARTED, Traced
 from parts_magic import crescent
-from parts_props import turned_piece
-from parts_robe import collar, mantle
+from parts_robe import collar
 from parts_witch import on_grid
-from parts_woman import lady
+from parts_body_seren import sleeve, coat, glove_hand, leg, bracer_bands, drape, cloak
 
-S, NECK = 0.75, v3(0, 0.912, -0.030)
+S, NECK = 0.744, v3(0, 0.928, -0.008)
 LIMB = [(0.0, 0.0), (0.075, 0.003), (0.160, 0.021), (0.240, 0.000), (0.300, -0.036), (0.352, -0.073)]
 SKELETON = {
-    "hip": (0.064, 0.555, 0.000), "knee": (0.088, 0.348, 0.008), "ankle": (0.120, 0.102, -0.012),
-    "shoulder": (0.108, 0.800, -0.012), "elbow": (0.170, 0.674, -0.022), "hand": (0.234, 0.522, 0.020),
-    "neck": tuple(NECK), "waist": 0.645,
+    "hip": (0.055, 0.543, 0.021), "knee": (0.078, 0.360, 0.012), "ankle": (0.100, 0.102, -0.012),
+    "shoulder": (0.091, 0.782, 0.002), "elbow": (0.146, 0.670, -0.028), "hand": (0.211, 0.525, 0.003),
+    "neck": tuple(NECK), "waist": 0.640,
     "weapon": bow_table(LIMB, -0.077),
-    "cape": [(0.084, 0.800, -0.078), (0.128, 0.580, -0.128), (0.240, 0.205, -0.160)],
+    "cape": [(0.046, 0.792, -0.070), (0.126, 0.580, -0.115), (0.212, 0.205, -0.124)],
     "chains": {"tabard0": ("hips", 4, [(0, 0.632, 0.082), (0, 0.51, 0.104), (0, 0.380, 0.112)]),
                "tail0": ("head", 6, [(0.004, 1.040, -0.130), (0.010, 0.920, -0.165), (0.010, 0.790, -0.185), (0.006, 0.640, -0.180)]),
                "hair3": ("head", 5, [(0.060, 0.905, 0.045), (0.072, 0.820, 0.108), (0.068, 0.700, 0.120)]),
@@ -38,77 +32,83 @@ F = Fighter("seren", SKELETON, {
 from head_seren import head
 
 head(F, F.head(scale=S))
+# Lengthen the fall below the tie, keeping the existing locks and their UVs.
+for piece in F.M.parts:
+    if piece["region"] == "dyn:tail0":
+        P = piece["P"]
+        t = np.clip((.976-P[...,1])/.226,0,1)
+        P[...,1] -= .105*t**1.45
+        P[...,2] -= .033*t
+        # Broaden the returning locks and turn the tips away from the quiver.
+        a = np.clip((.864-P[...,1])/.228,0,1)
+        P[...,0] *= 1+.68*a*a
+        P[...,0] += a*(.039*np.sin(9*a)-.010)
+        # The central lock hooks back underneath the outer wave.
+        if P[...,1].min()<.65:
+            P[...,0] -= .065*a**8
+            P[...,1] += .022*a**12
+        P[...,2] -= .012*a*np.sin(10*a)
+        piece["N"] = corner_normals(P,115)
 
 # ---------------------------------------------------------------- body
-F.trunk([(0.500, 0.092, 0.074, 0.076), (0.560, 0.090, 0.074, 0.074), (0.640, 0.066, 0.060, 0.058), (0.705, 0.075, 0.071, 0.066), (0.760, 0.085, 0.077, 0.074), (0.815, 0.078, 0.058, 0.066), (0.860, 0.047, 0.042, 0.044)])
-F.cuirass(0.590, 0.858, "Tunic", rows=8, count=24)
+F.trunk([
+    (.510,.090,.063,.065), (.560,.086,.066,.071), (.596,.073,.061,.058),
+    (.630,.060,.056,.046), (.660,.058,.060,.044), (.688,.062,.061,.050),
+    (.717,.068,.073,.056), (.746,.076,.086,.062), (.768,.081,.086,.065),
+    (.800,.086,.066,.065), (.831,.077,.049,.059), (.866,.040,.032,.043)
+], power=2.15)
+F.cuirass(.567, .866, "Tunic", rows=16, count=16)
 for s in (1, -1):
-    p, n = F.T.on(np.linspace(0.790, 0.664, 8), np.radians(np.interp(np.linspace(0, 1, 8), [0, .5, 1], [40, 37, 32])) * s, 0.0006)
+    p, n = F.T.on(np.linspace(0.790, 0.681, 8), np.radians(np.interp(np.linspace(0, 1, 8), [0, .5, 1], [40, 37, 32])) * s, 0.0006)
     F.add("seam", "torso", "Silver", *sweep(p, half_round(0.0036, 0.0020, 3), n))
-F.belt(0.646, mat="Dark", w=0.040, off=0.010, buckle=None)
-c = F.T.on(np.array([0.646]), np.array([0.0]), 0.0190)[0][0]
-F.add("buckle", "torso", "Silver", *sweep(np.array([c + v3(0, 0.0245, 0), c, c - v3(0, 0.0245, 0)]), bar(0.0185, 0.0080, 0.35, 0.8), v3(0, 0, 1), crease=38))
-collar(F, [(0.057, 0.058, 0.053, 0.886, -0.024), (0.052, 0.054, 0.050, 0.870, -0.022), (0.054, 0.057, 0.051, 0.856, -0.020), (0.062, 0.066, 0.058, 0.834, -0.018)], "Cloak", slit=13, trim=("Silver", 0.0085, 0.0045))
-a, y = np.linspace(46, -70, 11), np.linspace(0.806, 0.640, 11)
-p, n = F.T.on(y, np.radians(a), 0.0055)
-strap(F, p, n, 0.024, 0.0060, "Leather")
+F.belt(0.659, mat="Dark", w=0.035, off=0.007, buckle=None)
+c = F.T.on(np.array([0.659]), np.array([0.0]), 0.0190)[0][0]
+F.add("buckle", "torso", "Silver", *sweep(np.array([c + v3(0, 0.022, 0), c, c - v3(0, 0.022, 0)]), bar(0.010, 0.007, 0.35, 0.8), v3(0, 0, 1), crease=38))
+collar(F, [(.052,.058,.054,.898,-.002), (.050,.055,.051,.879,-.003),
+           (.051,.055,.050,.864,.005), (.060,.063,.055,.840,.005)],
+       "Cloak", slit=10, deep=.018, count=25, trim=("Silver",.006,.003))
+a, y = np.linspace(46, -70, 11), np.linspace(0.806, 0.669, 11)
+p, n = F.T.on(y, np.radians(a), 0.0035)
+strap(F, p, n, 0.022, 0.0045, "Leather")
 
 # Blue skirt in two halves, tabard with a moon, two flaps of leather on each hip.
-F.skirt("shirt", 0.622, 0.520, (0.066, 0.058), (0.090, 0.080), "Tunic", folds=6, fold=0.004, region="robe", nu=9, nv=3, a0=-40, a1=40)
 for s in (1, -1):
-    F.skirt("skirt", 0.630, 0.506, (0.072, 0.066), (0.126, 0.094), "Blue", folds=4, fold=0.005, region="robe", nu=14, nv=5, a0=20 if s > 0 else -176, a1=176 if s > 0 else -20, trim=("Silver", "lb" if s > 0 else "br", 0.0095, 0.0042), side_drop=-0.012)
-    FR_ = dict(r=(0.074, 0.067), flare=0.44, region=None)
-    g = F.tasset("flap", s, 0.622, lambda u: 0.566 + 0.010 * np.cos(u * np.pi), 34, 84, r=(0.074, 0.067), flare=0.44, off=0.0125, nu=8, nv=4, belly=0.004, mat="Leather", trim=("Boot", "lbr", 0.0060, 0.0024))
-    h = F.tasset("flap", s, 0.654, lambda u: 0.606 + 0.004 * np.cos(u * np.pi), 34, 76, r=(0.070, 0.063), flare=0.44, off=0.0185, nu=8, nv=4, belly=0.004, mat="Leather", trim=("Boot", "lbr", 0.0060, 0.0024))
-    for q, u, v in ((g, .40, .74), (h, .40, .66)):
-        m = surface_normals(q, (0, 0.58, 0))
-        F.add("flap_stud", "tasset", "Silver", *dome(at(q, u, v) + at(m, u, v) * 0.001, at(m, u, v), 0.0080, 0.0066, 10, 3), side=TAG[s])
-ZT = ([0.64, 0.56, 0.48, 0.36], [0.0765, 0.0900, 0.0965, 0.0985])
-F.tabard(0.630, 0.425, half=(0.035, 0.054), z=ZT, point=0.050, mat="Blue", trim=("Silver", 0.0105, 0.0046), nv=8)
-crescent(F, v3(0.004, 0.484, 0.1010), v3(0, 0.05, 1), v3(0, 1, 0), 0.0295, turn=72, depth=0.0070, hollow=0.80, shift=0.42, mat="Silver", region="dyn:tabard0")
+    coat(F, s)
+# Round the sides of the panel back around the thighs. The embroidery
+# follows the same section, including where the fabric curves away.
+u,t = np.meshgrid(np.linspace(-1,1,11),np.linspace(0,1,9))
+y = .649-.224*t-.050*(1-abs(u))*smoothstep(.55,1,t)
+x = u*(.030+.025*t)
+def panel_depth(x,y):
+    z = np.interp(y,[.37,.45,.51,.56,.65],[.110,.113,.114,.101,.076])
+    return z - (np.sqrt(x*x+.012**2)-.012)*np.interp(y,[.43,.54,.65],[.93,.63,.26])
+G = np.stack([x,y,panel_depth(x,y)],-1)
+F.cloth("tabard","dyn:tabard0","Blue",G,.004,65,(0,.52,0),("Silver","lbr",.006,.0025))
+crescent(F,v3(.003,.480,.115),v3(0,0,1),v3(0,1,0),.030,turn=72,depth=.007,hollow=.79,shift=.42,mat="Silver",region="dyn:tabard0")
+moon = F.M.parts[-1]
+P = moon["P"]
+P[...,2] += panel_depth(P[...,0],P[...,1])-.113
+moon["N"] = corner_normals(P,60)
 
 # Mantle with silver hem, a second silver line that runs from the clasp over the shoulders, the long cape.
-ROWS = [(0.064, 0.064, 0.060, 0.866, -0.012, 0.0, 0.0, -0.018), (0.106, 0.092, 0.090, 0.855, -0.012, 0.0, 0.0, -0.018), (0.150, 0.106, 0.114, 0.826, 0.004, 0.010, 0.000, -0.016), (0.182, 0.106, 0.124, 0.774, 0.030, 0.024, 0.004, -0.014), (0.190, 0.102, 0.128, 0.732, 0.064, 0.030, 0.004, -0.012)]
-G = mantle(F, ROWS, "Cloak", ("Silver", 0.0125, 0.0050), open_=2, depth=0.0100, folds=3.6, nu=35, calm=0.8, fine=10)
+G = drape(F)
 on = on_grid(G, (0, 0.78, -0.014))
 u = np.linspace(0.0, 1.0, 30)
-v = np.interp(np.minimum(u, 1 - u) * 2, [0, .16, .42, .60, 1.0], [.46, .40, .27, .30, .36])
+v = .56-.10*np.cos(2*np.pi*u)
 p, n = on(np.stack([u, v], -1))
-F.add("mantle_line", "capelet", "Silver", *sweep(p + n * 0.0015, half_round(0.0100, 0.0050, 4), n))
-c, nn = v3(0, 0.8270, 0.0960), unit(v3(0, 0.25, 1))
-crescent(F, c, nn, v3(0, 1, 0), 0.0265, turn=78, depth=0.0085, hollow=0.72, shift=0.44, mat="Silver", region="capelet", name="clasp", back=True)
-F.add("clasp_bed", "capelet", "Cloak", *dome(c - nn * 0.008, nn, 0.0210, 0.0075, 12, 2))
-F.cape("Cloak", width=(0.084, 0.130, 0.244), wrap=(58, 70, 82), depth=(0.046, 0.078, 0.124), z=(-0.052, -0.070, -0.080), hem=0.205, top=0.792, folds=5, fold=0.030, wave=-0.004, trim=("Silver", "lbr", 0.0165, 0.0046), nu=29, shade=0.40)
-
+F.add("mantle_line", "capelet", "Silver", *sweep(p + n * 0.0015, half_round(0.0060, 0.0028, 4), n))
+c, nn = v3(0, 0.832, 0.103), unit(v3(0, 0.42, 1))
+crescent(F, c, nn, v3(0, 1, 0), 0.0265, turn=78, depth=0.0075, hollow=0.72, shift=0.44, mat="Silver", region="capelet", name="clasp", back=True)
+F.add("clasp_bed", "capelet", "Cloak", *dome(c - nn * 0.019, nn, 0.0240, 0.020, 16, 4))
+cloak(F)
 # ---------------------------------------------------------------- arms
-def limb_ring(name, region, a, b, y, r, w, h, side, mat="Silver", squash=1.0):
-    """Metal ring round a limb at the share y of the way from a to b."""
-    d = unit(b - a)
-    x = unit(np.cross(d, v3(0, 0, 1)))
-    o = np.stack([x * math.cos(q) + np.cross(d, x) * math.sin(q) for q in np.linspace(0, 2 * np.pi, 15, endpoint=False)])
-    F.add(name, region, mat, *sweep(a + (b - a) * y + o * r, bar(w, h, 0.35), o, closed=True, crease=60), side=side)
-
-
 for s in (1, -1):
-    t = TAG[s]
-    F.arm(s, "Tunic", r=(0.038, 0.044, 0.041, 0.030), wrinkles=0.0042, tris=360, to=0.55)
-    F.vambrace(s, r=(0.0470, 0.0430, 0.0380, 0.0345), start=0.17, end=0.80, crest=0.0, notch=0.0, trims=(("Silver", 0.0140, 0.0066), ("Silver", 0.0135, 0.0062)), mat="Leather", count=20, rows=4)
-    el, wr = F.j("farm_" + t), F.j("hand_" + t)
-    for k, r in ((.40, .0425), (.63, .0382)):
-        limb_ring("vambrace_ring", "farm", el, wr, k, r, 0.0090, 0.0052, t)
-    F.fist(s, "Tunic", 0.93, tint=(0.62, 0.64, 0.74), tris=700)
-
-# ---------------------------------------------------------------- legs
-F.trousers("Tunic", hip_r=(0.086, 0.056, 0.070), r=(0.052, 0.050, 0.047, 0.036), folds=0.0052, tris=820)
-for s in (1, -1):
-    t = TAG[s]
-    kn, an = F.j("shin_" + t), F.j("foot_" + t)
-    F.boot(s, (0.99, 1.02, 0.96), toe=None, shaft=0.0, tris=460)
-    R = (0.0525, 0.0500, 0.0435, 0.0390, 0.0375, 0.0395)
-    F.greave(s, top=-0.018, dip=0.0, bottom=0.004, r=R, mat="Boot", trims=(("Silver", 0.0170, 0.0070), None), keel=0.0, rows=7, count=20)
-    for y in (0.264, 0.200, 0.138):
-        f = (kn[1] - 0.018 - y) / (kn[1] - 0.018 - an[1] - 0.004)
-        limb_ring("boot_ring", "shin", an, kn, (y - an[1]) / (kn[1] - an[1]), float(spline(np.array(R), [f])[0]) + 0.0020, 0.0140, 0.0072, t)
+    sleeve(F, s)
+    F.vambrace(s, r=(.038,.033,.026,.023), start=.005, end=.75, crest=0, notch=0,
+               trims=(("Silver",.011,.005),("Silver",.010,.004)), mat="Leather", count=14, rows=4)
+    bracer_bands(F,s)
+    glove_hand(F,s)
+    leg(F,s)
 
 # ---------------------------------------------------------------- quiver and bow
 low, high = v3(-0.030, 0.630, -0.158), v3(-0.146, 0.846, -0.134)

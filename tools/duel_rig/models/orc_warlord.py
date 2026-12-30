@@ -1,12 +1,14 @@
 """Grommash, warlord of the orcs: tilted helmet, red beard in three gold rings, great fur shawl, red cape, broad axe."""
-from hair_paint import columns
 from parts_fur import strokes
 from parts_orc import *
-from parts_tufts import tufts
 
-SKELETON = orc_table(shoulder=(0.200, 0.738, -0.012), elbow=(0.250, 0.588, -0.030), hand=(0.288, 0.430, 0.010), neck=(0, 0.800, 0.004), waist=0.560, tip=(0.335, 0.075), base=(0.110, 0.115),
-                     cape=[(0.112, 0.780, -0.105), (0.150, 0.470, -0.140), (0.204, 0.165, -0.145)],
-                     chains={"tabard0": ("hips", 4, [(0, 0.480, 0.186), (0, 0.330, 0.200), (0, 0.185, 0.200)]), "hair0": ("head", 3, [(0, 0.780, 0.150), (0, 0.730, 0.156), (0, 0.670, 0.156)])})
+SKELETON = orc_table(shoulder=(.211, .731, -.027), elbow=(.263, .556, -.035),
+                     hand=(.302, .381, .012), neck=(0, .800, .008), waist=.551,
+                     hip=(.094, .449, -.005), knee=(.112, .253, .012), ankle=(.121, .100, 0),
+                     tip=(0.335, 0.075), base=(0.110, 0.115),
+                     cape=[(.128, .773, -.132), (.210, .455, -.105), (.240, .142, -.023)],
+                     chains={"tabard0": ("hips", 4, [(0, .451, .216), (0, .312, .252), (0, .162, .172)]), "hair0": ("head", 3, [(0, 0.780, 0.150), (0, 0.730, 0.156), (0, 0.670, 0.156)])})
+SKELETON["skirt"] = {"follow": .71}
 F = Orc("orc_warlord", SKELETON, {
     "Skin": painted("orc_warlord_face.png", 0.58, 0.05, faces=4), "Hair": painted("orc_warlord_hair.png", 0.60, 0.05), "Fur": painted("orc_warlord_fur.png", 0.85, 0.05),
     "Steel": metal("#a69a9b", 0.38, 0.70), "Plate": metal("#554c51", 0.52, 0.45), "Gold": GOLD, "Cloth": matte("#8e1f1e", 0.76), "Dark": matte("#3a2d2e", 0.78),
@@ -22,60 +24,100 @@ build_head(F, H)
 strokes(F.picture("orc_warlord_fur.png"), root="#a5683f", body="#bd7e4e", light="#d59b69", tip="#e6b888", contrast=0.12, hairs=2200)
 
 # ---------------------------------------------------------------- trunk
-F.trunk([(0.440, 0.150, 0.158, 0.122), (0.520, 0.162, 0.180, 0.134), (0.600, 0.174, 0.186, 0.142), (0.680, 0.182, 0.176, 0.144), (0.745, 0.178, 0.150, 0.136), (0.805, 0.138, 0.114, 0.114), (0.850, 0.092, 0.084, 0.088)], power=2.25)
-F.bare_trunk(0.440, 0.845, "Plate", bulge=lambda y, a: 0.004 * np.cos(np.clip(np.abs(np.angle(np.exp(1j * a))) * 0.5, 0, 1.5)), rows=11, count=28)
-arch = lambda q: 0.618 - 0.052 * np.abs(np.sin(np.radians(q))) ** 1.2
-F.trunk_band("breast_trim", arch, -118, 118, "Gold", 0.0150, 0.0065, off=0.005, n=23, round_=True)
-F.trunk_band("waist_trim", lambda q: 0.488 + 0.020 * np.abs(np.sin(np.radians(q))) ** 1.5, -118, 118, "Gold", 0.0170, 0.0070, off=0.005, n=23, round_=True)
+F.trunk([(.353,.080,.094,.060), (.382,.134,.141,.107), (.410,.151,.175,.125), (.437,.165,.222,.133), (.468,.174,.228,.139),
+         (.512,.181,.223,.144), (.561,.186,.210,.151), (.617,.194,.188,.161),
+         (.700,.196,.166,.163), (.760,.182,.140,.148), (.810,.135,.106,.119),
+         (.851,.091,.090,.085)], power=2.12)
+F.bare_trunk(.353,.851,"Plate",rows=18,count=24)
+arch = lambda q: 0.594 - 0.070 * np.abs(np.sin(np.radians(q))) ** 1.2
+F.trunk_band("breast_trim", arch, -180, 180, "Gold", 0.0150, 0.0065, off=0.002, n=32, round_=True, closed=True)
+F.trunk_band("waist_trim", lambda q: 0.451 + 0.046 * np.abs(np.sin(np.radians(q))) ** 1.5, -180, 180, "Gold", 0.0170, 0.0070, off=0.002, n=32, round_=True, closed=True)
 for a in (-62, -21, 21, 62):
-    p, n = F.skin_at(np.array([0.540]), np.array([D(a)]), 0.0)
+    p, n = F.skin_at(np.array([0.504]), np.array([D(a)]), 0.0)
     F.add("breast_rivet", "torso", "Gold", *dome(p[0], n[0], 0.0140, 0.0110, 10, 3))
-F.add("belt_plate", "torso", "Gold", *sweep(F.skin_at(np.full(7, 0.481), np.radians(np.linspace(-19, 19, 7)), 0.008)[0], bar(0.032, 0.013, 0.3), F.skin_at(np.full(7, 0.481), np.radians(np.linspace(-19, 19, 7)), 0.0)[1], crease=40))
+F.add("belt_plate", "torso", "Gold", *sweep(F.skin_at(np.full(7, 0.449), np.radians(np.linspace(-19, 19, 7)), 0.008)[0], bar(0.028, 0.012, 0.3), F.skin_at(np.full(7, 0.449), np.radians(np.linspace(-19, 19, 7)), 0.0)[1], crease=40))
 
 # ---------------------------------------------------------------- fur shawl, clasp, strap
-KEYS = [(-36, (-0.062, 0.716, 0.156), (-0.110, 0.646, 0.170)), (4, (0.024, 0.692, 0.164), (0.040, 0.596, 0.190)), (38, (0.118, 0.752, 0.128), (0.150, 0.650, 0.148)), (68, (0.142, 0.822, 0.066), (0.246, 0.692, 0.056)),
-        (100, (0.104, 0.878, 0.0), (0.284, 0.698, -0.030)), (140, (0.074, 0.898, -0.066), (0.214, 0.676, -0.172)), (180, (0.0, 0.905, -0.080), (0.0, 0.650, -0.206)), (220, (-0.074, 0.898, -0.066), (-0.214, 0.676, -0.172)),
-        (260, (-0.104, 0.878, 0.0), (-0.284, 0.698, -0.030)), (292, (-0.142, 0.822, 0.066), (-0.246, 0.692, 0.056)), (310, (-0.118, 0.762, 0.130), (-0.180, 0.660, 0.158)), (324, (-0.062, 0.716, 0.156), (-0.110, 0.646, 0.170))]
-tufts(F, "shawl", KEYS, ((0.50, 0.60, 19), (0.26, 0.58, 17), (0.02, 0.54, 14), (-0.14, 0.42, 10)), w=0.0520, bulge=0.052, thick=0.25, lift=0.020, lean=30, longest=(180, 1.22, 24), base=0.92, steps=9, point=1.15, hook=0.45, jitter=0.20, seed=9, region="capelet")
-c, n = v3(-0.104, 0.668, 0.208), unit(v3(-0.36, 0.05, 1))
+from parts_body_orc_warlord import mantle, panels, shoulder_locks, hands, cloak
+mantle(F)
+shoulder_locks(F)
+c, n = v3(-.096, .665, .228), unit(v3(-0.36, 0.05, 1))
 F.disc("clasp", "torso", "Gold", c, n, 0.046, 0.013)
 x = unit(np.cross(UP, n))
 for i in range(8):
     d = x * math.cos(i * math.pi / 4) + np.cross(n, x) * math.sin(i * math.pi / 4)
     F.add("clasp_stud", "torso", "Gold", *dome(c + d * 0.036 + n * 0.006, n, 0.0052, 0.0050, 6, 2))
-way = np.array([(-0.108, 0.645, 0.203), (-0.122, 0.590, 0.180), (-0.140, 0.530, 0.172), (-0.160, 0.460, 0.204), (-0.182, 0.380, 0.226)])
+way = np.array([(-.095,.668,.221),(-.109,.600,.201),(-.126,.543,.195),
+                (-.144,.445,.213),(-.160,.376,.221),(-.170,.323,.206)])
 q = spline(way, np.linspace(0, 1, 11))
 nn = np.broadcast_to(unit(v3(-0.55, 0.05, 1)), q.shape)
-F.add("sling", "torso", "Strap", *sweep(q, np.array([[0.020, -0.005], [0.020, 0.006], [0.017, 0.008], [-0.017, 0.008], [-0.020, 0.006], [-0.020, -0.005]]), nn, crease=42))
+# A common ring in the hips-only interval joins the chest strap
+# to the loose end that travels on the right hip plate.
+q[5,1] = .490
+profile = np.array([[.020,-.005],[.020,.006],[.017,.008],
+                    [-.017,.008],[-.020,.006],[-.020,-.005]])
+P, N = sweep(q,profile,nn,crease=42)
+upper = P[...,1].mean(axis=1) > .490
+F.add("sling_top","torso","Strap",P[upper],N[upper])
+F.add("sling","robe","Strap",P[~upper],N[~upper],side="r")
 F.loop("sling_buckle", "torso", "Gold", q[4] + nn[0] * 0.004, nn[0], q[3] - q[5], (0.034, 0.031), 0.0125, 0.0095)
 
 # ---------------------------------------------------------------- arms
 for s in (1, -1):
     sh, el, wr = (F.j(b + TAG[s]) for b in ("uarm_", "farm_", "hand_"))
-    F.bare_arm(s, r=(0.076, 0.079, 0.068, 0.050), mat="Cloth", tris=360, to=0.7, wrinkles=0.0035, top=(0.26, "Fur", (0.3, 0.45)))
-    F.limb_wrap(s, sh, el, 0.62, 0.84, (0.092, 0.088), "Cloth", "uarm", folds=1, h=0.006, name="sleeve_hem")
-    F.vambrace(s, r=(0.092, 0.084, 0.077, 0.071), start=0.02, end=0.78, crest=0.0, notch=0.0, trims=(("Gold", 0.0230, 0.0095), ("Gold", 0.0210, 0.0100)), mat="Plate")
+    F.bare_arm(s, r=(0.078, 0.066, 0.054, 0.042), mat="Cloth", tris=360, to=0.64, wrinkles=0.0035, top=(.45,"Fur",.16))
+    F.limb_wrap(s, sh, el, 0.62, 0.84, (0.084, 0.080), "Cloth", "uarm", folds=1, count=16, h=0.006, name="sleeve_hem")
+    F.vambrace(s, r=(0.079, 0.075, 0.069, 0.065), start=.040, end=.645, count=16, rows=4, crest=0.0, notch=0.0, trims=(("Gold", 0.0230, 0.0095), ("Gold", 0.0210, 0.0100)), mat="Plate")
     _, _, fa, o, side = F.forearm_frame(s)
     L_ = np.linalg.norm(wr - el)
     for g in range(-150, 180, 60):
         d = o * math.cos(D(g)) + side * math.sin(D(g))
-        F.add("bracer_stud", "farm", "Gold", *dome(el + fa * L_ * 0.42 + d * 0.0820, d, 0.0135, 0.0105, 9, 2), side=TAG[s])
-    F.big_fist(s, 1.16, grip=0.0225, tris=1000)
+        F.add("bracer_stud", "farm", "Gold", *dome(el + fa * L_ * 0.265 + d * 0.073, d, 0.0135, 0.0105, 9, 2), side=TAG[s])
+    hands(F,s,wr,fa)
 
 # ---------------------------------------------------------------- hips and legs
-F.trousers("Dark", hip_r=(0.148, 0.070, 0.128), r=(0.078, 0.078, 0.076, 0.066), tris=850, folds=0.0045)
+F.trousers("Dark", hip_r=(0.143, 0.057, 0.100), r=(0.058, 0.057, 0.062, 0.060), tris=850, folds=0.002, puff=.002)
 for s in (1, -1):
-    F.tasset("skirt", s, 0.450, lambda u: 0.302 + 0.014 * np.cos(np.pi * u), 18, 128, r=(0.158, 0.156), flare=0.15, off=0.030, mat="Cloth", trim=("Gold", "b", 0.0165, 0.0050), nu=12, nv=4)
-    F.tasset("hip", s, 0.486, lambda u: 0.402 - 0.004 * np.cos(np.pi * u), 21, 122, r=(0.160, 0.158), flare=0.18, off=0.036, mat="Plate", trim=("Gold", "lbr", 0.0155, 0.0055), nu=12, nv=3)
-    F.leg_ring("boot_top", s, "Gold", ((0.074, 0.212), (0.090, 0.215), (0.097, 0.210), (0.097, 0.194), (0.090, 0.188), (0.076, 0.190)))
-    F.leg_ring("boot_shaft", s, "Plate", ((0.086, 0.196), (0.088, 0.150), (0.086, 0.105)), region="shin", count=20)
-    F.stomper(s, mat="Plate", toe="Steel", sole="Plate", rivet_mat="Gold", rivets=(28, 152), strap=False, tint=(0.80, 0.80))
-F.tabard(0.482, 0.214, half=(0.047, 0.064), z=((0.21, 0.34, 0.48), (0.202, 0.202, 0.186)), point=0.034, mat="Cloth", trim=("Gold", 0.0150, 0.0050), nv=8)
+    panels(F, s)
+    F.leg_ring("boot_top",s,"Gold",((.076,.207),(.084,.210),(.088,.205),(.088,.188),(.084,.183),(.074,.185)),turn=0,count=16,region="shin")
+    cuff = F.M.parts[-1]
+    pivot = np.array([s*.115,.196,.007])
+    cuff["P"] = (cuff["P"]-pivot) @ rot((1,0,0),-11).T + pivot - [0,0,.004]
+    cuff["N"] = corner_normals(cuff["P"],55)
+    F.leg_ring("boot_shaft",s,"Plate",((.079,.204),(.081,.179),(.079,.151),(.077,.119),(.076,.084)),turn=15,deep=.90,shift=-.014,count=16,region="boot")
+    toe = rot(UP,15*s)[:,2]
+    shaft = F.M.parts[-1]
+    q = shaft["P"]
+    depth = (q-F.j("foot_"+TAG[s])) @ toe
+    q -= (.032*smoothstep(.006,.062,depth)*smoothstep(.21,.144,q[...,1]))[...,None]*toe
+    shaft["N"] = corner_normals(q,55)
+    first = len(F.M.parts)
+    F.stomper(s, turn=15, size=(1.075,1.02,1.015), top=.094, shift=.001, tris=344, mat="Plate", toe="Steel", sole="Plate", rivet_mat="Gold", rivets=(28, 152), strap=False, tint=(0.80, 0.80))
+    # Leave room for ankle flexion on top of the instep. Shorten the
+    # cap from its seam, keeping the rivets on it and its nose on the sole.
+    for part in F.M.parts[first:]:
+        if part["name"] == "boot":
+            part["region"] = "foot"
+        if part["name"].startswith("toe_"):
+            q = part["P"]
+            depth = (q - F.j("foot_"+TAG[s])) @ toe
+            q += (.022*smoothstep(.169,.097,depth))[...,None]*toe
+            part["N"] = corner_normals(q,60)
+
+u,t=np.meshgrid(np.linspace(-1,1,9),np.linspace(0,1,7))
+flap=np.stack([u*(.056+.035*t),.448-.242*t-.034*(1-abs(u))*t**3,
+               .241+.020*np.sin(np.pi*t)-.069*t**6-(.009+.002*t)*u**2+.003*t*np.cos(6*u)],-1)
+# Turn the lining inwards under the hem. Both faces follow the flap.
+for side in (0,-1):
+    seam = flap[-3:,side]
+    fold = np.array([seam, seam*[.67,1,1]+[0,-.021,-.010],
+                     [[seam[0,0]*.45,.244,.166],[seam[1,0]*.32,.232,.081],
+                      [seam[2,0]*.29,.203,.069]]])
+    F.cloth("tabard_fold","dyn:tabard0","Cloth",fold,.004,65,(0,.26,.14))
+F.cloth("tabard","dyn:tabard0","Cloth",flap,.006,65,(0,.3,0),("Gold","lbr",.016,.005))
 
 # ---------------------------------------------------------------- cape
-# Red cloth flat on the back: a raised elbow pushes the cape aside, and the cuirass must not show there.
-F.trunk_plate("cape_lining", 0.470, 0.790, 112, 248, mat="Cloth", off=0.007, nu=13, nv=5, thick=0.004)
-F.cape(mat="Cloth", width=(0.124, 0.164, 0.215), wrap=(66, 84, 94), depth=(0.056, 0.096, 0.125), z=(-0.095, -0.092, -0.095), top=0.780, hem=0.165, folds=6, fold=0.034, wave=0.016, nu=29, nv=8, trim=("Gold", "b", 0.0240, 0.0050), shade=0.35)
+cloak(F)
 
 # ---------------------------------------------------------------- axe (the drawn shaft is lengthened so that both hands find room)
 F.grip(-0.440, 0.128, r=0.0240, mat="Wrap", pitch=0.036, sides=10, groove=0.0030, rows=40)

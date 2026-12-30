@@ -90,6 +90,7 @@ func setup(key: String, faction: String, weapon_style: String, on_left: bool, x:
 		_probe = rig.mount.new_pose()
 	elif DuelStyles.is_pole(style):
 		rig.long_shaft = true
+		rig.hold_aside = true
 		rig.grip = DuelPoleClips.BUTT * rig.size - rig.butt
 	elif DuelStyles.is_magic(style):
 		rig.long_shaft = style == DuelStyles.STAFF

@@ -891,7 +891,7 @@ func rest(seconds: float) -> void:
 
 const NUMBER_RISE: float = 0.13
 const NUMBER_HOLD: float = 0.47
-const NUMBER_LIFE: float = 0.73
+const NUMBER_LIFE: float = 0.69
 ## Share of the picture that stays free between a number and the edge.
 const NUMBER_BORDER: float = 0.035
 ## Room between a number and weapons or heads, as a share of the height of the picture, if there is any to be had.

@@ -350,6 +350,9 @@ func _build_scenery(terrain: String, side: int, corner: Node3D) -> void:
 			var low_shape: Vector2 = wide_shape
 			if item[0] in ["oak", "oak_burned"]:
 				low_shape.x = _mesh_of(item[0]).get_aabb().size.x * 0.55 * float(item[4])
+			elif item[0] == "frozen_tree":
+				# From the side the branches nearest the camera stand well clear of the trunk.
+				low_shape.x += _mesh_of(item[0]).get_aabb().size.z * 0.5 * float(item[4])
 			elif item[0] == "tower":
 				low_shape.x *= 1.5
 			for lines: Array[PackedVector3Array] in [_left, _right]:

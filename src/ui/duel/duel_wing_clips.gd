@@ -88,7 +88,7 @@ static func hover(_style: String, time: float, p: DuelPose) -> void:
 	r.head = _v(1.5 * late, -4.0 + 2.0 * slow, 0.0)
 	r.hand_r = _v(-0.64, -0.50 + 0.02 * later, 0.52)
 	r.weapon = _aim(-0.36, 0.90 - 0.02 * later, 0.42 + 0.03 * late)
-	r.hand_l = _v(-0.10, -0.66 + 0.02 * late, 0.52)
+	r.hand_l = _v(0.10, -0.46 + 0.02 * late, 0.57)
 	_calm_rider(r)
 	if r != p:
 		p.copy_from(r)
@@ -122,7 +122,7 @@ static func stand(_style: String, time: float, p: DuelPose) -> void:
 	r.head = _v(0.8 * late, -4.0 + 2.0 * slow, 0.0)
 	r.hand_r = _v(-0.64, -0.50 + 0.006 * breath, 0.52)
 	r.weapon = _aim(-0.36, 0.90, 0.42 + 0.01 * late)
-	r.hand_l = _v(-0.10, -0.66 + 0.004 * breath, 0.52)
+	r.hand_l = _v(0.10, -0.46 + 0.004 * breath, 0.57)
 	_calm_rider(r)
 	if r != p:
 		p.copy_from(r)
@@ -269,7 +269,7 @@ static func _dive(a: float, rise: float, crit: bool) -> DuelClip:
 	_paws(c, top + 0.05, 0.03)
 	_paws(c, tc - 0.06, 0.075)
 	# The rider rises with the stroke, brings the lance down at the top and lies along the neck in the dive.
-	c.key(0.16, {&"hips": _v(0, -0.004, -0.01), &"hips_rot": _v(8, -4, 0), &"chest": _v(12, -4, 0), &"head": _v(-4, 0, 0), &"hand_l": _v(-0.06, -0.62, 0.52)}, DuelClip.SMOOTH)
+	c.key(0.16, {&"hips": _v(0, -0.004, -0.01), &"hips_rot": _v(8, -4, 0), &"chest": _v(12, -4, 0), &"head": _v(-4, 0, 0), &"hand_l": _v(0.28, -0.40, 0.52)}, DuelClip.SMOOTH)
 	c.key(0.34, {&"hips": _v(0, 0.012, 0.0), &"hips_rot": _v(16, -4, 0), &"chest": _v(8, -8, 0), &"head": _v(2, 0, 0)}, DuelClip.SMOOTH)
 	c.key(0.20, {&"hand_r": _v(-0.64, -0.46, 0.62), &"weapon": _held(7.0)}, DuelClip.SMOOTH)
 	c.key(0.38, {&"hand_r": _v(-0.64, -0.32, 0.62), &"weapon": _aim(-0.28, 0.92, 0.22)}, DuelClip.SMOOTH)
@@ -278,8 +278,8 @@ static func _dive(a: float, rise: float, crit: bool) -> DuelClip:
 		c.key(0.88, {&"hand_r": _v(-0.62, 0.46, 0.10), &"weapon": _aim(-0.08, 0.70, 0.70)}, DuelClip.SMOOTH)
 	var slope: float = -0.16 + rise
 	c.key(top + 0.10, {&"weapon": _aim(0.02, slope - 0.06, 1.0), &"hand_r": _v(-0.46, -0.46, 0.10)}, DuelClip.SMOOTH)
-	c.key(top + 0.08, {&"hips": _v(0, 0.026, 0.03), &"hips_rot": _v(12, -2, 0), &"chest": _v(20, 4, 0), &"head": _v(-10, -4, 0), &"hand_l": _v(-0.02, -0.52, 0.66)}, DuelClip.SMOOTH)
-	c.key(tc - 0.08, {&"weapon": _aim(0.16, slope, 1.0), &"hand_r": _v(-0.46, -0.48, -0.28), &"chest": _v(18, -2, 0), &"hips_rot": _v(14, 0, 0)}, DuelClip.SMOOTH)
+	c.key(top + 0.08, {&"hips": _v(0, 0.026, 0.03), &"hips_rot": _v(12, -2, 0), &"chest": _v(20, 4, 0), &"head": _v(-10, -4, 0), &"hand_l": _v(0.30, -0.40, 0.56)}, DuelClip.SMOOTH)
+	c.key(tc - 0.08, {&"weapon": _aim(0.16, slope, 1.0), &"hand_r": _v(-0.46, -0.48, -0.46), &"chest": _v(18, -2, 0), &"hips_rot": _v(14, 0, 0)}, DuelClip.SMOOTH)
 	c.key(tc, {&"weapon": _aim(0.21, slope, 1.0), &"hand_r": _v(-0.34, -0.42, 0.64), &"chest": _v(20, 20, 0), &"hips_rot": _v(16, 4, 0), &"head": _v(-14, -18, 0), &"hips": _v(0, 0.030, 0.045)}, DuelClip.IN_HARD)
 	c.at(&"swing", tc - 0.16).at(&"contact", tc)
 	_past(c, tc, a, crit)
@@ -331,7 +331,7 @@ static func _past(c: DuelClip, tc: float, a: float, crit: bool) -> void:
 	c.key(tc + 0.10, {&"hand_r": _v(-0.60, -0.46, 0.0), &"weapon": _aim(-0.36, -0.02, 0.93), &"hips": _v(0, 0.01, 0.0)}, DuelClip.OUT)
 	c.key(tc + 0.17, {&"hand_r": _v(-0.74, -0.40, 0.06), &"weapon": _aim(-0.88, 0.34, 0.35)}, DuelClip.LINEAR)
 	c.key(tc + 0.30, {&"hand_r": _v(-0.66, -0.40, 0.60), &"weapon": _held(-108.0)}, DuelClip.SMOOTH)
-	c.key(tc + 0.14, {&"hips_rot": _v(6, -6, 0), &"chest": _v(2, -6, 0), &"head": _v(-4, 0, 0), &"hand_l": _v(-0.06, -0.52, 0.52)}, DuelClip.SMOOTH)
+	c.key(tc + 0.14, {&"hips_rot": _v(6, -6, 0), &"chest": _v(2, -6, 0), &"head": _v(-4, 0, 0), &"hand_l": _v(0.28, -0.40, 0.52)}, DuelClip.SMOOTH)
 	c.key(tc + 0.40, {&"hips_rot": _v(8, -8, 0), &"chest": _v(10, -12, -6), &"head": _v(0, -10, 0), &"weapon": _held(-155.0), &"hand_r": _v(-0.64, -0.46, 0.62)}, DuelClip.SMOOTH)
 	c.key(home, {&"hips_rot": _v(12, 6, 0), &"chest": _v(8, 10, 4), &"head": _v(-2, 8, 0), &"weapon": _held(-150.0), &"hand_r": _v(-0.64, -0.46, 0.62)}, DuelClip.SMOOTH)
 	c.key(lerpf(home, there, 0.30), {&"weapon": _held(-96.0)}, DuelClip.LINEAR)
@@ -422,7 +422,7 @@ static func rebound(_style: String, a: float) -> DuelClip:
 static func caught(_style: String) -> DuelClip:
 	var c: DuelClip = DuelClip.new()
 	_sink(c, CAUGHT_LEAD, 9.0, 0.0)
-	c.key(CAUGHT_LEAD, {&"hips": _v(0, 0, 0.03), &"hips_rot": _v(2, -14, 0), &"chest": _v(-4, -12, 0), &"head": _v(-2, -4, 0), &"hand_r": _v(-0.70, -0.40, 0.64), &"weapon": _aim(-0.34, 0.94, -0.04), &"hand_l": _v(0.40, -0.70, 0.30), &"shield": DuelPose.face(_v(0.95, 0.0, 0.25))}, DuelClip.OUT)
+	c.key(CAUGHT_LEAD, {&"hips": _v(0, 0, 0.045), &"hips_rot": _v(2, -14, 0), &"chest": _v(5, -12, 0), &"head": _v(-2, -4, 0), &"hand_r": _v(-0.70, -0.40, 0.64), &"weapon": _aim(-0.34, 0.94, -0.04), &"hand_l": _v(0.40, -0.70, 0.30), &"shield": DuelPose.face(_v(0.95, 0.0, 0.25))}, DuelClip.OUT)
 	return c
 
 
@@ -457,7 +457,7 @@ static func heavy_hit(_style: String) -> DuelClip:
 	var c: DuelClip = DuelClip.new()
 	c.face(&"hurt").face(&"effort", 0.52).face(&"normal", 0.84)
 	c.key(0.10, {&"hips": _v(0, 0.01, -0.02), &"hips_rot": _v(-10, -16, 2), &"chest": _v(-26, -22, -8), &"head": _v(-24, -10, -6), &"hand_r": _v(-0.74, -0.06, 0.70), &"weapon": _aim(-0.30, 0.94, 0.0), &"hand_l": _v(0.60, -0.30, 0.40), &"shield": DuelPose.face(_v(0.9, 0.3, 0.2))}, DuelClip.OUT)
-	c.key(0.38, {&"hips": Vector3.ZERO, &"hips_rot": _v(22, -12, 0), &"chest": _v(18, -8, 0), &"head": _v(10, 4, 0), &"hand_l": _v(0.06, -0.52, 0.66), &"hand_r": _v(-0.66, -0.42, 0.62), &"weapon": _held(14.0)}, DuelClip.SMOOTH)
+	c.key(0.38, {&"hips": Vector3.ZERO, &"hips_rot": _v(22, -12, 0), &"chest": _v(18, -8, 0), &"head": _v(10, 4, 0), &"hand_l": _v(0.44, -0.36, 0.54), &"hand_r": _v(-0.66, -0.42, 0.62), &"weapon": _held(14.0)}, DuelClip.SMOOTH)
 	c.key(0.19, {&"ride": _v(ASIDE + 0.18, LOW + 0.13, -0.42), &"ride_rot": _v(-33, 11, 10), &"neck": _v(-20, 28, 0), &"poll": _v(-20, 0, 0), &"jaw": 32.0, &"tail": _v(-4, 14, 0)}, DuelClip.OUT)
 	_line(c, &"ride", [[0.191, _v(ASIDE + 0.18, LOW + 0.13, -0.42)], [0.36, _v(ASIDE + 0.17, LOW + 0.08, -0.56)], [0.62, _v(ASIDE + 0.06, HOVER + 0.16, -0.42)], [0.98, _v(0.01, HOVER + 0.05, -0.06)]])
 	c.key(0.38, {&"ride_rot": _v(-24, 20, -6), &"neck": _v(-6, 6, 0), &"poll": _v(-4, 0, 0), &"jaw": 16.0}, DuelClip.SMOOTH)
@@ -510,7 +510,7 @@ static func dodge(_style: String, more: float = 0.0) -> DuelClip:
 	_strokes(c, [[0.061, 0.05], [lead + 0.06, DOWN]])
 	_paws(c, lead - 0.03, 0.01, 0.10)
 	_paws(c, lead + 0.30, 0.0, 0.0)
-	c.key(lead, {&"hips": _v(0, 0.01, 0.01), &"hips_rot": _v(16, -14, 0), &"chest": _v(4, -16, 4), &"head": _v(0, -2, 0), &"hand_r": _v(-0.64, -0.40, 0.62), &"weapon": _held(30.0), &"hand_l": _v(0.10, -0.56, 0.60), &"shield": DuelPose.face(_v(0.62, 0.0, 0.78))}, DuelClip.OUT)
+	c.key(lead, {&"hips": _v(0, 0.01, 0.01), &"hips_rot": _v(16, -14, 0), &"chest": _v(4, -16, 4), &"head": _v(0, -2, 0), &"hand_r": _v(-0.64, -0.40, 0.62), &"weapon": _held(30.0), &"hand_l": _v(0.62, -0.36, 0.46), &"shield": DuelPose.face(_v(0.62, 0.0, 0.78))}, DuelClip.OUT)
 	c.key(lead + 0.20, {&"chest": _v(8, -14, 0)}, DuelClip.SMOOTH)
 	_recover(c, lead + 0.061, lead + 0.86, DOWN, 0.72)
 	return c
@@ -560,7 +560,7 @@ static func death(hard: bool, _style: String) -> DuelClip:
 	c.key(0.70, {&"foot_l_rot": _v(-58, 20, 0), &"foot_r_rot": _v(-10, -30, 0)}, DuelClip.IN)
 	c.key(0.30, {&"weapon": _aim(-0.62, 0.60, -0.50), &"hand_r": _v(-0.95, -0.14, 0.02)}, DuelClip.SMOOTH)
 	c.key(0.46, {&"hand_r": _v(-0.92, -0.30, 0.0), &"hand_l": _v(0.80, 0.10, 0.20), &"weapon": _aim(-0.90, 0.08, -0.42), &"limp": 0.2}, DuelClip.SMOOTH)
-	c.key(0.70, {&"hand_r": _v(-0.98, 0.16, -0.40), &"hand_l": _v(0.98, 0.05, -0.40), &"shield": DuelPose.face(_v(0.15, 1.0, 0.05), Vector3.FORWARD), &"weapon": _aim(-0.94, 0.05, -0.34), &"limp": 1.0}, DuelClip.IN)
+	c.key(0.70, {&"hand_r": _v(-0.98, 0.16, -0.04), &"hand_l": _v(0.98, 0.05, -0.40), &"shield": DuelPose.face(_v(0.15, 1.0, 0.05), Vector3.FORWARD), &"weapon": _aim(-0.94, 0.05, -0.34), &"limp": 1.0}, DuelClip.IN)
 	# The animal: a start with the wings up, a stroke to the far side, then down on paws and wrists.
 	var clear: Vector3 = _v(0.26, 0.0, -0.06)
 	var land: float = 1.05

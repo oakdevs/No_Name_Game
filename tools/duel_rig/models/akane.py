@@ -1,24 +1,20 @@
 """Akane, the shrine guardian: rose-red waves with camellias and red cords, cream kimono with printed leaves, sash with a golden cord, red pleated skirt, staff with two bells."""
-from face_drawn import drawn_face
-from hair_paint import ribbons
 from parts import *
-from parts_finery import small_leaf
-from parts_hair import Mane
 from parts_magic import open_hand
 from parts_robe import gown_chains, leave_away
-from parts_shrine import OnChain, basis, bell, camellia, cord, cord_knot, kimono_sleeve, pleats, print_branch, print_flower, rope, tabi_foot, tassel
+from parts_shrine import OnChain, basis, bell, pleats, print_branch, print_flower, rope, tassel
+from parts_body_akane import back_fall, curved_hem, tabi_foot, grip, kimono_sleeve, leggings
 from parts_witch import on_grid
-from parts_woman import lady
 
 SKELETON = {
-    "hip": (0.070, 0.575, 0.000), "knee": (0.096, 0.335, 0.006), "ankle": (0.124, 0.105, -0.016),
-    "shoulder": (0.106, 0.798, -0.014), "elbow": (0.168, 0.664, -0.022), "hand": (0.240, 0.514, 0.020),
-    "neck": (0, 0.910, -0.028), "waist": 0.660,
-    "skirt": {"follow": 1.0, "swing": 0.24},
+    "hip": (0.054, 0.570, 0.012), "knee": (0.079, 0.350, 0.010), "ankle": (0.099, 0.102, -0.012),
+    "shoulder": (0.091, 0.793, -0.004), "elbow": (0.151, 0.668, -0.023), "hand": (0.220, 0.520, 0.000),
+    "neck": (0, 0.908, -0.026), "waist": 0.660,
+    "skirt": {"follow": 1.0, "swing": 0.58},
     "weapon": {"hand": "r", "way": (0, 0.10, 1), "edge": (0, -1, 0), "tip": 0.560, "base": 0.440},
-    "chains": {**gown_chains("skirt", (-150, -90, -30, 30, 90, 150), 0.620, 0.145, (0.094, 0.084), (0.214, 0.176), joints=4, bulge=0.006),
-               "sleevel0": ("farm_l", 3, [(0.222, 0.560, -0.030), (0.212, 0.455, -0.050), (0.200, 0.350, -0.060)]),
-               "sleever0": ("farm_r", 3, [(-0.222, 0.560, -0.030), (-0.212, 0.455, -0.050), (-0.200, 0.350, -0.060)]),
+    "chains": {**gown_chains("skirt", (-150, -90, -30, 30, 90, 150), 0.620, 0.145, (0.077, 0.064), (0.196, 0.157), joints=4, bulge=0.006),
+               "sleevel0": ("farm_l", 3, [(0.205, 0.560, -0.030), (0.212, 0.455, -0.050), (0.200, 0.350, -0.060)]),
+               "sleever0": ("farm_r", 3, [(-0.205, 0.560, -0.030), (-0.167, 0.455, -0.065), (-0.170, 0.374, -0.075)]),
                "hair0": ("head", 5, [(0.060, 0.960, -0.150), (0.090, 0.840, -0.195), (0.075, 0.690, -0.200)]),
                "hair1": ("head", 5, [(0.000, 0.940, -0.170), (0.000, 0.800, -0.215), (0.000, 0.580, -0.175)]),
                "hair2": ("head", 5, [(-0.060, 0.960, -0.150), (-0.090, 0.840, -0.195), (-0.075, 0.690, -0.200)]),
@@ -34,30 +30,60 @@ F = Fighter("akane", SKELETON, {
 
 # ---------------------------------------------------------------- head
 from head_akane import head
-head(F, F.head(scale=0.80))
+head(F, F.head(scale=0.770))
+# Seat the head lower on the throat. The lapel curl stays on the chest.
+for part in F.M.parts:
+    if part["region"] == "head" or part["region"].startswith("dyn:hair"):
+        part["P"][...,1] -= .016
+back_fall(F)
 
 # ---------------------------------------------------------------- body
-F.trunk([(0.560, 0.112, 0.098, 0.096), (0.610, 0.099, 0.090, 0.086), (0.670, 0.084, 0.078, 0.074), (0.740, 0.083, 0.078, 0.070), (0.785, 0.092, 0.084, 0.077), (0.830, 0.082, 0.060, 0.066), (0.868, 0.050, 0.040, 0.046)])
-F.cuirass(0.730, 0.868, "Cream", rows=8, count=28)
-g = np.radians(np.linspace(-44, 44, 9))  # the skin above the crossing of the bands
-G = np.array([F.T.on(np.full(9, y), g * w, 0.0016)[0] for y, w in ((0.868, 1.0), (0.850, 0.76), (0.832, 0.42), (0.814, 0.04))])
-P = facing(grid_tris(G), np.broadcast_to(v3(0, 0, 1), grid_tris(G).shape))
-F.add("neck_skin", "chest", "Skin", P, corner_normals(P, 80), np.full(P.shape[:2] + (2,), 0.004), np.repeat((0.95 - 0.42 * smoothstep(P[..., 1].min(), P[..., 1].max(), P[..., 1]))[..., None], 3, -1), ao=0.6)
+F.trunk([
+    (.560,.086,.068,.070), (.604,.074,.064,.055), (.640,.061,.055,.043),
+    (.672,.056,.055,.036), (.698,.058,.057,.038), (.729,.064,.063,.046),
+    (.746,.069,.071,.054), (.765,.077,.083,.061), (.784,.081,.086,.063),
+    (.805,.086,.073,.065), (.835,.081,.054,.059), (.854,.057,.037,.052), (.868,.035,.023,.048)
+], power=2.12)
+F.cuirass(0.730, 0.868, "Cream", rows=12, count=22)
+# Continue the neck surface into the V using the same five vertices
+# across the throat. Smooth the join before binding the two pieces.
+neck = next(mesh for mesh in F.M.parts if mesh["name"] == "neck")
+verts = neck["P"]
+ring = np.unique(verts[np.isclose(verts[...,1],.867)], axis=0)
+ring = ring[ring[:,2] > .010]
+ring = ring[np.argsort(ring[:,0])]
+keep = ~((verts[...,1].min(1) < .85) & (verts[...,2].min(1) > .010) & (abs(verts[...,0]).max(1) < .031))
+for key in ("P","uv"):
+    neck[key] = neck[key][keep]
+g = np.radians(np.linspace(-1,1,5))
+G = [ring] + [F.T.on(np.full(5,y),g*w,.0016)[0]
+              for y,w in ((.854,30),(.843,22),(.832,14),(.814,1))]
+P = grid_tris(np.array(G),True)
+N = corner_normals(np.concatenate([neck["P"],P]),80)
+neck["N"] = N[:-len(P)]
+F.add("neck_skin","neck","Skin",P,N[-len(P):],np.full(P.shape[:2]+(2,),.004),ao=.38)
 on_trunk = lambda off: lambda q: F.T.on(np.asarray(q, float)[:, 1], np.radians(np.asarray(q, float)[:, 0]), off)
 # Neckline: two red bands from the nape that cross on the chest, her left one on top.
-for s, off, end in ((-1, 0.0022, ((40, .866), (24, .848), (8, .828), (-6, .812))), (1, 0.0050, ((40, .866), (24, .848), (6, .826), (-10, .803), (-26, .778), (-38, .755), (-46, .738)))):
-    q = np.array([(178, .884), (120, .884), (80, .878)] + list(end), float)
+for s, off, end in ((-1, 0.0022, ((46, .864), (24, .848), (8, .828), (-6, .812))), (1, 0.0050, ((46, .864), (24, .848), (6, .826), (-10, .803), (-26, .778), (-38, .755), (-46, .738)))):
+    q = np.array([(178, .875), (125, .875), (88, .873), (62, .870)] + list(end), float)
     q[:, 0] *= s
     q = spline(q, np.linspace(0, 1, 9 + len(end) * 2))
     p, n = F.T.on(np.minimum(q[:, 1], 0.868), np.radians(q[:, 0]), off)
     p[:, 1] = q[:, 1]
+    p[:, 2] -= .008*smoothstep(.856,.875,q[:,1])
+    p[:, 0] *= 1-.12*smoothstep(.849,.875,q[:,1])
+    # Ease the bend where the lapel turns from the neck onto the chest.
+    for _ in range(2):
+        p[1:-1] = .25*(p[:-2]+2*p[1:-1]+p[2:])
     n = unit(n + v3(0, 0.15, 0))
-    F.add("neckband", "chest", "Red", *sweep(p, bar(0.0150, 0.0060, 0.3), n))
+    if s > 0:
+        p[:,2] += .004*np.exp(-((p[:,1]-.804)/.022)**2)
+    F.add("neckband", "chest", "Red", *sweep(p, bar(0.0130, 0.0040, 0.3), n))
     # The cream edge of the cloth below it.
     d = unit(np.gradient(p, axis=0))
     low = np.cross(n, d) * -s
     low = low * np.where((low[:, 1] > 0)[:, None], -1, 1)
-    F.add("neckcloth", "chest", "Cream", *sweep(p + low * 0.0165 - n * 0.001, bar(0.0200, 0.0052, 0.3), n))
+    F.add("neckcloth", "chest", "Cream", *sweep(p + low * 0.0150 - n * 0.002, bar(0.0200, 0.0052, 0.3), n))
 q = spline(np.array([(58, .842), (34, .800), (8, .762), (-6, .740)], float), np.linspace(0, 1, 9))
 p, n = on_trunk(0.0008)(q)
 F.add("seam", "chest", "Print", *sweep(p, half_round(0.0030, 0.0014, 2), n))
@@ -65,7 +91,7 @@ print_branch(F, on_trunk(0.0014), [(30, .742), (36, .775), (44, .805), (52, .830
 print_branch(F, on_trunk(0.0014), [(-62, .760), (-52, .785), (-44, .812)], leaves=5, size=0.0220, w=0.0064, region="chest")
 
 # Sash: red with printed blossoms between two golden borders, a golden cord round it with a bow and two tassels.
-OBI = [(0.746, 0.010), (0.722, 0.0110), (0.676, 0.0135), (0.632, 0.0110), (0.606, 0.0095)]
+OBI = [(0.746, 0.010), (0.722, 0.0110), (0.676, 0.0110), (0.632, 0.0110), (0.606, 0.0095)]
 a = np.linspace(0, 2 * np.pi, 28, endpoint=False)
 F.tube("obi", "torso", "Obi", [F.T.on(np.full(28, y), a, o)[0] for y, o in OBI])
 F.trunk_band("obi_edge", 0.742, 0, 360, "Yellow", 0.0150, 0.0070, 0.0095, 24, closed=True)
@@ -78,17 +104,21 @@ for g, y, r in ((0, .722, .0165), (44, .722, .015), (-44, .722, .015), (84, .720
 q = np.radians(np.linspace(0, 360, 29))
 p, n = F.T.on(np.full(29, 0.682), q, 0.0165)
 rope(F, "cord", "torso", "Yellow", p, 0.0088, n, pitch=6.0, closed=True)
-c = F.T.on(np.array([0.684]), np.array([0.0]), 0.024)[0][0] + v3(0.006, 0, 0)
+c = F.T.on(np.array([0.684]), np.array([0.0]), 0.020)[0][0] + v3(0.002, 0, 0)
 for s in (1, -1):
-    rope(F, "bow", "torso", "Yellow", [c + v3(x * s, y, z) for x, y, z in ((.004, .003, .004), (.024, .023, .010), (.048, .022, .004), (.058, .002, -.006), (.048, -.017, .000), (.024, -.015, .008), (.004, -.004, .008))], 0.0096, v3(0, 0, 1), pitch=5.2)
+    rope(F, "bow", "torso", "Yellow", [c + v3(x * s, y, z) for x, y, z in ((.004, .003, .004), (.024, .023, .001), (.048, .022, -.012), (.058, .002, -.023), (.048, -.017, -.012), (.024, -.015, .001), (.004, -.004, .008))], 0.0096, v3(0, 0, 1), pitch=5.2)
 F.add("bow_knot", "torso", "Yellow", *sweep([c + v3(0, y, z) for y, z in ((.020, .000), (.017, .013), (.007, .018), (-.007, .018), (-.017, .013), (-.020, .000))], half_round(0.0190, 0.0070, 4), [unit(v3(0, y, .6)) for y in (1.2, .7, .2, -.2, -.7, -1.2)]))
 for x in (-0.027, 0.029):  # the ends hang down in front of the skirt and move with it
-    rope(F, "bow_end", "torso", "Yellow", [c + v3(x * .3, -.012, .006), c + v3(x * .85, -.032, .010), c + v3(x, -.054, .009)], 0.0084, v3(0, 0, 1), pitch=5.2)
-    tassel(F, c + v3(x * 1.02, -.050, .009), unit(v3(x * 0.5, -1, 0.12)), 0.092, 0.0250, "Yellow", "Yellow", "gown:skirt", name="bow_tassel", folds=8, cap_ln=0.27)
+    rope(F, "bow_end", "torso", "Yellow", [c + v3(x * .3, -.012, .006), c + v3(x * .85, -.032, .020), c + v3(x, -.054, .021)], 0.0084, v3(0, 0, 1), pitch=5.2)
+    tassel(F, c + v3(x * 1.02, -.050, .021), unit(v3(x * 0.5, -1, 0.22)), 0.086, 0.0240, "Yellow", "Yellow", "gown:skirt", name="bow_tassel", folds=8, cap_ln=0.27)
 
 # ---------------------------------------------------------------- skirt and the short coat over it
-cone = lambda y, d=0.0: tuple(np.array(r0) + (np.array(r1) - r0) * np.clip((0.620 - np.asarray(y)) / 0.482, 0, 1) ** 0.90 + d for r0, r1 in ((0.090, 0.212), (0.080, 0.174)))
-pleats(F, "skirt", "gown:skirt", "Red", 0.620, 0.138, (0.090, 0.080), (0.212, 0.174), count=18, turn=-8, rows=7)
+cone = lambda y, d=0.0: tuple(np.array(r0) + (np.array(r1) - r0) * np.clip((0.620 - np.asarray(y)) / 0.482, 0, 1) ** 0.90 + d for r0, r1 in ((0.073, 0.196), (0.061, 0.155)))
+pleats(F, "skirt", "gown:skirt", "Red", 0.620, 0.138, (0.073, 0.061), (0.196, 0.155), count=16, turn=-8, rows=9)
+curved_hem(F)
+# The coat replaces the hidden upper panels. Leave the centre pleat
+# and a seam allowance under each flap as the skirt bends over a knee.
+leave_away(F, "skirt", lambda c: (c[:,1] > .500) & (abs(c[:,0]) > .023) & (c[:,2] > .012))
 
 
 def coat(name, a0, a1, hem, off, nu, trim, nv=5):
@@ -112,12 +142,13 @@ for s in (1, -1):
     G = []
     for v in np.linspace(0, 1, 5):
         y = 0.622 - 0.208 * v
-        rx, rz = cone(y, 0.007 + 0.006 * v)
-        ang = np.radians(13 + 7 * v + (49 - 7 * v) * q) * s
+        rx, rz = cone(y, 0.007 + 0.008 * v)
+        slit = 7 + 13 * v**4
+        ang = np.radians(slit + (62 - slit) * q) * s
         G.append(np.stack([rx * np.sin(ang), 0 * ang + y + 0.010 * q * v, rz * np.cos(ang)], -1))
     F.cloth("flap", "gown:skirt", "Cream", np.array(G), 0.005, 75, (0, 0.5, 0), None)
 hem = lambda g: np.interp(np.abs(g), [0, 32, 60, 100, 145, 180], [0.470, 0.470, 0.440, 0.424, 0.424, 0.452])
-on = coat("coat", 32, 328, hem, (0.013, 0.021), 33, ("Red", "lbr", 0.0120, 0.0046))
+on = coat("coat", 32, 328, hem, (0.012, 0.020), 33, ("Red", "lbr", 0.0120, 0.0046))
 u = lambda g: ((g % 360) - 32) / 296
 for s in (1, -1):
     print_branch(F, on, [(u(48 * s), .84), (u(54 * s), .60), (u(46 * s), .36)], leaves=6, size=0.0300, w=0.0085, region="gown:skirt")
@@ -127,12 +158,20 @@ p, n = on(np.stack([np.full(5, 0.5), np.linspace(0.02, 0.94, 5)], 1))
 F.add("seam", "gown:skirt", "Print", *sweep(p, half_round(0.0030, 0.0012, 2), n))
 
 # ---------------------------------------------------------------- arms
-MOUTH = ((0, .050, -.020), (55, .054, -.034), (110, .078, -.026), (160, .124, .006), (205, .142, .072), (240, .128, .108), (280, .074, .052), (320, .054, .004))
+MOUTH = ((0, .050, -.024), (55, .047, -.030), (110, .066, -.018),
+         (160, .110, .010), (205, .130, .092), (240, .096, .143),
+         (280, .056, .036), (320, .044, .004))
 for s in (1, -1):
     t = TAG[s]
-    F.arm(s, "Cream", r=(0.049, 0.045, 0.030, 0.026), wrinkles=0.0014, tris=380, to=0.10)
-    F.arm(s, "Skin", r=(0.028, 0.027, 0.026, 0.023), wrinkles=0, tris=140, to=0.90, uv=0.004)
-    on = kimono_sleeve(F, s, mouth=MOUTH, chain="sleeve%s0" % t, r=0.046, nu=24, rows=9)
+    F.arm(s, "Cream", r=(0.041, 0.033, 0.026, 0.021), wrinkles=0.0014, tris=350, to=0.10)
+    # Carry the entire rounded cap on the upper arm through elevation.
+    cap = F.M.parts[-1]
+    cap["region"] = "uarm"
+    x,y,z = cap["P"].transpose(2,0,1)
+    y += smoothstep(.784,.826,y)*np.clip(.020-.46*(abs(x)-.053),-.009,.023)
+    cap["N"] = corner_normals(cap["P"],90)
+    F.arm(s, "Skin", r=(0.023, 0.022, 0.021, 0.018), wrinkles=0, tris=140, to=0.77 if s == -1 else 0.90, uv=0.004)
+    on = kimono_sleeve(F, s, mouth=MOUTH, chain="sleeve%s0" % t, r=0.036, nu=24, rows=8)
     sh, el = F.j("uarm_" + t), F.j("farm_" + t)
     ua = unit(el - sh)
     fr = unit(v3(0, 0, 1) - ua * ua[2])
@@ -141,11 +180,11 @@ for s in (1, -1):
     o = fr * np.cos(a) + ot * np.sin(a)
     ln = np.linalg.norm(el - sh)
     ring_ = lambda name, m, v, r, w, h, tilt=0.10: F.add(name, "uarm", m, *sweep(sh + ua * ln * v + o * r + ua * (np.sin(a) * tilt * r), half_round(w, h, 3), o, closed=True, crease=70), side=t)
-    ring_("sleeve_roll", "Cream", 0.42, 0.0480, 0.0330, 0.0110)
-    ring_("sleeve_line", "Red", 0.57, 0.0500, 0.0135, 0.0066)
-    ring_("sleeve_line", "Red", 0.84, 0.0545, 0.0135, 0.0066)
-    ring_("sleeve_under", "Cream", 0.70, 0.0490, 0.0360, 0.0040)
-    p = sh + ua * ln * 0.76 + (ot * 0.80 + fr * 0.60) * 0.0585
+    ring_("sleeve_roll", "Cream", 0.42, 0.0380, 0.0290, 0.0110)
+    ring_("sleeve_line", "Red", 0.57, 0.0400, 0.0120, 0.0066)
+    ring_("sleeve_line", "Red", 0.84, 0.0440, 0.0120, 0.0066)
+    ring_("sleeve_under", "Cream", 0.70, 0.0390, 0.0350, 0.0040)
+    p = sh + ua * ln * 0.76 + (ot * 0.80 + fr * 0.60) * 0.0460
     n = unit(ot * 0.80 + fr * 0.60)
     X, Yy, n = basis(n)
     for i in range(5):  # little golden cord blossom
@@ -166,9 +205,9 @@ el, wr, fa = F.forearm_frame(1)[:3]
 z = fa
 y = unit(v3(-0.75, 0.1, 0.65) - z * (v3(-0.75, 0.1, 0.65) @ z))
 F.bones["weapon"] = (wr, np.stack([np.cross(y, z), y, z], 1))
-open_hand(F, 1, "Skin", 0.94, tris=700)
+open_hand(F, 1, "Skin", 0.79, tris=700)
 F.bones["weapon"] = keep
-F.fist(-1, "Skin", 0.90, grip=0.0150, uv=0.004, tris=800, tint=(0.72, 0.56, 0.50))
+grip(F)
 
 # ---------------------------------------------------------------- staff
 F.lathe("staff", "Wood", [(0.0005, -0.506), (0.0120, -0.503), (0.0185, -0.492), (0.0185, -0.474), (0.0150, -0.468), (0.0148, -0.2), (0.0150, 0.0), (0.0148, 0.25), (0.0150, 0.492), (0.0205, 0.500), (0.0245, 0.522), (0.0225, 0.530), (0.0005, 0.562)], 10, crease=34)
@@ -185,9 +224,8 @@ for s in (1, -1):
     tassel(F, F.wp(v3(0.0400 * s, 0.342, -0.012)), -wy, 0.092, 0.0185, "Cord", front=-wz, region="weapon", name="bell_tassel")
 
 # ---------------------------------------------------------------- legs
-F.trousers("Red", hip_r=(0.070, 0.045, 0.058), r=(0.034, 0.034, 0.038, 0.044), puff=0.0, tris=420, to=0.62)
-leave_away(F, "trousers", lambda c: c[:, 1] > 0.400)  # hidden by the skirt
 for s in (1, -1):
+    leggings(F, s)
     tabi_foot(F, s)
 for q in F.M.parts:
     if q.get("name", "") in ("coat", "flap", "sleeve"):

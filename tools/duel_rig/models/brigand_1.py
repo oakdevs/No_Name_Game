@@ -8,7 +8,9 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *  # noqa: E402,F403
-from parts_tufts import pelt_surface, tufts  # noqa: E402
+import parts_body_brigand_1 as body
+from parts_tufts import tufts
+from parts_orc import crease  # noqa: E402
 
 args = sys.argv[sys.argv.index("--") + 1:]
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -17,6 +19,7 @@ from skeleton import bones  # noqa: E402
 if len(args) == 1:
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "brigand_1_rig.json")) as source:
         TABLE = json.load(source)
+    body.stance(TABLE)
     RIG = {name: (pos, rot) for name, parent, pos, rot in bones(TABLE)}
 else:
     TABLE, RIG = None, {k: (np.array(v["pos"]), np.array(v["rot"])) for k, v in json.load(open(args[0])).items()}
@@ -25,15 +28,15 @@ if TABLE:
     M.skeleton = TABLE
 M.material("Skin", [1, 1, 1], 0.0, 0.58, texture="brigand_1_face.png", faces=4, glow=0.05)
 M.material("Fur", [1, 1, 1], 0.0, 0.85, texture="raider_fur.png", glow=0.05)
-M.material("Leather", [0.130, 0.050, 0.030], 0.0, 0.58)
+M.material("Leather", [0.110, 0.037, 0.021], 0.0, 0.58)
 M.material("Tan", [0.300, 0.115, 0.045], 0.0, 0.62)
 M.material("Ochre", [0.480, 0.215, 0.070], 0.0, 0.62)
-M.material("Trousers", [0.040, 0.016, 0.011], 0.0, 0.85)
-M.material("Boot", [0.150, 0.048, 0.020], 0.0, 0.60)
+M.material("Trousers", [0.048, 0.018, 0.012], 0.0, 0.85)
+M.material("Boot", [0.203, 0.066, 0.029], 0.0, 0.60)
 M.material("Sole", [0.040, 0.030, 0.028], 0.0, 0.80)
-M.material("Red", [0.62, 0.045, 0.05], 0.0, 0.62)
+M.material("Red", [0.63, 0.014, 0.022], 0.0, 0.62)
 M.material("Ivory", [0.88, 0.74, 0.50], 0.0, 0.40)
-M.material("Steel", [0.56, 0.58, 0.64], 0.80, 0.30)
+M.material("Steel", [0.47, 0.46, 0.51], 0.80, 0.30)
 M.material("Iron", [0.115, 0.100, 0.115], 0.60, 0.42)
 M.material("Wood", [0.330, 0.115, 0.034], 0.0, 0.60)
 
@@ -74,26 +77,26 @@ def horn(name, region, pts, r, sides=8, steps=8, **extra):
 
 from head_brigand_1 import build_head  # noqa: E402
 build_head(M, horn)
-rng.integers(4, size=24)  # keeps the random numbers of the body as they were
+body.seat_head(M)
 
 # ---------------------------------------------------------------- trunk
 
 def trunk(q):
     p = mirror(q)
     # From the side: the belly bulges out over the belt, the upper back is round, the waist behind draws in.
-    d = ball(p, (0, 0.571, 0.046), (0.214, 0.121, 0.200))
-    d = join(d, ball(p, (0, 0.684, -0.030), (0.205, 0.112, 0.150)), 0.05)
-    d = join(d, bone(p, v3(0, 0.742, -0.020), v3(0.200, 0.728, -0.010), 0.092, 0.082), 0.04)
-    d = join(d, ball(p, (0.088, 0.694, 0.072), (0.092, 0.060, 0.060)), 0.022)
-    d = join(d, ball(p, (0, 0.470, 0.004), (0.180, 0.070, 0.134)), 0.04)
-    d = join(d, bone(p, v3(0, 0.740, 0.000), v3(0, 0.850, 0.010), 0.086, 0.080), 0.03)
+    d = ball(p, (0, 0.582, 0.053), (0.199, 0.124, 0.215))
+    d = join(d, ball(p, (0, 0.687, -0.012), (0.218, 0.144, 0.162)), 0.05)
+    d = join(d, bone(p, v3(0, 0.770, 0.006), v3(0.227, 0.721, -0.040), 0.102, 0.091), 0.04)
+    d = join(d, ball(p, (0.084, 0.710, 0.122), (0.105, 0.084, 0.083)), 0.022)
+    d = join(d, ball(p, (0, 0.480, 0.016), (0.185, 0.070, 0.144)), 0.04)
+    d = join(d, bone(p, v3(0, 0.747, 0.024), v3(0, 0.846, 0.064), 0.122, 0.073), 0.03)
     # Shoulder blades and the groove of the spine.
     d = join(d, ball(p, (0.092, 0.684, -0.126), (0.072, 0.074, 0.044)), 0.03)
-    return carve(d, ball(p, (0, 0.556, 0.254), (0.010, 0.011, 0.018)), 0.008)
+    return d
 
 
-P, N = field_mesh(trunk, (-0.30, 0.43, -0.25), (0.30, 0.86, 0.30), 0.0060, 1250)
-hide = P.mean(1)[:, 1] < 0.452
+P, N = field_mesh(trunk, (-0.30, 0.43, -0.25), (0.30, 0.97, 0.30), 0.0060, 1580)
+hide = P.mean(1)[:, 1] < 0.458
 skin("trunk", "torso", P[~hide], N[~hide])
 
 
@@ -106,10 +109,10 @@ def strap(name, pts, w=0.042, h=0.0075, n=20, mat="Leather", region="torso", off
     return p, nn
 
 
-strap("harness_front", [(-112, 0.500), (-88, 0.548), (-52, 0.612), (-24, 0.642), (0, 0.650), (24, 0.642), (52, 0.612), (88, 0.548), (112, 0.500)], 0.052, n=31)
+strap("harness_front", [(-112, 0.500), (-88, 0.548), (-52, 0.632), (-24, 0.675), (0, 0.692), (24, 0.675), (52, 0.632), (88, 0.548), (112, 0.500)], 0.052, n=31)
 for s in (1, -1):
-    p, n = strap("harness_strap", [(34 * s, 0.655), (36 * s, 0.700), (40 * s, 0.752), (52 * s, 0.790)], 0.042, n=10)
-    c, nn = ring(trunk, np.array([0.722]), np.array([D(37 * s)]), 0.010)
+    p, n = strap("harness_strap", [(34 * s, 0.675), (36 * s, 0.700), (40 * s, 0.752), (52 * s, 0.790)], 0.042, n=10)
+    c, nn = ring(trunk, np.array([0.746]), np.array([D(37 * s)]), 0.010)
     c, nn = c[0], nn[0]
     x = unit(np.cross(v3(0, 1, 0), nn))
     y = np.cross(nn, x)
@@ -117,19 +120,19 @@ for s in (1, -1):
     M.add("buckle", "torso", "Steel", *sweep(loop, round_profile(6) * 0.0052, nn, closed=True, crease=50))
     M.add("buckle_pin", "torso", "Steel", *sweep(np.array([c + y * 0.021, c + nn * 0.004, c - y * 0.021]), half_round(0.0065, 0.004, 4), nn))
     # The back: two straps cross under the fur.
-    strap("harness_back", [(130 * s, 0.790), (152 * s, 0.735), (180 * s, 0.650), (212 * s, 0.565), (240 * s, 0.505)], 0.052, n=17, off=0.002 + 0.004 * (s > 0))
-c, nn = ring(trunk, np.array([0.650]), np.array([D(180)]), 0.015)
+    strap("harness_back", [(130 * s, 0.790), (152 * s, 0.735), (180 * s, 0.675), (212 * s, 0.565), (240 * s, 0.505)], 0.052, n=17, off=0.002 + 0.004 * (s > 0))
+c, nn = ring(trunk, np.array([0.675]), np.array([D(180)]), 0.015)
 studs("back_stud", "torso", c, nn, 0.0155, 0.010)
 c, nn = ring(trunk, np.array([0.533, 0.533]), np.array([D(132), D(-132)]), 0.010)
-studs("back_stud", "torso", c, nn, 0.0135, 0.009)
+studs("back_stud", "torso", c, nn, 0.0135, 0.012)
 
 # Necklace: cord, bead sleeves and three fangs.
 q = np.linspace(-62, 62, 15)
-y = 0.798 - 0.074 * np.cos(np.radians(q * 1.35)).clip(0, 1) ** 0.9
+y = 0.819 - 0.066 * np.cos(np.radians(q * 1.35)).clip(0, 1) ** 0.9
 cord, nn = ring(trunk, y, np.radians(q), 0.008)
 M.add("necklace", "torso", "Leather", *sweep(cord, round_profile(6) * 0.0072, nn, crease=70))
 for q, ln, r in ((0, 0.092, 0.0185), (21, 0.062, 0.0140), (-21, 0.062, 0.0140)):
-    p, n = ring(trunk, np.array([0.798 - 0.074 * math.cos(D(q * 1.35)) ** 0.9]), np.array([D(q)]), 0.012)
+    p, n = ring(trunk, np.array([0.819 - 0.066 * math.cos(D(q * 1.35)) ** 0.9]), np.array([D(q)]), 0.012)
     p, n = p[0], n[0]
     M.add("bead", "torso", "Tan", *sweep(np.array([p + v3(-0.011, 0, 0), p + v3(0.011, 0, 0)]), round_profile(8) * 0.0115, n, crease=50))
     low = ring(trunk, p[1] - ln * np.array([0.45, 1.0]), np.full(2, math.atan2(p[0], p[2])), r * np.array([0.60, 0.20]))[0]  # they lie on the slope of the belly
@@ -145,56 +148,35 @@ class Stand:
         M.add(name, region, mat, P, N, uv, col, **k)
 
 
-FUR = dict(mat="Fur", steps=5, sides=5, thick=0.28, point=1.2, hook=0.35)
+FUR = dict(mat="Fur", steps=4, sides=5, thick=0.40, point=4.5, hook=-1.45)
 for s, tag in ((1, "l"), (-1, "r")):
-    c = RIG["pauldron_" + tag][0] + v3(-0.006 * s, 0.018, -0.004)
-    # (degrees from the front, inner border at the neck, outer border under the arm), from the chest round the outside to the back.
-    keys = [(-20, (-0.060, 0.070, 0.050), (-0.050, -0.020, 0.124)), (30, (-0.036, 0.098, 0.036), (0.075, -0.042, 0.134)), (90, (-0.022, 0.112, 0.000), (0.150, -0.046, 0.000)),
-            (150, (-0.036, 0.098, -0.036), (0.075, -0.046, -0.134)), (200, (-0.060, 0.074, -0.050), (-0.050, -0.026, -0.124))]
-    if s < 0:
-        keys = [(360 - q, tuple(v3(*i) * [-1, 1, 1]), tuple(v3(*o) * [-1, 1, 1])) for q, i, o in keys[::-1]]
-    tufts(Stand(), "pad_fur", keys, ((0.80, 0.40, 14), (0.62, 0.42, 13), (0.16, 0.38, 9), (-0.04, 0.34, 7)), w=0.0350, bulge=0.112, lift=0.016, seed=4 + s, base=0.92, region="pauldron", center=tuple(c), side=tag, jitter=0.18, lean=-16, **FUR)
-    # A broad leather band across the shoulder between the fur of the neck and that of the arm, slanted at both ends, with studs.
-    on = pelt_surface(keys, 0.112)
-    lo, hi = keys[0][0] + 12, keys[-1][0] - 12
-    G = []
-    for v in np.linspace(0, 1, 5):
-        A = np.linspace(lo + 10 * (1 - v), hi - 10 * (1 - v), 15)
-        q = on(A, 0.43 + 0.37 * v)
-        G.append(c + q + unit(q - v3(0, -0.02, 0)) * (0.031 + 0.004 * math.sin(math.pi * v)))
-    G = np.array(G)
-    if s < 0:
-        G = G[:, ::-1]
-    mid = c + v3(0, -0.03, 0)
-    M.add("pad_leather", "pauldron", "Leather", *sheet(G, 0.010, crease=60, center=mid), side=tag)
-    edge = np.concatenate([G[0], G[1:-1, -1], G[-1, ::-1], G[-2:0:-1, 0]])
-    M.add("pad_edge", "pauldron", "Leather", *sweep(edge, round_profile(6) * [0.0066, 0.0062], unit(edge - mid), closed=True, crease=70), side=tag)
-    for f in (2, 7, 12):
-        q = G[2, f]
-        n = unit(np.cross(G[2, f + 1] - G[2, f - 1], G[3, f] - G[1, f]))
-        studs("pad_stud", "pauldron", q, n if n @ (q - mid) > 0 else -n, 0.0190, 0.0135, side=tag)
+    body.shoulder(M, Stand(), studs, s, tag)
+
+body.armhole(M)
 
 # Fur collar: lies round the neck and on the back, open at the throat.
-KEYS = [(34, (0.066, 0.800, 0.104), (0.122, 0.728, 0.150)), (62, (0.098, 0.838, 0.056), (0.202, 0.782, 0.082)), (96, (0.106, 0.862, -0.010), (0.236, 0.806, -0.034)), (138, (0.080, 0.876, -0.070), (0.174, 0.752, -0.170)), (180, (0, 0.882, -0.090), (0, 0.704, -0.196))]
+KEYS = [(34, (0.066, 0.800, 0.136), (0.122, 0.771, 0.170)), (62, (0.098, 0.862, 0.056), (0.202, 0.810, 0.106)), (96, (0.106, 0.887, -0.010), (0.241, 0.854, -0.034)), (138, (0.080, 0.876, -0.070), (0.174, 0.752, -0.170)), (180, (0, 0.882, -0.090), (0, 0.721, -0.174))]
 KEYS += [(360 - q, tuple(v3(*i) * [-1, 1, 1]), tuple(v3(*o) * [-1, 1, 1])) for q, i, o in KEYS[-2::-1]]
-tufts(Stand(), "collar_fur", KEYS, ((0.54, 0.54, 21), (0.30, 0.52, 19), (0.06, 0.48, 16), (-0.12, 0.40, 11)), w=0.0370, bulge=0.034, lift=0.013, seed=9, lean=20, longest=(180, 1.18, 30), base=0.94, region="chest", jitter=0.12, **FUR)
+tufts(Stand(), "collar_fur", KEYS, ((0.54, 0.49, 19), (0.30, 0.52, 19), (0.06, 0.48, 16), (-0.12, 0.40, 11)), w=0.0380, bulge=0.036, lift=0.013, seed=9, lean=32, longest=(180, 1.04, 30), base=0.94, region="chest", jitter=0.12, **FUR)
 
 
 # ---------------------------------------------------------------- arms
 
 for s, tag in ((1, "l"), (-1, "r")):
     sh, el, wr = RIG["uarm_" + tag][0], RIG["farm_" + tag][0], RIG["hand_" + tag][0]
+    if s > 0:
+        sh = v3(.244,.718,-.043)  # centre of the shoulder mass
     ua, fa = unit(el - sh), unit(wr - el)
     L1, L2 = np.linalg.norm(el - sh), np.linalg.norm(wr - el)
 
     def arm(p):
-        d = join(ball(p, sh - ua * 0.004, 0.092), bone(p, sh + ua * 0.02, el, 0.090, 0.076), 0.03)
+        d = join(ball(p, sh - ua * 0.004, 0.099), bone(p, sh + ua * 0.02, el, 0.096, 0.080), 0.03)
         d = join(d, ball(p, sh + ua * L1 * 0.62 + v3(0, 0.0, 0.016), (0.078, 0.076, 0.080)), 0.03)
-        d = join(d, chain(p, [el, el + fa * L2 * 0.35, el + fa * L2 * 0.92], [0.070, 0.074, 0.058], 0.02), 0.022)
+        d = join(d, chain(p, [el, el + fa * L2 * 0.35, el + fa * L2 * (0.72 if s == 1 else 0.69)], [0.076, 0.085, 0.046], 0.02), 0.022)
         return d
 
     lo, hi = np.minimum(np.minimum(sh, el), wr) - 0.12, np.maximum(np.maximum(sh, el), wr) + 0.12
-    P, N = field_mesh(arm, lo, hi, 0.0060, 620)
+    P, N = field_mesh(arm, lo, hi, 0.0060, 600)
     skin("arm", "sleeve", P, N, side=tag)
 
     def around(center, axis, count, off, wave=0.0):
@@ -211,40 +193,53 @@ for s, tag in ((1, "l"), (-1, "r")):
     # Red wrap around the upper arm.
     rows, prof = [], ((-0.034, -0.002), (-0.031, 0.0085), (-0.019, 0.0120), (-0.010, 0.0065), (0.001, 0.0125), (0.012, 0.0070), (0.023, 0.0115), (0.033, 0.0075), (0.034, -0.002))
     for h, off in prof:
-        rows.append(around(sh + ua * (L1 * 0.66 + h), ua, 20, off, 0.003)[0])
-    P = outward(grid_tris(np.array(rows), False, wrap_u=True), sh + ua * L1 * 0.66)
+        rows.append(around(sh + ua * (L1 * 0.61 + h), ua, 20, off, 0.003)[0])
+    P = outward(grid_tris(np.array(rows), False, wrap_u=True), sh + ua * L1 * 0.61)
     M.add("arm_wrap", "uarm", "Red", P, corner_normals(P, 75), side=tag)
     # Studded bracer.
     rows = []
-    mid = el + fa * L2 * 0.60
-    for h, off in ((-0.040, -0.003), (-0.040, 0.0110), (-0.034, 0.0145), (-0.028, 0.0100), (0.028, 0.0100), (0.034, 0.0145), (0.040, 0.0110), (0.040, -0.003)):
+    mid = el + fa * L2 * (0.54 if s > 0 else 0.60)
+    for h, off in ((-0.040, -0.003), (-0.040, 0.0140), (-0.034, 0.0175), (-0.028, 0.0140), (0.028, 0.0140), (0.034, 0.0175), (0.040, 0.0140), (0.040, -0.003)):
         rows.append(around(mid + fa * h, fa, 20, off)[0])
     P = outward(grid_tris(np.array(rows), False, wrap_u=True), mid)
     M.add("bracer", "farm", "Leather", P, corner_normals(P, 40), side=tag)
-    p, n = around(mid, fa, 6, 0.009)
+    p, n = around(mid, fa, 6, 0.012)
     studs("bracer_stud", "farm", p, n, 0.0170, 0.0120, side=tag)
 
-    # Fists. In the resting pose both close around a haft that points where the axe points.
+    # Fists. Turn the free knuckles outward and cut the shaft channel through the axe hand.
     R = RIG["weapon"][1]
     H = np.stack([-R[:, 2], R[:, 1], R[:, 0]], 1)
     m = v3(-s, 1, 1)
+    if tag == "l":
+        H = rot((0, 1, 0), 79) @ rot((1, 0, 0), 24) @ H
     b = (-fa * 0.046) @ H * m
     b = unit(b * [1, 0.35, 1]) * np.linalg.norm(b)  # the arm meets the hand from behind, not through the thumb
-    P, N = field_mesh(lambda p: big_fist((p - wr) @ H * m * 1.045, b, 0.0200, tag == "l"), wr - 0.130, wr + 0.130, 0.0033, 1000)
-    skin("fist", "hand", P, N, side=tag, ao=0.9)
+    def fist(p):
+        local = (p - wr) @ H * m
+        if tag == "l":
+            return body.fist_field(local * .722, b, .020, True)
+        grip = np.hypot(local[..., 0], local[..., 2]) - .021
+        return carve(body.fist_field(local * .808, b, .020), grip, .002)
+
+    P, N = field_mesh(fist, wr - .130, wr + .130, .0030, 1280)
+    tint = crease(fist, P, N, .006, .75)
+    if tag == "l":
+        P[..., 1] -= .046 * smoothstep(.51, .40, P[..., 1])
+        P[..., 0] += .047 * smoothstep(.51, .40, P[..., 1])
+        P[..., 2] -= .018 * smoothstep(.51, .40, P[..., 1])
+    # Tuck the wrist below the turned leather edge.
+    along = (P - wr) @ fa
+    radial = P - wr - along[..., None] * fa
+    P = P - radial * ((.28 if tag == "l" else .06) * smoothstep(-.024, -.064, along))[..., None]
+    N = corner_normals(P, 75)
+    skin("fist", "hand", P, N, side=tag, col=tint, ao=0.9)
 
 
 # ---------------------------------------------------------------- waist: sash, buckle, hip plates, torn ends
 
-a = np.linspace(0, 2 * np.pi, 34, endpoint=False)
-rows = []
-for k, (y, off) in enumerate(((0.436, -0.002), (0.438, 0.020), (0.452, 0.030), (0.464, 0.0265), (0.477, 0.033), (0.490, 0.0265), (0.504, 0.031), (0.518, 0.018), (0.521, -0.004))):
-    rows.append(ring(trunk, y + 0.003 * np.sin(2 * a + 0.8 * k), a, off)[0])
-P = outward(grid_tris(np.array(rows), False, wrap_u=True), v3(0, 0.47, 0))
-M.add("sash", "torso", "Red", P, corner_normals(P, 70))
-
-BZ = max(ring(trunk, np.array([y]), np.array([0.0]), 0.037)[0][0][2] for y in (0.440, 0.476, 0.505))
-c = v3(0, 0.474, BZ)
+body.sash(M)
+BZ = .235
+c = v3(0, 0.467, BZ)
 corners = []
 for cx, cy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
     for k in (-0.6, 0, 0.6):
@@ -253,12 +248,12 @@ for cx, cy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
 M.add("belt_buckle", "torso", "Steel", *sweep(np.array(corners), bar(0.0165, 0.0110, 0.3, 1.0), v3(0, 0, 1), closed=True, crease=35))
 G = np.array([[c + v3(x, y, 0.0045) for x in np.linspace(-0.042, 0.042, 3)] for y in np.linspace(0.036, -0.036, 3)])
 M.add("belt_plate", "torso", "Leather", *sheet(G, 0.012, back=False, center=v3(0, 0.47, 0)))
-M.add("belt_pin", "torso", "Steel", *sweep(np.array([c + v3(-0.046, 0, 0.010), c + v3(-0.010, 0, 0.014), c + v3(0.004, 0, 0.009)]), half_round(0.0120, 0.0065), v3(0, 0, 1)))
+M.add("belt_pin", "torso", "Steel", *sweep(np.array([c + v3(-0.046, 0, 0.010), c + v3(-0.010, 0, 0.014), c + v3(0.004, 0, 0.012)]), half_round(0.0120, 0.0065), v3(0, 0, 1)))
 
 
 def hip(y, q, off=0.0):
     f = 0.480 - y  # wide over the hips, but close to the thighs in front and behind
-    return np.stack([(0.196 + f * 0.40 + off) * np.sin(q), y, (0.147 + f * 0.13 + off) * np.cos(q) + 0.006], -1)
+    return np.stack([(0.170 + f * 0.46 + off) * np.sin(q), y, (0.149 + f * 0.14 + off) * np.cos(q) * (1 + .18 * np.sin(q)**2) + 0.006], -1)
 
 
 def flap(name, region, a0, a1, y0, low, off, n=11, stud=None, **extra):
@@ -268,7 +263,7 @@ def flap(name, region, a0, a1, y0, low, off, n=11, stud=None, **extra):
     for v in np.linspace(0, 1, 6):
         p, r = (D(e[0] + (e[1] - e[0]) * v ** 0.8) for e in (a0, a1))
         q = p + (r - p) * k
-        G.append(hip(y0 + (low(k) - y0) * v, q, off + 0.008 * math.sin(math.pi * v)))
+        G.append(hip(y0 + (low(k) - y0) * v, q, off + 0.009 * math.sin(math.pi * v) - .020 * (1-v)**4))
     G = np.array(G)
     M.add(name, region, "Leather", *sheet(G, 0.010, center=v3(0, 0.45, 0), crease=60), **extra)
     edge = np.concatenate([G[:, 0], G[-1, 1:-1], G[::-1, -1]])
@@ -280,47 +275,40 @@ def flap(name, region, a0, a1, y0, low, off, n=11, stud=None, **extra):
         studs(name + "_stud", region, p, unit(p * v3(1, 0, 1) + v3(0, 0.05, 0)), 0.0200, 0.0140, "Red", **extra)
 
 
-flap("back_panel", "hips", (128, 128), (232, 232), 0.462, lambda k: 0.378 + 0 * k, 0.012, 9)
+flap("back_panel", "robe", (128, 133), (232, 227), 0.470, lambda k: 0.383 + 0 * k, 0.012, 9)
 for s, tag in ((1, "l"), (-1, "r")):
     # The lower plate reaches from beside the buckle to the back, its edges run outwards from the belt; the upper one lies on its side.
-    flap("hip_low", "tasset", (14 * s, 26 * s), (163 * s, 141 * s), 0.462, lambda k: 0.330 - 0.016 * np.sin(np.pi * k) + 0.006 * (2 * k - 1) ** 2, 0.021, 15, (40 * s, 0.392), side=tag)
-    p = hip(np.array(0.392), np.array(D(140 * s)), 0.032)
-    studs("hip_low_stud", "tasset", p, unit(p * v3(1, 0, 1) + v3(0, 0.05, 0)), 0.0200, 0.0140, "Red", side=tag)
-    flap("hip_top", "tasset", (34 * s, 66 * s), (147 * s, 116 * s), 0.464, lambda k: 0.404 - 0.012 * np.sin(np.pi * k), 0.037, 9, side=tag)
+    flap("hip_low", "robe", (14 * s, 26 * s), (163 * s, 141 * s), 0.492, lambda k: 0.334 - 0.012 * np.sin(np.pi * k) + 0.006 * (2 * k - 1) ** 2, 0.021, 15, (40 * s, 0.384), side=tag)
+    p = hip(np.array(0.384), np.array(D(140 * s)), 0.032)
+    studs("hip_low_stud", "robe", p, unit(p * v3(1, 0, 1) + v3(0, 0.05, 0)), 0.0200, 0.0140, "Red", side=tag)
+    flap("hip_top", "robe", (34 * s, 66 * s), (147 * s, 116 * s), 0.480, lambda k: 0.404 - 0.012 * np.sin(np.pi * k), 0.033, 9, side=tag)
+
+body.fit_panels(M)
 
 # Torn sash ends in front.
-for name, x0, x1, y1, w in (("tabard0", -0.028, -0.052, 0.262, 0.038), ("sash0", 0.032, 0.056, 0.218, 0.038)):
-    line = np.array([(x0, 0.452, BZ - 0.020), ((x0 * 2 + x1) / 3, 0.385, BZ - 0.004), ((x0 + x1 * 2) / 3, 0.315, BZ - 0.004), (x1, y1 + 0.01, BZ - 0.014)])
+for name, x0, x1, y1, w in (("tabard0", -0.028, -0.052, 0.262, 0.038), ("sash0", 0.032, 0.035, 0.229, 0.032)):
+    line = np.array([(x0, 0.452, BZ - 0.027), ((x0 * 2 + x1) / 3, 0.378, BZ - 0.019), ((x0 + x1 * 2) / 3, 0.315, BZ - 0.011), (x1, y1 + 0.01, BZ - 0.012)])
     M.guides[name] = line
+    if TABLE:
+        TABLE['chains'][name][2] = line[[0,2,3]].tolist()
     t = np.linspace(0, 1, 9)
     mid = spline(line, t)
     u = np.linspace(-1, 1, 7)
     half = np.interp(t, [0, 0.3, 1], [0.024, w * 0.92, w])
     tear = np.array([0.000, 0.026, 0.006, 0.034, 0.004, 0.020, -0.018]) * (1 if name == "sash0" else 1)
     tear = tear if name == "sash0" else tear[::-1]
-    G = np.array([m + v3(1, 0, 0) * (u * h)[:, None] + v3(0, 0, 1) * (0.006 * np.cos(u * 5.0 + 0.9))[:, None] + v3(0, 1, 0) * (tear * smoothstep(0.80, 1.0, k))[:, None] for m, h, k in zip(mid, half, t)])
+    G = np.array([m + v3(1, 0, 0) * (u * h)[:, None] + v3(0, 0, 1) * ((.008 + .007*k) * np.cos(u * 4.1 + k * .7) - np.sign(x0)*u*.014)[:, None] + v3(0, 1, 0) * (tear * smoothstep(0.80, 1.0, k))[:, None] for m, h, k in zip(mid, half, t)])
     M.add("sash_end", "dyn:" + name, "Red", *sheet(G, 0.006, crease=70, center=v3(0, 0.36, 0)))
 M.guides["sash1"] = np.array([RIG[f"dyn_sash1_{i}"][0] for i in range(3)])
 
 
 # ---------------------------------------------------------------- legs
 
-def trousers(q):
-    p = mirror(q)
-    d = ball(p, (0, 0.462, -0.004), (0.164, 0.060, 0.126))
-    leg = chain(p, [v3(0.116, 0.440, -0.006), v3(0.136, 0.350, 0.016), v3(0.138, 0.270, 0.014), v3(0.138, 0.190, 0.000)], [0.086, 0.104, 0.102, 0.084], 0.03)
-    k = np.clip(1 - np.abs(p[..., 1] - 0.285) / 0.055, 0, 1)
-    leg = leg - 0.0045 * k * np.sin((p[..., 1] + 0.14 * p[..., 0] + 0.010 * np.sin(p[..., 2] * 50)) * 2 * np.pi / 0.032)
-    return join(d, leg, 0.022)
-
-
-P, N = field_mesh(trousers, (-0.28, 0.18, -0.17), (0.28, 0.53, 0.17), 0.0065, 1000)
 for s, tag in ((1, "l"), (-1, "r")):
-    sel = (P.mean(1)[:, 0] > 0) == (s > 0)
-    M.add("trousers", "leg", "Trousers", P[sel], N[sel], side=tag)
+    body.trousers(M, s, tag)
 
-TURN = 9.0
-BIG = v3(1.13, 1.06, 1.12)  # the heavy boots of the drawing
+TURN = 2.0
+BIG = v3(1.10, 1.02, 1.11)  # the heavy boots of the drawing
 for s, tag in ((1, "l"), (-1, "r")):
     kn, an = RIG["shin_" + tag][0], RIG["foot_" + tag][0]
     ground = an * v3(1, 0, 1)
@@ -328,12 +316,12 @@ for s, tag in ((1, "l"), (-1, "r")):
     # Two folded cuffs; the upper one is notched at the front.
     ph = np.linspace(0, 2 * np.pi, 24, endpoint=False)
     notch = np.exp(-(np.angle(np.exp(1j * ph)) / 0.16) ** 2)
-    for name, mat, prof, cut in (("cuff_top", "Boot", ((0.086, 0.222), (0.097, 0.238), (0.108, 0.239), (0.114, 0.228), (0.119, 0.190), (0.124, 0.154), (0.117, 0.147), (0.098, 0.155)), 0.045),
-                                 ("cuff_low", "Boot", ((0.096, 0.168), (0.102, 0.150), (0.104, 0.128), (0.098, 0.119), (0.086, 0.124)), 0.0)):
+    for name, mat, prof, cut in (("cuff_top", "Boot", ((0.060, 0.200), (0.090, 0.238), (0.108, 0.239), (0.115, 0.228), (0.121, 0.190), (0.127, 0.158), (0.117, 0.150), (0.098, 0.155)), 0.045),
+                                 ("cuff_low", "Boot", ((0.090, 0.166), (0.094, 0.150), (0.097, 0.139), (0.096, 0.129), (0.083, 0.131)), 0.0)):
         G = []
         for i, (r, y) in enumerate(prof):
             low = smoothstep(0.200, 0.156, y)
-            G.append(ground + np.stack([np.sin(ph) * r * 0.94, y + cut * notch * low, np.cos(ph) * r * 1.03 - 0.004], -1) @ m.T)
+            G.append(ground + np.stack([np.sin(ph) * r * 0.94, y - .009 + cut * notch * low + .13 * r * np.sin(ph) * s - 0.094 * r * np.cos(ph), np.cos(ph) * r * 1.03 - 0.004], -1) @ m.T)
         P = outward(grid_tris(np.array(G), False, wrap_u=True), ground + v3(0, 0.19 if cut else 0.14, 0))
         M.add(name, "shin", mat, P, corner_normals(P, 55), col=None if cut else np.full(P.shape, 0.66), side=tag)
 
@@ -344,7 +332,7 @@ for s, tag in ((1, "l"), (-1, "r")):
         d = join(d, bone(q, (-0.046, 0.106, 0.026), (0.046, 0.106, 0.026), 0.018), 0.012)
         return common(d, 0.026 - q[..., 1], 0.006)
 
-    P, N = field_mesh(boot, ground + v3(-0.150, 0.01, -0.180), ground + v3(0.150, 0.24, 0.24), 0.0060, 620)
+    P, N = field_mesh(boot, ground + v3(-0.150, 0.01, -0.180), ground + v3(0.150, 0.24, 0.24), 0.0060, 600)
     M.add("boot", "boot", "Boot", P, N, col=np.full(P.shape, 0.66), side=tag)
     cap = []
     for a in np.linspace(0, 1, 6):
@@ -359,10 +347,12 @@ for s, tag in ((1, "l"), (-1, "r")):
         q0 = (cap[0, f] * 0.40 + cap[1, f] * 0.60)
         n = unit((q0 - v3(0, 0.040, 0.070)) * v3(1, 1, 0.8))
         M.add("toe_rivet", "foot", "Steel", *dome(q0 @ m.T + ground, n @ m.T, 0.0070, 0.0050, 7, 1), side=tag)
-    a = np.linspace(0, 2 * np.pi, 20, endpoint=False)
+    a = np.linspace(0, 2 * np.pi, 28, endpoint=False)
     ca = np.cos(a)
     out = np.stack([np.sin(a) * np.interp(ca, [-1, -0.2, 0.5, 1], [0.082, 0.085, 0.100, 0.095]), np.where(ca > 0, 0.150, 0.138) * np.sign(ca) * np.abs(ca) ** 0.75 + 0.020], 1)
     rows = np.array([[out[:, 0] * k, 0 * a + y, 0.020 + (out[:, 1] - 0.020) * k] for k, y in ((0.0, 0.0), (0.94, 0.0), (0.99, 0.006), (1.0, 0.030), (0.88, 0.038))]).transpose(0, 2, 1)
+    # Cut away the arch between tread and heel.
+    rows[:3,:,1] += .017 * smoothstep(.037,.019,rows[:3,:,2]) * smoothstep(-.075,-.048,rows[:3,:,2])
     P = outward(grid_tris(rows * BIG @ m.T + ground, False, wrap_u=True), ground + v3(0, 0.018, 0.02))
     M.add("sole", "foot", "Sole", P, corner_normals(P, 45), side=tag)
 

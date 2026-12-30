@@ -102,6 +102,8 @@ func defend(plan: DuelExchange) -> void:
 
 ## The moment it arrives. `at`: on the surface it strikes, towards the camera.
 func land(plan: DuelExchange, at: Vector3) -> void:
+	# Landing can interrupt the flight between two drawings of the bolt.
+	_at = plan.arrow_at(plan.contact).origin
 	var way: Vector3 = _way() if String(spell["path"]) == DuelSpells.BOLT else actor.facing()
 	var power: float = (1.5 if plan.crit else 1.0) + (0.4 if plan.lethal else 0.0)
 	if plan.outcome == "miss" and String(spell["path"]) == DuelSpells.BOLT:

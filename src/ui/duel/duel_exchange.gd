@@ -201,6 +201,7 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 	_target_line.add(contact, reaction)
 	if outcome == "hit":
 		_follow_the_recoil()
+		_turn_in()
 	attacker.restore()
 	target.restore()
 
@@ -230,6 +231,9 @@ func _plan_shot() -> void:
 			lead = DuelClips.BLOCK_LEAD
 			target.solve_clip(brace, lead)
 			stop = target.guard_mark()
+			if DuelStyles.is_bow(attacker.style) and not target.rig.has_shield:
+				# The point stops on the near face of the shaft, before the chest behind it.
+				stop -= attacker.facing() * 0.02
 		"miss" when not _flies():
 			brace = DuelClips.dodge(ROOM_FOR_SPELLS, target.style)
 			lead = DuelClips.DODGE_LEAD
@@ -505,6 +509,8 @@ func _follow_the_recoil() -> void:
 		var along: float = _along_the_blade()
 		# An edge only has to land, a point has to go in; from or up to the saddle all goes faster and lands deeper.
 		var depth: float = TOUCH if attack.thrust or DuelStyles.is_mounted(attacker.style) else -0.005
+		if attacker.style == DuelStyles.SWORD:
+			depth = maxf(depth, 0.01)
 		if attacker.rig.size > DuelMount.GIANT:
 			depth = maxf(depth, INTO_THE_SMALL)
 		# A tall swordsman cuts down over the brow. Let the edge follow the head as it rocks away.
@@ -522,6 +528,20 @@ func _follow_the_recoil() -> void:
 		closest = along
 		before = _aimed_at
 		_aim_again(_aimed_at + attacker.facing() * minf(over + 0.01, GIVES_WAY))
+
+
+## A wide swing can pass beside a narrow chest even after the full step. Turn the shoulders in with the cut.
+func _turn_in() -> void:
+	if attack.thrust or DuelStyles.is_mounted(attacker.style) or DuelStyles.is_mounted(target.style):
+		return
+	solve(contact)
+	var gap: float = _along_the_blade()
+	if gap <= DEPTH or gap == INF:
+		return
+	var edge: Vector3 = attacker.bone("weapon_tip").lerp(attacker.bone("weapon_base"), 0.5)
+	var across: float = (attacker.transform.basis.inverse() * (target.bone("chest") - edge)).x
+	var reach: float = maxf(absf(edge.x - attacker.bone("chest").x), 0.3)
+	attack.swerve = clampf(rad_to_deg(clampf(across, -gap, gap) / reach), -8.0, 8.0)
 
 
 ## How far the attacker's blade is from the target's body, in the last solved poses; negative inside. The corners alone do

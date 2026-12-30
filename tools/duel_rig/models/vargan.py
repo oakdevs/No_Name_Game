@@ -10,9 +10,9 @@ from parts_props import *
 from parts_wings import emblem, ram_horn, tufts, wing
 
 SKELETON = {
-    "hip": (0.096, 0.545, 0.000), "knee": (0.114, 0.312, 0.008), "ankle": (0.138, 0.124, -0.006),
-    "shoulder": (0.164, 0.792, -0.012), "neck": (0, 0.930, -0.036), "waist": 0.600,
-    "elbow": (0.232, 0.645, -0.022), "hand": (0.298, 0.472, 0.022),
+    "hip": (0.084, 0.550, -0.006), "knee": (0.102, 0.319, 0.017), "ankle": (0.128, 0.119, -0.022),
+    "shoulder": (0.157, 0.779, -0.002), "neck": (0, 0.930, -0.029), "waist": 0.600,
+    "elbow": (0.219, 0.637, -0.009), "hand": (0.279, 0.457, 0.034),
     "weapon": {"hand": "r", "way": (0, 0.10, 1), "edge": (0, -1, 0), "tip": 0.820, "base": 0.500},
     "chains": {"tabard0": ("hips", 4, [(0, 0.560, 0.120), (0, 0.46, 0.140), (0, 0.360, 0.150)]),
                "tabard1": ("hips", 4, [(0, 0.560, -0.112), (0, 0.46, -0.136), (0, 0.360, -0.148)]),
@@ -28,9 +28,12 @@ from head_vargan import build_head
 build_head(F, F.head())
 
 # ---------------------------------------------------------------- trunk
-F.trunk([(0.500, 0.116, 0.104, 0.092), (0.590, 0.106, 0.100, 0.088), (0.665, 0.120, 0.112, 0.094), (0.735, 0.138, 0.124, 0.102), (0.795, 0.128, 0.104, 0.096), (0.845, 0.090, 0.070, 0.076)])
-F.cuirass(0.570, 0.838, "Dark")
+from parts_body_vargan import lower, glove, sleeve, lance_hand
 
+F.trunk([(.490,.128,.098,.089),(.555,.111,.104,.089),(.605,.102,.112,.084),
+         (.655,.115,.129,.091),(.719,.138,.150,.108),(.752,.142,.146,.110),
+         (.803,.132,.116,.098),(.843,.087,.077,.075)])
+F.cuirass(.513,.841,"Dark",rows=12)
 
 def on(a, y, off=0.0):
     return F.T.on(np.asarray(y, float), np.radians(np.asarray(a, float)), off)
@@ -45,68 +48,68 @@ for s in (1, -1):
         p, n = on([x0 * s, x1 * s], [0.650, 0.606], 0.003)
         F.add("belly_line", "torso", "Gold", *sweep(p, bar(0.0095, 0.0050, 0.3), n, crease=42))
 F.trunk_band("neck_edge", lambda a: np.where(np.abs(a) < 90, 0.782 + 0.058 * np.clip(np.abs(a) / 60, 0, 1), 0.840 - 0.024 * np.clip(1 - (180 - np.abs(a)) / 40, 0, 1)), -180, 180, "Gold", 0.0180, 0.0075, off=0.006, n=45, closed=True)
-F.trunk_band("belt", lambda a: 0.606 - 0.040 * np.clip(1.6 - np.abs(a) / 20, 0, 1), -180, 180, "Gold", 0.0220, 0.0080, off=0.010, n=49, closed=True)
+F.trunk_band("belt", lambda a: 0.609 - 0.048 * np.clip(1.6 - np.abs(a) / 20, 0, 1), -180, 180, "Gold", 0.0220, 0.0080, off=0.005, n=49, closed=True)
 SHAPE = [(221, 419), (228, 407), (238, 398), (252, 393), (269, 392), (262, 402), (253, 425), (264, 415), (279, 407), (303, 405), (300, 424), (301, 447), (310, 424), (322, 404), (338, 388), (360, 370), (342, 373), (322, 380), (302, 387), (290, 387), (286, 380), (290, 370), (277, 367), (260, 371), (244, 380), (231, 396)]
-emblem(F, lambda q: F.T.on((965 - q[:, 1]) * 0.0013, np.arcsin(np.clip((q[:, 0] - 298) * 0.00142 / 0.128, -1, 1)), 0.0025), SHAPE, thick=0.0062)
+emblem(F, lambda q: F.T.on((965 - q[:, 1]) * 0.0013, np.arcsin(np.clip((q[:, 0] - 298) * 0.00121 / 0.140, -1, 1)), 0.0025), SHAPE, thick=0.0062,size=.045)
 # ---------------------------------------------------------------- collars
-stand_collar(F, 0.796, 0.868, (0.084, 0.080), (0.072, 0.068), -0.026, open_=0.5, open_top=0.5, mat="Dark", trim=None)
+stand_collar(F, 0.796, 0.887, (0.084, 0.092), (0.072, 0.082), -0.002, open_=0.5, open_top=0.5, mat="Dark", trim=None)
 q = np.radians(np.linspace(-62, 62, 13))
-F.add("inner_edge", "chest", "Gold", *sweep(np.stack([0.0735 * np.sin(q), 0 * q + 0.865, 0.0695 * np.cos(q) - 0.026], -1), bar(0.0150, 0.0070, 0.3), np.stack([np.sin(q), 0 * q, np.cos(q)], -1), crease=42))
-F.add("inner_edge", "chest", "Gold", *sweep(np.array([(0, 0.862, 0.0455), (0, 0.826, 0.0520), (0, 0.798, 0.0600)]), bar(0.0145, 0.0070, 0.3), (0, 0, 1), crease=42))
-for y, z, r in ((0.848, 0.0480, 0.0125), (0.812, 0.0590, 0.0135)):
+F.add("inner_edge", "chest", "Gold", *sweep(np.stack([0.0735 * np.sin(q), 0 * q + 0.878, 0.083 * np.cos(q) - 0.002], -1), bar(0.0150, 0.0070, 0.3), np.stack([np.sin(q), 0 * q, np.cos(q)], -1), crease=42))
+F.add("inner_edge", "chest", "Gold", *sweep(np.array([(0, 0.882, 0.082), (0, 0.826, 0.089), (0, 0.798, 0.097)]), bar(0.0145, 0.0070, 0.3), (0, 0, 1), crease=42))
+for y, z, r in ((0.855, 0.083, 0.0125), (0.811, 0.096, 0.0135)):
     F.add("collar_stud", "chest", "Gold", *dome(v3(0, y, z), (0, 0.1, 1), r, r * 0.9, 12, 3))
 for s in (1, -1):
-    F.add("collar_stud", "chest", "Gold", *dome(v3(0.034 * s, 0.828, 0.0470), (0.45 * s, 0.1, 1), 0.0062, 0.0055, 8, 2))
-stand_collar(F, 0.808, 0.914, (0.092, 0.092), (0.118, 0.110), -0.030, open_=48, open_top=38, mat="Dark", trim=("Gold", 0.0170, 0.0068), notch=0.014, back_up=-0.022)
-stand_collar(F, 0.802, 0.868, (0.102, 0.098), (0.134, 0.120), -0.032, open_=58, open_top=56, mat="Dark", trim=("Gold", 0.0140, 0.0062), notch=0.0, back_up=-0.004, name="collar_low")
+    F.add("collar_stud", "chest", "Gold", *dome(v3(0.034 * s, 0.828, 0.083), (0.45 * s, 0.1, 1), 0.0062, 0.0055, 8, 2))
+stand_collar(F, 0.808, 0.921, (0.092, 0.092), (0.124, 0.119), -0.009, open_=48, open_top=38, mat="Dark", trim=("Gold", 0.0170, 0.0068), notch=0.044, back_up=-0.028)
+stand_collar(F, 0.802, 0.886, (0.102, 0.098), (0.137, 0.116), -0.011, open_=58, open_top=56, mat="Dark", trim=("Gold", 0.0140, 0.0062), notch=0.030, back_up=-0.022, name="collar_low")
 
 # ---------------------------------------------------------------- arms
-F.shoulder_plate("lame", -1, [(0.070, -0.004), (0.090, -0.036), (0.103, -0.074)], (-136, 136), region="lame", nv=4, mat="Dark", trim=("Gold", "lbr", 0.0185, 0.0062))
-F.shoulder_plate("pauldron", -1, [(0.001, 0.046), (0.048, 0.040), (0.082, 0.016), (0.098, -0.026)], (-140, 140), closed=True, mat="Dark", dip=lambda a: -0.022 * np.clip(1 - np.abs(a - 62) / 40, 0, 1) - 0.022 * np.clip(1 - np.abs(a + 62) / 40, 0, 1), trim=("Gold", "b", 0.0185, 0.0068), rivets=[(0.70, 0.56, 0.0115), (0.30, 0.56, 0.0115)])
-F.shoulder_plate("pauldron", 1, [(0.001, 0.030), (0.044, 0.024), (0.074, 0.002), (0.087, -0.034)], (-140, 140), closed=True, mat="Dark", trim=("Gold", "b", 0.0165, 0.0062))
-# The plume lies on the shoulder: thick locks side by side on a rounded ground, from the clasp in front over the top and down behind.
-c, form = F.j("uarm_l") + v3(0.008, -0.022, 0), v3(0.102, 0.090, 0.112)
-root = unit(v3(-0.30, -0.30, 1))
-high = unit(v3(0, 1, 0) - root * root[1])
-out = np.cross(high, root)
-out = out * np.sign(out[0])
-ways = []
-for i, (turn, far) in enumerate(((-20, 146), (6, 158), (32, 164), (58, 158), (82, 140))):
-    d = high * math.cos(D(turn)) + out * math.sin(D(turn))
-    path = []
-    for t in (0.0, 0.25, 0.5, 0.75, 1.0):
-        q = D(8 + (far - 8) * t)
-        p = c + (root * math.cos(q) + d * math.sin(q)) * form * (0.93 + 0.07 * math.sin(math.pi * t))
-        path.append(p + v3(0, -0.058 * t ** 2.4 * (0.45 + 0.55 * turn / 82), 0))
-    ways.append((path, 0.0350, tuple(c)))
-tufts(F, "plume", "pauldron", ways, side="l", steps=11, thick=0.62, point=3.0)
-boss = c + root * form * 1.12 + v3(0, 0, 0.012)
-bn = unit(v3(0.04, -0.02, 1))
+from parts_body_vargan import right_armour
+right_armour(F)
+# The folds spread from the clasp across the crown to the back of the arm.
+ways=[]
+for path in [
+    [(154,734,108),(141,791,101),(150,832,62),(166,846,-7),(171,818,-78),(174,739,-107)],
+    [(167,733,113),(184,793,106),(211,833,52),(224,834,-19),(217,785,-89),(199,702,-103)],
+    [(182,733,112),(225,780,100),(256,805,40),(262,798,-33),(245,747,-89),(223,686,-101)],
+    [(197,730,106),(250,751,88),(281,765,27),(285,744,-43),(264,701,-78),(247,666,-83)]]:
+    ways.append((np.array(path)*.001,.044,(.166,.722,0)))
+tufts(F,"plume","pauldron",ways,steps=15,thick=.71,point=3.6,side="l")
+boss=v3(.231,.724,.111)
+bn=unit(v3(.83,0,.56))
 turned_piece(F, "clasp", "pauldron", "Gold", [(0.0240, -0.012), (0.0255, 0.002), (0.0225, 0.0065), (0.0175, 0.0065), (0.0165, 0.0125), (0.0095, 0.0175), (0.0004, 0.0190)], boss, bn, 16, side="l")
-wing(F, boss + bn * 0.008 + v3(0.012, 0.004, 0), unit(v3(0.40, 0.12, 1)), (0.90, 0.46, -0.3), [(0.098, 0.0140, 0), (0.082, 0.0130, -26), (0.060, 0.0120, -52)], region="pauldron", side="l", thick=0.0070)
+# Raised ribs follow the outside of the drape, then fan apart.
+for i,(tip,wide) in enumerate([((.312,.785,.012),.016),((.308,.735,.024),.015),((.284,.695,.044),.014)]):
+    t=np.linspace(0,1,9)[:,None]
+    mid=(boss+.008*bn+v3(.012,0,-.016))*(1-t)+t*tip+t*(1-t)*[.091,-.032,.053]
+    normal=unit((mid-[.18,.724,-.012])*[1,0,1])
+    across=unit(np.cross(normal,np.gradient(mid,axis=0)))
+    span=wide*np.interp(t,[0,.3,.58,.82,1],[.48,.96,1,.71,.02])*across
+    for side in (1,-1):
+        ridge=mid+side*normal*(.012-.002*i)*(1-.65*t)
+        P=grid_tris(np.stack([mid-span,ridge,mid+span],1))
+        P=facing(P,np.broadcast_to(normal[4]*side,P.shape))
+        F.add('wing','pauldron','Gold',P,corner_normals(P,28),side='l')
 for s in (1, -1):
-    F.arm(s, r=(0.052, 0.054, 0.047, 0.036), to=0.66, tris=300)
-    F.vambrace(s, r=(0.064, 0.050, 0.043, 0.049), crest=0.040, mat="Dark", trims=(("Gold", 0.0200, 0.0070), ("Gold", 0.0190, 0.0072)), ridge="Gold")
-    F.fist(s, "Glove", 1.08, tris=980, **({} if s < 0 else {"second": True}))
-
-# ---------------------------------------------------------------- hips and legs
-F.trousers("Shirt", hip_r=(0.114, 0.062, 0.094), r=(0.064, 0.074, 0.066, 0.050), tris=700)
-for s in (1, -1):
-    F.tasset("tasset", s, 0.596, lambda u: 0.476 - 0.026 * np.sin(np.pi * u), 17, 163, r=(0.110, 0.096), flare=0.54, off=0.015, back=True, mat="Dark", nu=17, nv=5, trim=("Gold", "lbr", 0.0185, 0.0064))
-    F.greave(s, top=-0.010, dip=-0.052, wide=62, r=(0.076, 0.070, 0.060, 0.056, 0.064), mat="Dark", trims=(("Gold", 0.0190, 0.0068), ("Gold", 0.0200, 0.0080)), keel=0.006)
-    t = TAG[s]
-    kn, an = F.j("shin_" + t), F.j("foot_" + t)
-    out = lambda a, y, r: v3(an[0] + (kn[0] - an[0]) * (y - an[1]) / (kn[1] - an[1]) + math.sin(D(a)) * r * s, y, an[2] + (kn[2] - an[2]) * (y - an[1]) / (kn[1] - an[1]) + math.cos(D(a)) * r)
-    F.add("boot_stud", "shin", "Gold", *dome(out(0, 0.170, 0.0640), (0, 0, 1), 0.0155, 0.0140, 12, 3), side=t)
-    wing(F, out(50, 0.160, 0.0640), unit(v3(math.sin(D(62)) * s, 0.10, math.cos(D(62)))), (0.34 * s, 1, -0.30), [(0.190, 0.0230, 0), (0.130, 0.0210, -15 * s)], region="shin", side=t, thick=0.0090, bend=0.06, steps=8)
-    F.add("boot_line", "shin", "Gold", *sweep(np.array([out(-34, 0.160, 0.0600), out(-38, 0.215, 0.0640), out(-46, 0.262, 0.0720)]), bar(0.0125, 0.0070, 0.3), unit(v3(math.sin(D(-38)) * s, 0, math.cos(D(-38)))), crease=42), side=t)
-    F.boot(s, (1.30, 1.04, 1.06), toe="Boot")
-F.tabard(0.590, 0.372, half=(0.038, 0.062), z=([0.59, 0.50, 0.44, 0.36], [0.108, 0.136, 0.150, 0.158]), mat="Dark", trim=("Gold", 0.0170, 0.0060), gem=None, point=0.040, nv=8)
-F.tabard(0.590, 0.372, half=(0.038, 0.062), z=([0.59, 0.50, 0.44, 0.36], [0.100, 0.128, 0.142, 0.150]), mat="Dark", trim=("Gold", 0.0170, 0.0060), gem=None, point=0.040, nv=8, chain="tabard1", front=-1)
+    sleeve(F,s)
+    guard = F.vambrace(s,r=(.071,.060,.050,.054),start=.055,end=.736,crest=.041,notch=0,
+               mat="Dark",trims=(("Gold",.023,.008),("Gold",.022,.008)),count=18)
+    # Inlaid branch from the inside of the wrist to the elbow chevron.
+    line = guard[[0,1,2,3,4], [5*s,5*s,6*s,6*s,6*s]]
+    n = unit(line-guard.mean(axis=1))
+    F.add("bracer_inlay","farm","Gold",*sweep(line+n*.002,bar(.016,.006,.25),n,crease=40),side=TAG[s])
+lance_hand(F)
+glove(F)
+lower(F)
 
 # ---------------------------------------------------------------- the helmet on his hip, its face to the back
-O, lean = v3(0, 0.538, -0.176), rot((1, 0, 0), -10)
-h = lambda x, y, z: O + lean @ v3(-x, y, -z) * 1.26
+# Folded leather hanger anchored through the back of the girdle.
+loop = np.array([(0,.580,-.074),(0,.606,-.093),(0,.611,-.105),
+                 (0,.603,-.120),(0,.580,-.126),(0,.554,-.115)])
+F.add("hanger","hips","Boot",*sweep(loop,bar(.068,.020,.24),
+      [(0,0,1),(0,.7,.7),(0,1,0),(0,.7,-.7),(0,0,-1),(0,0,-1)],crease=45))
+O, lean = v3(0, 0.570, -0.134), rot((1, 0, 0), -5)
+h = lambda x, y, z: O + lean @ v3(-x, y, -z) * 1.06
 hd = lambda x, y, z: lean @ v3(-x, y, -z)
 add_ = F.add
 
@@ -142,19 +145,19 @@ for b in (-34, -13, 13, 34):
     n = hd(math.sin(D(b)), 0, math.cos(D(b)))
     p = np.array([h(0.0592 * math.sin(D(b)), y, 0.0625 * math.cos(D(b))) for y in (0.002, -0.032 + 0.006 * (abs(b) > 20))])
     hang("slot", "Black", *sweep(p, bar(0.0068, 0.0040, 0.2), n, crease=30))
-turned_piece(F, "helm_ring", "dyn:helm0", "Gold", [(0.0200, -0.010), (0.0270, -0.008), (0.0270, 0.010), (0.0190, 0.012)], h(0, 0.053, 0), hd(0, 1, 0), 14)
+turned_piece(F, "helm_ring", "dyn:helm0", "Gold", [(0.0200, -0.010), (0.0270, -0.008), (0.0320, 0.010), (0.0260, 0.019)], h(0, 0.053, 0), hd(0, 1, 0), 14)
 for s in (1, -1):
     p = h(0.0545 * s, -0.010, 0.020)
     hang("helm_boss", "Gold", *dome(p, hd(0.90 * s, 0, 0.45), 0.0175, 0.0135, 12, 3))
-    wing(F, p + hd(0.002 * s, 0.006, 0), hd(0.35 * s, 0, 1), hd(0.30 * s, 1, 0), [(0.084, 0.0140, 0), (0.064, 0.0130, 24 * s), (0.044, 0.0120, 48 * s)], region="dyn:helm0", name="helm_wing", both=True)
+    wing(F, p + hd(0.002 * s, 0.006, 0), hd(0.35 * s, 0, 1), hd(0.42 * s, 1, 0), [(0.094, 0.0140, 0), (0.064, 0.0130, 24 * s), (0.044, 0.0120, 48 * s)], region="dyn:helm0", name="helm_wing", both=True)
+# Broad swept crest. Each lock rolls from the ferrule toward the visor.
 ways = []
-for i, (f, z) in enumerate(((-88, .010), (-60, .026), (-34, -.010), (-8, .028), (18, .000), (44, .024), (72, .006), (-20, -.030), (30, -.032))):
-    q = D(f)
-    x, y = math.sin(q), math.cos(q)
-    ways.append(([h(0, 0.054, 0), h(x * 0.032, 0.066 + y * 0.036, z * 0.7), h(x * 0.054 + 0.012, 0.080 + y * 0.056, z), h(x * 0.046 + 0.042, 0.076 + y * 0.052, z), h(0.050 + x * 0.034, 0.058 + y * 0.034, z * 0.8)], 0.0265, tuple(h(0.014, 0.076, 0))))
-ways.append(([h(0.004, 0.056, 0), h(0.040, 0.088, 0.012), h(0.076, 0.076, 0.012), h(0.082, 0.030, 0.006), h(0.068, -0.004, 0)], 0.0270, tuple(h(0.02, 0.03, 0))))
-tufts(F, "helm_plume", "dyn:helm0", ways, steps=9, thick=0.62, point=3.0)
-
+for u in (-1,0,1):
+    path=[h(u*.009,.054,0),h(u*.025,.085,-.018),
+          h(.012+u*.043,.111-.015*u*u,.009),h(.028+u*.043,.103-.017*u,.046),
+          h(.046+u*.037,.080-.017*u,.069),h(.041+u*.030,.041-.018*u,.063)]
+    ways.append((path,.038,tuple(h(0,.063,.016))))
+tufts(F,"helm_plume","dyn:helm0",ways,steps=15,thick=.77,point=3.4)
 F.add = add_
 
 # ---------------------------------------------------------------- winged lance

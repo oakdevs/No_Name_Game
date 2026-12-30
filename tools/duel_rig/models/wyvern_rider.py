@@ -3,51 +3,59 @@ from beast import Rider
 from parts import *
 from parts_fur import collar, strokes
 from parts_props import stand_collar
+from parts_body_wyvern_rider import limbs, mantle, ruff
 
 KEY = "wyvern_rider"
 SKELETON = {
-    "hip": (0.090, 0.572, 0.000), "knee": (0.108, 0.330, 0.008), "ankle": (0.128, 0.126, -0.006),
-    "shoulder": (0.152, 0.805, -0.012), "neck": (0, 0.914, -0.033), "waist": 0.606,
-    "elbow_r": (-0.214, 0.655, -0.022), "hand_r": (-0.278, 0.490, 0.022),   # hangs, the lance points forwards
-    "elbow": (0.214, 0.655, -0.022), "hand": (0.276, 0.492, 0.030),         # free, for the handle of the saddle or the reins
+    "hip": (.083,.587,-.006), "knee": (.093,.348,.019), "ankle": (.110,.134,-.012),
+    "shoulder": (.149,.812,.006), "neck": (0,.922,-.021), "waist": .630,
+    "elbow_r": (-.223,.674,-.029), "hand_r": (-.278,.490,.022),
+    "elbow": (.223,.674,-.029), "hand": (.273,.519,.025),
     "weapon": {"hand": "r", "way": (0, 0.10, 1), "edge": (0, -1, 0), "tip": 0.84, "base": 0.56},
-    "cape": [(0.120, 0.800, -0.095), (0.160, 0.630, -0.120), (0.203, 0.440, -0.115)],
-    "chains": {"tabard0": ("hips", 4, [(0, 0.595, 0.118), (0, 0.48, 0.136), (0, 0.375, 0.143)]),
+    "cape": [(.163,.832,-.066),(.183,.614,-.085),(.218,.395,-.095),(.272,.19,-.110)],
+    "chains": {"tabard0": ("hips", 4, [(0, 0.612, 0.095), (0, 0.48, 0.112), (0, 0.423, 0.128)]),
                "hair0": ("head", 5, [(0, 0.880, -0.125), (0, 0.770, -0.185), (0, 0.610, -0.200)])},
 }
-TINTS = {"Cloak": "#8a1f33", "Shirt": "#2b272d", "Glove": "#332d33", "Belt": "#4d3026", "Boot": "#3a353b", "Sole": "#29262a", "Rune": "#2f2b33"}
+TINTS = {"Cloak": "#991f39", "Shirt": "#2b272d", "Glove": "#332d33", "Belt": "#4d3026", "Boot": "#3a353b", "Sole": "#29262a", "Rune": "#2f2b33"}
 F = Rider(KEY, SKELETON, {
     "Skin": painted(KEY + "_face.png", 0.62, faces=4), "Hair": painted(KEY + "_hair.png", 0.52, 0.08), "Fur": painted(KEY + "_fur.png", 0.85, 0.05),
-    "Steel": metal("#4a454d", 0.34), "Gold": GOLD, "Cyan": metal("#27b8ff", 0.14, 0.15, glow=0.55)},
+    "Steel": metal("#514b59", 0.34), "Gold": GOLD, "Cyan": metal("#27b8ff", 0.14, 0.15, glow=0.55)},
     TINTS)
 
 # ---------------------------------------------------------------- head
 from head_wyvern_rider import build_head
-build_head(F, F.head(scale=1.00))
+build_head(F, F.head(scale=.93))
 strokes(F.picture(KEY + "_fur.png"), root="#b3988d", body="#d8c2b8", light="#ead9cf", tip="#f5e9e1", contrast=0.08, hairs=2000)
 # ---------------------------------------------------------------- trunk
-F.trunk([(0.558, 0.102, 0.090, 0.082), (0.620, 0.100, 0.092, 0.082), (0.690, 0.110, 0.104, 0.088), (0.762, 0.122, 0.114, 0.094), (0.822, 0.112, 0.092, 0.088), (0.862, 0.076, 0.060, 0.066)])
-F.cuirass(0.590, 0.854)
+F.trunk([(.555,.119,.088,.092),(.626,.091,.091,.083),(.67,.079,.094,.073),
+         (.72,.106,.109,.080),(.771,.141,.126,.096),(.81,.143,.117,.095),
+         (.842,.113,.087,.082),(.868,.067,.062,.062)],power=2.15)
+F.cuirass(.596,.863,count=22,rows=10)
 vee = lambda y, k, w: (lambda a: y + k * np.clip(np.abs(a) / w, 0, 1) ** 0.9)
-F.trunk_plate("belly", 0.640, vee(0.708, 0.026, 56), -64, 64, off=0.004, keel=0.004)
-F.trunk_plate("breast", vee(0.702, 0.030, 56), 0.822, -74, 74, off=0.009, keel=0.006)
-F.trunk_band("breast_v", vee(0.722, 0.030, 40), -72, 72, "Gold", 0.0120, 0.0055, 0.014, 25)
-F.trunk_band("waist_v", vee(0.638, 0.016, 34), -80, 80, "Gold", 0.0095, 0.0045, 0.006, 25)
-F.belt(0.606, mat="Belt", w=0.036, size=(0.034, 0.028))
+F.trunk_plate("belly", 0.656, vee(0.716, 0.026, 56), -64, 64, off=0.004, keel=0.004)
+F.trunk_plate("breast", vee(0.712, 0.030, 56), 0.822, -74, 74, off=0.009, keel=0.006)
+F.trunk_band("breast_v", vee(0.749, 0.030, 40), -72, 72, "Gold", 0.0090, 0.0055, 0.012, 21)
+F.trunk_band("waist_v", vee(0.658, 0.019, 46), -80, 80, "Gold", 0.0095, 0.0045, 0.007, 21)
+F.belt(0.630, mat="Belt", off=.004, w=0.041, size=(0.034, 0.028))
 
 # ---------------------------------------------------------------- cape, fur, collar, clasp
-hem = np.broadcast_to(0.520 - 0.080 * smoothstep(0.35, 0.95, np.abs(np.linspace(-1, 1, 23))), (8, 23))
-F.cape(width=(0.134, 0.172, 0.206), wrap=(64, 80, 92), depth=(0.056, 0.098, 0.140), z=(-0.072, -0.078, -0.085), hem=hem, top=0.800, folds=5, fold=0.034, wave=0.014, trim=("Gold", "blr", 0.0165, 0.0050), nv=8, nu=23)
-KEYS = [(24, (0.046, 0.872, 0.050), (0.092, 0.806, 0.128)), (55, (0.070, 0.884, 0.030), (0.200, 0.800, 0.100)), (90, (0.078, 0.892, -0.028), (0.252, 0.796, -0.012)), (125, (0.068, 0.894, -0.076), (0.212, 0.770, -0.110)),
-        (155, (0.036, 0.894, -0.098), (0.110, 0.725, -0.158)), (180, (0.0, 0.894, -0.102), (0.0, 0.690, -0.172))]
+mantle(F)
+KEYS = [
+    (24, (.046,.867,.045), (.091,.818,.129)),
+    (54, (.069,.893,.033), (.204,.803,.112)),
+    (89, (.078,.903,-.018), (.251,.795,.004)),
+    (121,(.072,.899,-.065), (.228,.782,-.103)),
+    (150,(.047,.884,-.094), (.135,.773,-.147)),
+    (180,(0,.880,-.102), (0,.730,-.172))]
 KEYS = KEYS + [(360 - a, tuple(np.array(p) * [-1, 1, 1]), tuple(np.array(q) * [-1, 1, 1])) for a, p, q in KEYS[-2::-1]]
-lie = collar(F, "fur", KEYS, [(0.36, 1.10, 16, 1.0), (0.10, 0.84, 13, 1.0), (-0.14, 0.50, 11, 0.9)], bulge=0.044, thick=0.040, lean=10, seed=12, front=0.85, region="capelet", along=6, across=5, jitter=0.13, shadow=0.20, split=0.46, blunt=1.28, uneven=0.20, base=False)
+lie = collar(F, "fur", KEYS, [(0.28, .99, 16, 1.0), (0.06, .69, 12, 1.0)], bulge=.070, thick=.049, lean=35, droop=.004, seed=12, front=0.85, region="chest", along=5, across=5, jitter=.085, shadow=0.20, split=0.61, blunt=1.60, uneven=0.20, base=False)
+ruff(F)
 az = np.linspace(KEYS[0][0], KEYS[-1][0], 25)
 P, N = sheet(np.array([lie(az, 0 * az + v)[0] for v in (0.02, 0.25, 0.45, 0.62)]), 0.010, center=v3(0, 0.75, 0), crease=80)
-F.add("fur_base", "capelet", "Fur", P, N, np.full(P.shape[:2] + (2,), [0.06, 0.20]), np.full(P.shape, 0.66), ao=0.9)
-stand_collar(F, 0.846, 0.902, (0.064, 0.066), (0.070, 0.070), -0.030, open_=2, open_top=9, mat="Shirt", trim=("Gold", 0.0085, 0.0042), notch=0.012)
-F.gem("collar_gem", "chest", "Cyan", v3(0, 0.852, 0.070), v3(0, 0.30, 1), v3(0, 1, 0), 0.0115, 0.0165, 0.011, "Gold", 0.0066)
-c = v3(0, 0.800, 0.128)
+F.add("fur_base", "chest", "Fur", P, N, np.full(P.shape[:2] + (2,), [0.06, 0.20]), np.full(P.shape, 0.66), ao=0.9)
+stand_collar(F, 0.842, 0.935, (0.071, 0.079), (0.071, 0.078), -0.006, open_=2, open_top=9, mat="Shirt", trim=("Gold", 0.0085, 0.0042), notch=0.012)
+F.gem("collar_gem", "chest", "Cyan", v3(0, 0.861, 0.079), v3(0, 0.30, 1), v3(0, 1, 0), 0.0115, 0.0165, 0.011, "Gold", 0.0066)
+c = v3(0, 0.815, 0.144)
 F.gem("clasp_gem", "chest", "Cyan", c, v3(0, 0.12, 1), v3(0, 1, 0), 0.0165, 0.0250, 0.014, "Gold", 0.0080)
 F.gem("clasp_drop", "chest", "Gold", c + v3(0, -0.0480, -0.001), v3(0, 0.12, 1), v3(0, 1, 0), 0.0075, 0.0150, 0.009)
 for s in (1, -1):  # wing: five feathers, the upper ones longest
@@ -57,23 +65,7 @@ for s in (1, -1):  # wing: five feathers, the upper ones longest
         path = spline(np.array([a, m, b]), np.linspace(0, 1, 7))
         F.add("clasp_wing", "chest", "Gold", *sweep(path, half_round(1.0, 0.55, 5, 0.42), unit(v3(s * 0.35, 0.1, 1)), scale=w * np.interp(np.linspace(0, 1, 7), [0, .3, .7, 1], [.70, 1.10, .90, .08]) * 1.25, crease=60), ao=0.6)
 
-# ---------------------------------------------------------------- arms
-for s in (1, -1):
-    F.shoulder_plate("pauldron", s, [(0.010, 0.030), (0.050, 0.024), (0.078, -0.004), (0.090, -0.056)], (-132, 132), closed=True, trim=("Gold", "b", 0.0125, 0.0055), rivets=[(0.30, 0.74, 0.0085), (0.70, 0.74, 0.0085)])
-    F.shoulder_plate("drape", s, [(0.004, 0.044), (0.052, 0.036), (0.083, 0.010), (0.097, -0.026)], (-160, 160), mat="Cloak", region="pauldron", closed=True, nu=17, nv=5, trim=("Gold", "b", 0.0105, 0.0050))
-    F.arm(s, r=(0.046, 0.042, 0.037, 0.031), to=0.62, tris=230)
-    F.vambrace(s, r=(0.055, 0.044, 0.039, 0.046), ridge="Gold")
-    F.fist(s, "Glove", 0.98, tris=690)
-
-# ---------------------------------------------------------------- hips and legs
-F.trousers("Shirt", tris=880, hip_r=(0.108, 0.060, 0.090), r=(0.054, 0.063, 0.056, 0.043))
-for s in (1, -1):
-    F.tasset("tasset_low", s, 0.560, lambda u: 0.470 - 0.024 * np.sin(np.pi * u), 26, 120, r=(0.114, 0.100), off=0.012, trim=("Gold", "lbr", 0.0115, 0.0052))
-    F.tasset("tasset", s, 0.588, lambda u: 0.524 - 0.016 * np.sin(np.pi * u) + 0.010 * u, 22, 112, r=(0.114, 0.098), off=0.021, trim=("Gold", "tlbr", 0.0095, 0.0045), rivets=[(0.28, 0.45, 0.0090)])
-    F.greave(s, r=(0.060, 0.059, 0.056, 0.053, 0.059))
-    F.kneecap(s, w=0.056)
-    F.boot(s, (1.12, 1.04, 1.03))
-F.tabard(0.586, 0.375, half=(0.034, 0.042), z=([0.60, 0.50, 0.40, 0.30], [0.110, 0.133, 0.144, 0.147]), mat="Shirt", nv=8, trim=("Gold", 0.0110, 0.0046))
+limbs(F)
 
 # ---------------------------------------------------------------- lance: along the weapon's own axis, the hand is at 0
 F.lathe("shaft", "Boot", [(0.0145, -0.360), (0.0145, -0.1), (0.0145, 0.2), (0.0145, 0.505)], 10)
