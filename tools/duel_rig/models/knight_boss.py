@@ -2,21 +2,20 @@
 from face_drawn import drawn_face
 from hair_paint import ribbons
 from parts import *
-from parts_body_knight_boss import mantle, glove, greave, sleeve, poleyn, hip_plates, fit_boot, spear_hand, jewel, breeches
 from parts_curls import Curls, curl, fit_hair
 from parts_finery import star
 from parts_poles import diamond_butt, outline_blade, pole
 from parts_man import man
 from parts_props import *
 
-SCALE, NECK = 0.92, v3(0, 0.913, -0.006)
+SCALE, NECK = 0.92, v3(0, 0.905, -0.030)
 AT = lambda x, y, z: tuple(NECK + SCALE * (v3(x, y, z) - v3(0, 0.801, -0.042)))  # the head's space in the model's
 SKELETON = {
-    "hip": (0.103, 0.553, -0.009), "knee": (0.135, 0.319, 0.013), "ankle": (0.157, 0.119, 0.004),
-    "shoulder": (0.154, 0.805, -0.022), "neck": tuple(NECK), "waist": 0.606,
-    "elbow": (0.232, 0.652, -0.043), "hand": (0.299, 0.486, -0.003),
+    "hip": (0.086, 0.572, 0.000), "knee": (0.110, 0.330, 0.008), "ankle": (0.138, 0.126, -0.006),
+    "shoulder": (0.148, 0.800, -0.012), "neck": tuple(NECK), "waist": 0.606,
+    "elbow": (0.216, 0.652, -0.022), "hand": (0.284, 0.492, 0.022),
     "weapon": {"hand": "r", "way": (0, 0.10, 1), "edge": (0, -1, 0), "tip": 0.780, "base": 0.560},
-    "cape": [(0.118, 0.810, -0.085), (0.198, 0.580, -0.130), (0.308, 0.175, -0.112)],
+    "cape": [(0.118, 0.810, -0.085), (0.175, 0.580, -0.120), (0.285, 0.175, -0.110)],
     "chains": {"tabard0": ("hips", 4, [(0, 0.590, 0.118), (0, 0.45, 0.138), (0, 0.330, 0.146)]),
                "tail0": ("head", 5, [AT(0, 1.055, -0.150), AT(0.036, 0.960, -0.225), AT(0.044, 0.830, -0.232), AT(0.028, 0.680, -0.200)])},
 }
@@ -32,21 +31,44 @@ from head_knight_boss import build_head
 build_head(F, H)
 
 # ---------------------------------------------------------------- trunk
-F.trunk([(0.545, 0.104, 0.094, 0.086), (0.606, 0.105, 0.115, 0.079), (0.675, 0.103, 0.119, 0.078), (0.750, 0.132, 0.123, 0.101), (0.810, 0.137, 0.098, 0.101), (0.850, 0.080, 0.062, 0.070)])
+F.trunk([(0.545, 0.104, 0.094, 0.086), (0.606, 0.098, 0.092, 0.084), (0.675, 0.108, 0.104, 0.090), (0.750, 0.120, 0.112, 0.096), (0.810, 0.112, 0.090, 0.090), (0.850, 0.080, 0.062, 0.070)])
 F.cuirass(0.575, 0.842, "Cloth")
 F.trunk_plate("breast", lambda a: 0.694 + 0.020 * np.abs(np.sin(np.radians(a) * 2.6)), 0.815, -76, 76, mat="Dark", off=0.006, keel=0.004, trim=("Silver", "b", 0.0115, 0.0055))
 F.trunk_plate("belly", 0.618, lambda a: 0.690 + 0.018 * np.abs(np.sin(np.radians(a) * 2.6)), -62, 62, mat="Dark", off=0.004, keel=0.004)
 for s in (1, -1):
     F.trunk_band("belly_line", lambda a: 0.690 - 0.00006 * (np.abs(a) - 58) ** 2 * 0.55, *sorted((14 * s, 58 * s)), "Silver", 0.0085, 0.0050, 0.0085, 13)
-F.trunk_band("belt", 0.607, 0, 360, "Dark", 0.044, 0.0085, 0.011, 26, closed=True)
+F.trunk_band("belt", 0.604, 0, 360, "Dark", 0.044, 0.0085, 0.009, 26, closed=True)
 for d in (-1, 1):
-    F.trunk_band("belt_edge", 0.607 + d * 0.0170, 0, 360, "Silver", 0.0110, 0.0055, 0.0200, 26, round_=True, closed=True)
-jewel(F,"buckle", "torso", (0, 0.602, 0.138), (0, 0.05, 1), (0, 1, 0), 0.0285, 0.0345, 0.024)
+    F.trunk_band("belt_edge", 0.604 + d * 0.0205, 0, 360, "Silver", 0.0090, 0.0055, 0.0125, 26, round_=True, closed=True)
+F.gem("buckle", "torso", "Ruby", (0, 0.602, 0.116), (0, 0.05, 1), (0, 1, 0), 0.0215, 0.0275, 0.014, setting="Silver", setting_w=0.0130)
 
 # ---------------------------------------------------------------- cloak: cape, drape from the brooch over the left shoulder, folds behind
-B = v3(-0.085, 0.800, 0.124)
-mantle(F)
-stand_collar(F, 0.822, 0.914, (0.082, 0.088), (0.078, 0.078), -0.009, open_=1.5, open_top=13, mat="Dark", trim=("Silver", 0.0120, 0.0050), notch=0.016)
+F.cape(mat="Cloak", width=(0.122, 0.195, 0.292), wrap=(62, 88, 104), depth=(0.050, 0.092, 0.165), z=(-0.070, -0.078, -0.082), hem=0.172, top=0.826, folds=5, fold=0.036, wave=-0.022, nu=27, nv=9)
+B = v3(-0.082, 0.800, 0.112)
+guides = [[B + (0, 0.014, 0.006), (0.000, 0.826, 0.106), (0.066, 0.868, 0.062), (0.096, 0.884, -0.016), (0.064, 0.872, -0.092)],
+          [B + (0, 0.006, 0.010), (0.010, 0.800, 0.124), (0.092, 0.834, 0.098), (0.152, 0.866, -0.012), (0.100, 0.838, -0.118)],
+          [B + (0, -0.002, 0.012), (0.016, 0.768, 0.132), (0.112, 0.784, 0.118), (0.214, 0.812, -0.010), (0.136, 0.786, -0.130)],
+          [B + (0, -0.009, 0.010), (0.014, 0.738, 0.130), (0.112, 0.728, 0.122), (0.240, 0.742, -0.006), (0.160, 0.726, -0.136)],
+          [B + (0, -0.016, 0.006), (0.008, 0.716, 0.122), (0.104, 0.688, 0.112), (0.244, 0.684, -0.004), (0.170, 0.676, -0.134)]]
+across = np.array([spline(np.array([tuple(q) for q in g], float), np.linspace(0, 1, 17)) for g in guides])
+v = np.linspace(0, 1, 21)
+G = np.stack([spline(across[:, j], v) for j in range(17)], 1)
+n = surface_normals(G, (0.06, 0.74, -0.01))
+fold = np.sin(v * 2 * np.pi * 4.0 + 0.5)[:, None] * np.interp(np.linspace(0, 1, 17), [0, .15, .5, .8, 1], [.002, .0065, .0085, .0080, .005])[None]
+G = G + n * fold[..., None]
+tone = (0.80 + 0.20 * np.clip(fold / 0.0085 + 0.45, 0, 1))
+P, N = sheet(G, 0.006, crease=75, center=(0.06, 0.74, -0.01))
+near = np.linalg.norm(P.reshape(-1, 1, 3) - G.reshape(1, -1, 3), axis=-1).argmin(1)
+F.add("drape", "capelet", "Cloak", P, N, None, np.repeat(np.broadcast_to(tone, G.shape[:2]).reshape(-1)[near].reshape(P.shape[:2])[..., None], 3, -1))
+rows = np.linspace(0, 1, 15)
+G = []
+for v in rows:  # folds that hang between the shoulders behind
+    u = np.linspace(-1, 1, 15)
+    ripple = 0.0085 * math.sin(v * 2 * math.pi * 3 + 0.6)
+    G.append(np.stack([u * (0.112 + 0.022 * v), 0.866 - 0.130 * v - (0.020 + 0.085 * v) * (1 - u ** 2) + 0.004 * v, -0.082 + 0.030 * smoothstep(0.75, 1, v) - 0.052 * math.sin(math.pi * min(v * .8 + .12, 1)) - 0.030 * (1 - u ** 2) * (0.4 + v) - ripple], -1))
+G = np.array(G)
+F.cloth("cowl_back", "capelet", "Cloak", G, 0.006, 75, (0, 0.74, 0))
+stand_collar(F, 0.822, 0.914, (0.082, 0.088), (0.078, 0.078), -0.026, open_=1.5, open_top=13, mat="Dark", trim=("Silver", 0.0120, 0.0050), notch=0.016)
 F.gem("collar_gem", "chest", "Ruby", (0, 0.834, 0.088), (0, 0.22, 1), (0, 1, 0), 0.0150, 0.0185, 0.010, setting="Silver", setting_w=0.0085)
 bn = unit(v3(-0.30, 0.18, 1))
 bc = B + bn * 0.016
@@ -55,38 +77,38 @@ ring(F, "brooch_rim", "capelet", "Silver", bc + bn * 0.004, bn, 0.0310, 0.0052, 
 star(F, bc + bn * 0.004, bn, v3(0, 1, 0), 0.0290, 0.0320, 0.0080, mat="Silver", region="capelet", pinch=0.34, name="brooch_star")
 F.gem("brooch_gem", "capelet", "Ruby", bc + bn * 0.009, bn, v3(0, 1, 0), 0.0125, 0.0165, 0.010)
 q = np.linspace(-0.15, np.pi + 0.15, 15)
-rope(F, "brooch_rope", "capelet", "Cord", np.stack([bc[0] - 0.006 + 0.0255 * np.cos(q), bc[1] - 0.023 - 0.081 * np.sin(q), bc[2] + 0.004 - 0.004 * np.sin(q)], -1), 0.0094, pitch=0.029, step=0.0068, sides=7)
-F.add("shoulder_strap", "chest", "Silver", *sweep(even(np.array([bc + (-0.004, 0.028, -0.006), (-0.092, 0.841, 0.090), (-0.088, 0.854, 0.006)]), np.linspace(0, 1, 7)), bar(0.0140, 0.0060, 0.3), unit(v3(-0.3, 0.8, 0.5)), crease=42))
+rope(F, "brooch_rope", "capelet", "Cord", np.stack([bc[0] - 0.006 + 0.0215 * np.cos(q), bc[1] - 0.030 - 0.062 * np.sin(q), bc[2] + 0.004 - 0.004 * np.sin(q)], -1), 0.0078, pitch=0.040, step=0.0080, sides=7)
+F.add("shoulder_strap", "chest", "Silver", *sweep(even(np.array([bc + (-0.004, 0.028, -0.006), (-0.092, 0.842, 0.058), (-0.088, 0.852, 0.006)]), np.linspace(0, 1, 7)), bar(0.0140, 0.0060, 0.3), unit(v3(-0.3, 0.8, 0.5)), crease=42))
 
 # ---------------------------------------------------------------- arms
-chevron = lambda ph: -0.024*np.sin(np.radians(ph)) -0.014 * np.clip(1 - np.abs(np.abs(ph) - 30) / 44, 0, 1)
+chevron = lambda ph: -0.018 * np.clip(1 - np.abs(np.abs(ph) - 30) / 44, 0, 1)
 for s in (1, -1):
     t = TAG[s]
     if s < 0:
-        F.shoulder_plate("lame", s, [(.052,-.010), (.074,-.050), (.106,-.069)], (-108,111), center=(.044,0,.006), lean=(.08,1,0), region="lame", squash=1.13, nv=4, dip=chevron, mat="Dark", trim=("Silver","b",.016,.006))
-        F.shoulder_plate("pauldron", s, [(.001,.052),(.047,.045),(.080,.018),(.109,-.010)], (-160,160), center=(.023,.006,0), lean=(.13,1,0), closed=True, region="lame", dip=chevron, mat="Dark", trim=("Silver","b",.016,.006))
-    if s > 0:
-        sleeve(F)
-    else:
-        F.arm(s, "Cloth", r=(0.033, 0.034, 0.039, 0.032), tris=280, to=0.66)
-    F.vambrace(s, r=(0.061, 0.052, 0.034, 0.043), count=18, start=0.03, crest=0.010, notch=0.0, mat="Dark", trims=(("Silver", 0.0270, 0.0075), ("Silver", 0.0220, 0.0070)))
-    if s < 0:
-        spear_hand(F)
-    else:
-        glove(F)
+        F.shoulder_plate("lame", s, [(0.068, -0.030), (0.086, -0.062), (0.096, -0.096)], (-126, 104), region="lame", nv=4, dip=chevron, mat="Dark", trim=("Silver", "lbr", 0.0170, 0.0070))
+        F.shoulder_plate("lame", s, [(0.062, 0.004), (0.082, -0.022), (0.094, -0.054)], (-128, 106), region="pauldron", nv=4, dip=chevron, mat="Dark", trim=("Silver", "lbr", 0.0170, 0.0070))
+        F.shoulder_plate("pauldron", s, [(0.001, 0.034), (0.040, 0.030), (0.070, 0.014), (0.086, -0.010)], (-140, 140), closed=True, dip=chevron, mat="Dark", trim=("Silver", "b", 0.0170, 0.0070))
+    else:  # the cloak covers this one but for the lowest plate
+        F.shoulder_plate("lame", s, [(0.060, -0.066), (0.072, -0.086), (0.082, -0.116)], (-140, 140), region="lame", nv=4, mat="Dark", trim=("Silver", "lbr", 0.0150, 0.0065))
+    F.arm(s, "Cloth", r=(0.046, 0.044, 0.040, 0.034), tris=280, to=0.66)
+    F.vambrace(s, r=(0.054, 0.045, 0.039, 0.043), start=0.03, crest=0.010, notch=0.0, mat="Dark", trims=(("Silver", 0.0270, 0.0075), ("Silver", 0.0220, 0.0070)))
+    F.fist(s, "Glove", 0.98, **({} if s < 0 else {"second": True}))
 
 # ---------------------------------------------------------------- hips and legs
-breeches(F)
+F.trousers("Cloth", hip_r=(0.108, 0.060, 0.090), r=(0.056, 0.066, 0.058, 0.043), tris=700)
 for s in (1, -1):
-    hip_plates(F,s)
-    greave(F,s)
-    poleyn(F,s)
-    fit_boot(F,s)
+    F.tasset("tasset_low", s, 0.560, lambda u: 0.452 - 0.010 * np.sin(np.pi * u) + 0.030 * (1 - u) ** 2, 22, 152, r=(0.114, 0.100), off=0.012, back=True, mat="Dark", trim=("Silver", "lb", 0.0115, 0.0055))
+    F.tasset("tasset", s, 0.586, lambda u: 0.522 - 0.012 * np.sin(np.pi * u) + 0.022 * (1 - u) ** 2, 20, 150, r=(0.114, 0.098), off=0.021, back=True, mat="Dark", trim=("Silver", "lbr", 0.0110, 0.0055))
+    F.greave(s, r=(0.060, 0.060, 0.057, 0.052, 0.056), mat="Dark", trims=(("Silver", 0.0190, 0.0065), ("Silver", 0.0250, 0.0090)))
+    F.kneecap(s, w=0.056, full=True, mat="Dark", trim=("Silver", 0.0165, 0.0065))
+    F.boot(s, (1.20, 1.04, 1.04), toe=None)
     kn, an = F.j("shin_" + TAG[s]), F.j("foot_" + TAG[s])
-    f = unit(v3(0.03 * s, 0.02, 1))
-    jewel(F,"knee_gem", "shin", kn + f * 0.085, f, v3(0, 1, 0), 0.0240, 0.0340, 0.024, side=TAG[s])
-F.tabard(0.582, 0.378, point=.049, half=(0.047, 0.056), z=([.30,.40,.50,.60], [.127,.121,.122,.125]), mat="Dark", trim=("Silver", 0.0130, 0.0050), gem=None)
-jewel(F,"tabard_gem", "dyn:tabard0", (0, 0.402, 0.121), (0, 0.05, 1), (0, 1, 0), 0.0225, 0.0325, 0.023)
+    f = unit(v3(0.12 * s, 0.05, 1))
+    F.gem("knee_gem", "shin", "Ruby", kn + f * 0.0885 + v3(0, 0.000, 0), f, v3(0, 1, 0), 0.0190, 0.0290, 0.012, setting="Silver", setting_w=0.0060, side=TAG[s])
+    path = np.array([kn + (an - kn) * w + v3(0.004 * s, 0, d) for w, d in ((0.42, 0.0610), (0.60, 0.0580), (0.78, 0.0555))])
+    F.add("shin_line", "shin", "Silver", *sweep(path, bar(0.0090, 0.0060, 0.3), f, crease=42), side=TAG[s])
+F.tabard(0.582, 0.354, half=(0.048, 0.056), z=([0.60, 0.50, 0.40, 0.30], [0.110, 0.134, 0.146, 0.149]), mat="Dark", trim=("Silver", 0.0130, 0.0050), gem=None)
+F.gem("tabard_gem", "dyn:tabard0", "Ruby", (0, 0.402, 0.147), (0, 0.05, 1), (0, 1, 0), 0.0175, 0.0245, 0.012, setting="Silver", setting_w=0.0080)
 
 # ---------------------------------------------------------------- spear
 pole(F, -0.375, 0.470, 0.0145, "Cloth", (-0.345, 0.405, 0.455), "Silver", w=0.020)
