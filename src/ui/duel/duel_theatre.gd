@@ -337,6 +337,11 @@ func _live() -> PackedVector3Array:
 		if _real_clock < _wide_from + WIDENING:
 			return below_the_brim(_exchange.target.outline(DuelRig.OUTLINE), _actors[0], _actors[1])
 	var both: PackedVector3Array = _actors[0].outline(DuelRig.OUTLINE) + _actors[1].outline(DuelRig.OUTLINE)
+	# A raised tail can extend behind both feet during a critical lunge.
+	if _exchange != null and _exchange.crit:
+		for actor: DuelActor in _actors:
+			if actor.rig.has_bone("dyn_tail0_0"):
+				both.append_array(actor.outline(["hips"]))
 	# A critical comes so close that a giant's raised blade would leave the picture altogether.
 	return both if _exchange != null and _exchange.crit else below_the_brim(both, _actors[0], _actors[1])
 
