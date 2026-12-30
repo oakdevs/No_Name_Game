@@ -238,11 +238,28 @@ func _widen(room: PackedFloat32Array, points: PackedVector3Array, shot: Dictiona
 	var left: Vector3 = axes.x - ahead * use.x
 	var low: Vector3 = axes.y + ahead * use.z
 	var high: Vector3 = axes.y - ahead * use.y
+	# Thousands of points come through here in one frame. Plain local numbers take half the time.
+	var least_x: float = room[0]
+	var most_x: float = room[1]
+	var least_y: float = room[2]
+	var most_y: float = room[3]
 	for q: Vector3 in points:
-		room[0] = minf(room[0], q.dot(right))
-		room[1] = maxf(room[1], q.dot(left))
-		room[2] = minf(room[2], q.dot(low))
-		room[3] = maxf(room[3], q.dot(high))
+		var at: float = q.dot(right)
+		if at < least_x:
+			least_x = at
+		at = q.dot(left)
+		if at > most_x:
+			most_x = at
+		at = q.dot(low)
+		if at < least_y:
+			least_y = at
+		at = q.dot(high)
+		if at > most_y:
+			most_y = at
+	room[0] = least_x
+	room[1] = most_x
+	room[2] = least_y
+	room[3] = most_y
 
 
 ## Moves an eye back and sideways just far enough to see everything in `room`.

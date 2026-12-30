@@ -18,6 +18,10 @@ const WIDE_TIGHTNESS: float = 6.0
 const CRITICAL: Dictionary = {"azimuth": -34.0, "elevation": 3.0, "distance": 2.95, "target": Vector3(-0.30, 0.52, 0.0), "fov": 34.0}
 ## How far ahead of the action the camera makes room.
 const LOOK_AHEAD: float = 0.48
+## Moments ahead to work out in one frame at most. A new blow has 15 to catch up with.
+const LOOKS: int = 5
+## Microseconds of planning after which the rest of it waits for the next frame, in a duel somebody watches.
+const PLANNING: int = 4000
 ## In a fight with somebody taller than usual everything up to this height in metres stays in the picture, or up to so far
 ## above their heads.
 const BRIM: float = 1.75
@@ -92,6 +96,14 @@ var _bite: Vector3 = Vector3.ZERO
 var _wide_from: float = 0.0
 # Critical show: built under the curtain, driven by the two duel clocks.
 var _show: DuelCritShow
+## While the curtain is closed: draws every effect once.
+var _warm_up: DuelWarmUp = null
+## When the planning of the next blow began in this frame, in microseconds.
+var _planning_since: int = 0
+var _planning_limit: int = PLANNING
+## Whether this duel is drawn. Only then is there a warm-up, and only then may the planning take several frames: tests
+## without a display do not depend on the speed of the machine.
+var _watched: bool = false
 var _flash: float = 0.0
 ## Numbers in the picture: control, place in the scene, starting time and starting size.
 var _shown: Array[Dictionary] = []
@@ -129,6 +141,7 @@ func prepare(fighters: Array[Dictionary], mood: Dictionary, speed: float, distan
 	visible = false
 	if DisplayServer.get_name() == "headless" or not is_inside_tree():
 		return false
+	_watched = true
 	return set_up(fighters, mood, speed, distance)
 
 
@@ -520,6 +533,9 @@ func _clear_effects() -> void:
 
 func skip() -> void:
 	_skipped = true
+	if _warm_up != null:
+		_warm_up.end()
+		_warm_up = null
 	if _active:
 		_clear_effects()
 		if _flying != null:
@@ -637,7 +653,7 @@ func _process(delta: float) -> void:
 			if _exchange.wide:
 				_camera.include(_exchange.recovery())
 		else:
-			_camera.include(_exchange.coming(_exchange.time() + LOOK_AHEAD))
+			_camera.include(_exchange.coming(_exchange.time() + LOOK_AHEAD, LOOKS))
 	_show.advance(_real_clock, size) # Critical show: fit around the live portrait.
 	if _freeze > 0.0 and _exchange != null and _exchange.crit:
 		_camera.advance(0.0, _live()) # Critical show: hold the lens, leaving only the impulse.
@@ -648,12 +664,22 @@ func _process(delta: float) -> void:
 		DuelWingClips.downwash(_exchange)
 	_place_rings()
 	_place_numbers()
+	if _warm_up != null and _warm_up.step():
+		_warm_up = null
 
 
 ## Goes on as soon as `done` says so, at the start of a frame. Also ends when the duel is skipped or taken down.
 func _until(done: Callable) -> void:
 	while _active and not _skipped and not done.call():
 		await ticked
+
+
+## Lets a frame go by if the planning has already taken long enough. Whoever skips does not wait for the rest of it.
+func _breathe() -> void:
+	if _skipped or not _active or not _watched or Time.get_ticks_usec() - _planning_since < _planning_limit:
+		return
+	await ticked
+	_planning_since = Time.get_ticks_usec()
 
 
 func _wait(seconds: float) -> void:
@@ -756,7 +782,9 @@ func intro() -> void:
 		warm[0] += 1
 		if warm[0] == 3:
 			_furnish()
-		return warm[0] > 5 and _opacity() > 0.99 or warm[0] > 30
+			if _watched:
+				_warm_up = DuelWarmUp.new(self)
+		return warm[0] > 5 and _warm_up == null and _opacity() > 0.99 or warm[0] > 30
 	)
 	_furnish()
 	_picture.visible = true
@@ -801,7 +829,12 @@ func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damag
 	attacker.blows += 0 if crit else 1
 	if crit or (_exchange != null and _exchange.crit):
 		_clear_effects()
-	var plan: DuelExchange = DuelExchange.new(attacker, target, outcome, crit, lethal)
+	var plan: DuelExchange = DuelExchange.new(attacker, target, outcome, crit, lethal, true)
+	_planning_since = Time.get_ticks_usec()
+	await plan.plan_gradually(_breathe)
+	if _skipped or not _active:
+		on_contact.call()
+		return
 	# Clear fallen throws on the change of angle, at full size.
 	for spent: DuelArrow in _spent.duplicate():
 		if spent.dropped:
@@ -910,18 +943,22 @@ static func _return_speed(plan: DuelExchange) -> float:
 
 ## Back to the shot that shows everything, with room for what is still to come of the running blow.
 func _wide_shot(tightness: float) -> void:
+	_glide_wide(_live(), tightness)
+	if _exchange != null:
+		_exchange.wide = true
+		_wide_from = _real_clock
+		_exchange.look_from(_exchange.time())
+
+
+func _glide_wide(points: PackedVector3Array, tightness: float) -> void:
 	# The same wide shot was fitted when the set was built. Reuse its four
 	# extremes unless the window or the cards have moved since then.
 	if _wide_floor == _camera.floor_line and is_equal_approx(_wide_aspect, Vector2(_viewport.size).aspect()):
 		_camera.glide_to(WIDE, PackedVector3Array(), tightness)
 		_camera._room = _wide_room.duplicate()
-		_camera.include(_live())
+		_camera.include(points)
 	else:
-		_camera.glide_to(WIDE, _reach + _live(), tightness)
-	if _exchange != null:
-		_exchange.wide = true
-		_wide_from = _real_clock
-		_exchange.look_from(_exchange.time())
+		_camera.glide_to(WIDE, _reach + points, tightness)
 
 
 func _is_attacking(actor: DuelActor) -> bool:
@@ -1251,7 +1288,7 @@ func _clear_spot(target: DuelActor, box: Vector2, starts: float) -> Vector3:
 			age += FRAME
 		if not gliding and clock[0] >= _return_time(_exchange):
 			gliding = true
-			_camera.glide_to(WIDE, _reach + (there[0] as PackedVector3Array) + (there[1] as PackedVector3Array), _return_speed(_exchange))
+			_glide_wide((there[0] as PackedVector3Array) + (there[1] as PackedVector3Array), _return_speed(_exchange))
 			_exchange.wide = true
 			_exchange.look_from(_exchange.contact + clock[0])
 	_camera.recall(before)

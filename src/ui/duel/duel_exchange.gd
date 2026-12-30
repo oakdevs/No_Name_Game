@@ -141,9 +141,12 @@ var _target_line: _Line = _Line.new()
 var _foreseen: Dictionary = {}
 var _expected: PackedFloat64Array = PackedFloat64Array()
 var _posed: bool = false
+## Awaited before each further fitting, see plan_gradually().
+var _pace: Callable = Callable()
 
 
-func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: bool) -> void:
+## `gradually`: leave the planning to plan_gradually().
+func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: bool, gradually: bool = false) -> void:
 	attacker = from
 	target = to
 	outcome = what
@@ -151,6 +154,28 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 	lethal = kills and what == "hit"
 	_attacker_line.actor = attacker
 	_target_line.actor = target
+	if not gradually:
+		_plan()
+
+
+## Fitting a blow of a rider or a wyvern takes longer than a frame. `pace` is awaited between two fittings and may let
+## a frame go by, in which the fighters go on standing in guard.
+func plan_gradually(pace: Callable) -> void:
+	_pace = pace
+	await _plan()
+	_pace = Callable()
+	# They have moved a little since the planning began. The blow starts from where they are now.
+	for line: _Line in [_attacker_line, _target_line]:
+		if not line.parts.is_empty():
+			line.parts[0][2] = line.actor.current_pose()
+
+
+func _breathe() -> void:
+	if _pace.is_valid():
+		await _pace.call()
+
+
+func _plan() -> void:
 	if crit and attacker.beast != null:
 		attacker.beast.plan(self)
 		_attacker_line.add(0.0, attack)
@@ -175,7 +200,7 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 	if horse:
 		attacker.other_way = outcome != "hit"
 	if outcome == "block":
-		_fit_block()
+		await _fit_block()
 	else:
 		brace = _giving_way(DuelClips.caught(target.style, crit and attacker.style in [DuelClips.SWORD, DuelClips.AXE, DuelClips.GREATAXE], crit and attacker.rig.key == "oswin" and outcome == "hit"))
 		if pole_hit and not climbs:
@@ -183,7 +208,7 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 		# Horse critical: close the guard before fitting to the rider.
 		if horse and outcome == "hit" and target.style in [DuelStyles.RIDER, DuelStyles.RIDER_SWORD]:
 			brace = DuelMountClips.braced(attacker.style == DuelStyles.RIDER_SWORD and target.style == DuelStyles.RIDER_SWORD)
-		_fit_attack(_body_front(), ["head", "chest", "hips"], _leeway())
+		await _fit_attack(_body_front(), ["head", "chest", "hips"], _leeway())
 	contact = attack.time_of(&"contact")
 	_attacker_line.add(0.0, attack)
 	match outcome:
@@ -196,6 +221,7 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 			brace_at = contact - DuelClips.BLOCK_LEAD
 		"miss":
 			brace_at = contact - DuelClips.DODGE_LEAD
+			await _breathe()
 			brace = _giving_way(DuelClips.dodge(_room_to_dodge(), target.style))
 			if crit and (DuelStyles.is_pole(attacker.style) or DuelStyles.is_pole(target.style)):
 				# A long weapon is slow to go: whoever got out of its way comes back when it does.
@@ -238,7 +264,7 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 	_target_line.add(brace_at, brace)
 	_target_line.add(contact, reaction)
 	if outcome == "hit":
-		_follow_the_recoil()
+		await _follow_the_recoil()
 		_turn_in()
 		attack.keep_ground = lethal and attack.moments.has(&"withdraw") and attacker.beside == 0.0
 		# Pole finish belongs to the last fit, after following the recoil.
@@ -501,6 +527,7 @@ func _fit_block() -> void:
 			attack = attacker.fitted_attack(crit, on, false, false, _leeway())
 		# Whoever stands close behind the own shaft is not to have the stopped blade in the head all the same.
 		for _pass: int in range(5):
+			await _breathe()
 			var deep: float = _depth_in_body()
 			if deep <= STOPPED_IN_FRONT:
 				break
@@ -512,6 +539,7 @@ func _fit_block() -> void:
 	var up: float = maxf(0.0, least)
 	var across: float = 0.0
 	for _pass: int in range(6):
+		await _breathe()
 		brace = _giving_way(DuelClips.block(true, target.style, up, across))
 		var stop: Vector3 = _guard_front()
 		attack = attacker.fitted_attack(crit, stop, true, false)
@@ -525,7 +553,7 @@ func _fit_block() -> void:
 		across = clampf(across - missing.x / (target.rig.arm_length() * 0.8), -0.5, 1.5)
 	brace = _giving_way(DuelClips.block(true, target.style, up, across))
 	var over_the_neck: bool = least > 0.0
-	_fit_attack(_guard_front() + (Vector3.UP * OVER_THE_NECK * 0.6 if over_the_neck else Vector3.ZERO), ["shield"], 0.02 if over_the_neck else _shield_leeway().y)
+	await _fit_attack(_guard_front() + (Vector3.UP * OVER_THE_NECK * 0.6 if over_the_neck else Vector3.ZERO), ["shield"], 0.02 if over_the_neck else _shield_leeway().y)
 	if over_the_neck:
 		attack = attacker.fitted_attack(crit, _aimed_at + attacker.facing() * INTO_THE_BLADE, true, false, 0.02)
 
@@ -558,6 +586,10 @@ func _fit_attack(stop: Vector3, parts: Array[String], leeway: float) -> void:
 	var on: Vector3 = stop
 	var closest: float = INF
 	for i: int in range(4):
+		if i > 0 and _pace.is_valid():
+			await _breathe()
+			# Back into the pose the caller measured, in case a frame has gone by.
+			target.solve_clip(brace, DuelClips.BLOCK_LEAD if outcome == "block" else DuelClips.caught_lead(target.style))
 		var clip: DuelClip = attacker.fitted_attack(crit, on, outcome == "block", outcome != "block", leeway)
 		attacker.solve_clip(clip, clip.time_of(&"contact"))
 		var gap: float = INF
@@ -583,6 +615,7 @@ func _follow_the_recoil() -> void:
 	var before: Vector3 = _aimed_at
 	var closest: float = INF
 	for _pass: int in range(4):
+		await _breathe()
 		solve(contact + HELD)
 		attacker.solve_clip(attack, contact)
 		var gap: float = INF
@@ -777,14 +810,16 @@ func recovery() -> PackedVector3Array:
 	return (known[0] as PackedVector3Array) + (known[1] as PackedVector3Array)
 
 
-## Outlines of both fighters at every moment up to `until` that has not been asked for yet.
-func coming(until: float) -> PackedVector3Array:
+## Outlines of both fighters at every moment up to `until` that has not been asked for yet, but no more than `most`
+## moments at once.
+func coming(until: float, most: int = 1000) -> PackedVector3Array:
 	var out: PackedVector3Array = PackedVector3Array()
 	until = minf(until, length())
 	if shot and not wide and time() < release:
 		# The one who aims has the picture until the arrow takes it along.
 		until = minf(until, release)
-	while _seen <= until:
+	while _seen <= until and most > 0:
+		most -= 1
 		if _seen >= contact:
 			foresee(_seen)
 			out.append_array(in_view(_seen, _foreseen[_key(_seen)]))

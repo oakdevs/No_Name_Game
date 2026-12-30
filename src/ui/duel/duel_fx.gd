@@ -249,6 +249,20 @@ func advance(delta: float, bits_least: float = 0.0) -> void:
 			(l["node"] as OmniLight3D).light_energy = float(l["energy"]) * left * left
 
 
+## A sliver of the trail, so that it has been drawn before the first blow. See DuelWarmUp.
+func show_trail_once() -> void:
+	_trail_mesh.clear_surfaces()
+	_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _trail_mat)
+	for i: int in range(4):
+		_trail_mesh.surface_set_uv(Vector2(0.5, float(i % 2)))
+		_trail_mesh.surface_add_vertex(Vector3(0.001 * float(i / 2), 0.5 + 0.001 * float(i % 2), 0.0))
+	_trail_mesh.surface_end()
+
+
+func hide_trail() -> void:
+	_trail_mesh.clear_surfaces()
+
+
 func _advance_trail(delta: float) -> void:
 	_trail_mesh.clear_surfaces()
 	for s: Dictionary in _trail:
