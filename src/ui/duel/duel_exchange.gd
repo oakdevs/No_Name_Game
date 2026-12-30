@@ -151,6 +151,12 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 	lethal = kills and what == "hit"
 	_attacker_line.actor = attacker
 	_target_line.actor = target
+	if crit and attacker.beast != null:
+		attacker.beast.plan(self)
+		_attacker_line.add(0.0, attack)
+		_target_line.add(brace_at, brace)
+		_target_line.add(contact, reaction)
+		return
 	var climbs: bool = DuelStyles.is_mounted(target.style) and not DuelStyles.is_mounted(attacker.style) and outcome == "hit"
 	attacker.beside = PAST_THE_HORSE if climbs else 0.0
 	attacker.upward = DuelStyles.is_mounted(target.style) and not DuelStyles.is_mounted(attacker.style)
@@ -197,6 +203,8 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 			brace.pause(DuelClips.BLOCK_LEAD + BEFORE_THE_SHAFT, WAIT_WITH_THE_SHAFT)
 		elif reaction != null:
 			reaction.pause(LANDED if crit else BEFORE_THE_SHAFT, WAIT_WITH_THE_SHAFT)
+	if target.beast != null and target.style in [DuelClips.AXE, DuelClips.GREATAXE] and outcome == "hit" and not crit:
+		DuelBeastClips.clear_axe(reaction, lethal)
 	_target_line.add(brace_at, brace)
 	_target_line.add(contact, reaction)
 	if outcome == "hit":
@@ -598,6 +606,9 @@ func _guard_front() -> Vector3:
 
 
 func _leeway() -> float:
+	if attacker.beast != null and outcome == "hit" and not DuelStyles.is_mounted(target.style):
+		# The axe stays at shoulder height, clear of the animal.
+		return 0.0
 	return (LEEWAY_MOUNTED if DuelStyles.is_mounted(target.style) and (outcome == "hit" or DuelStyles.is_mounted(attacker.style)) else LEEWAY) * target.rig.height
 
 
@@ -694,6 +705,11 @@ func foresee(time: float) -> Array:
 		for actor: DuelActor in [attacker, target] as Array[DuelActor]:
 			out.append(actor.outline(["weapon"]))
 			out.append(actor.outline(["head"]))
+		if crit and attacker.beast != null:
+			# The number also keeps clear of the leaping animal.
+			var animal: PackedVector3Array = attacker.beast.predict(time)
+			out[0].append_array(animal)
+			out[2].append_array(animal)
 		_foreseen[key] = out
 	return _foreseen[key]
 

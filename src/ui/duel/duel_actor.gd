@@ -31,6 +31,8 @@ const PALM: float = 0.13
 ## Seconds between two blinks.
 const BLINK_EVERY: float = 2.9
 
+## The animal that fights beside this one, or null.
+var beast: DuelBeast = null
 var rig: DuelRig = null
 var style: String = DuelClips.SWORD
 var speed: float = 1.0
@@ -360,7 +362,11 @@ func rebound(from: DuelClip) -> DuelClip:
 
 ## Outermost points of the named parts (all solid parts if none are named), in stage space.
 func outline(parts: Array[String] = []) -> PackedVector3Array:
-	return transform * rig.outline(parts)
+	var points: PackedVector3Array = transform * rig.outline(parts)
+	if beast != null:
+		# With the jaws, if they are what strikes.
+		points.append_array(beast.bounds(self, parts))
+	return points
 
 
 ## The spot that stops a blow in the last solved pose: the face of the shield, or the shaft held across.

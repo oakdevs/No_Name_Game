@@ -82,6 +82,9 @@ var _trail_until: float = 0.0
 var _clock: float = 0.0
 ## Like _clock, but it does not stop in a hit-stop.
 var _real_clock: float = 0.0
+## When and where the sparks of a bite fly, or -1.
+var _bite_at: float = -1.0
+var _bite: Vector3 = Vector3.ZERO
 ## When the camera began to go back to the wide shot.
 var _wide_from: float = 0.0
 var _flash: float = 0.0
@@ -164,6 +167,8 @@ func set_up(fighters: Array[Dictionary], mood: Dictionary, speed: float, distanc
 			_viewport.queue_free()
 			_viewport = null
 			return false
+		if DuelBeast.OWNERS.has(f["model"]):
+			DuelBeast.join(actor)
 		actor.moment.connect(_on_moment)
 		if actor.rig.mount != null:
 			actor.rig.mount.stepped.connect(_on_hoof.bind(actor))
@@ -270,6 +275,8 @@ func _arrival_shot(side: float) -> Dictionary:
 func _look_past_heads(lines: Array[PackedVector3Array], shot: Dictionary, points: PackedVector3Array, forward: float, back: float) -> void:
 	var eye: Vector3 = _camera.eye_of(shot, points)
 	for actor: DuelActor in _actors:
+		if actor.beast != null:
+			lines.append(PackedVector3Array([eye, actor.transform * actor.beast.transform * actor.beast.bone("head")]))
 		var head: Vector3 = actor.bone("head") + Vector3.UP * 0.12
 		var moved: float = forward if actor.facing().x * back > 0.0 else back
 		if moved != 0.0 or back == 0.0:
@@ -295,6 +302,8 @@ static func ordinary_reach(left: DuelActor, right: DuelActor) -> PackedVector3Ar
 
 ## The camera does not back off for the tip of a giant's sword: that may leave the picture for a moment.
 static func below_the_brim(points: PackedVector3Array, left: DuelActor, right: DuelActor) -> PackedVector3Array:
+	if left.beast != null or right.beast != null:
+		return points
 	if maxf(left.rig.size, right.rig.size) <= 1.0 or left.rig.mount != null or right.rig.mount != null:
 		return points
 	var brim: float = maxf(BRIM, maxf(left.crown, right.crown) + ABOVE_HEADS)
@@ -468,6 +477,7 @@ func skip() -> void:
 
 ## No after-image crosses a cut, even if we leave during the contact stop.
 func _clear_picture() -> void:
+	_bite_at = -1.0
 	for magic: DuelMagic in _magic:
 		if is_instance_valid(magic):
 			magic.clear()
@@ -503,6 +513,9 @@ func _process(delta: float) -> void:
 	var real: float = minf(delta, 0.05) * _speed
 	var dt: float = real
 	_real_clock += real
+	if _bite_at >= 0.0 and _real_clock >= _bite_at:
+		_bite_at = -1.0
+		DuelBeast.burst(_fx, _bite, _exchange.attacker.facing())
 	if _freeze > 0.0:
 		_freeze -= real
 		dt = 0.0
@@ -517,6 +530,10 @@ func _process(delta: float) -> void:
 		_recoil -= give
 		a.advance(dt + give, maxf(dt + give, real * CLOTH_IN_FREEZE))
 		a.rig.position = Vector3.ZERO
+	# After both have moved: the teeth follow the one they hold.
+	for a: DuelActor in _actors:
+		if a.beast != null:
+			a.beast.advance(dt)
 	_move_arrows(dt)
 	if _striker != null and _striker.clip_time() >= _strike_at - 0.0005:
 		# In the very frame the blade arrives, so sparks and recoil never lag behind it.
@@ -662,6 +679,8 @@ func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damag
 	var attacker: DuelActor = _actors[0 if left_attacks else 1]
 	var target: DuelActor = _actors[1 if left_attacks else 0]
 	var side: float = 1.0 if left_attacks else -1.0
+	if crit and attacker.beast != null:
+		await _until(func() -> bool: return attacker.is_idle() and not attacker.beast.motion)
 	# Someone who is still stepping back finishes that first.
 	await _until(func() -> bool: return attacker.is_idle() or attacker.clip_time() > 0.30 and attacker.nearly_home() and not attacker.shoots() and not _is_attacking(attacker))
 	if crit:
@@ -678,6 +697,7 @@ func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damag
 	var plan: DuelExchange = DuelExchange.new(attacker, target, outcome, crit, lethal)
 	_exchange = plan
 	plan.expect(_after_the_blow(plan))
+	DuelBeast.begin(plan)
 	attacker.play(plan.attack)
 	var landed: Array[bool] = [false]
 	_striker = attacker
@@ -693,12 +713,18 @@ func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damag
 		var low: Dictionary = CRITICAL.duplicate()
 		low["azimuth"] = float(CRITICAL["azimuth"]) * side
 		low["target"] = CRITICAL["target"] * Vector3(side, 1, 1) + _further(-side)
+		if attacker.beast != null:
+			# The muzzle stays in profile through the leap.
+			low["azimuth"] = -9.0 * side
 		_stage.cut_to(-int(side))
 		_camera.cut_to(low, _live())
 		var angle: float = DuelExchange.watched_from(side, true)
 		# A sword coming up from the ground can hide the rider's boot before the blow.
 		if target.style == DuelStyles.WYVERN and attacker.style == DuelStyles.SWORD:
 			angle += 3.0 * side
+		if attacker.beast != null:
+			# From the side, or the jaws cross the raised shield in the picture long before they close.
+			angle = 3.0 * side
 		_camera.glide_to({"azimuth": angle, "distance": 3.05 if not plan.shot else 2.5, "target": Vector3(0.10 * side, 0.60, 0.0) if not plan.shot else Vector3((0.40 - _home) * side, 0.50, 0.0)}, _live(), 8.0 if not plan.shot else 2.5)
 		_sound(["magic_charge", "swing_heavy"])
 	elif plan.shot:
@@ -710,6 +736,8 @@ func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damag
 	await _until(func() -> bool: return attacker.clip_time() >= plan.brace_at)
 	if not _skipped:
 		target.play(plan.brace)
+		if crit and target.beast != null and outcome == "miss":
+			target.beast.play(DuelBeastClips.dodge())
 		if outcome == "block" and _magic[_actors.find(target)] != null:
 			_magic[_actors.find(target)].defend(plan)
 		target.advance(attacker.clip_time() - plan.brace_at)
@@ -762,6 +790,9 @@ func _land_blow(plan: DuelExchange, damage: int) -> void:
 	var magic: DuelMagic = _magic[_actors.find(attacker)] if plan.shot else null
 	var spot: Vector3 = Vector3(target.bone("chest").x - forward.x * target.rig.body_radius * 0.8, blade.y, maxf(blade.z, 0.0) + 0.06)
 	# In front of the figures, where it can be seen.
+	if plan.crit and attacker.beast != null:
+		spot = attacker.transform * attacker.beast.transform * attacker.beast.bone("bite")
+	DuelBeast.react(plan)
 	spot += (_camera.position - spot).normalized() * 0.12
 	if magic != null:
 		magic.land(plan, spot)
@@ -803,7 +834,11 @@ func _land_blow(plan: DuelExchange, damage: int) -> void:
 	if plan.crit:
 		_freeze = _pause(plan).x
 		_slow = _pause(plan).y
-		if magic == null:
+		if attacker.beast != null:
+			# The jaws are seen to hold before the burst, which is thrown out beyond the struck arm.
+			_bite = spot + forward * target.rig.body_radius * 0.94
+			_bite_at = _real_clock + DuelBeast.CLAMP_HOLD
+		elif magic == null:
 			_fx.sparks(spot, forward + Vector3.UP * 0.35, 34, 1.5)
 			_fx.flash_light(spot + Vector3(0.0, 0.12, 0.42) - forward * 0.1, Color(1.0, 0.86, 0.62), 0.8, 1.5, 0.14)
 		_fx.chips(spot, forward, cloth, 12, 1.25)
@@ -890,8 +925,9 @@ func finish(loser_is_left: bool) -> void:
 		room.append_array(winner.outline(DuelRig.OUTLINE))
 	winner.play(pose)
 	_exchange = null
-	_camera.glide_to({"azimuth": -12.0 * side, "elevation": 6.0, "distance": 3.7, "target": Vector3(0.18 * side, 0.56, 0.0)}, room, 5.0)
-	await _wait(0.55)
+	# With an animal beside them the picture looks across, so that the fallen face stays visible.
+	_camera.glide_to({"azimuth": (24.0 if loser.beast != null else -12.0) * side, "elevation": 12.0 if loser.beast != null else 6.0, "distance": 3.7, "target": Vector3(0.18 * side, 0.56, 0.0)}, room, 5.0)
+	await _wait(DuelBeast.ending(winner, loser))
 
 
 ## Someone fell: waits until the body lies still. Also lets a fighter fall who was not felled by a blow.
@@ -899,6 +935,8 @@ func collapse(is_left: bool) -> void:
 	var actor: DuelActor = _actors[0 if is_left else 1]
 	if not actor.dying:
 		actor.play(DuelClips.death(false, actor.style))
+	if actor.beast != null:
+		actor.beast.mourn(actor)
 	await _until(func() -> bool: return actor.fallen)
 	await _wait(0.06)
 
@@ -1012,6 +1050,10 @@ func _clear_spot(target: DuelActor, box: Vector2, starts: float) -> Vector3:
 	# Above the head and a little behind it is best; further back, then further up, if something is there, then in front.
 	var head: Vector3 = target.bone("head")
 	var spots: PackedVector3Array = PackedVector3Array()
+	if target.beast != null:
+		# Rather over the struck shoulder than over the animal.
+		for rise: float in [0.46, 0.62, 0.78]:
+			spots.append(head + Vector3.UP * rise + target.facing() * target.rig.body_radius)
 	for up: float in [0.46, 0.60, 0.76, 0.30, 0.95]:
 		for back: float in [0.12, 0.24, 0.0, 0.36, 0.50, -0.14, 0.64, -0.30, 0.80, -0.46, 1.0, 1.2, 1.4]:
 			spots.append(head + Vector3.UP * up - target.facing() * back)
