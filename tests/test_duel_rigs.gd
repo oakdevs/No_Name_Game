@@ -1024,7 +1024,7 @@ func _test_curtain(t: TestContext) -> void:
 		var actor: DuelActor = play.theatre._actors[i]
 		var ring: Vector3 = play.theatre._stage._rings[i].position
 		t.assert_true(ring.distance_to(actor.bone("hips") * Vector3(1, 0, 1)) < 0.25, "A fighter stands on its ring from the first picture on")
-	t.assert_true(play.theatre._furnished and not play.theatre._stage._sight_lines.is_empty(), "The set stands when the picture appears")
+	t.assert_true(play.theatre._furnished and not play.theatre._stage._wide.is_empty(), "The set stands when the picture appears")
 	play.theatre.close()
 	play.theatre.free()
 	var view: SubViewport = SubViewport.new()

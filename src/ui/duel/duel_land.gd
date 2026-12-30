@@ -61,8 +61,8 @@ const SHAPES: Dictionary = {
 }
 ## Props with a picture of another name.
 const PICTURE_OF: Dictionary = {"wall": "masonry", "tower": "masonry", "ruin": "masonry", "rubble": "masonry", "banner": "masonry", "banner_wall": "masonry", "brazier": "masonry"}
-## Broad and quiet: may stand behind a head in the wide shots.
-const CALM: Array[String] = ["tower", "wall", "ruin", "banner_wall", "spire", "sandstone", "palm"]
+## Broad backgrounds that may stand behind a head.
+const CALM: Array[String] = ["wall", "ruin", "banner_wall", "spire", "sandstone"]
 ## The same shape with another picture: [model, picture].
 const VARIANTS: Dictionary = {"bush_burned": ["bush", "bush_burned"], "boulder_burned": ["boulder", "boulder_burned"]}
 ## Colour a picture is multiplied with.
@@ -74,7 +74,7 @@ const WITH_BUMP: Array[String] = ["oak", "oak_burned", "fir", "fir_burned", "bus
 
 ## Where things stand: [prop, x outwards from the middle, z, turn in degrees, scale]. "left"/"right": behind the fight on
 ## that side. "far": wide outside, seen only when the camera looks past a fighter. "front": the corner before the
-## fight, which steps aside when the camera comes close; "front_right" if the right one is different.
+## fight; "front_right" if the right one is different.
 const SETS: Dictionary = {
 	"plains": {
 		"left": [["oak", 3.25, -2.1, 0, 0.98], ["bush", 2.75, -3.1, 20, 0.75], ["bush", 5.0, -5.6, 100, 1.2]],

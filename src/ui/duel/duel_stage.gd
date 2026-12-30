@@ -12,8 +12,6 @@ const DUST: Dictionary = {
 
 ## Render layer of the fighters, so that some lights can shape them without washing out the ground.
 const FIGURE_LAYER: int = 2
-## A prop that gets this far behind a head in any shot is left out.
-const TOO_CLOSE: float = 0.25
 ## A camera planned nearer than this to the fighters' line is in one of the low shots of a critical blow.
 const CLOSE_SHOT: float = 4.5
 ## Where the camera of the wide shots stands, how high a camera stands per metre of distance, and from where on a plan
@@ -21,14 +19,8 @@ const CLOSE_SHOT: float = 4.5
 const WIDE_SHOT: float = 5.2
 const EYE_HEIGHT: float = 0.2
 const FAR_OFF: float = 6.0
-## Lenses of the two kinds of shots. While the camera changes from one to the other, the set moves from one arrangement to
-## the other.
-const WIDE_LENS: float = 28.2
-const CLOSE_LENS: float = 33.9
-## How often a thing may step aside to look for a place.
-const STEPS_ASIDE: int = 20
-## How far outwards things go that have no place in a low shot.
-const OUT_OF_SIGHT: float = 9.0
+## How often a thing may step aside to look for a place before the duel begins.
+const STEPS_ASIDE: int = 80
 
 const GROUND_SHADER: Shader = preload("res://assets/models/duel/scenery/ground.gdshader")
 const PROP_SHADER: Shader = preload("res://assets/models/duel/scenery/scenery.gdshader")
@@ -62,7 +54,9 @@ void fragment() {
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _rings: Array[MeshInstance3D] = []
-var _sight_lines: Array[PackedVector3Array] = []
+var _wide: Array[PackedVector3Array] = []
+var _left: Array[PackedVector3Array] = []
+var _right: Array[PackedVector3Array] = []
 ## Name of the painted distance and its entry in DuelLand.DISTANCES.
 var _distance: String = "green"
 var _land: Dictionary = {}
@@ -78,15 +72,11 @@ var _strip: Texture2D = null
 var _noise: Texture2D = null
 var _materials: Dictionary = {}
 var _shade: ShaderMaterial = null
-## The corners in front of the fight. They step aside when the camera comes close.
-var _corners: Array[Node3D] = []
 ## How much further out than usual the fighters stand, left and right; the corners in front make room for them.
 var further: Vector2 = Vector2.ZERO
-## Props with their places in the wide shots, in the low shots from the left and in those from the right.
+## Places behind the fight for each cut to a low camera, first from the left and then the right.
 var _movers: Array[Node3D] = []
 var _places: Array[PackedVector3Array] = []
-var _seen_from: Transform3D = Transform3D()
-var _seen_through: float = 0.0
 
 ## Pictures and models of the last set, so that the next duel in the same land starts at once.
 static var _shelf: Dictionary = {}
@@ -96,7 +86,11 @@ static var _next_shelf: Dictionary = {}
 ## `sight_lines`: [eye, head] pairs that scenery keeps clear of.
 func build(left_terrain: String, right_terrain: String, mood: Dictionary, seed_value: int, sight_lines: Array[PackedVector3Array] = []) -> void:
 	_rng.seed = seed_value
-	_sight_lines = _as_seen(sight_lines)
+	for line: PackedVector3Array in _as_seen(sight_lines):
+		match _view_of(line):
+			-1: _left.append(line)
+			1: _right.append(line)
+			_: _wide.append(line)
 	_next_shelf = {}
 	var biome: String = DuelLand.biome_of(mood)
 	_distance = DuelLand.distance_of(left_terrain, right_terrain, biome)
@@ -117,11 +111,11 @@ func build(left_terrain: String, right_terrain: String, mood: Dictionary, seed_v
 		var terrain: String = left_terrain if side < 0 else right_terrain
 		var corner: Node3D = Node3D.new()
 		add_child(corner)
-		_corners.append(corner)
-		_build_scenery(terrain, side)
-		_build_growth(side)
+		# Leave room at the feet even when looking over a shoulder.
+		corner.position.x = side * (0.20 + further[0 if side < 0 else 1])
+		_build_scenery(terrain, side, corner)
+		_build_growth(side, corner)
 	_shelf = _next_shelf
-	_step_aside(0.0, 0.0)
 
 
 static func dust_color(terrain: String) -> Color:
@@ -321,29 +315,44 @@ func _ends_at_lip(side: int) -> bool:
 # Props
 # ---------------------------------------------------------------------------
 
-func _build_scenery(terrain: String, side: int) -> void:
+func _build_scenery(terrain: String, side: int, corner: Node3D) -> void:
 	for place: String in ["right", "far", "front_right"] if side > 0 else ["left", "far", "front"]:
 		for item: Array in DuelLand.props_of(terrain, place, _distance):
 			var spot: Vector2 = Vector2(side * float(item[1]), item[2])
 			var turn: float = deg_to_rad(float(item[3])) * (1.0 if place != "far" or side > 0 else -1.0)
 			if place.begins_with("front"):
-				_place(item[0], spot, turn, item[4], _corners[-1])
+				_place(item[0], spot, turn, item[4], corner)
 				continue
 			var shape: Vector2 = DuelLand.shape_of(item[0]) * float(item[4])
-			var calm: bool = item[0] in DuelLand.CALM
-			spot = spot if calm else _clear_place(spot, shape, _lines_of(0), 0.20, TOO_CLOSE)
-			if spot == Vector2.INF:
-				continue
+			# A tower must also clear the archer on the way from the wide shot to the bow.
+			# At its depth the extra distance between the fighters spans a little more ground.
+			if item[0] == "tower":
+				spot.x += side * further[0 if side < 0 else 1] * (1.0 - spot.y / WIDE_SHOT)
+			# The palms lean, and their leaves hang down to head height.
+			if item[0] == "palm":
+				shape.x = 1.4 * float(item[4])
+			var broad: bool = item[0] in DuelLand.CALM
+			if not broad:
+				spot = _clear_place(spot, shape, [])
 			var node: Node3D = _place(item[0], spot, turn, item[4], self)
-			var places: PackedVector3Array = [node.position]
-			# The low cameras look up into crowns and past things that are far away: there the whole width counts.
-			var box: AABB = (node as MeshInstance3D).mesh.get_aabb()
-			shape = Vector2(maxf(shape.x, Vector2(box.size.x, box.size.z).length() * (0.30 if calm else 0.70) * float(item[4])), shape.y)
-			for view: int in [-1, 1]:
-				var low: Vector2 = _clear_place(spot, shape, _lines_of(view), 0.35, 0.05)
-				places.append(node.position + Vector3(side * OUT_OF_SIGHT, 0.0, 0.0) if low == Vector2.INF else Vector3(low.x, node.position.y, low.y))
 			_movers.append(node)
+			var places: PackedVector3Array = []
+			# From below an oak's crown can be as close to a head as the trunk.
+			var low_shape: Vector2 = shape
+			if item[0] in ["oak", "oak_burned"]:
+				low_shape.x = _mesh_of(item[0]).get_aabb().size.x * 0.55 * float(item[4])
+			elif item[0] == "tower":
+				low_shape.x *= 1.5
+			for lines: Array[PackedVector3Array] in [_left, _right]:
+				var low: Vector2 = spot if broad else _clear_place(spot, shape, lines, low_shape)
+				places.append(node.position if low == spot else Vector3(low.x, _floor(low.x, low.y) - 0.02 * float(item[4]), low.y))
 			_places.append(places)
+
+
+## Only a cut gives us another chance to dress the set. Leave it there through the glide back and all ordinary blows.
+func cut_to(view: int) -> void:
+	for i: int in range(_movers.size()):
+		_movers[i].position = _places[i][0 if view < 0 else 1]
 
 
 ## Before the first picture the unit cards are not in their place yet, and the camera is planned much too far away and too
@@ -361,11 +370,6 @@ static func _as_seen(lines: Array[PackedVector3Array]) -> Array[PackedVector3Arr
 	return out
 
 
-## Sight lines of the wide shots (0), or of the low shots from the left (-1) or right (1).
-func _lines_of(view: int) -> Array[PackedVector3Array]:
-	return _sight_lines.filter(func(line: PackedVector3Array) -> bool: return _view_of(line) == view)
-
-
 ## A blow from the left is watched from the left. When it lands the camera stands nearly in the middle and only the one
 ## who is struck is in its way.
 static func _view_of(line: PackedVector3Array) -> int:
@@ -374,21 +378,20 @@ static func _view_of(line: PackedVector3Array) -> int:
 	return int(signf(line[0].x if absf(line[0].x) > 0.5 else -line[1].x))
 
 
-## The nearest place outwards or further back where the prop is behind no head, or INF if there is none.
-func _clear_place(spot: Vector2, shape: Vector2, lines: Array[PackedVector3Array], pace: float, tolerance: float) -> Vector2:
+## The nearest place outwards or further back where the prop is behind no head.
+func _clear_place(spot: Vector2, shape: Vector2, low: Array[PackedVector3Array], low_shape: Vector2 = Vector2.ZERO) -> Vector2:
 	var best: Vector2 = spot
 	var least: float = INF
 	for step: int in range(STEPS_ASIDE):
 		for way: Vector2 in [Vector2(signf(spot.x), 0.0), Vector2(signf(spot.x) * 0.7, -0.7), Vector2(0.0, -1.0)]:
-			var here: Vector2 = spot + way * float(step) * pace
-			var bad: float = _behind_heads(here, shape, lines)
+			var here: Vector2 = spot + way * float(step) * 0.20
+			var bad: float = maxf(_behind_heads(here, shape, _wide), _behind_heads(here, low_shape, low, true))
 			if bad < least:
 				least = bad
 				best = here
 			if bad <= 0.02:
 				return here
-	# Better one tree less than one growing out of somebody's head.
-	return best if least <= tolerance else Vector2.INF
+	return best
 
 
 func _place(prop: String, spot: Vector2, turn: float, size: float, parent: Node3D) -> Node3D:
@@ -488,19 +491,22 @@ func _add_shade(under: Node3D, radius: float) -> void:
 	under.add_child(node)
 
 
-## How badly something this wide and tall at `spot` gets behind a head: 0 not at all, 1 if there is a view in
-## which a head is right in front of its middle. `shape`: half its width at the height of heads, and its height.
-func _behind_heads(spot: Vector2, shape: Vector2, lines: Array[PackedVector3Array]) -> float:
+## How badly something at `spot` gets behind a head. Zero is clear. One reaches the centre of a head.
+## `shape`: half its width at the height of heads, and its height.
+func _behind_heads(spot: Vector2, shape: Vector2, lines: Array[PackedVector3Array], sweep: bool = false) -> float:
 	var bad: float = 0.0
+	var top: float = _floor(spot.x, spot.y) + shape.y
 	for line: PackedVector3Array in lines:
 		var eye: Vector3 = line[0]
 		var far: float = (spot.y - eye.z) / minf(line[1].z - eye.z, -0.1)
 		var at: Vector3 = eye + (line[1] - eye) * far
-		if _height(spot.x, spot.y) + shape.y < at.y - 0.16 * far:
+		if top < at.y - 0.16 * far:
 			continue
 		# A head and the hair around it are about 0.4 m wide.
 		var room: float = shape.x + 0.2 * far
-		bad = maxf(bad, 1.0 - absf(spot.x - at.x) / room)
+		# A tree between two clear views still crosses a head on the way back. Keep it outside the whole turn.
+		var gap: float = signf(spot.x) * (spot.x - at.x) if sweep and shape.y > 1.5 else absf(spot.x - at.x)
+		bad = maxf(bad, 1.0 - gap / room)
 	return bad
 
 
@@ -519,11 +525,10 @@ const BLADES: Dictionary = {
 const CORNER_SHADE: Color = Color(0.80, 0.82, 0.88)
 
 
-func _build_growth(side: int) -> void:
+func _build_growth(side: int, corner: Node3D) -> void:
 	var ground: Dictionary = _grounds[0 if side < 0 else 1]
 	var lush: float = ground["grass"]
 	var edge: Vector2 = ground["edge"]
-	var corner: Node3D = _corners[-1]
 	var built: bool = ground["path"] == "flags"
 	var back: float = edge.x if edge.x > -20.0 else (float(_land["lip"]) if float(_land["lip"]) != 0.0 else -3.0)
 	var near: Array[Transform3D] = []
@@ -599,29 +604,6 @@ func _scatter(prop: String, places: Array[Transform3D], dark: Color, light: Colo
 	if prop == "grass" or prop == "flower":
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)
-
-
-func _process(_delta: float) -> void:
-	var camera: Camera3D = get_viewport().get_camera_3d()
-	if camera == null or (camera.transform.is_equal_approx(_seen_from) and is_equal_approx(camera.fov, _seen_through)):
-		return
-	_seen_from = camera.transform
-	_seen_through = camera.fov
-	_step_aside(smoothstep(WIDE_LENS, CLOSE_LENS, camera.fov), camera.basis.z.x)
-
-
-## The set is arranged for the wide shots. When the camera comes in for a critical blow it looks along the fight, and
-## things that would stand behind a head move out of the way; the corners in front, too.
-## `close`: 0 in the wide shots, 1 in those of a critical blow. `turned`: below 0 if the camera looks from the left,
-## above 0 from the right.
-func _step_aside(close: float, turned: float) -> void:
-	var right: float = smoothstep(-0.05, 0.05, turned)
-	for i: int in range(_movers.size()):
-		var places: PackedVector3Array = _places[i]
-		_movers[i].position = places[0].lerp(places[1].lerp(places[2], right), close)
-	for i: int in range(_corners.size()):
-		_corners[i].position.x = [-1.0, 1.0][i] * (3.4 * close + further[i])
-		_corners[i].visible = close < 0.98
 
 
 ## The disc a miniature stands on, drawn on the ground: contact shadow plus a ring in the side's colour.

@@ -644,6 +644,7 @@ func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damag
 		var low: Dictionary = CRITICAL.duplicate()
 		low["azimuth"] = float(CRITICAL["azimuth"]) * side
 		low["target"] = CRITICAL["target"] * Vector3(side, 1, 1) + _further(-side)
+		_stage.cut_to(-int(side))
 		_camera.cut_to(low, _live())
 		_camera.glide_to({"azimuth": DuelExchange.watched_from(side, true), "distance": 3.05 if not plan.shot else 2.5, "target": Vector3(0.10 * side, 0.60, 0.0) if not plan.shot else Vector3((0.40 - _home) * side, 0.50, 0.0)}, _live(), 8.0 if not plan.shot else 2.5)
 		_sound(["magic_charge", "swing_heavy"])

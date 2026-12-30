@@ -2,6 +2,7 @@ extends RefCounted
 ## Headless checks of the set a 3D duel is fought on: every terrain has a set of its own in every land, all pictures and
 ## models are there, the set stays light enough, and nothing grows out of a head.
 
+const NEEDS_TREE: bool = true
 const MOST_TRIANGLES: int = 60000
 const LANDS: Array[String] = ["plains", "citadel", "highland", "desert", "frost", "ember", "dusk"]
 ## Where the fighters stand, step and fall.
@@ -14,6 +15,7 @@ func run_tests(ctx: TestContext) -> void:
 	ctx.run_case("the land is known from its mood", func() -> void: _test_lands(ctx))
 	ctx.run_case("sight lines planned before the cards are in place", func() -> void: _test_early_plan(ctx))
 	ctx.run_case("every terrain in every land", func() -> void: _test_sets(ctx))
+	ctx.run_case("the set stands still throughout a fight", func() -> void: _test_still(ctx))
 
 
 ## Every prop, ground and distance the tables name exists, in a size the card can take.
@@ -103,19 +105,25 @@ func _check_set(ctx: TestContext, left: String, right: String, biome: String, mo
 			triangles += _triangles((node as MeshInstance3D).mesh)
 	ctx.assert_true(stage._movers.size() >= 4, "%s has %d props" % [name, stage._movers.size()])
 	ctx.assert_true(triangles < MOST_TRIANGLES, "%s has %d triangles" % [name, triangles])
-	for line: PackedVector3Array in lines:
-		var view: int = DuelStage._view_of(line)
-		stage._step_aside(absf(view), view)
-		var way: Vector3 = (line[1] - line[0]).normalized()
-		for prop: Node3D in stage._movers:
-			var one: MeshInstance3D = prop as MeshInstance3D
-			var box: AABB = one.transform * one.mesh.get_aabb()
-			# Nobody stands or steps inside a prop.
-			if box.intersects(ARENA):
-				ctx.assert_false(_any_corner(one, func(at: Vector3) -> bool: return ARENA.has_point(at)), "%s: %s is where they fight" % [name, box])
-			if box.grow(0.1).intersects_segment(line[1], line[1] + way * 30.0) != null and not _is_calm(one):
-				ctx.assert_false(_any_corner(one, func(at: Vector3) -> bool: return _is_behind(at, line)), "%s: %s stands behind a head, seen from %s" % [name, box, line[0]])
+	for view: int in [0, -1, 1]:
+		if view != 0:
+			stage.cut_to(view)
+		for line: PackedVector3Array in lines:
+			if DuelStage._view_of(line) in [0, view]:
+				_check_view(ctx, stage, line, name)
 	stage.free()
+
+
+func _check_view(ctx: TestContext, stage: DuelStage, line: PackedVector3Array, name: String) -> void:
+	var way: Vector3 = (line[1] - line[0]).normalized()
+	for prop: Node3D in stage._movers:
+		var one: MeshInstance3D = prop as MeshInstance3D
+		var box: AABB = one.transform * one.mesh.get_aabb()
+		# Nobody stands or steps inside a prop.
+		if box.intersects(ARENA):
+			ctx.assert_false(_any_corner(one, func(at: Vector3) -> bool: return ARENA.has_point(at)), "%s: %s is where they fight" % [name, box])
+		if box.grow(0.1).intersects_segment(line[1], line[1] + way * 30.0) != null and not _is_calm(one):
+			ctx.assert_false(_any_corner(one, func(at: Vector3) -> bool: return _is_behind(at, line)), "%s: %s stands behind a head, seen from %s" % [name, box, line[0]])
 
 
 func _is_calm(prop: MeshInstance3D) -> bool:
@@ -146,3 +154,63 @@ func _triangles(mesh: Mesh) -> int:
 		var index: Variant = arrays[Mesh.ARRAY_INDEX]
 		sum += (index.size() if index != null else arrays[Mesh.ARRAY_VERTEX].size()) / 3
 	return sum
+
+
+## Play both kinds of blow, including the whole way back from the low camera.
+func _fight(theatre: DuelTheatre, done: Array[bool]) -> void:
+	await theatre.intro()
+	await theatre.strike(true, "hit", false, false, 7, func() -> void: pass)
+	await theatre.strike(false, "hit", true, false, 12, func() -> void: pass)
+	await theatre.rest(1.0)
+	await theatre.outro(theatre)
+	done[0] = true
+
+
+## Only the two discs belong to the fighters. Include the corners and everything under them.
+func _snapshot(stage: DuelStage) -> Dictionary:
+	var places: Dictionary = {stage: [stage.global_transform, stage.visible]}
+	for node: Node3D in stage.find_children("*", "Node3D", true, false):
+		if not node is MeshInstance3D or node not in stage._rings:
+			places[node] = [node.global_transform, node.visible]
+			if node is MultiMeshInstance3D:
+				var many: MultiMesh = (node as MultiMeshInstance3D).multimesh
+				places[many] = [many.visible_instance_count, many.buffer]
+	return places
+
+
+func _test_still(ctx: TestContext) -> void:
+	var theatre: DuelTheatre = DuelTheatre.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(theatre)
+	theatre.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	theatre.size = Vector2(1280, 720)
+	var fighters: Array[Dictionary] = [
+		{"model": "rowan", "faction": "player", "style": DuelClips.SWORD, "terrain": "road"},
+		{"model": "brigand_1", "faction": "enemy", "style": DuelClips.AXE, "terrain": "forest"},
+	]
+	theatre.set_up(fighters, DuelCasting.PLAIN_MOOD, 1.0)
+	var done: Array[bool] = [false]
+	_fight(theatre, done)
+	var first: Dictionary = {}
+	var low: bool = false
+	var changed: int = -1
+	for frame: int in range(600):
+		theatre._process(1.0 / 60.0)
+		if not theatre._picture.visible:
+			continue
+		var stage: DuelStage = theatre._stage
+		# We advance the theatre by hand, so give the stage its usual turn after the camera.
+		if stage.is_processing():
+			stage.notification(Node.NOTIFICATION_PROCESS)
+		# Only the first frame of this critical is a cut. The opening may also start at 34 degrees.
+		var cut: bool = not low and theatre._exchange != null and theatre._exchange.crit and theatre._camera.fov > 33.0
+		if first.is_empty() or cut:
+			first = _snapshot(stage)
+		elif changed == -1 and first != _snapshot(stage):
+			changed = frame
+		low = low or cut
+		if done[0]:
+			break
+	ctx.assert_true(done[0] and low and theatre._camera.fov < 28.1, "From wide to critical and back")
+	ctx.assert_eq(changed, -1, "First frame on which the set moved")
+	theatre.close()
+	theatre.free()
