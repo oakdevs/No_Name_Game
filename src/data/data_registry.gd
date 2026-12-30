@@ -4,6 +4,7 @@ extends RefCounted
 ## Loads res://data/base/ first, then discovered mod packs from user://mods/,
 ## res://mods/, and optional extra_pack_dirs sorted by manifest load_order then id.
 
+const UiSkinRules := preload("res://src/data/ui_skin_rules.gd")
 const BASE_PACK_DIR: String = "res://data/base"
 const USER_MODS_DIR: String = "user://mods"
 const RES_MODS_DIR: String = "res://mods"
@@ -15,6 +16,7 @@ const SUPPORTED_SKILL_TRIGGERS: PackedStringArray = [
 	"on_kill",
 	"on_turn_start",
 	"on_turn_end",
+	"on_combat_end",
 ]
 const SUPPORTED_OBJECTIVE_TYPES: PackedStringArray = [
 	"rout",
@@ -41,6 +43,19 @@ const SUPPORTED_SKILL_CONDITION_TYPES: PackedStringArray = [
 	"weapon_category_is",
 	"target_has_tag",
 	"adjacent_ally_count_gte",
+	"elevation_diff_gte",
+]
+## Effect scope -> triggers that can reach units other than the skill's owner.
+const SUPPORTED_SKILL_EFFECT_SCOPES: Dictionary = {
+	"self": [],
+	"adjacent_allies": ["on_hit", "on_turn_start", "on_turn_end"],
+	"target_adjacent_enemies": ["on_hit"],
+}
+const SUPPORTED_SCOPED_EFFECT_STATS: PackedStringArray = [
+	"heal_hp",
+	"heal_pct",
+	"damage_out",
+	"status",
 ]
 const SUPPORTED_CONSUMABLE_EFFECT_TYPES: PackedStringArray = [
 	"heal_hp",
@@ -59,6 +74,12 @@ var _skills: Dictionary = {}
 var _raw_skills: Dictionary = {}
 var _maps: Dictionary = {}
 var _raw_maps: Dictionary = {}
+## Map id -> position of the pack that introduced it.
+var _map_pack_index: Dictionary = {}
+## Pack id -> how many new entries it brought into each category.
+var _pack_content: Dictionary = {}
+## UI skin id -> its JSON object, with full texture and font paths.
+var _ui_skins: Dictionary = {}
 
 
 func load_all(extra_pack_dirs: Array[String] = []) -> Array[String]:
@@ -119,8 +140,15 @@ func load_all(extra_pack_dirs: Array[String] = []) -> Array[String]:
 	var raw_skills: Dictionary = {}
 	var raw_maps: Dictionary = {}
 
+	var merged: Dictionary = {
+		"maps": raw_maps, "classes": raw_classes, "characters": raw_characters,
+		"items": raw_items, "skills": raw_skills, "terrains": raw_terrains,
+	}
 	for manifest: ManifestDef in _manifests:
 		var pdir: String = manifest.pack_dir
+		var added: Dictionary = {}
+		for category: String in merged:
+			added[category] = -(merged[category] as Dictionary).size()
 		_merge_ruleset_file(pdir + "/ruleset.json", raw_ruleset, errors)
 		_merge_collection_file(pdir + "/terrains.json", raw_terrains, errors)
 		_merge_collection_file(pdir + "/classes.json", raw_classes, errors)
@@ -128,6 +156,13 @@ func load_all(extra_pack_dirs: Array[String] = []) -> Array[String]:
 		_merge_collection_file(pdir + "/items.json", raw_items, errors)
 		_merge_collection_file(pdir + "/skills.json", raw_skills, errors)
 		_merge_maps_dir(pdir + "/maps", raw_maps, errors)
+		_merge_ui_skins_dir(pdir, errors)
+		for map_id: Variant in raw_maps.keys():
+			if not _map_pack_index.has(String(map_id)):
+				_map_pack_index[String(map_id)] = _manifests.find(manifest)
+		for category: String in merged:
+			added[category] = int(added[category]) + (merged[category] as Dictionary).size()
+		_pack_content[manifest.id] = added
 
 	# 5. Hydrate typed schema instances.
 	_ruleset = RulesetDef.from_dict(raw_ruleset)
@@ -165,6 +200,8 @@ func load_all(extra_pack_dirs: Array[String] = []) -> Array[String]:
 			_maps[String(mid)] = MapDef.from_dict(mdict)
 
 	# 6. Validate cross-references across all loaded definitions.
+	for skin_id: String in get_ui_skin_ids():
+		errors.append_array(UiSkinRules.problems(_ui_skins[skin_id] as Dictionary))
 	_validate_cross_references(errors)
 
 	return errors
@@ -210,6 +247,30 @@ func get_map_def(id: String) -> MapDef:
 	return null
 
 
+## UI skins in the order the settings menu shows them.
+func get_ui_skin_ids() -> PackedStringArray:
+	var ids: Array[String] = []
+	ids.assign(_ui_skins.keys())
+	ids.sort_custom(func(id_a: String, id_b: String) -> bool:
+		var order_a: int = _ui_skin_order(id_a)
+		var order_b: int = _ui_skin_order(id_b)
+		return order_a < order_b if order_a != order_b else id_a < id_b
+	)
+	return PackedStringArray(ids)
+
+
+## A copy of the skin's JSON object with full paths; empty for an unknown id.
+func get_ui_skin(id: String) -> Dictionary:
+	if not _ui_skins.has(id):
+		return {}
+	return (_ui_skins[id] as Dictionary).duplicate(true)
+
+
+## Skins without an order come last.
+func _ui_skin_order(id: String) -> int:
+	return int((_ui_skins[id] as Dictionary).get("order", 1000))
+
+
 func list_ids(category: String) -> PackedStringArray:
 	var store: Dictionary = {}
 	match category:
@@ -232,7 +293,27 @@ func list_ids(category: String) -> PackedStringArray:
 	for k: Variant in store.keys():
 		result.append(String(k))
 	result.sort()
+	if category == "maps":
+		var map_ids: Array[String] = []
+		map_ids.assign(Array(result))
+		map_ids.sort_custom(_compare_maps)
+		result = PackedStringArray(map_ids)
 	return result
+
+
+## Maps are listed by pack, then by their optional order, then by name.
+func _compare_maps(id_a: String, id_b: String) -> bool:
+	var pack_a: int = int(_map_pack_index.get(id_a, 0))
+	var pack_b: int = int(_map_pack_index.get(id_b, 0))
+	if pack_a != pack_b:
+		return pack_a < pack_b
+	var map_a: MapDef = _maps[id_a] as MapDef
+	var map_b: MapDef = _maps[id_b] as MapDef
+	if map_a.order != map_b.order:
+		return map_a.order < map_b.order
+	if map_a.name != map_b.name:
+		return map_a.name.naturalnocasecmp_to(map_b.name) < 0
+	return id_a < id_b
 
 
 func get_manifests() -> Array[ManifestDef]:
@@ -240,6 +321,11 @@ func get_manifests() -> Array[ManifestDef]:
 	for m: ManifestDef in _manifests:
 		copy.append(m)
 	return copy
+
+
+## How many maps, classes, characters, items, skills and terrains a pack added, by category.
+func get_pack_content(pack_id: String) -> Dictionary:
+	return (_pack_content.get(pack_id, {}) as Dictionary).duplicate()
 
 
 func _clear() -> void:
@@ -253,6 +339,9 @@ func _clear() -> void:
 	_raw_skills.clear()
 	_maps.clear()
 	_raw_maps.clear()
+	_map_pack_index.clear()
+	_pack_content.clear()
+	_ui_skins.clear()
 
 
 func _normalize_dir(path: String) -> String:
@@ -384,21 +473,7 @@ func _merge_collection_file(path: String, target: Dictionary, errors: Array[Stri
 
 
 func _merge_maps_dir(maps_dir: String, target: Dictionary, errors: Array[String]) -> void:
-	var dir: DirAccess = DirAccess.open(maps_dir)
-	if dir == null:
-		return
-
-	var json_files: Array[String] = []
-	dir.list_dir_begin()
-	var fname: String = dir.get_next()
-	while fname != "":
-		if not dir.current_is_dir() and fname.ends_with(".json"):
-			json_files.append(fname)
-		fname = dir.get_next()
-	dir.list_dir_end()
-	json_files.sort()
-
-	for file_name: String in json_files:
+	for file_name: String in _list_json_files(maps_dir):
 		var full_path: String = maps_dir + "/" + file_name
 		var parsed: Variant = _read_json_file(full_path, errors)
 		if parsed == null:
@@ -413,6 +488,40 @@ func _merge_maps_dir(maps_dir: String, target: Dictionary, errors: Array[String]
 			continue
 		entry["id"] = map_id
 		_merge_entity(target, map_id, entry)
+
+
+func _merge_ui_skins_dir(pack_dir: String, errors: Array[String]) -> void:
+	for file_name: String in _list_json_files(pack_dir + "/ui_skins"):
+		var full_path: String = pack_dir + "/ui_skins/" + file_name
+		var parsed: Variant = _read_json_file(full_path, errors)
+		if parsed == null:
+			continue
+		if not (parsed is Dictionary):
+			errors.append("UI skin file '%s' must contain a JSON object." % full_path)
+			continue
+		var skin: Dictionary = parsed as Dictionary
+		var skin_id: String = String(skin.get("id", file_name.get_basename()))
+		skin["id"] = skin_id
+		UiSkinRules.resolve_paths(skin, pack_dir)
+		var replace_all: bool = bool(skin.get("_replace", false))
+		skin.erase("_replace")
+		if replace_all or not _ui_skins.has(skin_id):
+			_ui_skins[skin_id] = skin
+		else:
+			UiSkinRules.merge(_ui_skins[skin_id] as Dictionary, skin)
+
+
+## Names of the JSON files directly in a folder, sorted. A missing folder has none.
+func _list_json_files(dir_path: String) -> Array[String]:
+	var json_files: Array[String] = []
+	var dir: DirAccess = DirAccess.open(dir_path)
+	if dir == null:
+		return json_files
+	for file_name: String in dir.get_files():
+		if file_name.ends_with(".json"):
+			json_files.append(file_name)
+	json_files.sort()
+	return json_files
 
 
 func _merge_entity(target: Dictionary, entity_id: String, incoming: Dictionary) -> void:
@@ -525,6 +634,7 @@ func _validate_cross_references(errors: Array[String]) -> void:
 				errors.append("Skill '%s' effect %d has unsupported op '%s'." % [
 					sdef.id, e_idx, op_name
 				])
+			_validate_skill_effect_scope(sdef, e_idx, eff, errors)
 
 	# Validate classes -> skills.
 	for cid: Variant in _classes.keys():
@@ -868,3 +978,35 @@ func _validate_cross_references(errors: Array[String]) -> void:
 						errors.append("Map '%s' reinforcement spawn '%s' (%s) sits on impassable terrain '%s' at (%d, %d)." % [
 							mdef.id, r_uid, r_cdef.movement_type, r_terrain_id, rx, ry
 						])
+
+
+func _validate_skill_effect_scope(
+	sdef: SkillDef,
+	effect_index: int,
+	effect: Dictionary,
+	errors: Array[String]
+) -> void:
+	var stat_name: String = String(effect.get("stat", ""))
+	var scope: String = String(effect.get("scope", "self"))
+	if not SUPPORTED_SKILL_EFFECT_SCOPES.has(scope):
+		errors.append("Skill '%s' effect %d has unsupported scope '%s'." % [sdef.id, effect_index, scope])
+		return
+	if stat_name == "step_back" and sdef.trigger != "on_combat_end":
+		errors.append("Skill '%s' effect %d 'step_back' requires trigger 'on_combat_end'." % [sdef.id, effect_index])
+	if scope == "self":
+		if stat_name == "status":
+			errors.append("Skill '%s' effect %d 'status' requires a scope." % [sdef.id, effect_index])
+		return
+	if not (SUPPORTED_SKILL_EFFECT_SCOPES[scope] as Array).has(sdef.trigger):
+		errors.append("Skill '%s' effect %d scope '%s' does not work with trigger '%s'." % [
+			sdef.id, effect_index, scope, sdef.trigger
+		])
+	if not SUPPORTED_SCOPED_EFFECT_STATS.has(stat_name):
+		errors.append("Skill '%s' effect %d scope '%s' does not support stat '%s'." % [
+			sdef.id, effect_index, scope, stat_name
+		])
+	if stat_name == "status":
+		var raw_status: Variant = effect.get("status", {})
+		var status: Dictionary = raw_status as Dictionary if raw_status is Dictionary else {}
+		if String(status.get("id", "")) == "" or int(status.get("turns", 0)) <= 0:
+			errors.append("Skill '%s' effect %d 'status' needs a status with id and turns." % [sdef.id, effect_index])

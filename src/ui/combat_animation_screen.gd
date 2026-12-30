@@ -4,44 +4,39 @@ extends UiScreen
 ## Strictly read-only observer of BattleState / UnitInstance / DataRegistry / BattleEvents.
 ## Never mutates simulation state.
 
-const PANEL_WIDTH: float = 800.0
-const PANEL_HEIGHT: float = 460.0
-const STAGE_WIDTH: float = 768.0
-const STAGE_HEIGHT: float = 276.0
+const CARD_WIDTH: float = 480.0
+const STAGE_WIDTH: float = 2.0 * CARD_WIDTH + TacticalUiTheme.PANEL_GAP
+const STAGE_HEIGHT: float = 312.0
+## Above and below the lines of the XP strip.
+const STRIP_PADDING: float = 6.0
 const SPRITE_SIZE: float = 184.0
-const HORIZON_Y: float = 176.0
-const GROUND_Y: float = 238.0
-const LEFT_HOME_X: float = 212.0
-const RIGHT_HOME_X: float = 556.0
+const HORIZON_Y: float = 200.0
+const GROUND_Y: float = 270.0
+const LEFT_HOME_X: float = 0.5 * STAGE_WIDTH - 172.0
+const RIGHT_HOME_X: float = 0.5 * STAGE_WIDTH + 172.0
 const MELEE_ENGAGE_GAP: float = 104.0
 
 const SKIP_CONFIRM_GRACE_MSEC: int = 240
 const SKIP_CANCEL_GRACE_MSEC: int = 80
 const BACKDROP_TEXTURE_DIR: String = "res://assets/backdrops/"
-const VERSUS_LEFT_HOME: Vector2 = Vector2(24.0, 98.0)
-const VERSUS_RIGHT_HOME: Vector2 = Vector2(468.0, 98.0)
-const VERSUS_PLATE_SIZE: Vector2 = Vector2(276.0, 80.0)
-const VERSUS_VS_HOME: Vector2 = Vector2(324.0, 108.0)
+const VERSUS_PLATE_SIZE: Vector2 = Vector2(340.0, 64.0)
+const VERSUS_LEFT_HOME: Vector2 = Vector2(72.0, 116.0)
+const VERSUS_RIGHT_HOME: Vector2 = Vector2(STAGE_WIDTH - 72.0 - VERSUS_PLATE_SIZE.x, 116.0)
 const VERSUS_INTRO_SLIDE_SEC: float = 0.22
 const VERSUS_INTRO_HOLD_SEC: float = 0.08
 const OUTRO_BEAT_SEC: float = 0.30
 const OUTRO_HOLD_SEC: float = 0.16
+const OUTRO_TOP: float = 64.0
 const RIG_ORIGIN_OFFSET: Vector2 = Vector2(-120.0, -238.0)
 
-const COLOR_HP_EMERALD: Color = Color("#22c55e")
-const COLOR_HP_AMBER: Color = Color("#f59e0b")
-const COLOR_HP_CRIMSON: Color = Color("#ef4444")
-const COLOR_XP_GOLD: Color = Color("#eab308")
-const COLOR_XP_BRIGHT: Color = Color("#fde047")
-const COLOR_SKILL_GOLD: Color = Color("#fde047")
-const COLOR_SKILL_CYAN: Color = Color("#38bdf8")
-const COLOR_TERRAIN_EMBER: Color = Color("#fb923c")
 const COLOR_POPUP_DAMAGE: Color = Color("#ffede8")
 const COLOR_POPUP_CRIT: Color = Color("#fde047")
 const COLOR_POPUP_MISS: Color = Color("#cbd5e1")
 const COLOR_POPUP_HEAL: Color = Color("#4ade80")
 const COLOR_POPUP_WARN: Color = Color("#fbbf24")
 
+## "Level up" and the two levels, in front of the gains.
+const LEVEL_UP_HEAD: int = 2
 const FALLBACK_MONOGRAM_SIZE: int = 128
 
 const GLYPHS_5X7: Dictionary = {
@@ -114,6 +109,9 @@ var _right_faction: String = "enemy"
 var _left_is_player_side: bool = true
 var _left_display_name: String = "Fighter"
 var _right_display_name: String = "Fighter"
+## Damage of a normal blow, for a strike that missed and does not name it.
+var _left_damage: int = -1
+var _right_damage: int = -1
 var _left_weapon_display: String = "Unarmed"
 var _right_weapon_display: String = "Unarmed"
 
@@ -125,13 +123,23 @@ var _shake_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 # Root & frame controls
 var _scrim: ColorRect = null
-var _panel: PanelContainer = null
+## The fight's frame with the unit cards, and the XP strip below it.
+var _panel: VBoxContainer = null
+var _frame: PanelContainer = null
 var _left_terrain_pill: Label = null
-var _header_title_label: Label = null
+var _range_label: Label = null
 var _right_terrain_pill: Label = null
 
 # Full-screen cinematic backdrop (optional painterly map art)
 var _cinematic_backdrop: _CinematicBackdrop = null
+
+# 3D duel (src/ui/duel). While _theatre_on, the 2D stage is hidden and only its banners and cards remain.
+var _theatre: DuelTheatre = null
+var _theatre_on: bool = false
+var _center: CenterContainer = null
+var _header_row: HBoxContainer = null
+var _stage_frame: PanelContainer = null
+var _hp_slide: Tween = null
 
 # Arena stage controls
 var _stage_clip: Control = null
@@ -158,11 +166,9 @@ var _terrain_banner_label: Label = null
 var _versus_layer: Control = null
 var _versus_band: ColorRect = null
 var _versus_left_panel: PanelContainer = null
-var _versus_left_style: StyleBoxFlat = null
 var _versus_left_name_label: Label = null
 var _versus_left_weapon_label: Label = null
 var _versus_right_panel: PanelContainer = null
-var _versus_right_style: StyleBoxFlat = null
 var _versus_right_name_label: Label = null
 var _versus_right_weapon_label: Label = null
 var _versus_vs_label: Label = null
@@ -170,56 +176,26 @@ var _versus_vs_label: Label = null
 # Finishing beat / outro overlay
 var _outro_layer: Control = null
 var _outro_dim: ColorRect = null
+var _outro_band: PanelContainer = null
 var _outro_label: Label = null
-var _outro_sub_label: Label = null
 
-# Bottom Duel HUD controls (Left)
-var _left_card: PanelContainer = null
-var _left_faction_bar: ColorRect = null
-var _left_portrait_medallion: PanelContainer = null
-var _left_portrait_texture: TextureRect = null
-var _left_portrait_fallback: Label = null
-var _left_portrait_style: StyleBoxFlat = null
-var _left_class_swatch: ColorRect = null
-var _left_name_label: Label = null
-var _left_class_label: Label = null
-var _left_weapon_icon: TextureRect = null
-var _left_weapon_label: Label = null
-var _left_badge_label: Label = null
-var _left_hp_bar: ProgressBar = null
-var _left_hp_fill: StyleBoxFlat = null
-var _left_hp_value_label: Label = null
-var _left_stats_label: Label = null
-
-# Bottom Duel HUD controls (Right)
-var _right_card: PanelContainer = null
-var _right_faction_bar: ColorRect = null
-var _right_portrait_medallion: PanelContainer = null
-var _right_portrait_texture: TextureRect = null
-var _right_portrait_fallback: Label = null
-var _right_portrait_style: StyleBoxFlat = null
-var _right_class_swatch: ColorRect = null
-var _right_name_label: Label = null
-var _right_class_label: Label = null
-var _right_weapon_icon: TextureRect = null
-var _right_weapon_label: Label = null
-var _right_badge_label: Label = null
-var _right_hp_bar: ProgressBar = null
-var _right_hp_fill: StyleBoxFlat = null
-var _right_hp_value_label: Label = null
-var _right_stats_label: Label = null
+# Unit cards under the stage
+var _left_card: DuelUnitCard = null
+var _right_card: DuelUnitCard = null
 
 # Post-duel XP & Level-Up strip
 var _xp_panel: PanelContainer = null
-var _xp_header_label: Label = null
+var _xp_name_label: Label = null
+var _xp_gain_label: Label = null
 var _xp_bar: ProgressBar = null
 var _xp_value_label: Label = null
-var _level_up_row: VBoxContainer = null
-var _level_up_badge_label: Label = null
-var _level_up_chips_flow: HFlowContainer = null
+var _level_up_row: HFlowContainer = null
+var _level_up_label: Label = null
+var _level_up_gains: Array[Node] = []
 
-# Footer hint
-var _footer_hint_label: Label = null
+# Key hint in the corner
+var _hint_panel: PanelContainer = null
+var _hint_bar: TacticalUiTheme.HintBar = null
 
 
 func _init() -> void:
@@ -238,6 +214,12 @@ func _process(delta: float) -> void:
 		return
 
 	_idle_time += delta
+	if _theatre_on:
+		# The invisible stage above the cards reaches up to the top of the picture.
+		_stage_clip.custom_minimum_size.y = maxf(STAGE_HEIGHT, _stage_clip.size.y + _panel.global_position.y)
+		_dock_panel()
+		_hint_panel.modulate.a = _panel.modulate.a
+		return
 
 	_update_dodge_afterimages(delta)
 
@@ -311,12 +293,18 @@ func _gui_input(event: InputEvent) -> void:
 			if elapsed_msec >= SKIP_CANCEL_GRACE_MSEC or not _is_playing:
 				request_skip()
 			return
-		if mb.button_index == MOUSE_BUTTON_LEFT and _panel != null:
-			var panel_rect: Rect2 = _panel.get_global_rect()
-			if not panel_rect.has_point(mb.global_position):
+		if mb.button_index == MOUSE_BUTTON_LEFT and _frame != null:
+			var panel_rect: Rect2 = _frame.get_global_rect()
+			if _theatre_on or not panel_rect.has_point(mb.global_position):
 				accept_event()
 				if elapsed_msec >= SKIP_CANCEL_GRACE_MSEC or not _is_playing:
 					request_skip()
+
+
+## Shows the bound buttons of the device in use. Call again when the device changes.
+func update_control_hints(config: InputConfig, active_device: String) -> void:
+	_ensure_ui_built()
+	_hint_bar.set_actions(config, active_device, [PackedStringArray(["cancel", "Skip"])])
 
 
 func handle_semantic_action(action: String) -> bool:
@@ -334,6 +322,8 @@ func handle_semantic_action(action: String) -> bool:
 
 func request_skip() -> void:
 	_skip_requested = true
+	if _theatre != null:
+		_theatre.skip()
 
 
 func was_skipped() -> bool:
@@ -397,9 +387,13 @@ func play_combat_sequence(
 	if not setup_ok:
 		_is_playing = false
 		return
+	_theatre.play_sound = func(names: Array) -> void:
+		var ids: Array[String] = []
+		ids.assign(names)
+		_play_sfx_fallback(sfx, ids, 0.04)
 
 	# Subtle theatre entrance
-	if not _skip_requested and _panel != null:
+	if not _skip_requested and _panel != null and not _theatre_on:
 		_panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
 		await _animate_duration(0.16, func(t: float) -> void:
 			if is_instance_valid(_panel):
@@ -408,7 +402,7 @@ func play_combat_sequence(
 	if is_instance_valid(_panel):
 		_panel.modulate = Color.WHITE
 
-	await _wait_seconds(0.10)
+	await _wait_seconds(0.0 if _theatre_on else 0.10)
 
 	# Opening VS nameplate / weapon intro (scaled by speed_scale, instantly skipped)
 	await _play_versus_intro(state)
@@ -450,8 +444,10 @@ func play_combat_sequence(
 	if not played_xp_strip:
 		await _wait_seconds(0.24)
 
-	# Finishing beat ("VICTORY" / "DEFEAT" pose) before returning
+	# Finishing beat (who fell, winner pose) before returning
 	await _play_finishing_beat(events, state, sfx)
+	if _theatre_on:
+		await _theatre.outro(_panel)
 
 	_is_playing = false
 
@@ -525,7 +521,7 @@ func _configure_cinematic_backdrop(state: BattleState) -> void:
 	if _stage_vignette != null:
 		_stage_vignette.visible = tex != null
 	if _scrim != null:
-		_scrim.color = Color(0.02, 0.03, 0.06, 0.72)
+		_scrim.color = TacticalUiTheme.SCRIM
 
 
 func _set_rig_state(rig: CombatantRig, state: String, duration: float = 0.3, opts: Dictionary = {}) -> void:
@@ -801,6 +797,9 @@ func _play_versus_intro(_state: BattleState) -> void:
 	if _skip_requested:
 		_hide_versus_overlay()
 		return
+	if _theatre_on:
+		await _theatre.intro()
+		return
 	_populate_versus_overlay()
 	if _versus_layer == null or _versus_left_panel == null or _versus_right_panel == null:
 		return
@@ -876,29 +875,27 @@ func _play_finishing_beat(events: Array[Dictionary], _state: BattleState, sfx: S
 		winner_is_left = _left_is_player_side
 		victory = false
 
-	var winner_name: String = _left_display_name if winner_is_left else _right_display_name
+	var loser_faction: String = _right_faction if winner_is_left else _left_faction
 	var loser_name: String = _right_display_name if winner_is_left else _left_display_name
 
-	_outro_label.text = "VICTORY" if victory else "DEFEAT"
-	_outro_label.add_theme_color_override("font_color", COLOR_XP_BRIGHT if victory else COLOR_HP_CRIMSON)
-	if _outro_sub_label != null:
-		_outro_sub_label.text = (
-			"%s claims the field!" % winner_name
-			if victory
-			else "%s has fallen..." % loser_name
-		)
-		_outro_sub_label.add_theme_color_override("font_color", Color("#fde68a") if victory else Color("#fecaca"))
+	# VICTORY and DEFEAT are reserved for the battle result; this is only one unit falling.
+	var is_friendly_loss: bool = loser_faction == "player" or loser_faction == "ally"
+	_outro_label.text = ("%s has fallen" if is_friendly_loss else "%s defeated") % loser_name
+	_outro_band.add_theme_stylebox_override("panel", _band_style(loser_faction))
 	_outro_layer.visible = true
 	_outro_layer.modulate = Color.WHITE
-	_outro_label.modulate = Color(1.0, 1.0, 1.0, 0.0)
-	_outro_label.scale = Vector2(0.78, 0.78)
-	if _outro_sub_label != null:
-		_outro_sub_label.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	# The band is as wide as its words.
+	_outro_band.reset_size()
+	_outro_band.modulate = Color(1.0, 1.0, 1.0, 0.0)
 
 	if victory:
 		_play_sfx_fallback(sfx, ["victory_stinger", "level_up"], 0.03)
 	else:
 		_play_sfx_fallback(sfx, ["defeat_stinger", "miss"], 0.03)
+	if _theatre_on:
+		_outro_band.modulate = Color.WHITE
+		await _theatre.finish(not winner_is_left)
+		return
 	_vfx_layer.trigger_screen_flash(
 		Color(1.0, 0.90, 0.42, 0.34) if victory else Color(0.82, 0.12, 0.12, 0.34),
 		0.26,
@@ -919,11 +916,8 @@ func _play_finishing_beat(events: Array[Dictionary], _state: BattleState, sfx: S
 
 	await _animate_duration(OUTRO_BEAT_SEC, func(t: float) -> void:
 		var k: float = _ease_out_cubic(minf(1.0, t * 2.0))
-		if _outro_label != null:
-			_outro_label.modulate = Color(1.0, 1.0, 1.0, k)
-			_outro_label.scale = Vector2.ONE * (0.78 + 0.22 * k)
-		if _outro_sub_label != null:
-			_outro_sub_label.modulate = Color(1.0, 1.0, 1.0, k)
+		if _outro_band != null:
+			_outro_band.modulate = Color(1.0, 1.0, 1.0, k)
 	)
 	if _skip_requested:
 		_hide_outro_overlay()
@@ -938,11 +932,8 @@ func _play_finishing_beat(events: Array[Dictionary], _state: BattleState, sfx: S
 func _hide_outro_overlay() -> void:
 	if _outro_layer != null:
 		_outro_layer.visible = false
-	if _outro_label != null:
-		_outro_label.modulate = Color.WHITE
-		_outro_label.scale = Vector2.ONE
-	if _outro_sub_label != null:
-		_outro_sub_label.modulate = Color.WHITE
+	if _outro_band != null:
+		_outro_band.modulate = Color.WHITE
 
 
 func _populate_versus_overlay() -> void:
@@ -956,16 +947,12 @@ func _populate_versus_overlay() -> void:
 		_versus_left_weapon_label.text = _left_weapon_display
 	if _versus_right_weapon_label != null:
 		_versus_right_weapon_label.text = _right_weapon_display
-	_style_versus_plate(_versus_left_style, _left_faction)
-	_style_versus_plate(_versus_right_style, _right_faction)
+	_versus_left_panel.add_theme_stylebox_override("panel", _band_style(_left_faction))
+	_versus_right_panel.add_theme_stylebox_override("panel", _band_style(_right_faction))
 
 
-func _style_versus_plate(style: StyleBoxFlat, faction: String) -> void:
-	if style == null:
-		return
-	var accent: Color = _get_faction_accent_color(faction)
-	style.border_color = accent.lerp(TacticalUiTheme.COLOR_ACCENT_GOLD, 0.45)
-	style.bg_color = Color(accent.r * 0.16 + 0.03, accent.g * 0.16 + 0.04, accent.b * 0.16 + 0.06, 0.94)
+static func _band_style(faction: String) -> StyleBox:
+	return TacticalUiTheme.band_style(TacticalUiTheme.faction_field(faction), TacticalUiTheme.SPACE_L, TacticalUiTheme.SPACE_XS)
 
 
 # ---------------------------------------------------------------------------
@@ -1054,9 +1041,9 @@ func _prepare_duel_stage(events: Array[Dictionary], state: BattleState) -> bool:
 	_configure_cinematic_backdrop(state)
 
 	# Header terrain pills & range badge
-	_left_terrain_pill.text = _format_terrain_pill(left_terrain_id, reg)
-	_right_terrain_pill.text = _format_terrain_pill(right_terrain_id, reg)
-	_header_title_label.text = "COMBAT DUEL  •  RNG %d" % _combat_distance
+	_left_terrain_pill.text = _terrain_name(left_terrain_id, reg)
+	_right_terrain_pill.text = _terrain_name(right_terrain_id, reg)
+	_range_label.text = "Range %d" % _combat_distance
 
 	# Resolve & configure fighter sprites (left faces right -> flip_h = true; right faces left -> flip_h = false)
 	var left_tex_info: Dictionary = _resolve_unit_sprite(left_unit, reg)
@@ -1137,7 +1124,111 @@ func _prepare_duel_stage(events: Array[Dictionary], state: BattleState) -> bool:
 			list_d.append(String(sid))
 		_pending_opening_skills[init_def_id] = list_d
 
+	_theatre_on = _prepare_theatre(left_unit, right_unit, left_weapon_id, right_weapon_id, left_terrain_id, right_terrain_id, reg)
+	_show_theatre_layout(_theatre_on)
+	_reserve_progress_strip(events, state)
 	return true
+
+
+## Sets up the 3D duel. False when it cannot show this pair (or nothing can be drawn), and the 2D stage plays.
+func _prepare_theatre(
+	left_unit: UnitInstance,
+	right_unit: UnitInstance,
+	left_weapon_id: String,
+	right_weapon_id: String,
+	left_terrain_id: String,
+	right_terrain_id: String,
+	reg: DataRegistry
+) -> bool:
+	var left_def: ItemDef = reg.get_item_def(left_weapon_id) if (reg != null and left_weapon_id != "") else null
+	var right_def: ItemDef = reg.get_item_def(right_weapon_id) if (reg != null and right_weapon_id != "") else null
+	var fighters: Array[Dictionary] = [
+		DuelCasting.fighter(left_unit, reg, _infer_weapon_category(left_weapon_id, left_def), left_terrain_id),
+		DuelCasting.fighter(right_unit, reg, _infer_weapon_category(right_weapon_id, right_def), right_terrain_id),
+	]
+	if fighters[0].is_empty() or fighters[1].is_empty():
+		return false
+	fighters[0]["strikes"] = _reaches(left_def)
+	fighters[1]["strikes"] = _reaches(right_def)
+	fighters[0]["spell"] = DuelSpells.of(left_def)
+	fighters[1]["spell"] = DuelSpells.of(right_def)
+	return _theatre.prepare(fighters, DuelCasting.mood_of(get_viewport()), _speed_scale, _combat_distance)
+
+
+## Whether this weapon can strike at the distance of this combat.
+func _reaches(weapon: ItemDef) -> bool:
+	return weapon != null and _combat_distance >= weapon.min_range and _combat_distance <= weapon.max_range
+
+
+## The 3D duel fills the screen; the panel keeps only the banners, the unit cards and the XP strip.
+func _show_theatre_layout(on: bool) -> void:
+	if not on:
+		_theatre.close()
+	_scrim.visible = not on
+	_cinematic_backdrop.visible = _cinematic_backdrop.visible and not on
+	_header_row.visible = not on
+	_stage_root.visible = not on
+	_stage_vignette.visible = _stage_vignette.visible and not on
+	_outro_dim.visible = not on
+	_stage_clip.clip_contents = not on
+	_stage_clip.custom_minimum_size.y = STAGE_HEIGHT
+	_frame.theme_type_variation = &"" if on else TacticalUiTheme.PANEL_DIALOG
+	if on:
+		_frame.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	else:
+		_frame.remove_theme_stylebox_override("panel")
+		_center.position.y = 0.0
+	(_stage_frame.get_child(-1) as Control).visible = not on
+	_hint_panel.modulate.a = 1.0
+
+
+## In the 3D duel the cards, or the XP strip below them, stand on the lower margin of the picture.
+func _dock_panel() -> void:
+	if _theatre_on:
+		_center.position.y = size.y - float(TacticalUiTheme.screen_margin()) - _panel.position.y - _panel.size.y
+
+
+## Gives the XP strip its place under the unit cards from the first picture on, so that the cards never move
+## during a duel and the camera knows how much room there is.
+func _reserve_progress_strip(events: Array[Dictionary], state: BattleState) -> void:
+	var gains_xp: bool = false
+	for ev: Dictionary in events:
+		var unit: UnitInstance = state.get_unit(String(ev.get("unit_id", "")))
+		if unit == null or unit.faction != "player":
+			continue
+		match String(ev.get("type", "")):
+			"xp_gained":
+				gains_xp = true
+			"unit_leveled_up":
+				gains_xp = true
+				_populate_level_up_row(1, 2, ev)
+				_level_up_row.visible = true
+	if not gains_xp:
+		return
+	_xp_panel.visible = true
+	_xp_panel.modulate.a = 0.0
+	_level_up_row.modulate.a = 0.0
+
+
+func _play_theatre_strike(
+	striker_is_left: bool,
+	target_is_left: bool,
+	did_hit: bool,
+	did_crit: bool,
+	damage: int,
+	target_hp_after: int
+) -> void:
+	var outcome: String = "miss" if not did_hit else ("block" if damage <= 0 else "hit")
+	await _theatre.strike(striker_is_left, outcome, did_crit, target_hp_after <= 0, damage, func() -> void:
+		_hp_slide = create_tween()
+		_hp_slide.tween_method(
+			func(hp: float) -> void: _apply_hp_visual(target_is_left, hp),
+			_left_hp_display if target_is_left else _right_hp_display, float(target_hp_after), 0.24 / _speed_scale
+		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	)
+	if _hp_slide != null:
+		_hp_slide.kill()
+	_apply_hp_visual(target_is_left, float(target_hp_after))
 
 
 func _infer_unit_hp_before(unit_id: String, fallback_hp: int, events: Array[Dictionary]) -> int:
@@ -1286,11 +1377,14 @@ func _play_combat_strike(event: Dictionary, state: BattleState, sfx: SfxBank) ->
 		if not skill_list.is_empty():
 			var first_sid: String = String(skill_list[0])
 			var sname: String = _resolve_skill_name(first_sid, reg)
-			await _flash_skill_banner("★ %s!" % sname, false, 0.28)
+			await _flash_skill_banner(sname, false, 0.28)
 
 	# Fast path if skipped
 	if _skip_requested:
 		_apply_hp_visual(target_is_left, float(target_hp_after))
+		return
+	if _theatre_on:
+		await _play_theatre_strike(striker_is_left, target_is_left, did_hit, did_crit, damage, target_hp_after)
 		return
 
 	var is_magical: bool = _is_magical_weapon(weapon_def)
@@ -1302,12 +1396,11 @@ func _play_combat_strike(event: Dictionary, state: BattleState, sfx: SfxBank) ->
 
 	# Critical hit dramatic cut-in slash + freeze-frame + gold banner before impact!
 	if did_crit:
-		_show_crit_banner("★  CRITICAL!  ★")
+		_show_crit_banner("Critical")
 		_trigger_panel_punch(0.036, 0.24)
 		_trigger_stage_shake(4.5, 0.14)
 		_vfx_layer.trigger_screen_flash(Color(1.0, 0.86, 0.30, 0.34), 0.24, 1.15)
 		_vfx_layer.start_crit_cutin(dir_sign)
-		_spawn_popup("CRITICAL!", Vector2(STAGE_WIDTH * 0.5, STAGE_HEIGHT * 0.36), COLOR_POPUP_CRIT, 26)
 		var striker_sprite: TextureRect = _left_sprite if striker_is_left else _right_sprite
 		if striker_sprite != null:
 			striker_sprite.modulate = Color(1.45, 1.32, 0.78, 1.0)
@@ -1621,7 +1714,7 @@ func _resolve_strike_impact(
 
 	if is_miss or not did_hit:
 		_play_sfx_fallback(sfx, ["dodge_whoosh", "miss"], 0.05)
-		_spawn_popup("MISS", popup_origin, COLOR_POPUP_MISS, 22)
+		_spawn_popup("Miss", popup_origin, COLOR_POPUP_MISS, 22)
 		if target_rig != null:
 			_set_rig_state(target_rig, "dodge", 0.24, {"style": "dodge"})
 		var dodge_dist: float = 42.0
@@ -1690,7 +1783,7 @@ func _resolve_strike_impact(
 
 	# Spawn floating damage number popup
 	if did_crit:
-		_spawn_popup("CRIT -%d!" % damage, popup_origin + Vector2(0.0, -8.0), COLOR_POPUP_CRIT, 30)
+		_spawn_popup("-%d" % damage, popup_origin + Vector2(0.0, -8.0), COLOR_POPUP_CRIT, 40)
 	elif damage <= 0:
 		_spawn_popup("0", popup_origin, COLOR_POPUP_MISS, 22)
 	else:
@@ -1748,13 +1841,13 @@ func _play_skill_triggered(event: Dictionary, state: BattleState, sfx: SfxBank) 
 
 	var is_left: bool = (unit_id == _left_unit_id)
 	var is_heal: bool = (effect_stat == "heal_hp" or effect_stat == "heal_pct")
-	var banner_text: String = "★ %s!" % skill_name
+	var banner_text: String = skill_name
 	if is_heal and amount > 0:
-		banner_text = "★ %s +%d HP" % [skill_name, amount]
+		banner_text = "%s  +%d HP" % [skill_name, amount]
 	elif effect_stat == "damage_out" and amount > 0:
-		banner_text = "★ %s -%d" % [skill_name, amount]
+		banner_text = "%s  -%d" % [skill_name, amount]
 	elif (effect_stat == "job_xp" or effect_stat == "xp") and amount > 0:
-		banner_text = "★ %s +%d XP" % [skill_name, amount]
+		banner_text = "%s  +%d XP" % [skill_name, amount]
 
 	if _skip_requested:
 		_reset_combatant_visuals()
@@ -1864,10 +1957,10 @@ func _play_terrain_changed(event: Dictionary, state: BattleState, sfx: SfxBank) 
 	var reg: DataRegistry = state.registry
 	if affects_left:
 		_arena_backdrop.set_side_terrain(true, new_tid, reg)
-		_left_terrain_pill.text = _format_terrain_pill(new_tid, reg)
+		_left_terrain_pill.text = _terrain_name(new_tid, reg)
 	if affects_right:
 		_arena_backdrop.set_side_terrain(false, new_tid, reg)
-		_right_terrain_pill.text = _format_terrain_pill(new_tid, reg)
+		_right_terrain_pill.text = _terrain_name(new_tid, reg)
 
 	if _skip_requested:
 		return
@@ -1890,7 +1983,7 @@ func _play_terrain_changed(event: Dictionary, state: BattleState, sfx: SfxBank) 
 			sfx.play("terrain_hit", 0.05)
 
 	var banner_text: String = _format_terrain_change_banner(old_tid, new_tid, reg)
-	_show_terrain_banner(banner_text, is_fire)
+	_show_terrain_banner(banner_text)
 	_trigger_stage_shake(5.0, 0.20)
 
 	var pulse_col: Color = Color("#f97316") if is_fire else Color("#e5c158")
@@ -1908,7 +2001,8 @@ func _play_weapon_broken(event: Dictionary, state: BattleState, sfx: SfxBank) ->
 	var is_left: bool = (unit_id == _left_unit_id)
 
 	# Update HUD weapon slot to newly auto-equipped weapon (or Unarmed)
-	_update_side_weapon_hud(is_left, auto_eq_id, 0, false, state.registry)
+	_show_side_weapon(is_left, auto_eq_id, state.registry)
+	_card_for_side(is_left).show_badges(0, false)
 
 	if _skip_requested:
 		return
@@ -1918,7 +2012,7 @@ func _play_weapon_broken(event: Dictionary, state: BattleState, sfx: SfxBank) ->
 		LEFT_HOME_X if is_left else RIGHT_HOME_X,
 		GROUND_Y - SPRITE_SIZE * 0.86
 	)
-	_spawn_popup("WEAPON BROKEN!", popup_pos, COLOR_POPUP_WARN, 20)
+	_spawn_popup("Weapon broken", popup_pos, COLOR_POPUP_WARN, 20)
 	await _wait_seconds(0.36)
 
 
@@ -1939,6 +2033,9 @@ func _play_unit_defeated(event: Dictionary, _state: BattleState, sfx: SfxBank = 
 		if pivot != null:
 			pivot.modulate = Color(1.0, 1.0, 1.0, 0.0)
 			pivot.visible = false
+		return
+	if _theatre_on:
+		await _theatre.collapse(is_left)
 		return
 
 	_set_side_busy(is_left, true)
@@ -1970,7 +2067,7 @@ func _play_class_mastered(event: Dictionary, _state: BattleState, sfx: SfxBank) 
 		LEFT_HOME_X if is_left else RIGHT_HOME_X,
 		GROUND_Y - SPRITE_SIZE * 0.88
 	)
-	_spawn_popup("CLASS MASTERED!", popup_pos, COLOR_XP_BRIGHT, 21)
+	_spawn_popup("Class mastered", popup_pos, COLOR_POPUP_CRIT, 21)
 	await _wait_seconds(0.36)
 
 
@@ -2036,22 +2133,28 @@ func _play_post_duel_progression(
 		xp_before = clampi(raw_before, 0, xp_max)
 
 	_xp_panel.visible = true
-	_level_up_row.visible = false
+	_xp_panel.modulate = Color.WHITE
+	# Its place has been kept free from the start.
+	_level_up_row.visible = did_level_up
+	_level_up_row.modulate.a = 0.0
 	_xp_bar.min_value = 0.0
 	_xp_bar.max_value = float(xp_max)
 	_xp_bar.value = float(xp_before)
-	_xp_header_label.text = "%s  •  Lv %d  •  +%d XP" % [unit_name, old_level, gained]
-	_xp_value_label.text = "%d / %d" % [xp_before, xp_max]
+	_xp_name_label.text = "%s, Lv %d" % [unit_name, old_level]
+	_xp_gain_label.text = "+%d XP" % gained
+	_xp_value_label.text = "%d/%d" % [xp_before, xp_max]
 
 	if _skip_requested:
 		_xp_bar.value = float(xp_after)
-		_xp_header_label.text = "%s  •  Lv %d  •  +%d XP" % [unit_name, new_level if did_level_up else old_level, gained]
-		_xp_value_label.text = "%d / %d" % [xp_after, xp_max]
+		_xp_name_label.text = "%s, Lv %d" % [unit_name, new_level if did_level_up else old_level]
+		_xp_value_label.text = "%d/%d" % [xp_after, xp_max]
 		if did_level_up:
 			_populate_level_up_row(old_level, new_level, target_lvl_ev)
 			_level_up_row.visible = true
+			_level_up_row.modulate = Color.WHITE
 		return true
 
+	var someone_fell: bool = _theatre_on and not (_left_alive_visual and _right_alive_visual)
 	# Smooth XP fill animation (~0.65s total)
 	if did_level_up:
 		var total_span: float = maxf(1.0, float((xp_max - xp_before) + xp_after))
@@ -2062,7 +2165,7 @@ func _play_post_duel_progression(
 		await _animate_duration(seg1_dur, func(t: float) -> void:
 			var cur: float = lerpf(float(xp_before), float(xp_max), _ease_out_cubic(t))
 			_xp_bar.value = cur
-			_xp_value_label.text = "%d / %d" % [roundi(cur), xp_max]
+			_xp_value_label.text = "%d/%d" % [roundi(cur), xp_max]
 			var step_bucket: int = int(cur / 6.0)
 			if step_bucket != last_tick_step:
 				last_tick_step = step_bucket
@@ -2082,7 +2185,7 @@ func _play_post_duel_progression(
 				_apply_hp_visual(false, _right_hp_display)
 		_play_sfx(sfx, "level_up", 0.02)
 		_vfx_layer.trigger_screen_flash(Color(1.0, 0.88, 0.32, 0.32), 0.32)
-		_xp_header_label.text = "%s  •  Lv %d  •  +%d XP" % [unit_name, new_level, gained]
+		_xp_name_label.text = "%s, Lv %d" % [unit_name, new_level]
 		_populate_level_up_row(old_level, new_level, target_lvl_ev)
 		_level_up_row.visible = true
 		_level_up_row.modulate = Color(1.0, 1.0, 1.0, 0.0)
@@ -2090,88 +2193,68 @@ func _play_post_duel_progression(
 		await _animate_duration(seg2_dur, func(t: float) -> void:
 			var cur: float = lerpf(0.0, float(xp_after), _ease_out_cubic(t))
 			_xp_bar.value = cur
-			_xp_value_label.text = "%d / %d" % [roundi(cur), xp_max]
+			_xp_value_label.text = "%d/%d" % [roundi(cur), xp_max]
 			_level_up_row.modulate = Color(1.0, 1.0, 1.0, minf(1.0, t * 1.8))
 		)
 		_xp_bar.value = float(xp_after)
-		_xp_value_label.text = "%d / %d" % [xp_after, xp_max]
+		_xp_value_label.text = "%d/%d" % [xp_after, xp_max]
 		_level_up_row.modulate = Color.WHITE
-		await _wait_seconds(1.05)
+		await _wait_seconds(0.70 if someone_fell else 1.05)
 	else:
 		var last_tick_step: int = -1
-		await _animate_duration(0.62, func(t: float) -> void:
+		var fill: Callable = func(t: float) -> void:
 			var cur: float = lerpf(float(xp_before), float(xp_after), _ease_out_cubic(t))
 			_xp_bar.value = cur
-			_xp_value_label.text = "%d / %d" % [roundi(cur), xp_max]
+			_xp_value_label.text = "%d/%d" % [roundi(cur), xp_max]
 			var step_bucket: int = int(cur / 5.0)
 			if step_bucket != last_tick_step:
 				last_tick_step = step_bucket
 				_play_sfx(sfx, "xp_tick", 0.04)
-		)
-		_xp_bar.value = float(xp_after)
-		_xp_value_label.text = "%d / %d" % [xp_after, xp_max]
-		await _wait_seconds(0.16)
+		if someone_fell:
+			# The bar slows down towards its end: the winner's salute starts while the last points come in.
+			_animate_duration(0.62, fill)
+			await _wait_seconds(0.44)
+		else:
+			await _animate_duration(0.62, fill)
+			_xp_bar.value = float(xp_after)
+			_xp_value_label.text = "%d/%d" % [xp_after, xp_max]
+			await _wait_seconds(0.16)
 
 	return true
 
 
 func _populate_level_up_row(old_level: int, new_level: int, level_ev: Dictionary) -> void:
-	_level_up_badge_label.text = "★  LEVEL UP!   Lv %d → Lv %d  ★" % [old_level, new_level]
-	for child: Node in _level_up_chips_flow.get_children():
-		child.queue_free()
+	_level_up_label.text = "Lv %d → Lv %d" % [old_level, new_level]
+	for old: Node in _level_up_gains:
+		_level_up_row.remove_child(old)
+		old.queue_free()
+	_level_up_gains.clear()
 
 	var raw_gains: Variant = level_ev.get("gains", level_ev.get("stat_gains", level_ev.get("stats", {})))
-	var stat_order: PackedStringArray = ["hp", "str", "mag", "dex", "spd", "lck", "def", "res", "mov", "con"]
-	var added_any: bool = false
-
-	if raw_gains is Dictionary:
-		var gains_dict: Dictionary = raw_gains as Dictionary
-		for key: String in stat_order:
-			if gains_dict.has(key):
-				var val: int = int(gains_dict[key])
-				if val > 0:
-					_level_up_chips_flow.add_child(_make_stat_gain_chip(key.to_upper(), val))
-					added_any = true
-		for extra_k: Variant in gains_dict.keys():
-			var ks: String = String(extra_k)
-			if not stat_order.has(ks):
-				var val2: int = int(gains_dict[extra_k])
-				if val2 > 0:
-					_level_up_chips_flow.add_child(_make_stat_gain_chip(ks.to_upper(), val2))
-					added_any = true
-
-	if not added_any:
-		var empty_chip: Label = Label.new()
-		empty_chip.text = "Combat Readiness Improved!"
-		empty_chip.add_theme_font_size_override("font_size", 12)
-		empty_chip.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-		_level_up_chips_flow.add_child(empty_chip)
-
-
-func _make_stat_gain_chip(stat_label: String, gain: int) -> PanelContainer:
-	var chip: PanelContainer = PanelContainer.new()
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color("#24331f")
-	sb.border_color = COLOR_XP_GOLD
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(3)
-	sb.content_margin_left = 7.0
-	sb.content_margin_right = 7.0
-	sb.content_margin_top = 2.0
-	sb.content_margin_bottom = 2.0
-	chip.add_theme_stylebox_override("panel", sb)
-
-	var lbl: Label = Label.new()
-	lbl.text = "+%d %s" % [gain, stat_label]
-	lbl.add_theme_font_size_override("font_size", 12)
-	lbl.add_theme_color_override("font_color", COLOR_XP_BRIGHT)
-	chip.add_child(lbl)
-	return chip
+	var gains: Dictionary = raw_gains as Dictionary if raw_gains is Dictionary else {}
+	var keys: Array[String] = []
+	keys.assign(UnitInstance.STAT_KEYS)
+	for extra: Variant in gains:
+		if not keys.has(String(extra)):
+			keys.append(String(extra))
+	for key: String in keys:
+		if int(gains.get(key, 0)) > 0:
+			var stat_name: String = key.to_upper() if key.length() <= 2 else key.capitalize()
+			var gain: Label = TacticalUiTheme.add_stat(_level_up_row, stat_name, "+%d" % int(gains[key]))
+			gain.add_theme_color_override("font_color", TacticalUiTheme.GREEN)
+			(gain.get_parent() as HBoxContainer).add_theme_constant_override("separation", TacticalUiTheme.SPACE_XS)
+	if _level_up_row.get_child_count() == LEVEL_UP_HEAD:
+		_level_up_row.add_child(TacticalUiTheme.label("No stats improved", TacticalUiTheme.TEXT_CAPTION))
+	_level_up_gains.assign(_level_up_row.get_children().slice(LEVEL_UP_HEAD))
 
 
 # ---------------------------------------------------------------------------
-# HUD Population & HP Bar Coloring (Strictly Emerald / Amber / Crimson)
+# Unit cards
 # ---------------------------------------------------------------------------
+
+func _card_for_side(is_left: bool) -> DuelUnitCard:
+	return _left_card if is_left else _right_card
+
 
 func _populate_unit_card(
 	is_left: bool,
@@ -2182,91 +2265,23 @@ func _populate_unit_card(
 	nums: Dictionary,
 	registry: DataRegistry
 ) -> void:
-	var faction_bar: ColorRect = _left_faction_bar if is_left else _right_faction_bar
-	var name_lbl: Label = _left_name_label if is_left else _right_name_label
-	var class_lbl: Label = _left_class_label if is_left else _right_class_label
-	var stats_lbl: Label = _left_stats_label if is_left else _right_stats_label
-
-	faction_bar.color = _get_faction_accent_color(unit.faction)
-	name_lbl.text = unit.display_name if unit.display_name != "" else unit.unit_id
-
-	var class_name_str: String = unit.active_class_id
-	if registry != null:
-		var cdef: ClassDef = registry.get_class_def(unit.active_class_id)
-		if cdef != null and cdef.name != "":
-			class_name_str = cdef.name
-	class_lbl.text = class_name_str
-
-	# Class color trim from the combatant rig palette (+ portrait medallion identity).
-	var rig: CombatantRig = _rig_for_side(is_left)
-	var class_col: Color = TacticalUiTheme.COLOR_ACCENT_GOLD
-	if rig != null and rig.config.size() > 0:
-		class_col = rig.class_color
-	elif registry != null:
-		var cdef_color: ClassDef = registry.get_class_def(unit.active_class_id)
-		if cdef_color != null:
-			class_col = rig_class_color_from_class(unit.active_class_id, cdef_color)
-	class_lbl.add_theme_color_override("font_color", class_col.lightened(0.15))
-	if is_left and _left_class_swatch != null:
-		_left_class_swatch.color = class_col
-	elif not is_left and _right_class_swatch != null:
-		_right_class_swatch.color = class_col
-	_populate_portrait_medallion(is_left, unit, class_col)
-
-	_update_side_weapon_hud(is_left, weapon_id, triangle_val, is_effective, registry)
-
-	if bool(nums.get("has_stats", false)):
-		var hit_s: String = "%d%%" % int(nums.get("hit", 0)) if int(nums.get("hit", -1)) >= 0 else "--"
-		var dmg_s: String = "%d" % int(nums.get("dmg", 0)) if int(nums.get("dmg", -1)) >= 0 else "--"
-		var crit_s: String = "%d%%" % int(nums.get("crit", 0)) if int(nums.get("crit", -1)) >= 0 else "--"
-		stats_lbl.text = "HIT %s   •   DMG %s   •   CRIT %s" % [hit_s, dmg_s, crit_s]
-		stats_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
+	var card: DuelUnitCard = _card_for_side(is_left)
+	card.show_unit(
+		unit.display_name if unit.display_name != "" else unit.unit_id,
+		unit.faction,
+		_resolve_portrait_texture(unit.portrait_id)
+	)
+	_show_side_weapon(is_left, weapon_id, registry)
+	card.show_badges(triangle_val, is_effective)
+	var damage: int = int(nums.get("dmg", -1))
+	if is_left:
+		_left_damage = damage
 	else:
-		stats_lbl.text = "HIT --   •   DMG --   •   CRIT --"
-		stats_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-
-
-static func rig_class_color_from_class(class_id: String, _class_def: ClassDef) -> Color:
-	# Lightweight palette fallback for class trim before a rig is configured.
-	match class_id.to_lower():
-		"vanguard":
-			return Color("#e5c158")
-		"cavalier":
-			return Color("#e8c66b")
-		"archer":
-			return Color("#6fae72")
-		"mage":
-			return Color("#9b8cff")
-		"brigand":
-			return Color("#b48a4a")
-		"knight":
-			return Color("#caa64e")
-		"paladin":
-			return Color("#f1cf6a")
-		"berserker":
-			return Color("#d8c9a5")
-		"dark_mage":
-			return Color("#b794f6")
-		"goblin_shaman":
-			return Color("#a3e635")
-		"skeleton_warrior":
-			return Color("#c7f9ff")
-		"wyvern_rider":
-			return Color("#c9964a")
-		"ironbreaker":
-			return Color("#e0b154")
-		"frost_warden":
-			return Color("#a5e8ff")
-		"frost_monarch":
-			return Color("#bfefff")
-		"night_ranger":
-			return Color("#d8d2a8")
-		"lantern_warden":
-			return Color("#f1d27a")
-		"veil_queen":
-			return Color("#d8b4fe")
-		_:
-			return TacticalUiTheme.COLOR_ACCENT_GOLD
+		_right_damage = damage
+	if bool(nums.get("has_stats", false)):
+		card.show_odds(damage, int(nums.get("hit", -1)), int(nums.get("crit", -1)))
+	else:
+		card.show_no_counter()
 
 
 static func _resolve_portrait_texture(portrait_id: String) -> Texture2D:
@@ -2293,122 +2308,37 @@ static func _resolve_portrait_texture(portrait_id: String) -> Texture2D:
 	return null
 
 
-func _populate_portrait_medallion(is_left: bool, unit: UnitInstance, class_col: Color) -> void:
-	var medallion: PanelContainer = _left_portrait_medallion if is_left else _right_portrait_medallion
-	var tex_rect: TextureRect = _left_portrait_texture if is_left else _right_portrait_texture
-	var fallback_lbl: Label = _left_portrait_fallback if is_left else _right_portrait_fallback
-	var style: StyleBoxFlat = _left_portrait_style if is_left else _right_portrait_style
-	if medallion == null or tex_rect == null or fallback_lbl == null:
-		return
-	if style != null:
-		style.border_color = class_col.lightened(0.10)
-		style.bg_color = Color(class_col.r * 0.22 + 0.04, class_col.g * 0.22 + 0.05, class_col.b * 0.22 + 0.07, 0.96)
-	var portrait_tex: Texture2D = _resolve_portrait_texture(unit.portrait_id if unit != null else "")
-	if portrait_tex != null:
-		tex_rect.texture = portrait_tex
-		tex_rect.visible = true
-		fallback_lbl.visible = false
-		medallion.visible = true
-		return
-	tex_rect.texture = null
-	tex_rect.visible = false
-	fallback_lbl.visible = true
-	var src: String = ""
-	if unit != null:
-		src = unit.display_name if unit.display_name != "" else unit.unit_id
-	var initial: String = src.strip_edges().substr(0, 1).to_upper() if src.strip_edges() != "" else "?"
-	fallback_lbl.text = initial
-	fallback_lbl.add_theme_color_override("font_color", class_col.lightened(0.22))
-	medallion.visible = true
+func _show_side_weapon(is_left: bool, weapon_id: String, registry: DataRegistry) -> void:
+	var weapon: ItemDef = registry.get_item_def(weapon_id) if (registry != null and weapon_id != "") else null
+	_card_for_side(is_left).show_weapon(weapon, _resolve_weapon_display_name(weapon_id, registry))
 
 
-func _update_side_weapon_hud(
-	is_left: bool,
-	weapon_id: String,
-	triangle_val: int,
-	is_effective: bool,
-	registry: DataRegistry
-) -> void:
-	var icon_rect: TextureRect = _left_weapon_icon if is_left else _right_weapon_icon
-	var w_lbl: Label = _left_weapon_label if is_left else _right_weapon_label
-	var badge_lbl: Label = _left_badge_label if is_left else _right_badge_label
-
-	var w_def: ItemDef = registry.get_item_def(weapon_id) if (registry != null and weapon_id != "") else null
-	if w_def != null:
-		icon_rect.texture = IconLibrary.get_item_icon(w_def)
-		icon_rect.visible = icon_rect.texture != null
-		w_lbl.text = w_def.name if w_def.name != "" else weapon_id
-		w_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	elif weapon_id != "":
-		icon_rect.texture = null
-		icon_rect.visible = false
-		w_lbl.text = weapon_id
-		w_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	else:
-		icon_rect.texture = null
-		icon_rect.visible = false
-		w_lbl.text = "Unarmed"
-		w_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-
-	var badge_parts: PackedStringArray = PackedStringArray()
-	if triangle_val > 0:
-		badge_parts.append("▲ ADV")
-	elif triangle_val < 0:
-		badge_parts.append("▼ DIS")
-	if is_effective:
-		badge_parts.append("★ EFF")
-
-	if badge_parts.is_empty():
-		badge_lbl.visible = false
-		badge_lbl.text = ""
-	else:
-		badge_lbl.visible = true
-		badge_lbl.text = " ".join(badge_parts)
-		if is_effective:
-			badge_lbl.add_theme_color_override("font_color", COLOR_XP_BRIGHT)
-		elif triangle_val > 0:
-			badge_lbl.add_theme_color_override("font_color", COLOR_HP_EMERALD)
-		else:
-			badge_lbl.add_theme_color_override("font_color", COLOR_HP_CRIMSON)
-
-
+## The card keeps up with the fight: a unit whose weapon broke goes on with the next one.
 func _refresh_side_strike_stats(
 	is_left: bool,
 	strike_event: Dictionary,
 	weapon_def: ItemDef,
 	registry: DataRegistry
 ) -> void:
-	var stats_lbl: Label = _left_stats_label if is_left else _right_stats_label
-	var hit_v: int = int(strike_event.get("hit_chance", -1))
-	var crit_v: int = int(strike_event.get("crit_chance", -1))
-	var ruleset: RulesetDef = registry.get_ruleset() if registry != null else null
-	var crit_mult: float = ruleset.crit_multiplier if ruleset != null and ruleset.crit_multiplier > 0.0 else 3.0
-
-	var dmg_v: int = -1
-	if strike_event.has("base_damage"):
-		dmg_v = int(strike_event.get("base_damage", 0))
-	elif bool(strike_event.get("hit", false)):
-		var raw_d: int = int(strike_event.get("damage", 0))
-		dmg_v = roundi(float(raw_d) / crit_mult) if bool(strike_event.get("crit", false)) else raw_d
-
-	if hit_v >= 0:
-		var hit_s: String = "%d%%" % hit_v
-		var crit_s: String = "%d%%" % crit_v if crit_v >= 0 else "--"
-		var dmg_s: String = "%d" % dmg_v if dmg_v >= 0 else "--"
-		# Preserve prior DMG text if this strike missed and base_damage wasn't provided
-		if dmg_v < 0 and stats_lbl.text.contains("DMG "):
-			var parts: PackedStringArray = stats_lbl.text.split("•")
-			if parts.size() >= 2:
-				dmg_s = parts[1].strip_edges().trim_prefix("DMG ").strip_edges()
-		stats_lbl.text = "HIT %s   •   DMG %s   •   CRIT %s" % [hit_s, dmg_s, crit_s]
-		stats_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-
+	var hit: int = int(strike_event.get("hit_chance", -1))
+	if hit >= 0:
+		var known: int = _left_damage if is_left else _right_damage
+		var damage: int = known
+		if strike_event.has("base_damage"):
+			damage = int(strike_event.get("base_damage", 0))
+		elif known < 0 and bool(strike_event.get("hit", false)):
+			var ruleset: RulesetDef = registry.get_ruleset() if registry != null else null
+			var crit_mult: float = ruleset.crit_multiplier if ruleset != null and ruleset.crit_multiplier > 0.0 else 3.0
+			damage = int(strike_event.get("damage", 0))
+			if bool(strike_event.get("crit", false)):
+				damage = roundi(float(damage) / crit_mult)
+		if is_left:
+			_left_damage = damage
+		else:
+			_right_damage = damage
+		_card_for_side(is_left).show_odds(damage, hit, int(strike_event.get("crit_chance", -1)))
 	if weapon_def != null:
-		var w_lbl: Label = _left_weapon_label if is_left else _right_weapon_label
-		var icon_rect: TextureRect = _left_weapon_icon if is_left else _right_weapon_icon
-		w_lbl.text = weapon_def.name if weapon_def.name != "" else weapon_def.id
-		icon_rect.texture = IconLibrary.get_item_icon(weapon_def)
-		icon_rect.visible = icon_rect.texture != null
+		_card_for_side(is_left).show_weapon(weapon_def, weapon_def.id)
 
 
 func _apply_hp_visual(is_left: bool, hp_value: float) -> void:
@@ -2419,34 +2349,7 @@ func _apply_hp_visual(is_left: bool, hp_value: float) -> void:
 	else:
 		_right_hp_display = clamped_hp
 
-	var bar: ProgressBar = _left_hp_bar if is_left else _right_hp_bar
-	var fill: StyleBoxFlat = _left_hp_fill if is_left else _right_hp_fill
-	var lbl: Label = _left_hp_value_label if is_left else _right_hp_value_label
-
-	bar.min_value = 0.0
-	bar.max_value = float(maxi(1, max_hp))
-	bar.value = clamped_hp
-
-	var ratio: float = clamped_hp / float(maxi(1, max_hp))
-	var col: Color = _get_hp_bar_color(ratio)
-	fill.bg_color = col
-
-	var disp_int: int = clampi(roundi(clamped_hp), 0, max_hp)
-	lbl.text = "%d / %d" % [disp_int, max_hp]
-	if ratio <= 0.30:
-		lbl.add_theme_color_override("font_color", Color("#fca5a5"))
-	elif ratio <= 0.60:
-		lbl.add_theme_color_override("font_color", Color("#fde68a"))
-	else:
-		lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-
-
-static func _get_hp_bar_color(ratio: float) -> Color:
-	if ratio > 0.60:
-		return COLOR_HP_EMERALD
-	if ratio > 0.30:
-		return COLOR_HP_AMBER
-	return COLOR_HP_CRIMSON
+	_card_for_side(is_left).show_health(clamped_hp, max_hp)
 
 
 # ---------------------------------------------------------------------------
@@ -2457,12 +2360,13 @@ func _ensure_ui_built() -> void:
 	if _ui_built:
 		return
 	_ui_built = true
+	theme = TacticalUiTheme.build_theme()
 
 	# Dimmed translucent backdrop scrim
 	_scrim = ColorRect.new()
 	_scrim.name = "Scrim"
 	_scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_scrim.color = Color(0.02, 0.03, 0.06, 0.72)
+	_scrim.color = TacticalUiTheme.SCRIM
 	_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_scrim)
 
@@ -2474,85 +2378,52 @@ func _ensure_ui_built() -> void:
 	_cinematic_backdrop.visible = false
 	add_child(_cinematic_backdrop)
 
+	_theatre = DuelTheatre.new()
+	_theatre.name = "DuelTheatre"
+	# Its damage numbers are plain labels; they take the skin's bold face.
+	var numbers: Theme = Theme.new()
+	numbers.set_font("font", "Label", TacticalUiTheme.font(TacticalUiTheme.FONT_BOLD, true))
+	_theatre.theme = numbers
+	add_child(_theatre)
+
 	var center: CenterContainer = CenterContainer.new()
+	_center = center
 	center.name = "TheatreCenter"
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 
-	# Framed medieval-gold theatre panel (~800x460)
-	_panel = PanelContainer.new()
+	_panel = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
 	_panel.name = "CombatTheatrePanel"
-	_panel.custom_minimum_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
 	_panel.mouse_filter = Control.MOUSE_FILTER_PASS
-
-	var frame_box: StyleBoxFlat = StyleBoxFlat.new()
-	frame_box.bg_color = Color("#111724")
-	frame_box.border_color = TacticalUiTheme.COLOR_BORDER_GOLD
-	frame_box.set_border_width_all(3)
-	frame_box.set_corner_radius_all(6)
-	frame_box.shadow_color = Color(0.0, 0.0, 0.0, 0.68)
-	frame_box.shadow_size = 18
-	frame_box.shadow_offset = Vector2(0.0, 6.0)
-	frame_box.content_margin_left = 14.0
-	frame_box.content_margin_right = 14.0
-	frame_box.content_margin_top = 10.0
-	frame_box.content_margin_bottom = 10.0
-	_panel.add_theme_stylebox_override("panel", frame_box)
+	_panel.item_rect_changed.connect(_dock_panel)
 	center.add_child(_panel)
+	_frame = TacticalUiTheme.panel(TacticalUiTheme.PANEL_DIALOG)
+	_frame.mouse_filter = Control.MOUSE_FILTER_PASS
+	_panel.add_child(_frame)
+	var rows: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
+	_frame.add_child(rows)
 
-	var root_vbox: VBoxContainer = VBoxContainer.new()
-	root_vbox.add_theme_constant_override("separation", 7)
-	_panel.add_child(root_vbox)
-
-	# 1. Top Theatre Header Bar
-	var header_hbox: HBoxContainer = HBoxContainer.new()
-	header_hbox.add_theme_constant_override("separation", 10)
-	root_vbox.add_child(header_hbox)
-
-	_left_terrain_pill = Label.new()
-	_left_terrain_pill.text = "PLAINS"
-	_left_terrain_pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_left_terrain_pill.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_left_terrain_pill.add_theme_font_size_override("font_size", 12)
-	_left_terrain_pill.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	header_hbox.add_child(_left_terrain_pill)
-
-	_header_title_label = Label.new()
-	_header_title_label.text = "COMBAT DUEL  •  RNG 1"
-	_header_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_header_title_label.add_theme_font_size_override("font_size", 13)
-	_header_title_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	header_hbox.add_child(_header_title_label)
-
-	_right_terrain_pill = Label.new()
-	_right_terrain_pill.text = "PLAINS"
-	_right_terrain_pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# 1. Ground under each side, and the distance between them
+	_header_row = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	rows.add_child(_header_row)
+	_left_terrain_pill = TacticalUiTheme.label("", TacticalUiTheme.TEXT_CAPTION)
+	_range_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_CAPTION)
+	_right_terrain_pill = TacticalUiTheme.label("", TacticalUiTheme.TEXT_CAPTION)
 	_right_terrain_pill.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_right_terrain_pill.add_theme_font_size_override("font_size", 12)
-	_right_terrain_pill.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	header_hbox.add_child(_right_terrain_pill)
+	for lbl: Label in [_left_terrain_pill, _range_label, _right_terrain_pill] as Array[Label]:
+		if lbl != _range_label:
+			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_header_row.add_child(lbl)
 
-	# 2. Dynamic Terrain Arena Stage (768x276)
-	var stage_frame: PanelContainer = PanelContainer.new()
-	var stage_border: StyleBoxFlat = StyleBoxFlat.new()
-	stage_border.bg_color = Color("#0b0f17")
-	stage_border.border_color = TacticalUiTheme.COLOR_BORDER_BRONZE
-	stage_border.set_border_width_all(2)
-	stage_border.set_corner_radius_all(3)
-	stage_border.content_margin_left = 0.0
-	stage_border.content_margin_right = 0.0
-	stage_border.content_margin_top = 0.0
-	stage_border.content_margin_bottom = 0.0
-	stage_frame.add_theme_stylebox_override("panel", stage_border)
-	root_vbox.add_child(stage_frame)
-
+	# 2. The 2D stage
 	_stage_clip = Control.new()
 	_stage_clip.name = "ArenaStageClip"
 	_stage_clip.custom_minimum_size = Vector2(STAGE_WIDTH, STAGE_HEIGHT)
 	_stage_clip.clip_contents = true
 	_stage_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage_frame.add_child(_stage_clip)
+	_stage_frame = TacticalUiTheme.framed(_stage_clip, TacticalUiTheme.FRAME_MINIMAP)
+	rows.add_child(_stage_frame)
 
 	_stage_root = Control.new()
 	_stage_root.name = "ArenaStageRoot"
@@ -2641,30 +2512,32 @@ func _ensure_ui_built() -> void:
 	_build_versus_overlay()
 	_build_outro_overlay()
 
-	# 3. Bottom Duel HUD Strip (Left Unit Card | Divider | Right Unit Card)
-	var hud_hbox: HBoxContainer = HBoxContainer.new()
-	hud_hbox.add_theme_constant_override("separation", 10)
-	root_vbox.add_child(hud_hbox)
+	# 3. Unit cards
+	var cards: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.PANEL_GAP)
+	rows.add_child(cards)
+	_left_card = DuelUnitCard.new(true)
+	_theatre.cards = _left_card
+	_right_card = DuelUnitCard.new(false)
+	for card: DuelUnitCard in [_left_card, _right_card] as Array[DuelUnitCard]:
+		card.custom_minimum_size.x = CARD_WIDTH
+		cards.add_child(card)
 
-	_left_card = _build_unit_hud_card(true)
-	hud_hbox.add_child(_left_card)
+	# 4. XP and level-up strip, below the frame (hidden unless a player's unit gains XP)
+	_build_xp_strip(_panel)
 
-	var vsep: VSeparator = VSeparator.new()
-	hud_hbox.add_child(vsep)
-
-	_right_card = _build_unit_hud_card(false)
-	hud_hbox.add_child(_right_card)
-
-	# 4. Inline Post-Duel XP & Level-Up Strip (hidden unless player unit gains XP)
-	_build_xp_strip(root_vbox)
-
-	# 5. Footer Hint
-	_footer_hint_label = Label.new()
-	_footer_hint_label.text = "Esc / Right-Click: Skip Animation"
-	_footer_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_footer_hint_label.add_theme_font_size_override("font_size", 11)
-	_footer_hint_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	root_vbox.add_child(_footer_hint_label)
+	# 5. Key hint
+	_hint_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_SLIM)
+	_hint_panel.name = "HintPanel"
+	_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_hint_panel)
+	_hint_panel.set_anchors_and_offsets_preset(
+		Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, TacticalUiTheme.screen_margin()
+	)
+	_hint_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_hint_bar = TacticalUiTheme.hint_bar()
+	_hint_bar.is_one_line = true
+	_hint_panel.add_child(_hint_bar)
+	_hint_bar.set_actions(null, "", [PackedStringArray(["cancel", "Skip"])])
 
 
 func _create_fighter_sprite(node_name: String) -> TextureRect:
@@ -2681,137 +2554,49 @@ func _create_fighter_sprite(node_name: String) -> TextureRect:
 
 
 func _build_stage_banners() -> void:
-	# Critical Hit Banner (dramatic gold ribbon across top of stage)
-	_crit_banner = PanelContainer.new()
-	_crit_banner.visible = false
-	_crit_banner.position = Vector2(164.0, 14.0)
-	_crit_banner.size = Vector2(440.0, 38.0)
-	_crit_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var crit_sb: StyleBoxFlat = StyleBoxFlat.new()
-	crit_sb.bg_color = Color(0.18, 0.11, 0.02, 0.92)
-	crit_sb.border_color = COLOR_XP_BRIGHT
-	crit_sb.set_border_width_all(2)
-	crit_sb.set_corner_radius_all(4)
-	crit_sb.content_margin_left = 14.0
-	crit_sb.content_margin_right = 14.0
-	crit_sb.content_margin_top = 4.0
-	crit_sb.content_margin_bottom = 4.0
-	_crit_banner.add_theme_stylebox_override("panel", crit_sb)
-
-	_crit_banner_label = Label.new()
-	_crit_banner_label.text = "★  CRITICAL!  ★"
-	_crit_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_crit_banner_label.add_theme_font_size_override("font_size", 21)
-	_crit_banner_label.add_theme_color_override("font_color", COLOR_XP_BRIGHT)
-	_crit_banner_label.add_theme_color_override("font_outline_color", Color(0.12, 0.04, 0.0, 0.95))
-	_crit_banner_label.add_theme_constant_override("outline_size", 4)
-	_crit_banner.add_child(_crit_banner_label)
-	_stage_clip.add_child(_crit_banner)
-
-	# Skill Callout Ribbon
-	_skill_banner = PanelContainer.new()
-	_skill_banner.visible = false
-	_skill_banner.position = Vector2(214.0, 18.0)
-	_skill_banner.size = Vector2(340.0, 32.0)
-	_skill_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var skill_sb: StyleBoxFlat = StyleBoxFlat.new()
-	skill_sb.bg_color = Color(0.08, 0.12, 0.20, 0.92)
-	skill_sb.border_color = COLOR_SKILL_GOLD
-	skill_sb.set_border_width_all(2)
-	skill_sb.set_corner_radius_all(4)
-	skill_sb.content_margin_left = 12.0
-	skill_sb.content_margin_right = 12.0
-	skill_sb.content_margin_top = 3.0
-	skill_sb.content_margin_bottom = 3.0
-	_skill_banner.add_theme_stylebox_override("panel", skill_sb)
-
-	_skill_banner_label = Label.new()
-	_skill_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_skill_banner_label.add_theme_font_size_override("font_size", 15)
-	_skill_banner_label.add_theme_color_override("font_color", COLOR_SKILL_GOLD)
-	_skill_banner.add_child(_skill_banner_label)
-	_stage_clip.add_child(_skill_banner)
-
-	# Collateral Terrain Change Banner
-	_terrain_banner = PanelContainer.new()
-	_terrain_banner.visible = false
-	_terrain_banner.position = Vector2(204.0, 56.0)
-	_terrain_banner.size = Vector2(360.0, 30.0)
-	_terrain_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var terr_sb: StyleBoxFlat = StyleBoxFlat.new()
-	terr_sb.bg_color = Color(0.22, 0.09, 0.04, 0.92)
-	terr_sb.border_color = COLOR_TERRAIN_EMBER
-	terr_sb.set_border_width_all(2)
-	terr_sb.set_corner_radius_all(4)
-	terr_sb.content_margin_left = 12.0
-	terr_sb.content_margin_right = 12.0
-	terr_sb.content_margin_top = 2.0
-	terr_sb.content_margin_bottom = 2.0
-	_terrain_banner.add_theme_stylebox_override("panel", terr_sb)
-
-	_terrain_banner_label = Label.new()
-	_terrain_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_terrain_banner_label.add_theme_font_size_override("font_size", 14)
-	_terrain_banner_label.add_theme_color_override("font_color", Color("#fed7aa"))
-	_terrain_banner.add_child(_terrain_banner_label)
-	_stage_clip.add_child(_terrain_banner)
+	_crit_banner = _add_banner(16.0)
+	_crit_banner_label = _crit_banner.get_child(0) as Label
+	_crit_banner_label.add_theme_color_override("font_color", TacticalUiTheme.GOLD)
+	_skill_banner = _add_banner(16.0)
+	_skill_banner_label = _skill_banner.get_child(0) as Label
+	_terrain_banner = _add_banner(60.0)
+	_terrain_banner_label = _terrain_banner.get_child(0) as Label
 
 
-func _create_versus_plate(is_left: bool) -> Dictionary:
-	var panel: PanelContainer = PanelContainer.new()
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.custom_minimum_size = VERSUS_PLATE_SIZE
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.09, 0.16, 0.93) if is_left else Color(0.16, 0.05, 0.05, 0.93)
-	style.border_color = TacticalUiTheme.COLOR_BORDER_GOLD
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(5)
-	style.shadow_color = Color(0.0, 0.0, 0.0, 0.58)
-	style.shadow_size = 9
-	style.shadow_offset = Vector2(0.0, 3.0)
-	style.content_margin_left = 14.0
-	style.content_margin_right = 14.0
-	style.content_margin_top = 8.0
-	style.content_margin_bottom = 8.0
-	panel.add_theme_stylebox_override("panel", style)
+## A short notice at the top of the stage, as wide as its words.
+func _add_banner(top: float) -> PanelContainer:
+	var banner: PanelContainer = TacticalUiTheme.panel(TacticalUiTheme.PANEL_SLIM)
+	banner.visible = false
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.add_child(TacticalUiTheme.label("", TacticalUiTheme.TEXT_SUBHEADING))
+	_stage_clip.add_child(banner)
+	_pin_to_top(banner, top)
+	return banner
 
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.name = "VBox"
-	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_theme_constant_override("separation", 3)
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(vbox)
 
-	var align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT if is_left else HORIZONTAL_ALIGNMENT_RIGHT
+static func _pin_to_top(ctrl: Control, top: float) -> void:
+	ctrl.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	ctrl.offset_top = top
+	ctrl.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
-	var name_lbl: Label = Label.new()
-	name_lbl.name = "NameLabel"
-	name_lbl.text = "Fighter"
-	name_lbl.horizontal_alignment = align
-	name_lbl.add_theme_font_size_override("font_size", 21)
-	name_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	name_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.05, 0.96))
-	name_lbl.add_theme_constant_override("outline_size", 4)
-	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(name_lbl)
 
-	var weapon_lbl: Label = Label.new()
-	weapon_lbl.name = "WeaponLabel"
-	weapon_lbl.text = "Unarmed"
-	weapon_lbl.horizontal_alignment = align
-	weapon_lbl.add_theme_font_size_override("font_size", 13)
-	weapon_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	weapon_lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.05, 0.96))
-	weapon_lbl.add_theme_constant_override("outline_size", 3)
-	weapon_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(weapon_lbl)
-
-	return {
-		"panel": panel,
-		"style": style,
-		"name_label": name_lbl,
-		"weapon_label": weapon_lbl,
-	}
+## Name and weapon on a band of the faction's colour.
+func _create_versus_plate(is_left: bool) -> PanelContainer:
+	var plate: PanelContainer = PanelContainer.new()
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.position = VERSUS_LEFT_HOME if is_left else VERSUS_RIGHT_HOME
+	plate.size = VERSUS_PLATE_SIZE
+	plate.custom_minimum_size = VERSUS_PLATE_SIZE
+	var lines: VBoxContainer = TacticalUiTheme.column(0)
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	plate.add_child(lines)
+	for variation: StringName in [TacticalUiTheme.TEXT_BAND, TacticalUiTheme.TEXT_BAND_VALUE] as Array[StringName]:
+		var lbl: Label = TacticalUiTheme.label("", variation)
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if is_left else HORIZONTAL_ALIGNMENT_RIGHT
+		lbl.clip_text = true
+		lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		lines.add_child(lbl)
+	return plate
 
 
 func _build_versus_overlay() -> void:
@@ -2824,46 +2609,39 @@ func _build_versus_overlay() -> void:
 
 	_versus_band = ColorRect.new()
 	_versus_band.name = "VersusBand"
-	_versus_band.position = Vector2(0.0, 88.0)
-	_versus_band.size = Vector2(STAGE_WIDTH, 100.0)
-	_versus_band.color = Color(0.02, 0.028, 0.05, 0.62)
+	_versus_band.position = Vector2(0.0, VERSUS_LEFT_HOME.y - 16.0)
+	_versus_band.size = Vector2(STAGE_WIDTH, VERSUS_PLATE_SIZE.y + 32.0)
+	_versus_band.color = Color(TacticalUiTheme.SCRIM, 0.6)
 	_versus_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_versus_layer.add_child(_versus_band)
 
-	var left_info: Dictionary = _create_versus_plate(true)
-	_versus_left_panel = left_info["panel"] as PanelContainer
+	_versus_left_panel = _create_versus_plate(true)
 	_versus_left_panel.name = "VersusLeftPlate"
-	_versus_left_panel.position = VERSUS_LEFT_HOME
-	_versus_left_panel.size = VERSUS_PLATE_SIZE
 	_versus_layer.add_child(_versus_left_panel)
-	_versus_left_style = left_info["style"] as StyleBoxFlat
-	_versus_left_name_label = left_info["name_label"] as Label
-	_versus_left_weapon_label = left_info["weapon_label"] as Label
-
-	var right_info: Dictionary = _create_versus_plate(false)
-	_versus_right_panel = right_info["panel"] as PanelContainer
+	_versus_left_name_label = _versus_left_panel.get_child(0).get_child(0) as Label
+	_versus_left_weapon_label = _versus_left_panel.get_child(0).get_child(1) as Label
+	_versus_right_panel = _create_versus_plate(false)
 	_versus_right_panel.name = "VersusRightPlate"
-	_versus_right_panel.position = VERSUS_RIGHT_HOME
-	_versus_right_panel.size = VERSUS_PLATE_SIZE
 	_versus_layer.add_child(_versus_right_panel)
-	_versus_right_style = right_info["style"] as StyleBoxFlat
-	_versus_right_name_label = right_info["name_label"] as Label
-	_versus_right_weapon_label = right_info["weapon_label"] as Label
+	_versus_right_name_label = _versus_right_panel.get_child(0).get_child(0) as Label
+	_versus_right_weapon_label = _versus_right_panel.get_child(0).get_child(1) as Label
 
-	_versus_vs_label = Label.new()
+	_versus_vs_label = _over_board_label("vs", TacticalUiTheme.SIZE_TITLE)
 	_versus_vs_label.name = "VersusLabel"
-	_versus_vs_label.text = "VS"
-	_versus_vs_label.position = VERSUS_VS_HOME
-	_versus_vs_label.size = Vector2(120.0, 64.0)
-	_versus_vs_label.pivot_offset = Vector2(60.0, 32.0)
-	_versus_vs_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_versus_vs_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_versus_vs_label.add_theme_font_size_override("font_size", 44)
-	_versus_vs_label.add_theme_color_override("font_color", COLOR_XP_BRIGHT)
-	_versus_vs_label.add_theme_color_override("font_outline_color", Color(0.07, 0.03, 0.01, 0.98))
-	_versus_vs_label.add_theme_constant_override("outline_size", 9)
-	_versus_vs_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_versus_vs_label.size = Vector2(120.0, VERSUS_PLATE_SIZE.y)
+	_versus_vs_label.position = Vector2(0.5 * STAGE_WIDTH - 60.0, VERSUS_LEFT_HOME.y)
+	_versus_vs_label.pivot_offset = _versus_vs_label.size * 0.5
 	_versus_layer.add_child(_versus_vs_label)
+
+
+## Text right on the picture: light with a dark outline in every skin.
+static func _over_board_label(text: String, font_size: int) -> Label:
+	var lbl: Label = TacticalUiTheme.label(text, TacticalUiTheme.TEXT_OVER_BOARD)
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", TacticalUiTheme.text_size(font_size, TacticalUiTheme.FONT_BOLD))
+	lbl.add_theme_constant_override("outline_size", maxi(5, font_size / 4))
+	return lbl
 
 
 func _build_outro_overlay() -> void:
@@ -2878,325 +2656,56 @@ func _build_outro_overlay() -> void:
 	_outro_dim.name = "OutroDim"
 	_outro_dim.position = Vector2.ZERO
 	_outro_dim.size = Vector2(STAGE_WIDTH, STAGE_HEIGHT)
-	_outro_dim.color = Color(0.02, 0.025, 0.04, 0.50)
+	_outro_dim.color = Color(TacticalUiTheme.SCRIM, 0.4)
 	_outro_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_outro_layer.add_child(_outro_dim)
 
-	_outro_label = Label.new()
+	_outro_band = PanelContainer.new()
+	_outro_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_outro_layer.add_child(_outro_band)
+	_pin_to_top(_outro_band, OUTRO_TOP)
+	_outro_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_BAND)
 	_outro_label.name = "OutroLabel"
-	_outro_label.text = "VICTORY"
-	_outro_label.position = Vector2(0.0, 78.0)
-	_outro_label.size = Vector2(STAGE_WIDTH, 76.0)
-	_outro_label.pivot_offset = Vector2(STAGE_WIDTH * 0.5, 38.0)
-	_outro_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_outro_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_outro_label.add_theme_font_size_override("font_size", 48)
-	_outro_label.add_theme_color_override("font_color", COLOR_XP_BRIGHT)
-	_outro_label.add_theme_color_override("font_outline_color", Color(0.06, 0.03, 0.01, 0.98))
-	_outro_label.add_theme_constant_override("outline_size", 9)
-	_outro_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_outro_layer.add_child(_outro_label)
-
-	_outro_sub_label = Label.new()
-	_outro_sub_label.name = "OutroSubLabel"
-	_outro_sub_label.text = ""
-	_outro_sub_label.position = Vector2(0.0, 150.0)
-	_outro_sub_label.size = Vector2(STAGE_WIDTH, 30.0)
-	_outro_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_outro_sub_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_outro_sub_label.add_theme_font_size_override("font_size", 15)
-	_outro_sub_label.add_theme_color_override("font_color", Color("#fde68a"))
-	_outro_sub_label.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.02, 0.96))
-	_outro_sub_label.add_theme_constant_override("outline_size", 4)
-	_outro_sub_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_outro_layer.add_child(_outro_sub_label)
+	_outro_label.add_theme_font_size_override(
+		"font_size", TacticalUiTheme.text_size(TacticalUiTheme.SIZE_HEADING, TacticalUiTheme.FONT_HEADING)
+	)
+	_outro_band.add_child(_outro_label)
 
 
-func _build_unit_hud_card(is_left: bool) -> PanelContainer:
-	var card: PanelContainer = PanelContainer.new()
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var card_sb: StyleBoxFlat = StyleBoxFlat.new()
-	card_sb.bg_color = Color("#161d2b")
-	card_sb.border_color = Color("#4a3f28")
-	card_sb.set_border_width_all(1)
-	card_sb.set_corner_radius_all(4)
-	card_sb.content_margin_left = 10.0
-	card_sb.content_margin_right = 10.0
-	card_sb.content_margin_top = 7.0
-	card_sb.content_margin_bottom = 7.0
-	card.add_theme_stylebox_override("panel", card_sb)
-
-	var outer_hbox: HBoxContainer = HBoxContainer.new()
-	outer_hbox.add_theme_constant_override("separation", 8)
-	card.add_child(outer_hbox)
-
-	var faction_bar: ColorRect = ColorRect.new()
-	faction_bar.custom_minimum_size = Vector2(4.0, 0.0)
-	faction_bar.color = TacticalUiTheme.COLOR_PLAYER_BLUE if is_left else TacticalUiTheme.COLOR_ENEMY_CRIMSON
-
-	var body_vbox: VBoxContainer = VBoxContainer.new()
-	body_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body_vbox.add_theme_constant_override("separation", 4)
-
-	# Portrait medallion (portrait art with class-tinted monogram fallback)
-	var portrait_medallion: PanelContainer = PanelContainer.new()
-	portrait_medallion.name = "LeftPortraitMedallion" if is_left else "RightPortraitMedallion"
-	portrait_medallion.custom_minimum_size = Vector2(44.0, 44.0)
-	portrait_medallion.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	portrait_medallion.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	portrait_medallion.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var medallion_style: StyleBoxFlat = StyleBoxFlat.new()
-	medallion_style.bg_color = Color("#1d2638")
-	medallion_style.border_color = TacticalUiTheme.COLOR_BORDER_GOLD
-	medallion_style.set_border_width_all(2)
-	medallion_style.set_corner_radius_all(22)
-	medallion_style.content_margin_left = 2.0
-	medallion_style.content_margin_right = 2.0
-	medallion_style.content_margin_top = 2.0
-	medallion_style.content_margin_bottom = 2.0
-	portrait_medallion.add_theme_stylebox_override("panel", medallion_style)
-
-	var portrait_holder: Control = Control.new()
-	portrait_holder.custom_minimum_size = Vector2(40.0, 40.0)
-	portrait_holder.clip_contents = true
-	portrait_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait_medallion.add_child(portrait_holder)
-
-	var portrait_tex_rect: TextureRect = TextureRect.new()
-	portrait_tex_rect.name = "PortraitTexture"
-	portrait_tex_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	portrait_tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait_tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	portrait_tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	portrait_tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait_tex_rect.visible = false
-	portrait_holder.add_child(portrait_tex_rect)
-
-	var portrait_fallback_lbl: Label = Label.new()
-	portrait_fallback_lbl.name = "PortraitMonogram"
-	portrait_fallback_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
-	portrait_fallback_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	portrait_fallback_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	portrait_fallback_lbl.add_theme_font_size_override("font_size", 19)
-	portrait_fallback_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	portrait_fallback_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	portrait_fallback_lbl.text = "?"
-	portrait_holder.add_child(portrait_fallback_lbl)
-
-	if is_left:
-		_left_portrait_medallion = portrait_medallion
-		_left_portrait_texture = portrait_tex_rect
-		_left_portrait_fallback = portrait_fallback_lbl
-		_left_portrait_style = medallion_style
-	else:
-		_right_portrait_medallion = portrait_medallion
-		_right_portrait_texture = portrait_tex_rect
-		_right_portrait_fallback = portrait_fallback_lbl
-		_right_portrait_style = medallion_style
-
-	if is_left:
-		outer_hbox.add_child(faction_bar)
-		outer_hbox.add_child(portrait_medallion)
-		outer_hbox.add_child(body_vbox)
-	else:
-		outer_hbox.add_child(body_vbox)
-		outer_hbox.add_child(portrait_medallion)
-		outer_hbox.add_child(faction_bar)
-
-	# Row 1: Name + Class color trim swatch + Class
-	var identity_row: HBoxContainer = HBoxContainer.new()
-	identity_row.add_theme_constant_override("separation", 6)
-	body_vbox.add_child(identity_row)
-
-	var name_lbl: Label = Label.new()
-	name_lbl.text = "Fighter"
-	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_lbl.add_theme_font_size_override("font_size", 16)
-	name_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	identity_row.add_child(name_lbl)
-
-	var class_swatch: ColorRect = ColorRect.new()
-	class_swatch.custom_minimum_size = Vector2(6.0, 12.0)
-	class_swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	class_swatch.color = TacticalUiTheme.COLOR_BORDER_GOLD
-	class_swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	identity_row.add_child(class_swatch)
-
-	var class_lbl: Label = Label.new()
-	class_lbl.text = "Class"
-	class_lbl.add_theme_font_size_override("font_size", 12)
-	class_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	identity_row.add_child(class_lbl)
-
-	# Row 2: Weapon Icon + Weapon Name + Triangle/Effective badge
-	var weapon_row: HBoxContainer = HBoxContainer.new()
-	weapon_row.add_theme_constant_override("separation", 6)
-	body_vbox.add_child(weapon_row)
-
-	var weapon_icon: TextureRect = TextureRect.new()
-	weapon_icon.custom_minimum_size = Vector2(22.0, 22.0)
-	weapon_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	weapon_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	weapon_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	weapon_row.add_child(weapon_icon)
-
-	var weapon_lbl: Label = Label.new()
-	weapon_lbl.text = "Iron Sword"
-	weapon_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	weapon_lbl.add_theme_font_size_override("font_size", 13)
-	weapon_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	weapon_row.add_child(weapon_lbl)
-
-	var badge_lbl: Label = Label.new()
-	badge_lbl.visible = false
-	badge_lbl.add_theme_font_size_override("font_size", 11)
-	weapon_row.add_child(badge_lbl)
-
-	# Row 3: HP Bar (Strictly Emerald/Amber/Crimson — NEVER Blue!) + Large Numeric HP
-	var hp_row: HBoxContainer = HBoxContainer.new()
-	hp_row.add_theme_constant_override("separation", 10)
-	body_vbox.add_child(hp_row)
-
-	var hp_tag: Label = Label.new()
-	hp_tag.text = "HP"
-	hp_tag.add_theme_font_size_override("font_size", 12)
-	hp_tag.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	hp_row.add_child(hp_tag)
-
-	var hp_bar: ProgressBar = ProgressBar.new()
-	hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	hp_bar.custom_minimum_size = Vector2(0.0, 14.0)
-	hp_bar.show_percentage = false
-
-	var hp_bg: StyleBoxFlat = StyleBoxFlat.new()
-	hp_bg.bg_color = Color("#0a0e16")
-	hp_bg.border_color = Color("#4d4129")
-	hp_bg.set_border_width_all(1)
-	hp_bg.set_corner_radius_all(3)
-	hp_bar.add_theme_stylebox_override("background", hp_bg)
-
-	var hp_fill: StyleBoxFlat = StyleBoxFlat.new()
-	hp_fill.bg_color = COLOR_HP_EMERALD
-	hp_fill.set_corner_radius_all(2)
-	hp_bar.add_theme_stylebox_override("fill", hp_fill)
-	hp_row.add_child(hp_bar)
-
-	var hp_val_lbl: Label = Label.new()
-	hp_val_lbl.text = "20 / 20"
-	hp_val_lbl.custom_minimum_size = Vector2(72.0, 0.0)
-	hp_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	hp_val_lbl.add_theme_font_size_override("font_size", 17)
-	hp_val_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	hp_row.add_child(hp_val_lbl)
-
-	# Row 4: Compact HIT / DMG / CRIT strip
-	var stats_lbl: Label = Label.new()
-	stats_lbl.text = "HIT --   •   DMG --   •   CRIT --"
-	stats_lbl.add_theme_font_size_override("font_size", 12)
-	stats_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	body_vbox.add_child(stats_lbl)
-
-	if is_left:
-		_left_faction_bar = faction_bar
-		_left_class_swatch = class_swatch
-		_left_name_label = name_lbl
-		_left_class_label = class_lbl
-		_left_weapon_icon = weapon_icon
-		_left_weapon_label = weapon_lbl
-		_left_badge_label = badge_lbl
-		_left_hp_bar = hp_bar
-		_left_hp_fill = hp_fill
-		_left_hp_value_label = hp_val_lbl
-		_left_stats_label = stats_lbl
-	else:
-		_right_faction_bar = faction_bar
-		_right_class_swatch = class_swatch
-		_right_name_label = name_lbl
-		_right_class_label = class_lbl
-		_right_weapon_icon = weapon_icon
-		_right_weapon_label = weapon_lbl
-		_right_badge_label = badge_lbl
-		_right_hp_bar = hp_bar
-		_right_hp_fill = hp_fill
-		_right_hp_value_label = hp_val_lbl
-		_right_stats_label = stats_lbl
-
-	return card
-
-
-func _build_xp_strip(parent_vbox: VBoxContainer) -> void:
-	_xp_panel = PanelContainer.new()
+func _build_xp_strip(parent: VBoxContainer) -> void:
+	_xp_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_SLIM)
+	_xp_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_xp_panel.visible = false
-	var xp_sb: StyleBoxFlat = StyleBoxFlat.new()
-	xp_sb.bg_color = Color("#181e2c")
-	xp_sb.border_color = TacticalUiTheme.COLOR_BORDER_GOLD
-	xp_sb.set_border_width_all(1)
-	xp_sb.set_corner_radius_all(4)
-	xp_sb.content_margin_left = 12.0
-	xp_sb.content_margin_right = 12.0
-	xp_sb.content_margin_top = 6.0
-	xp_sb.content_margin_bottom = 6.0
-	_xp_panel.add_theme_stylebox_override("panel", xp_sb)
-	parent_vbox.add_child(_xp_panel)
+	var strip: StyleBox = TacticalUiTheme.box("slim")
+	for side: Side in [SIDE_TOP, SIDE_BOTTOM] as Array[Side]:
+		strip.set_content_margin(side, maxf(strip.get_margin(side), STRIP_PADDING))
+	_xp_panel.add_theme_stylebox_override("panel", strip)
+	parent.add_child(_xp_panel)
+	var rows: VBoxContainer = TacticalUiTheme.column(0)
+	_xp_panel.add_child(rows)
 
-	var xp_vbox: VBoxContainer = VBoxContainer.new()
-	xp_vbox.add_theme_constant_override("separation", 5)
-	_xp_panel.add_child(xp_vbox)
-
-	var xp_row: HBoxContainer = HBoxContainer.new()
-	xp_row.add_theme_constant_override("separation", 10)
-	xp_vbox.add_child(xp_row)
-
-	_xp_header_label = Label.new()
-	_xp_header_label.text = "Lv 1  •  +35 XP"
-	_xp_header_label.add_theme_font_size_override("font_size", 13)
-	_xp_header_label.add_theme_color_override("font_color", COLOR_XP_BRIGHT)
-	xp_row.add_child(_xp_header_label)
-
-	_xp_bar = ProgressBar.new()
-	_xp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_xp_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_xp_bar.custom_minimum_size = Vector2(0.0, 12.0)
-	_xp_bar.show_percentage = false
-
-	var xp_bg: StyleBoxFlat = StyleBoxFlat.new()
-	xp_bg.bg_color = Color("#0b0f18")
-	xp_bg.border_color = Color("#6e5723")
-	xp_bg.set_border_width_all(1)
-	xp_bg.set_corner_radius_all(3)
-	_xp_bar.add_theme_stylebox_override("background", xp_bg)
-
-	var xp_fill: StyleBoxFlat = StyleBoxFlat.new()
-	xp_fill.bg_color = COLOR_XP_GOLD
-	xp_fill.set_corner_radius_all(2)
-	_xp_bar.add_theme_stylebox_override("fill", xp_fill)
-	xp_row.add_child(_xp_bar)
-
-	_xp_value_label = Label.new()
-	_xp_value_label.text = "0 / 100"
-	_xp_value_label.custom_minimum_size = Vector2(64.0, 0.0)
+	var line: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_L)
+	rows.add_child(line)
+	_xp_name_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_STRONG)
+	line.add_child(_xp_name_label)
+	_xp_gain_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_NUMERIC_STRONG)
+	line.add_child(_xp_gain_label)
+	_xp_bar = TacticalUiTheme.gauge(TacticalUiTheme.SPACE_S, TacticalUiTheme.XP)
+	line.add_child(_xp_bar)
+	_xp_value_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_NUMERIC_STRONG)
+	_xp_value_label.custom_minimum_size.x = TacticalUiTheme.text_width("100/100", TacticalUiTheme.TEXT_NUMERIC_STRONG)
 	_xp_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_xp_value_label.add_theme_font_size_override("font_size", 13)
-	_xp_value_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	xp_row.add_child(_xp_value_label)
+	line.add_child(_xp_value_label)
 
-	_level_up_row = VBoxContainer.new()
+	_level_up_row = HFlowContainer.new()
+	_level_up_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_level_up_row.visible = false
-	_level_up_row.add_theme_constant_override("separation", 4)
-	xp_vbox.add_child(_level_up_row)
-
-	_level_up_badge_label = Label.new()
-	_level_up_badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_level_up_badge_label.add_theme_font_size_override("font_size", 14)
-	_level_up_badge_label.add_theme_color_override("font_color", COLOR_XP_BRIGHT)
-	_level_up_row.add_child(_level_up_badge_label)
-
-	_level_up_chips_flow = HFlowContainer.new()
-	_level_up_chips_flow.alignment = FlowContainer.ALIGNMENT_CENTER
-	_level_up_chips_flow.add_theme_constant_override("h_separation", 6)
-	_level_up_chips_flow.add_theme_constant_override("v_separation", 4)
-	_level_up_row.add_child(_level_up_chips_flow)
+	_level_up_row.add_theme_constant_override("h_separation", TacticalUiTheme.SPACE_L)
+	_level_up_row.add_theme_constant_override("v_separation", 0)
+	rows.add_child(_level_up_row)
+	_level_up_row.add_child(TacticalUiTheme.label("Level up", TacticalUiTheme.TEXT_SUBHEADING))
+	_level_up_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_NUMERIC_STRONG)
+	_level_up_row.add_child(_level_up_label)
 
 
 # ---------------------------------------------------------------------------
@@ -3206,15 +2715,10 @@ func _build_xp_strip(parent_vbox: VBoxContainer) -> void:
 func _spawn_popup(text: String, origin: Vector2, color: Color, font_size: int = 24) -> void:
 	if _popup_layer == null or not is_inside_tree():
 		return
-	var lbl: Label = Label.new()
-	lbl.text = text
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var lbl: Label = _over_board_label(text, font_size)
 	lbl.custom_minimum_size = Vector2(200.0, 32.0)
 	lbl.position = Vector2(origin.x - 100.0, origin.y - 16.0)
-	lbl.add_theme_font_size_override("font_size", font_size)
 	lbl.add_theme_color_override("font_color", color)
-	lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.10, 0.96))
-	lbl.add_theme_constant_override("outline_size", 5)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_popup_layer.add_child(lbl)
 
@@ -3240,6 +2744,7 @@ func _show_crit_banner(text: String) -> void:
 	if _crit_banner == null or _crit_banner_label == null:
 		return
 	_crit_banner_label.text = text
+	_crit_banner.reset_size()
 	_crit_banner.visible = true
 
 
@@ -3248,15 +2753,14 @@ func _hide_crit_banner() -> void:
 		_crit_banner.visible = false
 
 
-func _show_skill_banner(text: String, is_cyan: bool) -> void:
+func _show_skill_banner(text: String, is_heal: bool) -> void:
 	if _skill_banner == null or _skill_banner_label == null:
 		return
-	var col: Color = COLOR_SKILL_CYAN if is_cyan else COLOR_SKILL_GOLD
 	_skill_banner_label.text = text
-	_skill_banner_label.add_theme_color_override("font_color", col)
-	var sb: StyleBoxFlat = _skill_banner.get_theme_stylebox("panel") as StyleBoxFlat
-	if sb != null:
-		sb.border_color = col
+	_skill_banner_label.add_theme_color_override(
+		"font_color", TacticalUiTheme.GREEN if is_heal else TacticalUiTheme.HEADING
+	)
+	_skill_banner.reset_size()
 	_skill_banner.visible = true
 
 
@@ -3265,22 +2769,19 @@ func _hide_skill_banner() -> void:
 		_skill_banner.visible = false
 
 
-func _flash_skill_banner(text: String, is_cyan: bool, duration: float) -> void:
+func _flash_skill_banner(text: String, is_heal: bool, duration: float) -> void:
 	if _skip_requested:
 		return
-	_show_skill_banner(text, is_cyan)
+	_show_skill_banner(text, is_heal)
 	await _wait_seconds(duration)
 	_hide_skill_banner()
 
 
-func _show_terrain_banner(text: String, is_fire: bool) -> void:
+func _show_terrain_banner(text: String) -> void:
 	if _terrain_banner == null or _terrain_banner_label == null:
 		return
 	_terrain_banner_label.text = text
-	_terrain_banner_label.add_theme_color_override("font_color", Color("#fed7aa") if is_fire else Color("#fde68a"))
-	var sb: StyleBoxFlat = _terrain_banner.get_theme_stylebox("panel") as StyleBoxFlat
-	if sb != null:
-		sb.border_color = COLOR_TERRAIN_EMBER if is_fire else TacticalUiTheme.COLOR_ACCENT_GOLD
+	_terrain_banner.reset_size()
 	_terrain_banner.visible = true
 
 
@@ -3597,7 +3098,7 @@ static func _get_magic_color(weapon_id: String) -> Color:
 
 static func _get_impact_burst_color(vfx_hint: String, did_crit: bool) -> Color:
 	if did_crit:
-		return COLOR_XP_BRIGHT
+		return COLOR_POPUP_CRIT
 	var lower: String = vfx_hint.to_lower()
 	if lower.contains("dark") or lower.contains("shadow") or lower.contains("flux"):
 		return Color("#c084fc")
@@ -3616,34 +3117,21 @@ static func _resolve_skill_name(skill_id: String, registry: DataRegistry) -> Str
 	return "Skill"
 
 
-static func _format_terrain_pill(terrain_id: String, registry: DataRegistry) -> String:
-	if registry != null and terrain_id != "":
-		var tdef: TerrainDef = registry.get_terrain(terrain_id)
-		if tdef != null and tdef.name != "":
-			var bonus: String = ""
-			if tdef.def > 0 or tdef.avoid > 0:
-				bonus = " (DEF+%d AVO+%d)" % [tdef.def, tdef.avoid]
-			return "%s%s" % [tdef.name.to_upper(), bonus]
-	if terrain_id != "":
-		return terrain_id.replace("_", " ").to_upper()
-	return "PLAINS"
+static func _terrain_name(terrain_id: String, registry: DataRegistry) -> String:
+	var terrain: TerrainDef = registry.get_terrain(terrain_id) if registry != null and terrain_id != "" else null
+	if terrain != null and terrain.name != "":
+		return terrain.name
+	return terrain_id.replace("_", " ").capitalize() if terrain_id != "" else "Plains"
 
 
 static func _format_terrain_change_banner(old_tid: String, new_tid: String, registry: DataRegistry) -> String:
 	if new_tid == "burning_forest":
-		return "FOREST IGNITED!"
+		return "Forest ignited"
 	if new_tid == "scorched_earth":
-		return "GROUND SCORCHED!"
+		return "Ground scorched"
 	if new_tid == "rubble":
-		if old_tid == "fort":
-			return "FORT CRUMBLED TO RUBBLE!"
-		return "TERRAIN SHATTERED!"
-	var new_name: String = new_tid.replace("_", " ").to_upper()
-	if registry != null:
-		var tdef: TerrainDef = registry.get_terrain(new_tid)
-		if tdef != null and tdef.name != "":
-			new_name = tdef.name.to_upper()
-	return "TERRAIN SHIFTED: %s!" % new_name
+		return "Fort crumbled to rubble" if old_tid == "fort" else "Terrain shattered"
+	return "Terrain is now %s" % _terrain_name(new_tid, registry)
 
 
 static func _extract_event_tile_pos(event: Dictionary) -> Vector2i:
@@ -3794,8 +3282,8 @@ class _ArenaBackdrop extends Control:
 			sky_mid = Color("#4a729c")
 			sky_low = Color("#a8c7e0")
 
-		_draw_vertical_gradient(Rect2(0.0, 0.0, w, HORIZON_Y * 0.56), sky_top, sky_mid, 10)
-		_draw_vertical_gradient(Rect2(0.0, HORIZON_Y * 0.56, w, HORIZON_Y * 0.48), sky_mid, sky_low, 10)
+		_draw_vertical_gradient(Rect2(0.0, 0.0, w, HORIZON_Y * 0.56), sky_top, sky_mid)
+		_draw_vertical_gradient(Rect2(0.0, HORIZON_Y * 0.56, w, HORIZON_Y * 0.48), sky_mid, sky_low)
 
 		# Subtle sun / glow orb near horizon
 		var sun_col: Color = Color(1.0, 0.58, 0.22, 0.28) if has_fire else Color(1.0, 0.94, 0.78, 0.22)
@@ -3824,8 +3312,7 @@ class _ArenaBackdrop extends Control:
 		_draw_vertical_gradient(
 			Rect2(0.0, HORIZON_Y - 12.0, w, 24.0),
 			Color(sky_low.r, sky_low.g, sky_low.b, 0.0),
-			Color(sky_low.r, sky_low.g, sky_low.b, 0.24),
-			5
+			Color(sky_low.r, sky_low.g, sky_low.b, 0.24)
 		)
 
 		# 5. Collateral Terrain Change Glow Pulse
@@ -3847,12 +3334,16 @@ class _ArenaBackdrop extends Control:
 			_draw_floor_shadow(_right_shadow_x, GROUND_Y + 2.0, _right_shadow_lift)
 
 
-	func _draw_vertical_gradient(rect: Rect2, top_col: Color, bot_col: Color, bands: int) -> void:
-		var step_h: float = rect.size.y / float(maxi(1, bands))
-		for i: int in range(bands):
-			var t: float = float(i) / float(maxi(1, bands - 1))
-			var col: Color = top_col.lerp(bot_col, t)
-			draw_rect(Rect2(rect.position.x, rect.position.y + float(i) * step_h, rect.size.x, step_h + 1.0), col)
+	## One quad with per-vertex colours: overlapping bands showed as dark lines when translucent.
+	func _draw_vertical_gradient(rect: Rect2, top_col: Color, bot_col: Color) -> void:
+		if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+			return
+		var right: Vector2 = Vector2(rect.size.x, 0.0)
+		var down: Vector2 = Vector2(0.0, rect.size.y)
+		draw_polygon(
+			PackedVector2Array([rect.position, rect.position + right, rect.end, rect.position + down]),
+			PackedColorArray([top_col, top_col, bot_col, bot_col])
+		)
 
 
 	func _draw_distant_horizon(w: float, has_fire: bool, has_desert: bool, has_fort: bool, has_mountain: bool) -> void:
@@ -4049,7 +3540,7 @@ class _ArenaBackdrop extends Control:
 			"bridge":
 				# Timber bridge deck over shimmering deep-blue water
 				var deck_h: float = rect.size.y * 0.64
-				_draw_vertical_gradient(Rect2(rect.position.x, rect.position.y, rect.size.x, deck_h), Color("#a27446"), Color("#6d4928"), 6)
+				_draw_vertical_gradient(Rect2(rect.position.x, rect.position.y, rect.size.x, deck_h), Color("#a27446"), Color("#6d4928"))
 				# Plank seams
 				var plank_step: float = 30.0
 				var px: float = rect.position.x + 12.0
@@ -4060,14 +3551,14 @@ class _ArenaBackdrop extends Control:
 				draw_rect(Rect2(rect.position.x, rect.position.y + deck_h - 4.0, rect.size.x, 6.0), Color("#472e18"))
 				# Flowing blue water beneath bridge
 				var water_rect: Rect2 = Rect2(rect.position.x, rect.position.y + deck_h + 2.0, rect.size.x, rect.size.y - deck_h)
-				_draw_vertical_gradient(water_rect, Color("#1f5e99"), Color("#123963"), 5)
+				_draw_vertical_gradient(water_rect, Color("#1f5e99"), Color("#123963"))
 				for r_idx: int in range(6):
 					var rx: float = rect.position.x + fmod(float(r_idx) * 68.0 + _time * 24.0, rect.size.x - 24.0)
 					var ry: float = water_rect.position.y + 8.0 + float(r_idx % 3) * 9.0
 					draw_line(Vector2(rx, ry), Vector2(rx + 26.0, ry), Color(0.68, 0.88, 1.0, 0.42), 2.0)
 				return
 			"water":
-				_draw_vertical_gradient(rect, Color("#2c74b8"), Color("#153d69"), 8)
+				_draw_vertical_gradient(rect, Color("#2c74b8"), Color("#153d69"))
 				for w_idx: int in range(9):
 					var wx: float = rect.position.x + fmod(float(w_idx) * 52.0 + _time * 18.0, rect.size.x - 30.0)
 					var wy: float = rect.position.y + 14.0 + float(w_idx % 4) * 20.0
@@ -4091,7 +3582,7 @@ class _ArenaBackdrop extends Control:
 			_:
 				pass
 
-		_draw_vertical_gradient(rect, top_col, bot_col, 8)
+		_draw_vertical_gradient(rect, top_col, bot_col)
 
 		# Stylized terrain surface details
 		match tid:
@@ -4824,25 +4315,17 @@ class _CinematicBackdrop extends Control:
 		# Dark cinematic tint over the art so the framed theatre panel pops
 		draw_rect(Rect2(0.0, 0.0, w, h), Color(0.02, 0.03, 0.06, 0.44), true)
 
-		# Top/bottom readability gradient bands
-		var bands: int = 14
-		for i: int in range(bands):
-			var t0: float = float(i) / float(bands)
-			var t1: float = float(i + 1) / float(bands)
-			var top_a: float = (1.0 - t0) * (1.0 - t0) * 0.46
-			var bot_a: float = t0 * t0 * 0.52
-			draw_rect(Rect2(0.0, floorf(t0 * h), w, ceilf((t1 - t0) * h) + 1.0), Color(0.01, 0.015, 0.03, maxf(top_a, bot_a)), true)
+		# Top/bottom readability gradient
+		var alphas: PackedFloat32Array = PackedFloat32Array()
+		for i: int in range(15):
+			var t: float = float(i) / 14.0
+			alphas.append(maxf((1.0 - t) * (1.0 - t) * 0.46, t * t * 0.52))
+		TacticalUiTheme.draw_alpha_gradient(self, Rect2(0.0, 0.0, w, h), Color(0.01, 0.015, 0.03), alphas, true)
 
 		# Pillar fade at left/right edges
-		var cols: int = 12
-		var side_w: float = w * 0.15
-		for i: int in range(cols):
-			var f: float = float(i) / float(cols)
-			var side_a: float = (1.0 - f) * (1.0 - f) * 0.44
-			var cw: float = side_w / float(cols)
-			var col: Color = Color(0.01, 0.015, 0.028, side_a)
-			draw_rect(Rect2(float(i) * cw, 0.0, cw + 1.0, h), col, true)
-			draw_rect(Rect2(w - float(i + 1) * cw, 0.0, cw + 1.0, h), col, true)
+		TacticalUiTheme.draw_edge_vignette(
+			self, Rect2(0.0, 0.0, w, h), Color(0.01, 0.015, 0.028), 0.44, Vector2(w * 0.15, 0.0)
+		)
 
 		# Slim cinematic letterbox bars
 		var bar_h: float = clampf(h * 0.055, 18.0, 40.0)
@@ -4860,16 +4343,6 @@ class _StageVignette extends Control:
 		var h: float = size.y
 		if w <= 1.0 or h <= 1.0:
 			return
-		var steps: int = 8
-		var edge_w: float = w * 0.16
-		var edge_h: float = h * 0.20
-		var w_step: float = edge_w / float(steps)
-		var h_step: float = edge_h / float(steps)
-		for i: int in range(steps):
-			var f: float = 1.0 - float(i) / float(steps)
-			var alpha: float = f * f * 0.24
-			var vcol: Color = Color(0.01, 0.015, 0.03, alpha)
-			draw_rect(Rect2(float(i) * w_step, 0.0, w_step + 1.0, h), vcol, true)
-			draw_rect(Rect2(w - float(i + 1) * w_step, 0.0, w_step + 1.0, h), vcol, true)
-			draw_rect(Rect2(0.0, float(i) * h_step, w, h_step + 1.0), vcol, true)
-			draw_rect(Rect2(0.0, h - float(i + 1) * h_step, w, h_step + 1.0), vcol, true)
+		TacticalUiTheme.draw_edge_vignette(
+			self, Rect2(0.0, 0.0, w, h), Color(0.01, 0.015, 0.03), 0.24, Vector2(w * 0.16, h * 0.20)
+		)

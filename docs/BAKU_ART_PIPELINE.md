@@ -59,7 +59,9 @@ Props are instantiated by `TerrainProps` (`src/view/terrain_props.gd`) inside ea
 - **QA:** Render a 4-angle contact sheet (`Hero 3/4`, `Front`, `Rear`, `Tactical Top`) to `/tmp/baku_qa/sheet_mini_<key>.png`.
 
 ### Character-Specific Minis & Class Coverage
-`UnitView._resolve_mini_key()` prefers `mini_<character_id>.glb` while the unit is in its starting class, then `mini_<active_class_id>.glb`, then the `MINI_CLASS_FALLBACKS` table, and finally the 2D billboard. All 37 roster/named characters have character-specific minis (`tools/baku/build_chars_*.js`), and all 20 classes have a class mini (the 4 previously-missing classes — `berserker`, `ironbreaker`, `goblin_shaman`, `frost_warden` — are built by `build_chars_trials_classes.js`). Character minis follow the same budgets/grounding/facing contract as class minis; the generic class scripts remain the fallback for class changes.
+`UnitView._resolve_mini_key()` prefers the unit's own figure, `mini_<key>.glb`, while the unit is in its starting class (key = `model_id` of the map spawn, else `model_id` of the character, else the character id; see DATA_SCHEMAS.md), then `mini_<active_class_id>.glb`, then the `MINI_CLASS_FALLBACKS` table, and finally the 2D billboard. All 37 roster/named characters have character-specific minis (`tools/baku/build_chars_*.js`), and all 20 classes have a class mini (the 4 previously-missing classes — `berserker`, `ironbreaker`, `goblin_shaman`, `frost_warden` — are built by `build_chars_trials_classes.js`). Character minis follow the same budgets/grounding/facing contract as class minis; the generic class scripts remain the fallback for class changes.
+
+All 76 miniatures are now built in plain Python with the parts kit `tools/mini_mesh/kit.py`, one script `tools/mini_mesh/build_<name>.py` per figure (the eight classes of the new recruits share the script of their character). `build_wyvern_rider.py` takes the wyvern from the present `.glb` and builds the rider. The scripts in the tables below made the former figures; running them would overwrite the present ones.
 
 | Script | Minis |
 | :--- | :--- |
@@ -81,6 +83,8 @@ All 56 miniatures were subsequently rebuilt through 28 parallel iteration module
 ---
 
 ## 3. 3D-Rendered 2D Item & HUD Icons (`assets/icons/icon_<id>.png`)
+
+> The game now shows painted icons on a shared enamel plate (`tools/item_icons/compose.py`). This section describes the former rendered ones; running these scripts overwrites the painted icons.
 
 `IconLibrary` (`src/ui/icon_library.gd`) automatically discovers `res://assets/icons/icon_<item_id>.png` with zero GDScript edits. All **69** bundled icons (item icons, category fallbacks, class-emblem badges, HUD badges, Grand Armory and Nightwatch items) are rendered through Baku; the old 32/64px flat SVG icons are superseded.
 

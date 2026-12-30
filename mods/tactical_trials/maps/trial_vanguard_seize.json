@@ -1,6 +1,7 @@
 {
   "id": "trial_vanguard_seize",
   "name": "Trial III - Vanguard Seize",
+  "order": 3,
   "width": 18,
   "height": 14,
   "default_terrain": "plains",
@@ -339,12 +340,11 @@
       "display_name": "Sentinel Kael"
     },
     {
-      "unit_id": "seize_lyra",
-      "character_id": "lyra",
+      "unit_id": "seize_silvan",
+      "character_id": "silvan",
       "faction": "player",
       "x": 1,
-      "y": 10,
-      "display_name": "Lyra"
+      "y": 10
     },
     {
       "unit_id": "seize_maren",
@@ -380,11 +380,11 @@
     },
     {
       "unit_id": "seize_cav",
-      "character_id": "cavalier_1",
+      "character_id": "brigand_1",
       "faction": "enemy",
       "x": 13,
       "y": 3,
-      "display_name": "Keep Outrider"
+      "display_name": "Keep Axeman"
     },
     {
       "unit_id": "seize_south_archer",
@@ -475,7 +475,7 @@
       "speaker": "Rowan",
       "portrait_id": "portrait_rowan",
       "side": "left",
-      "text": "Two ways across the river: run the burning forest, or storm the south bridge. Maren, burn a gap in that palisade. Lyra, watch our rear.",
+      "text": "Two ways across the river: run the burning forest, or storm the south bridge. Maren, burn a gap in that palisade. Silvan, watch our rear.",
       "title": "",
       "subtitle": "",
       "background": "ember_vale"
@@ -486,6 +486,16 @@
       "portrait_id": "portrait_maren",
       "side": "right",
       "text": "Give me a clear shot from the bridge and the palisade goes up. After that, Thorne's knight guards the gate; crack the walls around him or slip past onto the fort.",
+      "title": "",
+      "subtitle": "",
+      "background": "ember_vale"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Silvan",
+      "portrait_id": "portrait_silvan",
+      "side": "left",
+      "text": "The rear is mine, and so is the tempo. Keep close to me, and you'll hit harder than you have any right to.",
       "title": "",
       "subtitle": "",
       "background": "ember_vale"

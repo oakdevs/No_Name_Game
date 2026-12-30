@@ -52,8 +52,8 @@ proposal and is not implemented.
   composition, reinforcement timing, turn limits, or rewards. Per-map
   modifiers are still absent.
 - **AI is stronger but still narrow.** It paths around walls/rivers and
-  handles guard release, seize routing, and low-HP healing, but never swaps
-  weapons, trades, changes class, or attacks terrain; guards still prefer
+  handles guard release, seize routing, low-HP healing, swapping to a bag
+  weapon, and breaking walls, but never trades or changes class; guards still prefer
   holding their post even when out-ranged by 2-range attackers (unless they are
   the last living unit of their faction).
 - **Fog of war is a simple uniform radius.** Sight is a 5-tile Manhattan
@@ -102,10 +102,10 @@ briefings, cutscenes, a reinforcement clock, and no fog of war.
 - **Intent:** short decapitation strike (~3-7 turns); road lane (y=6) reaches
   the boss line on turn 1 and strikes on turn 2.
 - **Key decision:** Thorne (`trial_commander`: armored knight,
-  `vanguard_stance`, `guard` AI, 32 HP, high DEF) takes 0 damage from Lyra's
-  bow and little from plain swords. Sentinel Kael's `armorslayer` + Maren's
-  fire are the reliable answer; Lyra's SPD 11 doubles axe reavers; sword vs.
-  axe triangle rewards Kael screening. Over-commit and the turn-2 flank
+  `vanguard_stance`, `guard` AI, 32 HP, high DEF) takes little from plain
+  swords, Ishiro's included. Sentinel Kael's `armorslayer` + Maren's
+  fire are the reliable answer; Ishiro is strongest when the escorts
+  come to him; sword vs. axe triangle rewards screening with him or Kael. Over-commit and the turn-2 flank
   cavalier hits the backline.
 - **Tuning:** flank trimmed to one `cavalier_1` (`blitz_flank_1`) after playtest
   showed 2 flank units + 3 escorts caused 75% losses. Briefing calls out both
@@ -121,9 +121,10 @@ briefings, cutscenes, a reinforcement clock, and no fog of war.
   `armorslayer`; Lyra uses high SPD/avoid to double axes/cavalry; Maren covers
   the second gate tile and fires over walls. Rotating wounded units onto the
   spare fort often beats greedy attacks.
-- **Waves:** initial brigand + archer; turn-1 `cavalier_1`; turn-2 mage
+- **Waves:** initial archer + Dolgrim, who comes up behind the raiders and shoots
+  the cracked wall open; turn-1 `cavalier_1`; turn-2 mage
   "Highland Hexer" (bypasses physical DEF); turn-3 escalation of
-  `trial_reaver` + archer + cavalry rearguard. All defense-fantasy classes
+  `trial_reaver`, a marksman on the cliff and a raider. All defense-fantasy classes
   (axe/lance/bow/magic) appear. Earlier initial-3 + 1+2+2 waves gave only 1/8
   auto wins; trimming early waves keeps the 4-turn hold tense but winnable.
 - **Failure modes:** blocking only one gate tile, ignoring the mage, failing to
@@ -139,7 +140,7 @@ briefings, cutscenes, a reinforcement clock, and no fog of war.
 - **Layout:** river at x=8 with two single-tile bridges:
   - **North bridge (8,3):** exit crosses a 3x3 `burning_forest` band
     (x=10..12, y=2..4): cost 2/tile for infantry, -15% max HP at phase start;
-    `Keep Outrider` waits near the exit.
+    `Keep Axeman` waits near the exit.
   - **South bridge (8,9):** road approach blocked by a 3-tile barricade
     palisade at (10,8..10). Maren's `fire_tome` from range 2 ignites a
     barricade instantly into scorched earth; axes/siege weapons can break them
@@ -152,7 +153,7 @@ briefings, cutscenes, a reinforcement clock, and no fog of war.
 - **Reinforcements:** turn 2 west-edge riders/raider behind the squad
   (`(0,1)`, `(0,13)`); turn 4 keep executioner + archer.
 - **Failure modes:** dithering at the river until waves pile up, exposing
-  Maren/Lyra in burning forest, or grinding the boss instead of using tempo.
+  Maren/Silvan in burning forest, or grinding the boss instead of using tempo.
 - **Assumption:** Pathfinder connectivity is measured on initial terrain
   (barricades/cracked walls are obstacles), so destruction is a speed play.
   Normal auto-playtest: 6/8 wins (75%); left unchanged.
@@ -239,17 +240,17 @@ briefings, cutscenes, a reinforcement clock, and no fog of war.
     `BattleHud.update_objective` shows a "FOG OF WAR" tag while fog is active.
   - `nightwatch_campaign` (load_order 50, depends only on `base`) adds two fog
     `defeat_boss` maps and new content:
-    - `dusk_marsh` (18x14): 4 players (Seren, Draven, Rowan, Maren) vs.
+    - `dusk_marsh` (18x14): 5 players (Seren, Draven, Rowan, Maren, Corvin) vs.
       8 initial enemies + 8 reinforcements on enemy turns 2 and 3 (16 total);
       boss `marsh_boss` ("Dusk Warden Vael", `knight_boss` class).
-    - `shadow_citadel` (20x16): 4 players vs. 7 initial + 3 reinforcements on
+    - `shadow_citadel` (20x16): 5 players vs. 7 initial + 3 reinforcements on
       turns 2 and 3 (10 total); boss `citadel_veil_queen` ("Veil Queen").
     - New classes: `night_ranger` (bow/sword, MOV 6, SPD 11),
       `lantern_warden` (lance/tome), `veil_queen` (tome/sword). New characters:
-      `seren`, `draven`, `veil_queen`. New skills: `night_stalker`,
-      `lantern_ward`, `veil_curse`, `shadow_step`. New items: `moonlit_bow`,
-      `lantern_spear`, `dusk_tome`, `starlight_tome`, `shadow_cloak`,
-      `moon_herb`. Both maps have full cutscene trios and backdrops.
+      `seren`, `draven`, `veil_queen`, `neris`. New skills: `night_stalker`,
+      `lantern_ward`, `veil_curse`, `shadow_step`, `wisplight`. New items:
+      `moonlit_bow`, `lantern_spear`, `dusk_tome`, `starlight_tome`,
+      `witch_lantern`, `shadow_cloak`, `moon_herb`. Both maps have full cutscene trios and backdrops.
 - **AI upgrades (`src/core/ai_controller.gd`):**
   - Path-aware routing: Dijkstra distance fields over terrain movement costs
     and hostility blockers toward tiles in weapon range (or adjacent to
@@ -298,7 +299,7 @@ briefings, cutscenes, a reinforcement clock, and no fog of war.
   evaluate board/minimap dimming or human scouting fun.
 - **Fog risks:** uniform Manhattan radius 5 ignores terrain/height/class and
   line of sight; enemy AI is not blinded by fog while player targeting is, so
-  fog is an asymmetric player handicap. `dusk_marsh` also fields 16 enemies
+  fog is an asymmetric player handicap. `dusk_marsh` also fields 15 enemies
   across two turn-2/3 waves, making it the harder fog endurance test.
 - **Rank thresholds interact oddly with map length/content.** S requires
   0 deaths AND <=7 turns; A triggers on 0 deaths OR <=10 turns; B on <=1 death
@@ -337,8 +338,27 @@ briefings, cutscenes, a reinforcement clock, and no fog of war.
 
 ## 8. Validation & Assumptions
 
-- `tactical_trials` depends only on `base`, uses base terrains/classes/skills and existing portrait/backdrop keys, and uses unique `trial_*` IDs so it loads alongside all other packs with zero errors.
+- `tactical_trials` depends only on `base`, uses base terrains, base classes/skills plus its own blade master, bard and siege engineer, and existing portrait/backdrop keys, and uses unique `trial_*` IDs so it loads alongside all other packs with zero errors.
 - `tests/test_tactical_trials_pack.gd` asserts zero registry errors, manifest fields, per-map schema/objective/reinforcement/cutscene contracts, spawn passability, setup counts/objective summaries, reinforcement scheduling, Pathfinder seize reachability within 8 turns, bounded AI smoke runs, and this document's existence.
 - Loader gap still present: `DataRegistry.load_all()` validates top-level spawn passability but not reinforcement spawn-tile passability/occupancy at load time; the trial and Nightwatch pack tests cover those at the pack level.
 - Playtest figures are AI-vs-AI (`playtest_sim.gd`, `auto` policy, Normal difficulty); human results vary, especially with fog scouting or survival play. `tools/playtest/latest_results.json` and `REPORT.md` both reflect the final wave-3 snapshot (8 packs, 14 maps, 112 runs: 63 wins / 49 losses / 0 timeouts / 0 failed commands).
 - Unimplemented items in §7 are proposals only and are not claimed to exist in engine code.
+
+## 9. Classes of the Second Cast
+
+Each has one job on the board that no other class has:
+
+- **Rogue** (Corvin, `dusk_marsh`): strikes and slips a tile back out of reach.
+- **Blade master** (Ishiro, `trial_blitz`): wins on the counter, stronger when attacked than when attacking.
+- **Dragoon** (Vargan, enemy, `frostspire_pass`): crosses water, walls and cliffs on foot and hits harder from height.
+- **War monk** (Brother Oswin, `demo_skirmish`): heals the allies beside him by landing hits.
+- **Bard** (Silvan, `trial_vanguard_seize`): strengthens his neighbours just by standing there; his action stays free.
+- **Alchemist** (Fizzik, enemy, `highland_fortress`): every hit splashes the foes beside the target; punishes clumping.
+- **Beast tamer** (Torgal, enemy, `desert_canyon`): each hit adds a bite that armor does not stop.
+- **Siege engineer** (Dolgrim, enemy, `trial_last_stand`): breaks walls from 3-4 tiles away and digs in on the rubble.
+
+No map holds more than one unit more than before, the recruit: on `dusk_marsh`, `ember_vale`,
+`desert_canyon`, `highland_fortress`, `glacier_keep`, `border_citadel`, `armory_trials` and
+`shadow_citadel` one joins, and one or two enemies who were there anyway got a stronger kind, a better
+post or orders to attack, so that the map stays as hard as it was. On `demo_skirmish`, `trial_blitz` and
+`trial_vanguard_seize` the recruit stands in for Talia or Lyra, who play on the other maps.

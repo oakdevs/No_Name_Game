@@ -2,7 +2,7 @@
   "siphon_blade": {
     "id": "siphon_blade",
     "name": "Siphon Blade",
-    "description": "Restores 4 HP on every landed attack.",
+    "description": "When you attack, each hit restores 4 HP.",
     "trigger": "on_hit",
     "conditions": [
       { "type": "is_attacker" }
@@ -14,7 +14,7 @@
   "battle_frenzy": {
     "id": "battle_frenzy",
     "name": "Battle Frenzy",
-    "description": "Heals 6 HP and gains +15 bonus Job XP upon defeating a foe.",
+    "description": "When you attack and defeat a foe, restores 6 HP and gives +15 Job XP.",
     "trigger": "on_kill",
     "conditions": [
       { "type": "is_attacker" }
@@ -44,6 +44,19 @@
     ],
     "effects": [
       { "stat": "heal_hp", "op": "add", "value": 3 }
+    ]
+  },
+  "bell_ward": {
+    "id": "bell_ward",
+    "name": "Bell Ward",
+    "description": "+20 Avoid when defending beside at least 1 ally.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" },
+      { "type": "adjacent_ally_count_gte", "value": 1 }
+    ],
+    "effects": [
+      { "stat": "avoid", "op": "add", "value": 20 }
     ]
   }
 }

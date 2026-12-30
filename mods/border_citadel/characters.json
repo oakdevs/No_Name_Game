@@ -4,6 +4,7 @@
     "name": "Captain Halen",
     "faction": "ally",
     "starting_class_id": "paladin",
+    "duel_style": "sword",
     "stat_mods": {
       "hp": 3,
       "str": 1,
@@ -55,6 +56,24 @@
     "starting_bag": ["vulnerary"],
     "portrait_id": "portrait_wall_archer",
     "sprite_id": "unit_wall_archer",
+    "ai_profile": "ranged"
+  },
+  "akane": {
+    "id": "akane",
+    "name": "Akane",
+    "faction": "player",
+    "starting_class_id": "shrine_guardian",
+    "stat_mods": {
+      "mag": 1,
+      "lck": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "heal_staff"
+    },
+    "starting_bag": ["wind_tome"],
+    "portrait_id": "portrait_akane",
+    "sprite_id": "unit_akane",
     "ai_profile": "ranged"
   }
 }

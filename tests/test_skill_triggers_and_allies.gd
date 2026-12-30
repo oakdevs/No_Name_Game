@@ -734,6 +734,7 @@ func _test_player_class_change_gating(t: TestContext) -> void:
 		"vanguard", "cavalier", "archer", "mage", "knight", "brigand",
 		"paladin", "ironbreaker", "berserker", "dark_mage", "wyvern_rider",
 		"frost_warden", "night_ranger", "lantern_warden",
+		"rogue", "blade_master", "dragoon", "war_monk", "bard", "alchemist", "beast_tamer", "siege_engineer",
 	]:
 		t.assert_true(state.is_class_playable(playable_id), "%s must remain playable" % playable_id)
 

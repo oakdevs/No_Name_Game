@@ -4,7 +4,7 @@ extends RefCounted
 ## and zero orphan leaks on mount/unmount.
 
 const FORMATION_PREP_SCRIPT: GDScript = preload("res://src/ui/formation_prep_panel.gd")
-const EXPECTED_TITLE: String = "FORMATION & SQUAD PREP — TURN 1"
+const EXPECTED_TITLE: String = "Formation & squad prep — turn 1"
 const EXPECTED_SUBTITLE: String = "Select two unmoved units to swap starting tiles, or inspect loadouts."
 
 
@@ -20,6 +20,9 @@ func run_tests(t: TestContext) -> void:
 	)
 	t.run_case("formation_prep_inspect_requested_emits_for_selected_unit", func() -> void:
 		_test_inspect_requested(t)
+	)
+	t.run_case("formation_prep_rebuilds_for_a_new_skin", func() -> void:
+		_test_rebuild_for_new_skin(t)
 	)
 	t.run_case("formation_prep_mount_unmount_zero_orphan_leaks", func() -> void:
 		_test_mount_unmount_cleanup(t)
@@ -123,7 +126,7 @@ func _test_configure_lists_player_units(t: TestContext) -> void:
 		var class_def: ClassDef = registry.get_class_def(unit.active_class_id)
 		var class_text: String = class_def.name if class_def != null else unit.active_class_id
 		t.assert_true(label_texts.has(class_text), "Row should show class %s for %s" % [class_text, uid])
-	t.assert_eq(_count_label_with_text(panel, "READY"), expected_ids.size(), "All fresh units should show READY")
+	t.assert_eq(_count_label_with_text(panel, "Ready"), expected_ids.size(), "All fresh units should show Ready")
 
 	var snapshot_after: String = JSON.stringify(state.serialize_snapshot())
 	t.assert_eq(snapshot_after, snapshot_before, "Configure/list must not mutate BattleState")
@@ -269,6 +272,31 @@ func _test_inspect_requested(t: TestContext) -> void:
 
 	t.assert_false(panel.handle_semantic_action("unhandled_action"), "Unknown semantic action returns false")
 	_unmount(panel)
+
+
+func _test_rebuild_for_new_skin(t: TestContext) -> void:
+	var setup: Dictionary = _setup_battle(t)
+	if setup.is_empty():
+		return
+	var registry: DataRegistry = setup["registry"] as DataRegistry
+	var skin_before: String = TacticalUiTheme.skin_id()
+	var panel: FormationPrepPanel = FORMATION_PREP_SCRIPT.new()
+	panel.configure(setup["state"] as BattleState, registry)
+	panel.handle_semantic_action("confirm")
+	panel.handle_semantic_action("move_down")
+	var labels_before: Array[String] = []
+	_collect_label_texts(panel, labels_before)
+	var old_row_id: int = (panel._row_buttons_by_id["player_1"] as Button).get_instance_id()
+	TacticalUiTheme.apply_skin(registry.get_ui_skin("manuscript"))
+	var labels_after: Array[String] = []
+	_collect_label_texts(panel, labels_after)
+	t.assert_ne((panel._row_buttons_by_id["player_1"] as Button).get_instance_id(), old_row_id, "A new skin should rebuild the rows")
+	t.assert_eq(labels_after, labels_before, "The rebuilt screen should show the same texts")
+	t.assert_eq(panel.get_selected_unit_id(), "player_1", "A rebuild should keep the chosen unit")
+	t.assert_true((panel._row_buttons_by_id["player_1"] as Button).button_pressed, "The chosen row should stay highlighted")
+	t.assert_eq(panel._focused_control, panel._row_buttons_by_id["player_2"], "A rebuild should keep the focus")
+	panel.free()
+	TacticalUiTheme.apply_skin(registry.get_ui_skin(skin_before))
 
 
 func _test_mount_unmount_cleanup(t: TestContext) -> void:

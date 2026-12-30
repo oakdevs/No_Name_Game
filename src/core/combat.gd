@@ -110,6 +110,7 @@ static func forecast(
 		"target_tags": def_tags,
 		"adjacent_allies": atk_adj_allies,
 		"distance": fc.distance,
+		"elevation_diff": elev_diff,
 	}
 	var def_ctx: Dictionary = {
 		"is_attacker": false,
@@ -120,6 +121,7 @@ static func forecast(
 		"target_tags": atk_tags,
 		"adjacent_allies": def_adj_allies,
 		"distance": fc.distance,
+		"elevation_diff": -elev_diff,
 	}
 
 	var atk_triggers: Array[String] = ["on_forecast", "on_attack"]
@@ -163,7 +165,10 @@ static func forecast(
 	fc.attacker_damage = int(atk_numbers["damage"])
 	fc.attacker_hit = int(atk_numbers["hit"])
 	fc.attacker_crit = int(atk_numbers["crit"])
-	fc.attacker_strikes = 2 if (atk_as - def_as) >= float(ruleset.doubling_speed_threshold) else 1
+	if (atk_as - def_as) >= float(ruleset.doubling_speed_threshold):
+		fc.attacker_strikes = _cap_strikes_to_weapon_uses(attacker, 2, fc.distance, ruleset, registry)
+	else:
+		fc.attacker_strikes = 1
 
 	if fc.defender_can_counter:
 		var def_numbers: Dictionary = _compute_strike_numbers(
@@ -189,7 +194,10 @@ static func forecast(
 		fc.defender_damage = int(def_numbers["damage"])
 		fc.defender_hit = int(def_numbers["hit"])
 		fc.defender_crit = int(def_numbers["crit"])
-		fc.defender_strikes = 2 if (def_as - atk_as) >= float(ruleset.doubling_speed_threshold) else 1
+		if (def_as - atk_as) >= float(ruleset.doubling_speed_threshold):
+			fc.defender_strikes = _cap_strikes_to_weapon_uses(defender, 2, fc.distance, ruleset, registry)
+		else:
+			fc.defender_strikes = 1
 
 	return fc
 
@@ -256,6 +264,8 @@ static func resolve(
 	var strike_index: int = 0
 	var atk_bonus_job_xp: int = 0
 	var def_bonus_job_xp: int = 0
+	# What a strike does to bystanders is reported after combat_ended: the duel shows only two units.
+	var bystander_events: Array[Dictionary] = []
 	for step: Dictionary in strike_plan:
 		if not attacker.alive or not defender.alive:
 			break
@@ -341,7 +351,7 @@ static func resolve(
 				all_units,
 				initial_fc.distance
 			)
-			_apply_on_hit_triggers(striker, target, strike_ctx, registry, events)
+			_apply_on_hit_triggers(striker, target, strike_ctx, registry, events, all_units, bystander_events)
 
 		# Check defeat & evaluate on_kill BEFORE consuming weapon durability so
 		# weapon-granted on_kill skills fire accurately on the weapon's final use.
@@ -458,6 +468,7 @@ static func resolve(
 		"attacker_alive": attacker.alive,
 		"defender_alive": defender.alive,
 	})
+	events.append_array(bystander_events)
 
 	return events
 
@@ -650,6 +661,9 @@ static func _build_strike_context(
 ) -> Dictionary:
 	var terrain_id: String = grid.get_terrain_id(striker.pos) if grid != null else ""
 	var adj_allies: int = _count_adjacent_allies(striker, striker.pos, all_units, {})
+	var elevation_diff: float = 0.0
+	if grid != null and target != null:
+		elevation_diff = grid.get_elevation(striker.pos) - grid.get_elevation(target.pos)
 	var target_tags: PackedStringArray = target.get_tags(registry) if target != null else PackedStringArray()
 	return {
 		"is_attacker": is_atk_strike,
@@ -660,6 +674,7 @@ static func _build_strike_context(
 		"target_tags": target_tags,
 		"adjacent_allies": adj_allies,
 		"distance": distance,
+		"elevation_diff": elevation_diff,
 	}
 
 
@@ -668,7 +683,9 @@ static func _apply_on_hit_triggers(
 	target: UnitInstance,
 	context: Dictionary,
 	registry: DataRegistry,
-	events: Array[Dictionary]
+	events: Array[Dictionary],
+	all_units: Array[UnitInstance] = [],
+	bystander_events: Array[Dictionary] = []
 ) -> void:
 	if striker == null or not striker.alive or registry == null:
 		return
@@ -685,6 +702,11 @@ static func _apply_on_hit_triggers(
 			continue
 		for effect: Dictionary in skill_def.effects:
 			var stat: String = String(effect.get("stat", ""))
+			if String(effect.get("scope", "self")) != "self":
+				bystander_events.append_array(
+					apply_scoped_effect(effect, skill_id, "on_hit", striker, target, all_units, registry)
+				)
+				continue
 			var op: String = String(effect.get("op", "add"))
 			var val: float = float(effect.get("value", 0.0))
 			if op != "add":
@@ -743,6 +765,146 @@ static func _apply_on_hit_triggers(
 							})
 				_:
 					pass
+
+
+## Applies a skill effect whose "scope" reaches units other than its owner and returns the events.
+## Damage to bystanders never defeats them.
+static func apply_scoped_effect(
+	effect: Dictionary,
+	skill_id: String,
+	trigger: String,
+	owner: UnitInstance,
+	target: UnitInstance,
+	all_units: Array[UnitInstance],
+	registry: DataRegistry
+) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	if String(effect.get("op", "add")) != "add":
+		return events
+	var stat: String = String(effect.get("stat", ""))
+	var val: float = float(effect.get("value", 0.0))
+	for unit: UnitInstance in _get_scope_units(String(effect.get("scope", "self")), owner, target, all_units):
+		var hp_before: int = unit.hp
+		match stat:
+			"heal_hp", "heal_pct":
+				var max_hp: int = unit.get_max_hp(registry)
+				var heal: int = roundi(val) if stat == "heal_hp" else maxi(1, roundi(float(max_hp) * val))
+				unit.hp = maxi(hp_before, mini(max_hp, hp_before + heal))
+				if unit.hp > hp_before:
+					events.append({
+						"type": "skill_triggered",
+						"unit_id": unit.unit_id,
+						"source_id": owner.unit_id,
+						"skill_id": skill_id,
+						"trigger": trigger,
+						"effect_stat": stat,
+						"amount": unit.hp - hp_before,
+						"hp_after": unit.hp,
+					})
+			"damage_out":
+				unit.hp = mini(hp_before, maxi(1, hp_before - roundi(val)))
+				if unit.hp < hp_before:
+					events.append({
+						"type": "skill_triggered",
+						"unit_id": owner.unit_id,
+						"target_id": unit.unit_id,
+						"skill_id": skill_id,
+						"trigger": trigger,
+						"effect_stat": stat,
+						"amount": hp_before - unit.hp,
+						"hp_after": owner.hp,
+						"target_hp_after": unit.hp,
+					})
+			"status":
+				var status: Dictionary = effect.get("status", {}) as Dictionary
+				var status_id: String = String(status.get("id", ""))
+				var turns: int = int(status.get("turns", 0))
+				var potency: int = int(status.get("potency", 0))
+				if status_id == "" or turns <= 0:
+					continue
+				unit.add_status(status_id, turns, potency)
+				events.append({
+					"type": "status_applied",
+					"unit_id": unit.unit_id,
+					"source_id": owner.unit_id,
+					"skill_id": skill_id,
+					"status_id": status_id,
+					"turns": turns,
+					"potency": potency,
+				})
+	return events
+
+
+static func _get_scope_units(
+	scope: String,
+	owner: UnitInstance,
+	target: UnitInstance,
+	all_units: Array[UnitInstance]
+) -> Array[UnitInstance]:
+	var result: Array[UnitInstance] = []
+	if owner == null:
+		return result
+	for unit: UnitInstance in all_units:
+		if unit == null or not unit.alive or unit == owner or unit == target:
+			continue
+		var allied: bool = _are_factions_allied(owner.faction, unit.faction)
+		match scope:
+			"adjacent_allies":
+				if allied and TacticalGrid.manhattan(owner.pos, unit.pos) == 1:
+					result.append(unit)
+			"target_adjacent_enemies":
+				if not allied and target != null and TacticalGrid.manhattan(target.pos, unit.pos) == 1:
+					result.append(unit)
+	return result
+
+
+## Tiles the unit skips back over after a fight, first to last. Each step leads away from the foe,
+## straight back if it can, and only onto free, harmless ground the unit could walk on.
+static func get_step_back_path(
+	unit: UnitInstance,
+	foe_pos: Vector2i,
+	steps: int,
+	grid: TacticalGrid,
+	registry: DataRegistry,
+	all_units: Array[UnitInstance]
+) -> Array[Vector2i]:
+	var path: Array[Vector2i] = []
+	if unit == null or grid == null or registry == null:
+		return path
+	var movement_type: String = unit.get_movement_type(registry)
+	var pos: Vector2i = unit.pos
+	for i: int in range(steps):
+		var away: Vector2i = pos - foe_pos
+		var along_x: Vector2i = Vector2i(1 if away.x >= 0 else -1, 0)
+		var along_y: Vector2i = Vector2i(0, 1 if away.y >= 0 else -1)
+		var options: Array[Vector2i] = [along_x, along_y]
+		if absi(away.y) > absi(away.x):
+			options = [along_y, along_x]
+		if away.x == 0:
+			options.append(-along_x)
+		if away.y == 0:
+			options.append(-along_y)
+		var next: Vector2i = pos
+		for option: Vector2i in options:
+			var tile: Vector2i = pos + option
+			if not grid.is_in_bounds(tile) or grid.get_move_cost(tile, movement_type) < 0:
+				continue
+			var terrain: TerrainDef = grid.get_terrain(tile)
+			if terrain != null and terrain.heal_pct < 0:
+				continue
+			var occupied: bool = false
+			for other: UnitInstance in all_units:
+				if other != null and other.alive and other != unit and other.pos == tile:
+					occupied = true
+					break
+			if not occupied:
+				next = tile
+				break
+		if next == pos:
+			break
+		pos = next
+		path.append(pos)
+	return path
 
 
 static func _apply_on_kill_triggers(
@@ -901,11 +1063,32 @@ static func _get_usable_weapon_def(unit: UnitInstance, registry: DataRegistry) -
 	if weapon_inst == null or weapon_inst.is_broken():
 		return null
 	var weapon_def: ItemDef = registry.get_item_def(weapon_inst.item_id)
-	if weapon_def == null or not weapon_def.is_weapon():
+	if weapon_def == null or not weapon_def.is_weapon() or weapon_def.is_staff():
 		return null
 	if not unit.can_equip_item(weapon_def, "weapon", registry):
 		return null
 	return weapon_def
+
+
+## Strikes the unit can really make: once its weapon breaks, it only goes on if the weapon that
+## auto-equip picks can reach.
+static func _cap_strikes_to_weapon_uses(
+	unit: UnitInstance,
+	strikes: int,
+	distance: int,
+	ruleset: RulesetDef,
+	registry: DataRegistry
+) -> int:
+	var weapon_inst: ItemInstance = unit.get_equipped_weapon()
+	if weapon_inst == null or weapon_inst.uses < 0 or weapon_inst.uses >= strikes:
+		return strikes
+	if bool(ruleset.get_slot_rule("weapon").get("auto_replace_on_break", false)):
+		var bag_index: int = unit.find_next_weapon_bag_index(registry)
+		if bag_index >= 0:
+			var next_def: ItemDef = registry.get_item_def(unit.bag[bag_index].item_id)
+			if not next_def.is_staff() and distance >= next_def.min_range and distance <= next_def.max_range:
+				return strikes
+	return weapon_inst.uses
 
 
 static func _is_effective(weapon_def: ItemDef, target_tags: PackedStringArray) -> bool:

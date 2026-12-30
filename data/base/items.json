@@ -327,5 +327,25 @@
       "turns": 3,
       "potency": 4
     }
+  },
+  "greatsword": {
+    "id": "greatsword",
+    "name": "Greatsword",
+    "item_type": "weapon",
+    "weapon_category": "sword",
+    "damage_type": "physical",
+    "might": 10,
+    "hit": 75,
+    "crit": 0,
+    "weight": 12,
+    "min_range": 1,
+    "max_range": 1,
+    "max_uses": 20,
+    "price": 640,
+    "effective_against": [],
+    "stat_bonuses": {},
+    "granted_skills": [],
+    "terrain_tags": ["siege"],
+    "terrain_damage_bonus": 3
   }
 }

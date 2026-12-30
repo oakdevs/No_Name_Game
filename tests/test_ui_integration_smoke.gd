@@ -475,11 +475,6 @@ func _test_minimap_sync_and_click_navigation(t: TestContext) -> void:
 
 	t.assert_true(main._hud._minimap_panel.visible, "Minimap panel should be visible during battle")
 	t.assert_eq(
-		main._hud._minimap_title_label.text,
-		"MAP 24×18",
-		"Minimap title should reflect Ember Vale grid dimensions"
-	)
-	t.assert_eq(
 		main._hud._minimap_canvas._grid_width,
 		24,
 		"Minimap canvas should cache grid width"
@@ -524,9 +519,9 @@ func _test_cinematic_wiring_and_objective_hud(t: TestContext) -> void:
 		String(obj_summary.get("label", "")),
 		"Objective HUD label should match BattleState objective summary"
 	)
-	t.assert_eq(
-		main._hud._objective_progress_label.text,
-		String(obj_summary.get("progress", "")),
+	t.assert_true(
+		main._hud._objective_progress_label.text != ""
+		and String(obj_summary.get("progress", "")).ends_with(main._hud._objective_progress_label.text),
 		"Objective HUD progress should match BattleState objective summary"
 	)
 
@@ -552,7 +547,7 @@ func _test_cinematic_wiring_and_objective_hud(t: TestContext) -> void:
 	])
 	t.assert_true(main._hud._reinforcements_panel.visible, "Reinforcement banner should become visible")
 	t.assert_true(
-		main._hud._reinforcements_label.text.contains("REINFORCEMENTS"),
+		main._hud._reinforcements_label.text.contains("arrived"),
 		"Reinforcement banner label should announce reinforcements"
 	)
 	t.assert_true(
@@ -592,7 +587,7 @@ func _test_cinematic_wiring_and_objective_hud(t: TestContext) -> void:
 	main._state.winner_faction = "ally"
 	main._handle_battle_over()
 	t.assert_true(main._hud._result_overlay.visible, "Battle result overlay should show in headless/fast mode")
-	t.assert_eq(main._hud._result_title_label.text, "VICTORY", "Ally victory should display VICTORY")
+	t.assert_eq(main._hud._result_title_label.text, "Victory", "Ally victory should display Victory")
 	t.assert_true(
 		main._hud._result_summary_label.text.contains("Captain Vael"),
 		"Victory summary should derive from the map objective label"
@@ -701,9 +696,9 @@ func _test_difficulty_progress_music_settings_and_fog_wiring(t: TestContext) -> 
 	main._handle_battle_over()
 	t.assert_true(main._hud._result_rank_panel.visible, "Victory should show rank badge")
 	t.assert_eq(main._hud._result_rank_label.text, "S", "Flawless fast victory should award S rank")
-	t.assert_true(main._hud._result_detail_label.visible, "Victory should show result detail line")
+	t.assert_true(main._hud._result_facts.visible, "Victory should show result facts")
 	t.assert_true(
-		main._hud._result_detail_label.text.contains("Difficulty: Normal"),
+		main._hud.get_result_facts().has(PackedStringArray(["Difficulty", "Normal"])),
 		"Result detail should show difficulty"
 	)
 	t.assert_true(main._progress.has_cleared("ember_vale"), "Victory should persist map clear record")
@@ -720,7 +715,7 @@ func _test_difficulty_progress_music_settings_and_fog_wiring(t: TestContext) -> 
 			main._active_title_screen._map_selector.select(title_idx)
 			main._active_title_screen._map_selector.item_selected.emit(title_idx)
 		t.assert_true(
-			main._active_title_screen._briefing_status_label.text.contains("Cleared"),
+			main._active_title_screen._briefing_status_label.text.contains("Rank"),
 			"Title briefing should show cleared status from ProgressManager"
 		)
 
@@ -1143,7 +1138,7 @@ func _test_wave5_campaign_convoy_mod_manager_badges_and_assists(t: TestContext) 
 		"TitleScreen should receive initial campaign summary from Main"
 	)
 	t.assert_true(
-		main._active_title_screen._briefing_campaign_panel.visible,
+		main._active_title_screen._briefing_campaign_label.visible,
 		"TitleScreen briefing campaign summary panel should be visible"
 	)
 
@@ -1191,7 +1186,7 @@ func _test_wave5_campaign_convoy_mod_manager_badges_and_assists(t: TestContext) 
 	)
 	t.assert_eq(
 		campaign_panel._gold_label.text,
-		"%d G" % main._campaign.gold,
+		str(main._campaign.gold),
 		"Campaign panel gold label should refresh after buy"
 	)
 	t.assert_eq(
@@ -1210,7 +1205,7 @@ func _test_wave5_campaign_convoy_mod_manager_badges_and_assists(t: TestContext) 
 
 	main._on_campaign_toggled(true)
 	t.assert_true(main._campaign.enabled, "Campaign toggle handler should enable campaign mode")
-	t.assert_eq(campaign_panel._campaign_btn.text, "Campaign Mode: ON", "Campaign button should refresh")
+	t.assert_eq(campaign_panel._campaign_btn.text, "Campaign mode: On", "Campaign button should refresh")
 	t.assert_true(
 		main._active_title_screen._campaign_summary_enabled,
 		"TitleScreen campaign summary should refresh after toggle"
@@ -1221,7 +1216,7 @@ func _test_wave5_campaign_convoy_mod_manager_badges_and_assists(t: TestContext) 
 
 	main._on_campaign_defeat_mode_toggled("permadeath")
 	t.assert_eq(main._campaign.defeat_mode, "permadeath", "Defeat mode handler should set permadeath")
-	t.assert_eq(campaign_panel._defeat_btn.text, "Defeat Mode: Permadeath", "Defeat button should refresh")
+	t.assert_eq(campaign_panel._defeat_btn.text, "Defeat mode: Permadeath", "Defeat button should refresh")
 	var disk_permadeath: CampaignManager = CampaignManager.new()
 	t.assert_true(disk_permadeath.load_from_disk(), "Defeat mode should persist to disk")
 	t.assert_eq(disk_permadeath.defeat_mode, "permadeath", "Persisted defeat mode should be permadeath")
@@ -1447,7 +1442,7 @@ func _test_wave6_convoy_loadout_replay_browser_assist_overlay_and_telegraph(t: T
 	main._presenter.fast_mode = true
 	var telegraph: String = main._hud.get_reinforcement_telegraph_text()
 	t.assert_true(
-		telegraph.contains("Next Wave"),
+		telegraph.contains("arrive"),
 		"Reinforcement telegraph should display upcoming waves on trial_last_stand (got '%s')" % telegraph
 	)
 

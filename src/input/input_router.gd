@@ -20,7 +20,12 @@ const DEVICE_GAMEPAD: String = "gamepad"
 
 const REPEAT_INITIAL_DELAY: float = 0.28
 const REPEAT_INTERVAL: float = 0.11
+const GROUP: StringName = &"input_router"
 const STICK_DEADZONE: float = 0.45
+## A held direction ends only below this, so a stick resting near the dead zone does not flicker.
+const STICK_RELEASE: float = 0.35
+## The other axis must be this much larger before a held diagonal changes direction.
+const STICK_AXIS_BIAS: float = 1.25
 const RIGHT_STICK_DEADZONE: float = 0.35
 const CAMERA_PAN_SPEED: float = 620.0
 const TRIGGER_PRESS_THRESHOLD: float = 0.55
@@ -71,6 +76,17 @@ var _is_middle_button_down: bool = false
 var _is_right_button_down: bool = false
 var _right_press_pos: Vector2 = Vector2.ZERO
 var _right_dragged: bool = false
+
+
+func _enter_tree() -> void:
+	add_to_group(GROUP)
+	get_tree().node_added.connect(_on_tree_node_added)
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+
+
+func _exit_tree() -> void:
+	get_tree().node_added.disconnect(_on_tree_node_added)
+	Input.joy_connection_changed.disconnect(_on_joy_connection_changed)
 
 
 func _ready() -> void:
@@ -146,9 +162,15 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not _capturing:
+	if _capturing:
+		_handle_capture_event(event)
 		return
-	_handle_capture_event(event)
+	# Menus swallow mouse events, so notice the device before they do.
+	if event is InputEventMouseButton and event.is_pressed():
+		_set_active_device(DEVICE_MOUSE)
+	elif event is InputEventMouseMotion:
+		if (event as InputEventMouseMotion).relative.length_squared() >= MOUSE_MOVE_SWITCH_SQ:
+			_set_active_device(DEVICE_MOUSE)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -185,6 +207,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _is_capture_cancel_event(event: InputEvent) -> bool:
+	# These two are the default Cancel inputs, so rebinding Cancel must be able to pick them.
+	if _capture_action == "cancel":
+		return false
 	if event is InputEventKey:
 		var ev_key: InputEventKey = event as InputEventKey
 		var key_code: int = int(ev_key.keycode)
@@ -207,7 +232,7 @@ func _handle_capture_event(event: InputEvent) -> void:
 	if not event.is_pressed():
 		return
 
-	# Esc / Right-Click always cancels rebinding without assigning anything.
+	# Esc / Right-Click cancels rebinding without assigning anything, except for Cancel itself.
 	if _is_capture_cancel_event(event):
 		cancel_capture()
 		if is_inside_tree():
@@ -361,16 +386,7 @@ func _handle_joypad_motion(jm: InputEventJoypadMotion) -> void:
 		return
 
 	var prev_dir: Vector2i = _stick_dir
-	var next_dir: Vector2i = Vector2i.ZERO
-	var abs_x: float = absf(_stick_vec.x)
-	var abs_y: float = absf(_stick_vec.y)
-
-	if abs_x >= STICK_DEADZONE or abs_y >= STICK_DEADZONE:
-		if abs_x >= abs_y:
-			next_dir = Vector2i(1 if _stick_vec.x > 0.0 else -1, 0)
-		else:
-			next_dir = Vector2i(0, 1 if _stick_vec.y > 0.0 else -1)
-
+	var next_dir: Vector2i = _resolve_stick_dir()
 	_stick_dir = next_dir
 	if next_dir != prev_dir:
 		if next_dir != Vector2i.ZERO:
@@ -381,6 +397,57 @@ func _handle_joypad_motion(jm: InputEventJoypadMotion) -> void:
 		else:
 			_held_dir = _compute_current_held_dir()
 			_repeat_timer = REPEAT_INITIAL_DELAY if _held_dir != Vector2i.ZERO else 0.0
+
+
+func _resolve_stick_dir() -> Vector2i:
+	var abs_x: float = absf(_stick_vec.x)
+	var abs_y: float = absf(_stick_vec.y)
+	var horizontal: bool = abs_x >= abs_y
+	if _stick_dir.x != 0:
+		horizontal = abs_x * STICK_AXIS_BIAS >= abs_y
+	elif _stick_dir.y != 0:
+		horizontal = abs_x > abs_y * STICK_AXIS_BIAS
+	var dir: Vector2i = (
+		Vector2i(1 if _stick_vec.x > 0.0 else -1, 0) if horizontal
+		else Vector2i(0, 1 if _stick_vec.y > 0.0 else -1)
+	)
+	var threshold: float = STICK_RELEASE if dir == _stick_dir else STICK_DEADZONE
+	return dir if (abs_x if horizontal else abs_y) >= threshold else Vector2i.ZERO
+
+
+## A pad that disconnects sends no release events, so let go of everything it held.
+func _on_joy_connection_changed(_device: int, connected: bool) -> void:
+	if connected:
+		return
+	_stick_vec = Vector2.ZERO
+	_stick_dir = Vector2i.ZERO
+	_right_stick_vec = Vector2.ZERO
+	_trigger_left_down = false
+	_trigger_right_down = false
+	_held_dir = Vector2i.ZERO
+	_repeat_timer = 0.0
+	for action_variant: Variant in _DIRECTION_ACTIONS.keys():
+		Input.action_release(String(action_variant))
+
+
+func _on_tree_node_added(node: Node) -> void:
+	var dropdown: PopupMenu = node as PopupMenu
+	if dropdown == null or dropdown.about_to_popup.is_connected(_on_dropdown_opened):
+		return
+	# Letters are menu keys here, so they must not also jump to a matching row.
+	dropdown.allow_search = false
+	dropdown.about_to_popup.connect(_on_dropdown_opened)
+	dropdown.popup_hide.connect(_on_dropdown_closed)
+	dropdown.tree_exiting.connect(_on_dropdown_closed)
+
+
+func _on_dropdown_opened() -> void:
+	_held_dir = Vector2i.ZERO
+	_config.set_dropdown_navigation(true)
+
+
+func _on_dropdown_closed() -> void:
+	_config.set_dropdown_navigation(false)
 
 
 func _handle_zoom_trigger(axis_value: float, is_left: bool) -> void:

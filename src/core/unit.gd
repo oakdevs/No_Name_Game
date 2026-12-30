@@ -49,9 +49,18 @@ var equipment: Dictionary = {}
 var bag: Array[ItemInstance] = []
 var sprite_id: String = ""
 var portrait_id: String = ""
+var model_id: String = ""          # figure given by the map spawn; empty = the character's own
 var ai_profile: String = "aggressive"
 var difficulty_stat_mult: float = 1.0
 var status_effects: Array[Dictionary] = []
+
+
+## Key of the board figure (and of the duel model, if there is one) while the unit is in its starting class: the spawn's model_id,
+## then the character's model_id, then the character id.
+func get_model_key(char_def: CharacterDef) -> String:
+	if model_id != "":
+		return model_id
+	return char_def.get_model_key() if char_def != null else character_id.strip_edges().to_lower()
 
 
 static func create_from_spawn(spawn: Dictionary, registry: DataRegistry) -> UnitInstance:
@@ -83,6 +92,7 @@ static func create_from_spawn(spawn: Dictionary, registry: DataRegistry) -> Unit
 
 	var default_portrait: String = char_def.portrait_id if char_def != null else ""
 	unit.portrait_id = String(spawn.get("portrait_id", default_portrait))
+	unit.model_id = String(spawn.get("model_id", "")).strip_edges().to_lower()
 
 	var default_ai: String = char_def.ai_profile if char_def != null else "aggressive"
 	unit.ai_profile = String(spawn.get("ai_profile", default_ai))
@@ -576,6 +586,9 @@ func change_class(new_class_id: String, registry: DataRegistry) -> bool:
 		if not current_weapon.is_broken() and bag.size() < cap:
 			bag.append(current_weapon)
 
+	if get_equipped_weapon() == null:
+		auto_equip_next_weapon(registry)
+
 	var new_max_hp: int = get_max_hp(registry)
 	hp = clampi(hp, 0, new_max_hp)
 	return true
@@ -695,6 +708,26 @@ func unequip_gear_to_bag(slot_id: String, registry: DataRegistry) -> Dictionary:
 	return { "ok": true, "error": "", "ends_turn": ends_turn }
 
 
+## Bag index of the weapon auto-equip would pick, or -1. Staves cannot attack, so one is only
+## picked when the bag holds no other usable weapon.
+func find_next_weapon_bag_index(registry: DataRegistry) -> int:
+	if registry == null:
+		return -1
+	var staff_index: int = -1
+	for i: int in range(bag.size()):
+		var candidate: ItemInstance = bag[i]
+		if candidate == null or candidate.is_broken():
+			continue
+		var item_def: ItemDef = registry.get_item_def(candidate.item_id)
+		if item_def == null or not item_def.is_weapon() or not can_equip_item(item_def, "weapon", registry):
+			continue
+		if not item_def.is_staff():
+			return i
+		if staff_index < 0:
+			staff_index = i
+	return staff_index
+
+
 func auto_equip_next_weapon(registry: DataRegistry) -> ItemInstance:
 	if registry == null:
 		return null
@@ -704,18 +737,11 @@ func auto_equip_next_weapon(registry: DataRegistry) -> ItemInstance:
 		equipment["weapon"] = null
 
 	var equipped_replacement: ItemInstance = null
-	for i: int in range(bag.size()):
-		var candidate: ItemInstance = bag[i]
-		if candidate == null or candidate.is_broken():
-			continue
-		var item_def: ItemDef = registry.get_item_def(candidate.item_id)
-		if item_def == null or not item_def.is_weapon():
-			continue
-		if can_equip_item(item_def, "weapon", registry):
-			bag.remove_at(i)
-			equipment["weapon"] = candidate
-			equipped_replacement = candidate
-			break
+	var bag_index: int = find_next_weapon_bag_index(registry)
+	if bag_index >= 0:
+		equipped_replacement = bag[bag_index]
+		bag.remove_at(bag_index)
+		equipment["weapon"] = equipped_replacement
 
 	hp = mini(hp, get_max_hp(registry))
 	return equipped_replacement
@@ -776,6 +802,7 @@ func serialize() -> Dictionary:
 		"bag": bag_data,
 		"sprite_id": sprite_id,
 		"portrait_id": portrait_id,
+		"model_id": model_id,
 		"ai_profile": ai_profile,
 		"difficulty_stat_mult": maxf(0.1, difficulty_stat_mult),
 		"status_effects": statuses_copy,
@@ -841,6 +868,7 @@ static func deserialize(data: Dictionary) -> UnitInstance:
 
 	unit.sprite_id = String(data.get("sprite_id", ""))
 	unit.portrait_id = String(data.get("portrait_id", ""))
+	unit.model_id = String(data.get("model_id", ""))
 	unit.ai_profile = String(data.get("ai_profile", "aggressive"))
 	unit.difficulty_stat_mult = maxf(0.1, float(data.get("difficulty_stat_mult", 1.0)))
 

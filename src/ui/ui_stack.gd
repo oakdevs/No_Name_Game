@@ -15,6 +15,41 @@ var _screen_fade_tweens: Dictionary = {}
 func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	TacticalUiTheme.skin_events().settled.connect(_on_skin_settled)
+
+
+func _ready() -> void:
+	var router: InputRouter = _get_input_router()
+	if router != null:
+		router.device_changed.connect(_on_input_device_changed)
+
+
+## Cancels with the mouse here because panels and buttons stop clicks before the screen sees them.
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton) or not is_blocking_board_input():
+		return
+	var top: UiScreen = top_screen()
+	if top.has_method("is_capturing_input") and bool(top.call("is_capturing_input")):
+		return
+	if event.is_action_pressed("cancel"):
+		get_viewport().set_input_as_handled()
+		dispatch_action("cancel")
+
+
+func _get_input_router() -> InputRouter:
+	return get_tree().get_first_node_in_group(InputRouter.GROUP) as InputRouter if is_inside_tree() else null
+
+
+func _on_input_device_changed(_device: String) -> void:
+	for screen: UiScreen in _screens:
+		_update_screen_hints(screen)
+
+
+## Screens that show button names implement update_control_hints(config, active_device).
+func _update_screen_hints(screen: UiScreen) -> void:
+	var router: InputRouter = _get_input_router()
+	if router != null and screen.has_method("update_control_hints"):
+		screen.call("update_control_hints", router.get_config(), router.get_active_device())
 
 
 func push_screen(screen: UiScreen) -> void:
@@ -42,6 +77,7 @@ func push_screen(screen: UiScreen) -> void:
 	screen.visible = true
 	_screens.append(screen)
 	_sync_focus_locks()
+	_update_screen_hints(screen)
 	screen.on_pushed()
 	_play_screen_entrance(screen)
 	stack_changed.emit(_screens.size())
@@ -63,6 +99,7 @@ func pop_screen(free_popped: bool = false) -> UiScreen:
 	_sync_focus_locks()
 	var revealed: UiScreen = top_screen()
 	if revealed != null:
+		_update_screen_hints(revealed)
 		revealed.on_revealed()
 
 	stack_changed.emit(_screens.size())
@@ -100,6 +137,7 @@ func replace_screen(screen: UiScreen, free_old: bool = true) -> void:
 	screen.visible = true
 	_screens.append(screen)
 	_sync_focus_locks()
+	_update_screen_hints(screen)
 	screen.on_pushed()
 	_play_screen_entrance(screen)
 	stack_changed.emit(_screens.size())
@@ -183,6 +221,16 @@ func _unlock_screen_focus(screen: UiScreen) -> void:
 	_locked_focus_modes.erase(key)
 
 
+## Screens rebuild for a new skin. The controls of covered ones must be locked again, and all
+## need their key names back.
+func _on_skin_settled() -> void:
+	for screen: UiScreen in _screens:
+		var key: int = screen.get_instance_id()
+		if _locked_focus_modes.has(key):
+			_collect_and_disable_focus(screen, _locked_focus_modes[key] as Dictionary)
+		_update_screen_hints(screen)
+
+
 func _collect_and_disable_focus(node: Node, saved: Dictionary) -> void:
 	if node is Control:
 		var ctrl: Control = node as Control
@@ -199,7 +247,7 @@ func _play_screen_entrance(screen: UiScreen) -> void:
 	if screen == null or not is_instance_valid(screen):
 		return
 	_cleanup_screen_tween(screen)
-	if not is_inside_tree() or not screen.is_inside_tree():
+	if screen.fills_screen or not is_inside_tree() or not screen.is_inside_tree():
 		return
 	var col: Color = screen.modulate
 	col.a = 0.0

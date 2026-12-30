@@ -15,7 +15,7 @@
       "accessory": "trial_ward_charm"
     },
     "starting_bag": ["steel_sword", "trial_field_tonic"],
-    "portrait_id": "portrait_rowan",
+    "portrait_id": "portrait_sentinel_kael",
     "sprite_id": "unit_trial_sentinel",
     "ai_profile": "aggressive"
   },
@@ -34,9 +34,67 @@
       "weapon": "iron_axe"
     },
     "starting_bag": ["hand_axe"],
-    "portrait_id": "portrait_brigand",
+    "portrait_id": "portrait_trial_reaver",
     "sprite_id": "unit_trial_reaver",
     "ai_profile": "aggressive"
+  },
+  "trial_hexer": {
+    "id": "trial_hexer",
+    "name": "Hexer",
+    "faction": "enemy",
+    "starting_class_id": "mage",
+    "stat_mods": {
+      "mag": 2,
+      "res": 1
+    },
+    "personal_skills": ["pack_tactics"],
+    "starting_equipment": {
+      "weapon": "fire_tome"
+    },
+    "starting_bag": ["vulnerary", "heal_staff", "ward_tonic"],
+    "portrait_id": "portrait_trial_hexer",
+    "sprite_id": "class_mage",
+    "ai_profile": "ranged"
+  },
+  "ishiro": {
+    "id": "ishiro",
+    "name": "Ishiro",
+    "faction": "player",
+    "starting_class_id": "blade_master",
+    "stat_mods": { "hp": 2, "dex": 1 },
+    "personal_skills": [],
+    "starting_equipment": { "weapon": "steel_sword" },
+    "starting_bag": ["iron_sword", "vulnerary"],
+    "portrait_id": "portrait_ishiro",
+    "sprite_id": "unit_ishiro",
+    "ai_profile": "aggressive"
+  },
+  "silvan": {
+    "id": "silvan",
+    "name": "Silvan",
+    "faction": "player",
+    "starting_class_id": "bard",
+    "stat_mods": { "lck": 1 },
+    "personal_skills": [],
+    "starting_equipment": { "weapon": "iron_bow" },
+    "starting_bag": ["vulnerary"],
+    "portrait_id": "portrait_silvan",
+    "sprite_id": "unit_silvan",
+    "ai_profile": "ranged"
+  },
+  "dolgrim": {
+    "id": "dolgrim",
+    "name": "Dolgrim",
+    "faction": "enemy",
+    "starting_class_id": "siege_engineer",
+    "duel_style": "crossbow",
+    "stat_mods": { "def": 1 },
+    "personal_skills": [],
+    "starting_equipment": { "weapon": "siege_crossbow" },
+    "starting_bag": ["iron_bow"],
+    "portrait_id": "portrait_dolgrim",
+    "sprite_id": "unit_dolgrim",
+    "ai_profile": "ranged"
   },
   "trial_commander": {
     "id": "trial_commander",
@@ -54,7 +112,7 @@
       "accessory": "iron_ring"
     },
     "starting_bag": ["javelin"],
-    "portrait_id": "portrait_knight_boss",
+    "portrait_id": "portrait_commander_thorne",
     "sprite_id": "unit_trial_commander",
     "ai_profile": "guard"
   }

@@ -231,6 +231,7 @@ def dusk_marsh() -> dict:
         {"unit_id": "marsh_draven", "character_id": "draven", "faction": "player", "x": 2, "y": 10, "display_name": "Draven"},
         {"unit_id": "marsh_rowan", "character_id": "rowan", "faction": "player", "x": 3, "y": 10, "display_name": "Rowan"},
         {"unit_id": "marsh_maren", "character_id": "maren", "faction": "player", "x": 2, "y": 11, "display_name": "Maren"},
+        {"unit_id": "marsh_corvin", "character_id": "corvin", "faction": "player", "x": 1, "y": 11},
         # Enemy pickets across the channels.
         {"unit_id": "marsh_boss", "character_id": "knight_boss", "faction": "enemy", "x": 15, "y": 2, "display_name": "Dusk Warden Vael"},
         {"unit_id": "marsh_guard", "character_id": "brigand_1", "faction": "enemy", "x": 16, "y": 3, "display_name": "Redoubt Bruiser"},
@@ -282,6 +283,10 @@ def dusk_marsh() -> dict:
             "dialogue", bg, speaker="Draven", portrait_id="portrait_draven", side="right",
             text="Then we cut through the fog and relight them ourselves. Rowan, Maren, stay close. The Dusk Warden holds the eastern redoubt.",
         ),
+        make_beat(
+            "dialogue", bg, speaker="Corvin", portrait_id="portrait_corvin", side="left",
+            text="There's a dry path under the reeds. I ran lamp oil along it for years, and nobody ever paid duty.",
+        ),
     ]
 
     outro_victory = [
@@ -319,6 +324,7 @@ def dusk_marsh() -> dict:
     return {
         "id": "dusk_marsh",
         "name": "Dusk Marsh",
+        "order": 1,
         "width": width,
         "height": height,
         "default_terrain": default_terrain,
@@ -444,13 +450,14 @@ def shadow_citadel() -> dict:
         {"unit_id": "citadel_draven", "character_id": "draven", "faction": "player", "x": 3, "y": 11, "display_name": "Draven"},
         {"unit_id": "citadel_rowan", "character_id": "rowan", "faction": "player", "x": 4, "y": 12, "display_name": "Rowan"},
         {"unit_id": "citadel_maren", "character_id": "maren", "faction": "player", "x": 2, "y": 13, "display_name": "Maren"},
+        {"unit_id": "citadel_neris", "character_id": "neris", "faction": "player", "x": 3, "y": 12, "display_name": "Neris"},
         # Citadel garrison.
         {"unit_id": "citadel_veil_queen", "character_id": "veil_queen", "faction": "enemy", "x": 16, "y": 3, "display_name": "Veil Queen"},
         {"unit_id": "citadel_warden", "character_id": "knight_boss", "faction": "enemy", "x": 14, "y": 7, "display_name": "Citadel Warden"},
         {"unit_id": "citadel_archer_1", "character_id": "archer_1", "faction": "enemy", "x": 16, "y": 1, "display_name": "Throne Marksman"},
         {"unit_id": "citadel_archer_2", "character_id": "archer_1", "faction": "enemy", "x": 10, "y": 4, "display_name": "Bridge Watch"},
         {"unit_id": "citadel_cavalier", "character_id": "cavalier_1", "faction": "enemy", "x": 9, "y": 11, "display_name": "Hall Outrider"},
-        {"unit_id": "citadel_brigand_1", "character_id": "brigand_1", "faction": "enemy", "x": 10, "y": 10, "display_name": "Gate Bruiser"},
+        {"unit_id": "citadel_brigand_1", "character_id": "cavalier_1", "faction": "enemy", "x": 10, "y": 10, "display_name": "Gate Rider"},
         {"unit_id": "citadel_brigand_2", "character_id": "brigand_1", "faction": "enemy", "x": 12, "y": 5, "display_name": "Stair Sentinel"},
     ]
 
@@ -461,7 +468,7 @@ def shadow_citadel() -> dict:
             "faction": "enemy",
             "spawns": [
                 {"unit_id": "citadel_reinf_cavalier", "character_id": "cavalier_1", "faction": "enemy", "x": 1, "y": 14, "display_name": "Courtyard Outrider"},
-                {"unit_id": "citadel_reinf_brigand", "character_id": "brigand_1", "faction": "enemy", "x": 9, "y": 1, "display_name": "North Wall Reaver"},
+                {"unit_id": "citadel_reinf_brigand", "character_id": "cavalier_1", "faction": "enemy", "x": 9, "y": 1, "display_name": "North Wall Rider"},
             ],
         },
         {
@@ -483,6 +490,10 @@ def shadow_citadel() -> dict:
         make_beat(
             "dialogue", bg, speaker="Seren", portrait_id="portrait_seren", side="left",
             text="The Veil Queen is close. I can feel the Dusk Tome pulling at every shadow in this hall.",
+        ),
+        make_beat(
+            "dialogue", bg, speaker="Neris", portrait_id="portrait_neris", side="left",
+            text="Nine years I kept my hut in her marsh, and never once did I bow. Follow my lantern. Whatever its light touches forgets how to hurry.",
         ),
         make_beat(
             "dialogue", bg, speaker="Veil Queen", portrait_id="portrait_veil_queen", side="right",
@@ -533,6 +544,7 @@ def shadow_citadel() -> dict:
     return {
         "id": "shadow_citadel",
         "name": "Shadow Citadel",
+        "order": 2,
         "width": width,
         "height": height,
         "default_terrain": default_terrain,

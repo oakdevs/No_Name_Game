@@ -601,9 +601,8 @@ func _test_fog_danger_zone_culling(t: TestContext) -> void:
 	for pos: Vector2i in visible_attack:
 		t.assert_true(danger_after.has(pos), "Visible enemy threat tile %s must be included" % str(pos))
 
-	var weapon_inst: ItemInstance = scout.get_equipped_weapon()
-	t.assert_not_null(weapon_inst)
-	var weapon_def: ItemDef = reg.get_item_def(weapon_inst.item_id)
+	# The brigand holds an iron axe, but can switch for free to the hand axe in its bag.
+	var weapon_def: ItemDef = reg.get_item_def("hand_axe")
 	var expected_visible: Array[Vector2i] = Pathfinder.get_attackable_tiles_from_positions(
 		state.grid,
 		visible_move,

@@ -787,7 +787,7 @@ func _test_all_packs_and_frostspire_content_load(t: TestContext) -> void:
 		for sp2: Dictionary in keep_map.spawns:
 			if String(sp2.get("faction", "")) == "player":
 				keep_players += 1
-		t.assert_true(keep_players >= 3 and keep_players <= 4, "glacier_keep should have 3-4 player units")
+		t.assert_eq(keep_players, 5, "glacier_keep should have 5 player units (Eira, Rowan, Lyra, Maren, Sigrun)")
 		t.assert_gte(keep_map.reinforcements.size(), 1.0)
 		t.assert_true(keep_map.tiles.size() >= 250 and keep_map.tiles.size() <= 340, "glacier_keep tile count reasonable")
 

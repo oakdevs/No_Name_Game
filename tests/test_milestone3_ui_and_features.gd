@@ -43,6 +43,9 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("hud_result_rollback_button_and_direction_navigation", func() -> void:
 		_test_hud_result_rollback_navigation(t)
 	)
+	t.run_case("hud_skip_view_buttons_acted_state_and_free_area", func() -> void:
+		_test_hud_first_player_fixes(t)
+	)
 	t.run_case("title_screen_polish_controls_difficulty_and_720p_fit", func() -> void:
 		_test_title_screen_polish(t)
 	)
@@ -147,13 +150,13 @@ func _test_settings_toggles_persist_combat_anim_and_sfx_mute(t: TestContext) -> 
 		"PauseControlsMenu sfx_muted should match main._settings"
 	)
 	t.assert_eq(
-		main._active_pause_menu._combat_anim_btn.text,
-		"Combat Animations: ON",
+		_shown_setting(main._active_pause_menu._combat_anim_btn),
+		"Combat animations: On",
 		"Combat animations button should initially show ON"
 	)
 	t.assert_eq(
-		main._active_pause_menu._sfx_mute_btn.text,
-		"Sound FX: ON",
+		_shown_setting(main._active_pause_menu._sfx_mute_btn),
+		"Sound FX: On",
 		"Sound FX button should initially show ON"
 	)
 
@@ -243,8 +246,8 @@ func _test_terrain_attack_ui_flow_tile_hotswap_and_rollback(t: TestContext) -> v
 	t.assert_eq(main._state.grid.height, 18, "ember_vale grid height should be 18")
 	t.assert_eq(
 		main._state.get_faction_units("player", true).size(),
-		6,
-		"ember_vale should spawn 6 alive player units"
+		7,
+		"ember_vale should spawn 7 alive player units"
 	)
 	t.assert_eq(
 		main._state.get_faction_units("enemy", true).size(),
@@ -253,8 +256,8 @@ func _test_terrain_attack_ui_flow_tile_hotswap_and_rollback(t: TestContext) -> v
 	)
 	t.assert_eq(
 		main._board._unit_views.size(),
-		16,
-		"ember_vale BoardView should create 16 UnitViews (6 players + 10 enemies)"
+		17,
+		"ember_vale BoardView should create 17 UnitViews (7 players + 10 enemies)"
 	)
 
 	# Move player_3 (Maren, fire_tome range 1-2) from (12, 14) to (13, 13), adjacent to barricade (13, 12)
@@ -300,7 +303,7 @@ func _test_terrain_attack_ui_flow_tile_hotswap_and_rollback(t: TestContext) -> v
 			break
 
 	t.assert_true(found_strike_terrain, "ActionMenu should include 'attack_terrain' option")
-	t.assert_eq(strike_terrain_label, "Strike Terrain", "ActionMenu terrain option label should be 'Strike Terrain'")
+	t.assert_eq(strike_terrain_label, "Strike terrain", "Label of the terrain option")
 	t.assert_true(strike_terrain_enabled, "'Strike Terrain' option should be enabled")
 
 	# Close ActionMenu and enter TERRAIN_TARGET_SELECT via _begin_terrain_target_select
@@ -489,46 +492,22 @@ func _test_combat_animation_screen_readonly_and_skip(t: TestContext) -> void:
 		"CombatAnimationScreen._prepare_duel_stage() should succeed read-only"
 	)
 
-	# Verify CombatAnimationScreen HP bars NEVER use blue (COLOR_PLAYER_BLUE)
-	t.assert_not_null(anim_screen._left_hp_fill, "Left fighter HP bar fill style should exist")
-	t.assert_not_null(anim_screen._right_hp_fill, "Right fighter HP bar fill style should exist")
+	# HP bars NEVER use the player's blue: they are coloured by health, as everywhere else.
 	t.assert_ne(
-		anim_screen._left_hp_fill.bg_color,
+		TacticalUiTheme.gauge_color(anim_screen._left_card.hp_bar),
 		TacticalUiTheme.COLOR_PLAYER_BLUE,
 		"Left HP bar must NOT use COLOR_PLAYER_BLUE"
 	)
 	t.assert_ne(
-		anim_screen._right_hp_fill.bg_color,
+		TacticalUiTheme.gauge_color(anim_screen._right_card.hp_bar),
 		TacticalUiTheme.COLOR_PLAYER_BLUE,
 		"Right HP bar must NOT use COLOR_PLAYER_BLUE"
 	)
 	t.assert_eq(
-		anim_screen._left_hp_fill.bg_color,
-		CombatAnimationScreen.COLOR_HP_EMERALD,
-		"Full-HP left fighter HP bar should be emerald green"
+		TacticalUiTheme.gauge_color(anim_screen._left_card.hp_bar),
+		TacticalUiTheme.HEALTH_HIGH,
+		"A healthy fighter's HP bar should have the colour of good health"
 	)
-	t.assert_eq(
-		CombatAnimationScreen._get_hp_bar_color(1.0),
-		CombatAnimationScreen.COLOR_HP_EMERALD,
-		"High HP ratio color should be emerald"
-	)
-	t.assert_eq(
-		CombatAnimationScreen._get_hp_bar_color(0.5),
-		CombatAnimationScreen.COLOR_HP_AMBER,
-		"Mid HP ratio color should be amber"
-	)
-	t.assert_eq(
-		CombatAnimationScreen._get_hp_bar_color(0.2),
-		CombatAnimationScreen.COLOR_HP_CRIMSON,
-		"Low HP ratio color should be crimson"
-	)
-	for ratio: float in [1.0, 0.75, 0.5, 0.3, 0.1]:
-		t.assert_ne(
-			CombatAnimationScreen._get_hp_bar_color(ratio),
-			TacticalUiTheme.COLOR_PLAYER_BLUE,
-			"CombatAnimationScreen HP bar color at ratio %.2f must never be COLOR_PLAYER_BLUE" % ratio
-		)
-
 	# Drive every skipped event handler synchronously to verify skip fast-paths & zero state mutation
 	anim_screen._play_combat_strike(strike_ev, main._state, main._sfx)
 	anim_screen._play_skill_triggered(skill_ev, main._state, main._sfx)
@@ -540,7 +519,7 @@ func _test_combat_animation_screen_readonly_and_skip(t: TestContext) -> void:
 	t.assert_true(anim_screen._xp_panel.visible, "Post-duel XP strip should be visible after skipped XP event")
 	t.assert_true(anim_screen._level_up_row.visible, "Level-up row should be visible after skipped level-up event")
 	t.assert_ne(
-		anim_screen._right_hp_fill.bg_color,
+		TacticalUiTheme.gauge_color(anim_screen._right_card.hp_bar),
 		TacticalUiTheme.COLOR_PLAYER_BLUE,
 		"Right HP bar after strike must still NOT use COLOR_PLAYER_BLUE"
 	)
@@ -580,19 +559,11 @@ func _test_hud_xp_level_up_and_no_blue_hp_bars(t: TestContext) -> void:
 	main._set_cursor_tile(p1.pos, false)
 	main._refresh_hud_cards()
 	t.assert_true(main._hud._unit_card_panel.visible, "BattleHud unit card should be visible for player_1")
-	var hud_hp_fill: StyleBoxFlat = main._hud._unit_hp_bar.get_theme_stylebox("fill") as StyleBoxFlat
-	t.assert_not_null(hud_hp_fill, "BattleHud unit HP bar should have a StyleBoxFlat fill override")
-	if hud_hp_fill != null:
-		t.assert_eq(
-			hud_hp_fill.bg_color,
-			Color("#2ecc71"),
-			"BattleHud full-HP bar fill should be emerald green (#2ecc71)"
-		)
-		t.assert_ne(
-			hud_hp_fill.bg_color,
-			TacticalUiTheme.COLOR_PLAYER_BLUE,
-			"BattleHud HP bar fill must NOT be player blue"
-		)
+	t.assert_eq(
+		TacticalUiTheme.gauge_color(main._hud._unit_hp_bar),
+		TacticalUiTheme.HEALTH_HIGH,
+		"BattleHud full-HP bar should have the healthy green, not a faction's blue"
+	)
 
 	# Award 120 XP to player_1 -> Lv 2 with 20/100 XP
 	var xp_res: Dictionary = p1.award_xp(120, main._registry, main._state.rng)
@@ -613,17 +584,12 @@ func _test_hud_xp_level_up_and_no_blue_hp_bars(t: TestContext) -> void:
 	)
 	t.assert_eq(
 		main._hud._unit_xp_value_label.text,
-		"XP 20/100",
-		"BattleHud XP value label should display 'XP 20/100'"
+		"20/100",
+		"BattleHud XP value label should display '20/100'"
 	)
-	var hud_xp_fill: StyleBoxFlat = main._hud._unit_xp_bar.get_theme_stylebox("fill") as StyleBoxFlat
-	t.assert_not_null(hud_xp_fill, "BattleHud XP bar should have a gold fill StyleBoxFlat")
-	if hud_xp_fill != null:
-		t.assert_eq(
-			hud_xp_fill.bg_color,
-			BattleHud.COLOR_XP_GOLD,
-			"BattleHud XP bar fill color should be gold"
-		)
+	t.assert_eq(
+		TacticalUiTheme.gauge_color(main._hud._unit_xp_bar), TacticalUiTheme.XP, "BattleHud XP bar should have the XP colour"
+	)
 
 	# Exercise post-combat XP & Level-Up banners cleanly
 	main._hud.show_xp_gain_banner(p1.display_name, p1.level, 0, p1.xp, 120)
@@ -656,19 +622,9 @@ func _test_hud_xp_level_up_and_no_blue_hp_bars(t: TestContext) -> void:
 		"Lv 2",
 		"UnitInspectPanel level badge should display 'Lv 2'"
 	)
-	var inspect_hp_fill: StyleBoxFlat = main._active_inspect_panel._hp_bar.get_theme_stylebox("fill") as StyleBoxFlat
-	t.assert_not_null(inspect_hp_fill, "UnitInspectPanel HP bar should have fill override")
-	if inspect_hp_fill != null:
-		t.assert_eq(
-			inspect_hp_fill.bg_color,
-			UnitInspectPanel.COLOR_HP_HIGH,
-			"UnitInspectPanel full-HP bar should be emerald green"
-		)
-		t.assert_ne(
-			inspect_hp_fill.bg_color,
-			TacticalUiTheme.COLOR_PLAYER_BLUE,
-			"UnitInspectPanel HP bar must NOT use player blue"
-		)
+	var inspect_hp_color: Color = TacticalUiTheme.gauge_color(main._active_inspect_panel._hp_bar)
+	t.assert_eq(inspect_hp_color, TacticalUiTheme.HEALTH_HIGH, "UnitInspectPanel full-HP bar should be the healthy green")
+	t.assert_ne(inspect_hp_color, TacticalUiTheme.BLUE, "UnitInspectPanel HP bar must NOT use player blue")
 	t.assert_true(
 		main._active_inspect_panel._load_summary_label.text.contains("Load "),
 		"UnitInspectPanel should display Carry Load summary"
@@ -811,38 +767,27 @@ func _test_hud_readability_upgrades(t: TestContext) -> void:
 
 	# Ready player count appears only during Player Phase.
 	hud.update_turn_info(2, "player", 4, 7, true, false, 0, 3)
-	t.assert_true(
-		hud._unit_counts_label.text.contains("Player: 4 (3 Ready)"),
-		"Player phase should show ready count (got: '%s')" % hud._unit_counts_label.text
-	)
-	t.assert_true(hud._unit_counts_label.text.contains("Enemy: 7"), "Unit counts should show alive enemies")
+	t.assert_eq(hud._ready_count_label.text, "3/4", "Player phase should show ready units out of all")
+	t.assert_true((hud._ready_count_label.get_parent() as Control).visible, "Ready count should show in the player phase")
+	t.assert_eq(hud._enemy_count_label.text, "7", "Unit counts should show alive enemies")
 	hud.update_turn_info(2, "enemy", 4, 7, true, false, 0, 3)
 	t.assert_false(
-		hud._unit_counts_label.text.contains("Ready"),
+		(hud._ready_count_label.get_parent() as Control).visible,
 		"Enemy phase should hide the player ready count"
 	)
 
 	# Unit card: portrait, clipped loadout bounds, and XP visibility by faction.
 	hud.update_unit_card(p1, reg)
 	t.assert_true(hud._unit_card_panel.visible, "Unit card should show for player_1")
-	t.assert_true(
-		hud._unit_loadout_label.clip_text,
-		"Loadout label must clip long weapon names/ENC! text"
-	)
-	t.assert_lte(
-		hud._unit_loadout_label.custom_minimum_size.x,
-		BattleHud.UNIT_CARD_MAX_WIDTH,
-		"Loadout label minimum width should stay inside the 320px card bound"
-	)
 	t.assert_lte(
 		hud._unit_card_panel.get_combined_minimum_size().x,
-		BattleHud.UNIT_CARD_MAX_WIDTH + 0.01,
-		"Unit card combined minimum width must not exceed 320px at 1280x720"
+		hud._left_width + 0.01,
+		"The unit card must keep to the width of its column"
 	)
 	t.assert_lte(
 		hud._unit_card_panel.offset_left + hud._unit_card_panel.get_combined_minimum_size().x,
-		360.0,
-		"Unit card must stay clear of the hints bar at x=360px"
+		640.0 + hud._hints_panel.offset_left,
+		"Unit card must stay clear of the hints bar at 1280x720"
 	)
 	t.assert_not_null(
 		hud.get_unit_portrait_texture(),
@@ -864,14 +809,14 @@ func _test_hud_readability_upgrades(t: TestContext) -> void:
 	})
 	t.assert_eq(hud._objective_label.text, "Defeat Captain Vael", "Objective label preserved")
 	t.assert_eq(hud._objective_progress_label.text, "Defeat Captain Vael", "Objective progress text preserved for compatibility")
-	t.assert_eq(hud._objective_progress_label.modulate.a, 0.0, "Duplicate objective progress line must be visually suppressed")
+	t.assert_false(hud._objective_progress_row.visible, "A duplicate progress line must be hidden")
 	hud.update_objective({
 		"type": "rout",
 		"label": "Rout all enemy forces",
 		"progress": "Enemies remaining: 4",
 		"completed": false,
 	})
-	t.assert_eq(hud._objective_progress_label.modulate.a, 1.0, "Distinct progress line should be visible again")
+	t.assert_true(hud._objective_progress_row.visible, "Distinct progress line should be visible again")
 
 	# Terrain card shows movement cost for hovered unit movement type / default.
 	var cost_terrain: TerrainDef = TerrainDef.from_dict({
@@ -880,16 +825,16 @@ func _test_hud_readability_upgrades(t: TestContext) -> void:
 		"move_cost": { "infantry": 2, "cavalry": 1 },
 	})
 	hud.update_terrain_card(cost_terrain, 0.0, Vector2i(2, 2), 0, 0, {}, "infantry")
-	t.assert_eq(hud._terrain_cost_label.text, "Cost 2", "Infantry movement cost should display Cost 2")
+	t.assert_eq(hud._terrain_cost_label.text, "2", "Infantry movement cost should display 2")
 	hud.update_terrain_card(cost_terrain, 0.0, Vector2i(2, 2), 0, 0, {}, "cavalry")
-	t.assert_eq(hud._terrain_cost_label.text, "Cost 1", "Cavalry movement cost should display Cost 1")
+	t.assert_eq(hud._terrain_cost_label.text, "1", "Cavalry movement cost should display 1")
 	var wall_terrain: TerrainDef = TerrainDef.from_dict({
 		"id": "test_wall",
 		"name": "Test Wall",
 		"move_cost": {},
 	})
 	hud.update_terrain_card(wall_terrain, 0.0, Vector2i(2, 2))
-	t.assert_eq(hud._terrain_cost_label.text, "Impassable", "Impassable terrain should display Impassable")
+	t.assert_eq(hud._terrain_cost_label.text, "Blocked", "Impassable terrain should display Blocked")
 
 	# Minimap colorblind shapes + acted flag + boss / seize objective markers.
 	p1.has_acted = true
@@ -941,13 +886,17 @@ func _test_hud_result_rollback_navigation(t: TestContext) -> void:
 
 	# Rollback-enabled result overlay.
 	hud.show_battle_result(true, "Routed the enemy.", "S", "Turns 5", true)
+	t.assert_eq(
+		hud.get_focused_result_button(), hud._result_title_btn, "After a victory, focus should start on Return to title"
+	)
+	hud.show_battle_result(false, "Lost on turn 5.", "", "Turns 5", true)
 	t.assert_true(hud._result_overlay.visible, "Result overlay should show")
 	t.assert_true(hud._result_rollback_btn.visible, "Rollback button should show when enabled")
 	t.assert_true(hud._result_rollback_btn.text.contains("Rollback"), "Rollback button text should mention Rollback")
 	t.assert_eq(
 		hud.get_focused_result_button(),
 		hud._result_restart_btn,
-		"Default result focus should start on Restart Battle"
+		"After a defeat, focus should start on Restart battle"
 	)
 
 	hud.navigate_result_buttons(1)
@@ -959,6 +908,9 @@ func _test_hud_result_rollback_navigation(t: TestContext) -> void:
 	hud.navigate_result_buttons(-1)
 	t.assert_eq(hud.get_focused_result_button(), hud._result_restart_btn, "Navigate -1 moves Title -> Restart")
 
+	hud._result_rollback_btn.pressed.emit()
+	t.assert_eq(quick_rollback_count[0], 0, "Presses right after the result opens should be ignored")
+	hud._result_shown_msec -= BattleHud.RESULT_INPUT_DELAY_MSEC
 	hud._result_rollback_btn.pressed.emit()
 	t.assert_eq(quick_rollback_count[0], 1, "Rollback button should emit quick_rollback_requested")
 
@@ -982,23 +934,70 @@ func _test_hud_result_rollback_navigation(t: TestContext) -> void:
 	_unmount_ui_control(hud)
 
 
+func _test_hud_first_player_fixes(t: TestContext) -> void:
+	var reg: DataRegistry = DataRegistry.new()
+	t.assert_empty(reg.load_all(), "Data packs should load")
+	var state: BattleState = BattleState.new()
+	state.setup(reg, "demo_skirmish")
+	var hud: BattleHud = BattleHud.new()
+	_mount_ui_control(hud, t)
+
+	# End turn reads Skip while another faction moves, and says so with its own signal.
+	var sent: Array[String] = []
+	hud.end_turn_clicked.connect(func() -> void: sent.append("end"))
+	hud.skip_phase_clicked.connect(func() -> void: sent.append("skip"))
+	hud.rotate_left_clicked.connect(func() -> void: sent.append("left"))
+	hud.rotate_right_clicked.connect(func() -> void: sent.append("right"))
+	hud.inspect_clicked.connect(func() -> void: sent.append("inspect"))
+	hud.update_turn_info(1, "enemy", 5, 8, true, false)
+	t.assert_eq(hud._end_turn_btn.text, "Skip", "The button should read Skip in the enemy phase")
+	t.assert_false(hud._end_turn_btn.disabled, "Skip should be usable")
+	t.assert_true(hud._rollback_btn.disabled and hud._pause_btn.disabled, "Undo and Menu wait for the player phase")
+	hud._end_turn_btn.pressed.emit()
+	hud.set_replay_banner(true)
+	t.assert_true(hud._end_turn_btn.disabled, "A replay cannot be skipped with this button")
+	hud._end_turn_btn.pressed.emit()
+	hud.set_replay_banner(false)
+	hud.update_turn_info(2, "player", 5, 8, true, false)
+	t.assert_eq(hud._end_turn_btn.text, "End turn", "The button should read End turn in the player phase")
+	hud._end_turn_btn.pressed.emit()
+
+	# View buttons.
+	hud._rotate_left_btn.pressed.emit()
+	hud._rotate_right_btn.pressed.emit()
+	hud.update_unit_card(null, reg)
+	t.assert_true(hud._inspect_btn.disabled, "Inspect needs a unit under the cursor")
+	hud.update_unit_card(state.get_unit("enemy_1"), reg)
+	t.assert_false(hud._inspect_btn.disabled, "Inspect should work with a unit under the cursor")
+	hud._inspect_btn.pressed.emit()
+	t.assert_eq(sent, ["skip", "end", "left", "right", "inspect"] as Array[String], "Each button should emit its signal")
+
+	# Only the faction that is moving can have acted.
+	var foe: UnitInstance = state.get_unit("enemy_1")
+	foe.has_acted = true
+	hud.update_unit_card(foe, reg)
+	t.assert_false(hud._unit_status_label.visible, "Enemies should not read Acted in the player phase")
+	hud.update_minimap(state, Vector2i.ZERO)
+	for entry: Dictionary in hud._minimap_canvas.get_visible_unit_markers():
+		if String(entry["faction"]) == "enemy":
+			t.assert_false(bool(entry.get("acted", false)), "Enemy markers should not be dimmed in the player phase")
+
+	# The free area lies between the columns.
+	var free_area: Rect2 = hud.get_visible_board_rect()
+	t.assert_gte(free_area.position.x, BattleHud.LEFT_COLUMN_WIDTH, "Free area should start right of the left column")
+	t.assert_lte(free_area.end.y, hud.size.y, "Free area should end above the key hints")
+
+	_unmount_ui_control(hud)
+
+
 func _test_title_screen_polish(t: TestContext) -> void:
 	var title: TitleScreen = TitleScreen.new()
 	_mount_ui_control(title, t)
 
-	t.assert_not_null(title._engine_tag_label, "TitleScreen should keep a top-left tag label")
-	t.assert_true(
-		title._engine_tag_label.text.contains("TACTICAL RPG"),
-		"Top-left tag should use the clean TACTICAL RPG subtitle"
-	)
-	t.assert_false(
-		title._engine_tag_label.text.to_upper().contains("MILESTONE"),
-		"Stale milestone badge text must be removed"
-	)
 	t.assert_eq(
 		title._controls_button.text,
-		"Settings & Controls",
-		"Controls button should be renamed Settings & Controls"
+		"Settings and controls",
+		"Controls button should read Settings and controls"
 	)
 	var controls_events: Array[int] = [0]
 	title.controls_requested.connect(func() -> void:
@@ -1122,6 +1121,14 @@ func _test_combat_log_drawer(t: TestContext) -> void:
 	_unmount_ui_control(hud)
 
 
+## What a settings row of the menu shows, as "name: value".
+func _shown_setting(setting: Button) -> String:
+	var texts: PackedStringArray = PackedStringArray()
+	for cell: Node in setting.find_children("*", "Label", true, false):
+		texts.append((cell as Label).text)
+	return ": ".join(texts)
+
+
 func _test_pause_menu_audio_and_display_controls(t: TestContext) -> void:
 	var router: InputRouter = InputRouter.new()
 	var menu: PauseControlsMenu = PauseControlsMenu.new()
@@ -1145,18 +1152,17 @@ func _test_pause_menu_audio_and_display_controls(t: TestContext) -> void:
 		fullscreen_events.append(enabled)
 	)
 
-	t.assert_eq(menu._settings_flow.get_child_count(), 6, "Existing 6 gameplay settings buttons must remain untouched")
-	t.assert_true(menu._av_settings_flow is HFlowContainer, "Audio/display controls should live in a compact wrapping flow")
-	t.assert_eq(menu._av_settings_flow.get_child_count(), 4, "Audio/display flow should contain 4 compact controls")
+	for volume_row: Button in [menu._master_vol_btn, menu._music_vol_btn, menu._sfx_vol_btn]:
+		t.assert_eq((menu._volume_gauges[volume_row] as ProgressBar).value, 1.0, "Volume gauge starts full")
 
 	t.assert_eq(menu._master_volume, 1.0, "Default master volume 100%")
 	t.assert_eq(menu._music_volume, 1.0, "Default music volume 100%")
 	t.assert_eq(menu._sfx_volume, 1.0, "Default SFX volume 100%")
 	t.assert_false(menu._fullscreen_enabled, "Default display mode windowed")
-	t.assert_eq(menu._master_vol_btn.text, "Master: 100%", "Master volume button default label")
-	t.assert_eq(menu._music_vol_btn.text, "Music Vol: 100%", "Music volume button default label")
-	t.assert_eq(menu._sfx_vol_btn.text, "SFX Vol: 100%", "SFX volume button default label")
-	t.assert_eq(menu._fullscreen_btn.text, "Display: Windowed", "Display button default label")
+	t.assert_eq(_shown_setting(menu._master_vol_btn), "Master volume: 100%", "Master volume button default label")
+	t.assert_eq(_shown_setting(menu._music_vol_btn), "Music volume: 100%", "Music volume button default label")
+	t.assert_eq(_shown_setting(menu._sfx_vol_btn), "Sound FX volume: 100%", "SFX volume button default label")
+	t.assert_eq(_shown_setting(menu._fullscreen_btn), "Display: Windowed", "Display button default label")
 
 	# Volume cycle 100 -> 80 -> 60 -> 40 -> 20 -> 0 -> 100 with signal emission.
 	var expected_master: Array[float] = [0.8, 0.6, 0.4, 0.2, 0.0, 1.0]
@@ -1166,15 +1172,15 @@ func _test_pause_menu_audio_and_display_controls(t: TestContext) -> void:
 		encountered_master.append(menu._master_volume)
 	t.assert_eq(encountered_master, expected_master, "Master volume button should cycle 100->80->60->40->20->0->100")
 	t.assert_eq(master_events, expected_master, "master_volume_changed should emit each cycled value")
-	t.assert_eq(menu._master_vol_btn.text, "Master: 100%", "Master volume label wraps back to 100%")
+	t.assert_eq(_shown_setting(menu._master_vol_btn), "Master volume: 100%", "Master volume label wraps back to 100%")
 
 	menu._music_vol_btn.pressed.emit()
 	t.assert_eq(menu._music_volume, 0.8, "Music volume cycles to 80%")
-	t.assert_eq(menu._music_vol_btn.text, "Music Vol: 80%", "Music volume label updates to 80%")
+	t.assert_eq(_shown_setting(menu._music_vol_btn), "Music volume: 80%", "Music volume label updates to 80%")
 	t.assert_eq(music_events, [0.8] as Array[float], "music_volume_changed emits 0.8")
 	menu.set_music_volume(0.42)
 	t.assert_eq(menu._music_volume, 0.4, "set_music_volume snaps to nearest 20% step")
-	t.assert_eq(menu._music_vol_btn.text, "Music Vol: 40%", "set_music_volume updates button label")
+	t.assert_eq(_shown_setting(menu._music_vol_btn), "Music volume: 40%", "set_music_volume updates button label")
 	t.assert_eq(music_events.size(), 1, "set_music_volume must not emit music_volume_changed")
 
 	menu._sfx_vol_btn.pressed.emit()
@@ -1182,12 +1188,12 @@ func _test_pause_menu_audio_and_display_controls(t: TestContext) -> void:
 	t.assert_eq(sfx_events, [0.8] as Array[float], "sfx_volume_changed emits 0.8")
 	menu.set_sfx_volume(0.2)
 	t.assert_eq(menu._sfx_volume, 0.2, "set_sfx_volume sets 20%")
-	t.assert_eq(menu._sfx_vol_btn.text, "SFX Vol: 20%", "set_sfx_volume updates button label")
+	t.assert_eq(_shown_setting(menu._sfx_vol_btn), "Sound FX volume: 20%", "set_sfx_volume updates button label")
 	t.assert_eq(sfx_events.size(), 1, "set_sfx_volume must not emit sfx_volume_changed")
 
 	menu.set_master_volume(0.6)
 	t.assert_eq(menu._master_volume, 0.6, "set_master_volume sets 60%")
-	t.assert_eq(menu._master_vol_btn.text, "Master: 60%", "set_master_volume updates button label")
+	t.assert_eq(_shown_setting(menu._master_vol_btn), "Master volume: 60%", "set_master_volume updates button label")
 	t.assert_eq(master_events.size(), 6, "set_master_volume must not emit master_volume_changed")
 	menu.set_master_volume(5.0)
 	t.assert_eq(menu._master_volume, 1.0, "set_master_volume clamps extreme values to 100%")
@@ -1197,17 +1203,17 @@ func _test_pause_menu_audio_and_display_controls(t: TestContext) -> void:
 	# Fullscreen toggle + setter.
 	menu._fullscreen_btn.pressed.emit()
 	t.assert_true(menu._fullscreen_enabled, "Fullscreen button toggles ON")
-	t.assert_eq(menu._fullscreen_btn.text, "Display: Fullscreen", "Display label updates to Fullscreen")
+	t.assert_eq(_shown_setting(menu._fullscreen_btn), "Display: Fullscreen", "Display label updates to Fullscreen")
 	menu._fullscreen_btn.pressed.emit()
 	t.assert_false(menu._fullscreen_enabled, "Fullscreen button toggles OFF")
-	t.assert_eq(menu._fullscreen_btn.text, "Display: Windowed", "Display label updates to Windowed")
+	t.assert_eq(_shown_setting(menu._fullscreen_btn), "Display: Windowed", "Display label updates to Windowed")
 	t.assert_eq(fullscreen_events, [true, false] as Array[bool], "fullscreen_toggled emits per press")
 	menu.set_fullscreen_enabled(true)
 	t.assert_true(menu._fullscreen_enabled, "set_fullscreen_enabled updates state")
-	t.assert_eq(menu._fullscreen_btn.text, "Display: Fullscreen", "set_fullscreen_enabled updates label")
+	t.assert_eq(_shown_setting(menu._fullscreen_btn), "Display: Fullscreen", "set_fullscreen_enabled updates label")
 	t.assert_eq(fullscreen_events.size(), 2, "set_fullscreen_enabled must not emit fullscreen_toggled")
 	menu.set_fullscreen_enabled(false)
-	t.assert_eq(menu._fullscreen_btn.text, "Display: Windowed", "set_fullscreen_enabled(false) restores Windowed label")
+	t.assert_eq(_shown_setting(menu._fullscreen_btn), "Display: Windowed", "set_fullscreen_enabled(false) restores Windowed label")
 
 	# New controls are focusable and integrated into row-aware navigation.
 	for new_btn: Button in [
@@ -1217,12 +1223,14 @@ func _test_pause_menu_audio_and_display_controls(t: TestContext) -> void:
 		menu._fullscreen_btn,
 	]:
 		t.assert_not_null(new_btn, "Audio/display control should exist")
-		t.assert_true(menu._focus_ring.has(new_btn), "Focus ring should include audio/display control '%s'" % new_btn.text)
-	menu._focus_control(menu._anim_speed_btn)
+		t.assert_true(menu._focus_ring.has(new_btn), "Focus ring should include audio/display control '%s'" % _shown_setting(new_btn))
+	menu._focus_control(menu._music_vol_btn)
 	menu.handle_semantic_action("move_down")
-	t.assert_eq(menu._get_current_focus(), menu._sfx_vol_btn, "move_down from last gameplay setting lands in audio/display row preserving column")
+	t.assert_eq(menu._get_current_focus(), menu._sfx_mute_btn, "move_down from Music volume goes to the next row")
+	menu._focus_control(menu._fullscreen_btn)
 	menu.handle_semantic_action("move_right")
-	t.assert_eq(menu._get_current_focus(), menu._fullscreen_btn, "move_right walks to Display control in audio/display row")
+	t.assert_eq(menu._get_current_focus(), menu._fullscreen_btn, "move_right changes the setting and stays on it")
+	t.assert_eq(_shown_setting(menu._fullscreen_btn), "Display: Fullscreen", "move_right changes the value")
 
 	var panel_min: Vector2 = menu._panel.get_combined_minimum_size()
 	t.assert_lte(panel_min.x, 1280.0 - 48.0, "Pause panel with audio/display controls still fits 1280 width")

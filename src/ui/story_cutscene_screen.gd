@@ -8,13 +8,28 @@ signal finished(skipped: bool)
 
 const CHARS_PER_SECOND: float = 40.0
 const LETTERBOX_BAR_HEIGHT: float = 56.0
+const LETTERBOX_ALPHA: float = 0.94
 const SKIP_GRACE_SECONDS: float = 0.15
-const DIALOGUE_ROW_MAX_WIDTH: float = 1120.0
+## Width of the one column that all boxes, the location and the hints share.
+const DIALOGUE_ROW_MAX_WIDTH: float = 960.0
 const DIALOGUE_ROW_SIDE_MARGIN: float = 72.0
+## Distance of the text boxes to the bottom of the screen: just above the letterbox bar.
+const BOX_BOTTOM: float = LETTERBOX_BAR_HEIGHT + TacticalUiTheme.SPACE_L
+const PORTRAIT_SIZE: float = 384.0
+## Room in the shared column that a portrait takes from the text box. The rest of the picture
+## stands outside the column and above the box. It laps over the box's edge, not its ornament.
+const PORTRAIT_SLOT: float = 236.0
+const PORTRAIT_OVERLAP: float = 4.0
+## Lowest height of the boxes, so that a short text does not make a flat strip.
+const BOX_MIN_HEIGHT: float = 224.0
+const PORTRAIT_FADE_SPEED: float = 5.0
+## The box is always tall enough for this many lines, so it keeps its size from beat to beat.
+const TEXT_LINES: int = 3
+const NARRATION_MEASURE: float = 720.0
+const INDICATOR_SLOT_WIDTH: float = 16.0
 const BACKDROP_TEXTURE_DIR: String = "res://assets/backdrops/"
 const PORTRAIT_TEXTURE_DIR: String = "res://assets/portraits/"
 const SPRITE_TEXTURE_DIR: String = "res://assets/sprites/"
-const HINT_TEXT: String = "Enter/Space advance • Esc skip"
 const DEFAULT_SPEAKER: String = "Narrator"
 const DEFAULT_TITLE: String = "Chapter"
 
@@ -46,8 +61,11 @@ var _opts_map_name: String = ""
 var _opts_map_id: String = ""
 var _opts_backdrop_id: String = ""
 var _opts_title: String = ""
-var _opts_accent_color: Color = TacticalUiTheme.COLOR_ACCENT_GOLD
+## Transparent means none was given.
+var _opts_accent_color: Color = Color.TRANSPARENT
 var _opts_sfx: SfxBank = null
+## Speaker name -> "player", "enemy" or "ally", for the colour of the name band.
+var _opts_speaker_factions: Dictionary = {}
 
 # Built UI controls
 var _backdrop_clip: Control = null
@@ -57,34 +75,53 @@ var _backdrop_texture: TextureRect = null
 var _vignette: _CutsceneScrim = null
 var _letterbox_top: ColorRect = null
 var _letterbox_bottom: ColorRect = null
+var _location_panel: PanelContainer = null
 var _location_label: Label = null
+## Rows that span the shared column.
+var _column_rows: Array[HBoxContainer] = []
 
 var _dialogue_root: Control = null
 var _dialogue_row: HBoxContainer = null
+var _portrait_slot: Control = null
+## Portrait id -> its picture at the size shown here, in the look of the skin.
+var _pictures: Dictionary[String, Texture2D] = {}
+## Portrait id -> the thread that makes its picture.
+var _picture_jobs: Dictionary[String, _PictureJob] = {}
+## Two frames: the picture of this beat, and the one before it that stays until this one is there.
+var _portraits: Array[_Portrait] = []
+var _shown_portrait: _Portrait = null
+# The parts of the shown one.
 var _portrait_frame: PanelContainer = null
 var _portrait_texture: TextureRect = null
 var _portrait_fallback: PanelContainer = null
-var _portrait_fallback_style: StyleBoxFlat = null
 var _portrait_monogram_label: Label = null
 var _dialogue_panel: PanelContainer = null
 var _nameplate_panel: PanelContainer = null
+var _accent_tick: ColorRect = null
 var _speaker_label: Label = null
 var _text_label: Label = null
 var _beat_counter_label: Label = null
 
 var _narration_root: Control = null
+## The box of the last beat, while it makes room for one of another kind.
+var _leaving_root: Control = null
+var _narration_row: HBoxContainer = null
 var _narration_panel: PanelContainer = null
 var _narration_label: Label = null
 var _narration_beat_counter_label: Label = null
 
 var _title_card_root: Control = null
-var _title_ornament_top: ColorRect = null
+var _title_panel: PanelContainer = null
 var _title_heading_label: Label = null
-var _title_divider: ColorRect = null
+var _title_rule: HSeparator = null
 var _title_subtitle_label: Label = null
 
-var _hint_label: Label = null
-var _next_indicator: Label = null
+var _hint_panel: PanelContainer = null
+var _hint_label: TacticalUiTheme.HintBar = null
+var _hints: Array[PackedStringArray] = [
+	PackedStringArray(["Enter / Space", "Next"]), PackedStringArray(["Esc", "Skip"]),
+]
+var _next_indicator: Control = null
 
 
 func _init() -> void:
@@ -96,7 +133,31 @@ func _init() -> void:
 
 func _ready() -> void:
 	_ensure_ui_built()
-	_update_dialogue_row_layout()
+	_update_layout()
+
+
+## Rebuilds the screen in the new skin and carries on with the same beat at the same letter.
+func on_skin_changed() -> void:
+	if not _ui_built:
+		return
+	var typed: float = _typewriter_chars
+	var active: bool = _reveal_active
+	var complete: bool = _reveal_complete
+	_build_ui()
+	_refresh_static_chrome()
+	if _beats.is_empty():
+		_update_beat_counter()
+		return
+	_apply_beat(_current_index, false)
+	_typewriter_chars = typed
+	_reveal_active = active
+	_reveal_complete = complete
+	if _active_text_label != null:
+		_active_text_label.visible_characters = int(floor(typed))
+	for beat_root: Control in [_dialogue_root, _narration_root, _title_card_root]:
+		beat_root.modulate.a = 1.0
+	_end_portrait_fade()
+	_update_next_indicator()
 
 
 # ---------------------------------------------------------------------------
@@ -109,6 +170,7 @@ func configure(beats: Array[Dictionary], opts: Dictionary = {}) -> void:
 	for raw_beat: Dictionary in beats:
 		if raw_beat != null:
 			_beats.append(raw_beat.duplicate(true))
+			_prepare_picture(String(raw_beat.get("portrait_id", "")).strip_edges())
 	_finished_emitted = false
 	_was_skipped = false
 	_playing = false
@@ -120,17 +182,30 @@ func configure(beats: Array[Dictionary], opts: Dictionary = {}) -> void:
 	_parse_options(opts)
 	_refresh_static_chrome()
 	_set_letterbox_height(LETTERBOX_BAR_HEIGHT)
-	if _hint_label != null:
-		_hint_label.text = HINT_TEXT
-		_hint_label.visible = false
+	_hint_label.set_hints(_hints)
+	_show_hints(false)
 	if _next_indicator != null:
 		_next_indicator.visible = false
-	_update_dialogue_row_layout()
+	_update_layout()
 	if _beats.is_empty():
 		_hide_all_beat_roots()
 		_update_beat_counter()
 	else:
 		_apply_beat(0, false)
+
+
+## Shows the bound buttons of the device in use. Call again when the device changes.
+func update_control_hints(config: InputConfig, active_device: String) -> void:
+	_hints = [
+		PackedStringArray([
+			"LMB" if active_device == InputRouter.DEVICE_MOUSE
+			else config.format_action_hints("confirm", active_device, 2).replace("/", " / "),
+			"Next",
+		]),
+		PackedStringArray([config.format_action_hint("cancel", active_device), "Skip"]),
+	]
+	if _hint_label != null:
+		_hint_label.set_hints(_hints)
 
 
 func play() -> void:
@@ -143,12 +218,10 @@ func play() -> void:
 	_letterbox_progress = 1.0
 	_skip_grace_remaining = SKIP_GRACE_SECONDS
 	_current_index = 0
-	_update_dialogue_row_layout()
+	_update_layout()
 	_set_letterbox_height(LETTERBOX_BAR_HEIGHT)
-	if _hint_label != null:
-		_hint_label.text = HINT_TEXT
-		_hint_label.visible = true
-		_hint_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	_hint_label.set_hints(_hints)
+	_show_hints(true)
 	if _next_indicator != null:
 		_next_indicator.visible = false
 	if _beats.is_empty():
@@ -166,9 +239,8 @@ func advance() -> void:
 		return
 	var next_idx: int = _current_index + 1
 	if next_idx < _beats.size():
-		_current_index = next_idx
 		_beat_time = 0.0
-		_apply_beat(_current_index, true)
+		_apply_beat(next_idx, true)
 	else:
 		_playing = false
 		_finish(false)
@@ -272,12 +344,13 @@ func _process(delta: float) -> void:
 	_ui_time += delta
 	_update_letterbox(delta)
 	_update_backdrop_motion()
+	_collect_pictures()
 	_update_fades(delta)
 	_update_typewriter(delta)
 	_update_next_indicator()
 
 
-func _update_dialogue_row_layout() -> void:
+func _update_layout() -> void:
 	if _dialogue_row == null:
 		return
 	var view_w: float = size.x
@@ -288,11 +361,32 @@ func _update_dialogue_row_layout() -> void:
 	if view_w <= 1.0:
 		view_w = 1280.0
 	var available_w: float = maxf(320.0, view_w - DIALOGUE_ROW_SIDE_MARGIN * 2.0)
-	var row_w: float = minf(DIALOGUE_ROW_MAX_WIDTH, available_w)
-	_dialogue_row.anchor_left = 0.5
-	_dialogue_row.anchor_right = 0.5
-	_dialogue_row.offset_left = -row_w * 0.5
-	_dialogue_row.offset_right = row_w * 0.5
+	# Whole even units keep the edges of all boxes on the same pixel.
+	var half_w: float = floorf(minf(DIALOGUE_ROW_MAX_WIDTH, available_w) * 0.5)
+	for box: HBoxContainer in _column_rows:
+		box.offset_left = -half_w
+		box.offset_right = half_w
+	_title_panel.custom_minimum_size.x = half_w * 2.0
+	# Dialogue and narration share one box height; only text beyond TEXT_LINES makes it grow.
+	var text_font: Font = _text_label.get_theme_font("font")
+	var line_h: float = text_font.get_height(_text_label.get_theme_font_size("font_size"))
+	var text_h: float = line_h * TEXT_LINES + float(TacticalUiTheme.SPACE_XS * (TEXT_LINES - 1))
+	var frame_h: float = _dialogue_panel.get_theme_stylebox("panel").get_minimum_size().y
+	var band_h: float = _nameplate_panel.get_combined_minimum_size().y
+	var box_h: float = maxf(BOX_MIN_HEIGHT, frame_h + band_h + TacticalUiTheme.SPACE_M + text_h)
+	_dialogue_row.custom_minimum_size.y = ceilf(box_h * 0.25) * 4.0
+	_narration_row.custom_minimum_size.y = _dialogue_row.custom_minimum_size.y
+	for portrait: _Portrait in _portraits:
+		_place_portrait(portrait, half_w)
+
+
+## The picture stands on the lower edge of the text box, at the speaker's side of it.
+func _place_portrait(portrait: _Portrait, half_width: float) -> void:
+	var inner: float = half_width - PORTRAIT_SLOT - PORTRAIT_OVERLAP
+	portrait.frame.offset_left = inner if portrait.is_right else -inner - PORTRAIT_SIZE
+	portrait.frame.offset_right = portrait.frame.offset_left + PORTRAIT_SIZE
+	portrait.frame.offset_top = -BOX_BOTTOM - PORTRAIT_SIZE
+	portrait.frame.offset_bottom = -BOX_BOTTOM
 
 
 # ---------------------------------------------------------------------------
@@ -304,7 +398,9 @@ func _parse_options(opts: Dictionary) -> void:
 	_opts_map_id = String(opts.get("map_id", "")).strip_edges()
 	_opts_backdrop_id = String(opts.get("backdrop_id", "")).strip_edges()
 	_opts_title = String(opts.get("title", "")).strip_edges()
-	_opts_accent_color = _parse_color(opts.get("accent_color", TacticalUiTheme.COLOR_ACCENT_GOLD), TacticalUiTheme.COLOR_ACCENT_GOLD)
+	_opts_accent_color = _parse_color(opts.get("accent_color"), Color.TRANSPARENT)
+	var raw_factions: Variant = opts.get("speaker_factions", null)
+	_opts_speaker_factions = raw_factions as Dictionary if raw_factions is Dictionary else {}
 	var raw_sfx: Variant = opts.get("sfx", null)
 	_opts_sfx = raw_sfx as SfxBank if raw_sfx is SfxBank else null
 
@@ -317,38 +413,28 @@ func _refresh_static_chrome() -> void:
 		loc = _opts_map_name
 	if loc == "" and _opts_map_id != "":
 		loc = _opts_map_id.replace("_", " ").capitalize()
-	_location_label.text = loc.to_upper()
-	_location_label.visible = loc != ""
+	_location_label.text = loc
+	_location_panel.visible = loc != ""
 	_apply_accent(_opts_accent_color)
 
 
+## An accent colour named by the story marks the speaker.
 func _apply_accent(accent: Color) -> void:
-	if _speaker_label != null:
-		_speaker_label.add_theme_color_override("font_color", accent)
-	if _nameplate_panel != null:
-		var np_style: StyleBoxFlat = _nameplate_panel.get_theme_stylebox("panel") as StyleBoxFlat
-		if np_style != null:
-			np_style.border_color = accent
-	if _title_heading_label != null:
-		_title_heading_label.add_theme_color_override("font_color", accent)
-	if _title_ornament_top != null:
-		_title_ornament_top.color = accent
-	if _title_divider != null:
-		_title_divider.color = accent
-	if _hint_label != null:
-		_hint_label.add_theme_color_override("font_color", Color(accent.r, accent.g, accent.b, 0.86).lerp(TacticalUiTheme.COLOR_TEXT_MUTED, 0.35))
-	if _next_indicator != null:
-		_next_indicator.add_theme_color_override("font_color", accent)
-	var counter_color: Color = Color(accent.r, accent.g, accent.b, 0.60).lerp(TacticalUiTheme.COLOR_TEXT_MUTED, 0.35)
-	if _beat_counter_label != null:
-		_beat_counter_label.add_theme_color_override("font_color", counter_color)
-	if _narration_beat_counter_label != null:
-		_narration_beat_counter_label.add_theme_color_override("font_color", counter_color)
+	if _accent_tick == null:
+		return
+	_accent_tick.color = accent
+	_accent_tick.visible = accent.a > 0.0
 
 
 func _apply_beat(index: int, announce_sfx: bool) -> void:
 	if index < 0 or index >= _beats.size() or not _ui_built:
 		return
+	# From one beat to the next something always stays on the picture: the same box, or the old
+	# one until the new one has come in over it.
+	var old_root: Control = _beat_root() if index == _current_index + 1 else null
+	if old_root != null and not old_root.visible:
+		old_root = null
+	var shown_alpha: float = old_root.modulate.a if old_root != null else 0.0
 	_current_index = index
 	var beat: Dictionary = _beats[index]
 	_current_kind = _normalize_kind(String(beat.get("kind", "dialogue")))
@@ -366,11 +452,33 @@ func _apply_beat(index: int, announce_sfx: bool) -> void:
 	_update_beat_counter()
 
 	if _current_kind == "title_card":
-		_apply_title_card_beat(beat, announce_sfx)
+		_apply_title_card_beat(beat)
 	elif _current_kind == "narration":
-		_apply_narration_beat(beat, announce_sfx)
+		_apply_narration_beat(beat)
 	else:
-		_apply_dialogue_beat(beat, announce_sfx)
+		_apply_dialogue_beat(beat)
+		if old_root != _dialogue_root:
+			_end_portrait_fade()
+	var new_root: Control = _beat_root()
+	_leaving_root = old_root if old_root != new_root else null
+	if old_root == new_root:
+		new_root.modulate.a = shown_alpha
+	elif old_root != null:
+		old_root.visible = true
+		old_root.modulate.a = shown_alpha
+		move_child(new_root, maxi(new_root.get_index(), old_root.get_index()))
+	if announce_sfx:
+		_play_beat_sfx(beat)
+
+
+## What the kind of beat on the screen is shown in.
+func _beat_root() -> Control:
+	match _current_kind:
+		"title_card":
+			return _title_card_root
+		"narration":
+			return _narration_root
+	return _dialogue_root
 
 
 func _normalize_kind(raw_kind: String) -> String:
@@ -418,34 +526,41 @@ func _update_beat_counter() -> void:
 		_narration_beat_counter_label.visible = text != ""
 
 
-func _apply_dialogue_beat(beat: Dictionary, _announce_sfx: bool) -> void:
+func _apply_dialogue_beat(beat: Dictionary) -> void:
 	_dialogue_root.visible = true
 	var speaker: String = String(beat.get("speaker", "")).strip_edges()
 	if speaker == "":
 		speaker = DEFAULT_SPEAKER
 	_speaker_label.text = speaker
-	_apply_portrait(String(beat.get("portrait_id", "")).strip_edges(), speaker)
-
-	var side: String = String(beat.get("side", "left")).strip_edges().to_lower()
-	var portrait_index: int = 1 if side == "right" else 0
-	if _dialogue_row.get_child_count() >= 2 and _portrait_frame.get_index() != portrait_index:
-		_dialogue_row.move_child(_portrait_frame, portrait_index)
+	_show_speaker_side(speaker)
+	var is_right: bool = String(beat.get("side", "left")).strip_edges().to_lower() == "right"
+	_apply_portrait(String(beat.get("portrait_id", "")).strip_edges(), speaker, is_right)
+	_dialogue_row.move_child(_portrait_slot, 1 if is_right else 0)
 
 	var body: String = String(beat.get("text", ""))
 	_start_typewriter(_text_label, body)
 	_dialogue_root.modulate = Color(1.0, 1.0, 1.0, 0.0)
-	_play_beat_sfx(beat)
 
 
-func _apply_narration_beat(beat: Dictionary, _announce_sfx: bool) -> void:
+## Name band in the colour of the speaker's side; the player's for someone not on the map.
+func _show_speaker_side(speaker: String) -> void:
+	var faction: String = String(_opts_speaker_factions.get(speaker, "player"))
+	if faction not in ["player", "enemy", "ally"]:
+		faction = "player"
+	_nameplate_panel.add_theme_stylebox_override(
+		"panel", TacticalUiTheme.band_style(TacticalUiTheme.faction_field(faction))
+	)
+
+
+func _apply_narration_beat(beat: Dictionary) -> void:
 	_narration_root.visible = true
 	var body: String = String(beat.get("text", ""))
 	_start_typewriter(_narration_label, body)
+	_balance_lines(_narration_label, NARRATION_MEASURE)
 	_narration_root.modulate = Color(1.0, 1.0, 1.0, 0.0)
-	_play_beat_sfx(beat)
 
 
-func _apply_title_card_beat(beat: Dictionary, _announce_sfx: bool) -> void:
+func _apply_title_card_beat(beat: Dictionary) -> void:
 	_title_card_root.visible = true
 	var title_text: String = String(beat.get("title", "")).strip_edges()
 	if title_text == "":
@@ -455,8 +570,11 @@ func _apply_title_card_beat(beat: Dictionary, _announce_sfx: bool) -> void:
 	if title_text == "":
 		title_text = DEFAULT_TITLE
 	_title_heading_label.text = title_text
+	var title_frame: StyleBox = _title_panel.get_theme_stylebox("panel")
+	_balance_lines(_title_heading_label, _title_panel.custom_minimum_size.x - title_frame.get_minimum_size().x)
 	_title_subtitle_label.text = String(beat.get("subtitle", "")).strip_edges()
 	_title_subtitle_label.visible = _title_subtitle_label.text != ""
+	_title_rule.visible = _title_subtitle_label.visible
 	_title_card_root.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	_active_text_label = null
 	_current_text = ""
@@ -464,7 +582,6 @@ func _apply_title_card_beat(beat: Dictionary, _announce_sfx: bool) -> void:
 	_reveal_active = false
 	_reveal_complete = true
 	_typewriter_chars = 0.0
-	_play_beat_sfx(beat)
 
 
 func _play_beat_sfx(beat: Dictionary) -> void:
@@ -530,17 +647,31 @@ static func resolve_portrait_texture(portrait_id: String) -> Texture2D:
 	return null
 
 
-func _apply_portrait(portrait_id: String, speaker: String) -> void:
-	var tex: Texture2D = resolve_portrait_texture(portrait_id)
-	if tex != null:
-		_portrait_texture.texture = tex
-		_portrait_texture.visible = true
-		_portrait_fallback.visible = false
+## Puts the picture into the frame that is free, and fades from the other one to it.
+func _apply_portrait(portrait_id: String, speaker: String, is_right: bool) -> void:
+	var key: String = "%s|%s|%s" % [portrait_id, speaker, is_right]
+	if _shown_portrait.key == key:
 		return
+	_end_portrait_fade()
+	var next: _Portrait = _portraits[1] if _shown_portrait == _portraits[0] else _portraits[0]
+	next.key = key
+	next.is_right = is_right
+	_place_portrait(next, _dialogue_row.offset_right)
+	next.frame.modulate.a = 0.0
+	next.frame.visible = true
+	# In front of the old one, which it covers bit by bit.
+	_dialogue_root.move_child(next.frame, -1)
+	_use_portrait(next)
 
+	var tex: Texture2D = resolve_portrait_texture(portrait_id)
+	_portrait_texture.visible = tex != null
+	_portrait_fallback.visible = tex == null
+	if tex != null:
+		_prepare_picture(portrait_id)
+		_portrait_texture.texture = _pictures.get(portrait_id, tex) as Texture2D
+		_portrait_texture.texture_filter = TacticalUiTheme.texture_filter()
+		return
 	_portrait_texture.texture = null
-	_portrait_texture.visible = false
-	_portrait_fallback.visible = true
 
 	var monogram_source: String = speaker
 	var clean_pid: String = portrait_id
@@ -555,11 +686,71 @@ func _apply_portrait(portrait_id: String, speaker: String) -> void:
 		initial = "?"
 	_portrait_monogram_label.text = initial
 
-	var tint_hash: int = absi(hash(portrait_id if portrait_id != "" else speaker)) % 360
-	var base: Color = Color.from_hsv(float(tint_hash) / 360.0, 0.34, 0.28)
-	if _portrait_fallback_style != null:
-		_portrait_fallback_style.bg_color = base
-		_portrait_fallback_style.border_color = Color(_opts_accent_color.r, _opts_accent_color.g, _opts_accent_color.b, 0.65)
+
+## Starts to make the picture in the size it has on the screen, unless that has been done.
+func _prepare_picture(portrait_id: String) -> void:
+	if _pictures.has(portrait_id) or _picture_jobs.has(portrait_id):
+		return
+	var tex: Texture2D = resolve_portrait_texture(portrait_id)
+	var image: Image = tex.get_image() if tex != null else null
+	if image == null or image.is_empty():
+		return
+	var job: _PictureJob = _PictureJob.new()
+	job.image = image
+	job.wanted = TacticalUiTheme.portrait_pixels(PORTRAIT_SIZE)
+	job.task_id = WorkerThreadPool.add_task(job.run)
+	_picture_jobs[portrait_id] = job
+
+
+## Until its picture is ready, a speaker is shown with the original, which is less sharp.
+func _collect_pictures() -> void:
+	for portrait_id: String in _picture_jobs.keys():
+		var job: _PictureJob = _picture_jobs[portrait_id]
+		if not WorkerThreadPool.is_task_completed(job.task_id):
+			continue
+		WorkerThreadPool.wait_for_task_completion(job.task_id)
+		_picture_jobs.erase(portrait_id)
+		_pictures[portrait_id] = ImageTexture.create_from_image(job.image)
+		if _shown_portrait.key.begins_with(portrait_id + "|"):
+			_portrait_texture.texture = _pictures[portrait_id]
+
+
+func _drop_pictures() -> void:
+	for job: _PictureJob in _picture_jobs.values():
+		WorkerThreadPool.wait_for_task_completion(job.task_id)
+	_picture_jobs.clear()
+	_pictures.clear()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_drop_pictures()
+
+
+func _use_portrait(portrait: _Portrait) -> void:
+	_shown_portrait = portrait
+	_portrait_frame = portrait.frame
+	_portrait_texture = portrait.picture
+	_portrait_fallback = portrait.fallback
+	_portrait_monogram_label = portrait.monogram
+
+
+func _update_portrait_fade(delta: float) -> void:
+	if _shown_portrait.frame.modulate.a >= 1.0:
+		return
+	_shown_portrait.frame.modulate.a = minf(1.0, _shown_portrait.frame.modulate.a + delta * PORTRAIT_FADE_SPEED)
+	for portrait: _Portrait in _portraits:
+		# On the same side the old picture stays whole below the new one.
+		if portrait != _shown_portrait and portrait.is_right != _shown_portrait.is_right:
+			portrait.frame.modulate.a = 1.0 - _shown_portrait.frame.modulate.a
+	if _shown_portrait.frame.modulate.a >= 1.0:
+		_end_portrait_fade()
+
+
+func _end_portrait_fade() -> void:
+	for portrait: _Portrait in _portraits:
+		portrait.frame.visible = portrait == _shown_portrait and portrait.key != ""
+		portrait.frame.modulate.a = 1.0
 
 
 # ---------------------------------------------------------------------------
@@ -642,13 +833,18 @@ func _update_backdrop_motion() -> void:
 
 
 func _update_fades(delta: float) -> void:
-	var step: float = delta * 7.0
-	if _dialogue_root != null and _dialogue_root.visible:
-		_dialogue_root.modulate.a = minf(1.0, _dialogue_root.modulate.a + step)
-	if _narration_root != null and _narration_root.visible:
-		_narration_root.modulate.a = minf(1.0, _narration_root.modulate.a + step)
-	if _title_card_root != null and _title_card_root.visible:
-		_title_card_root.modulate.a = minf(1.0, _title_card_root.modulate.a + step)
+	var root: Control = _beat_root()
+	if root == null or not root.visible:
+		return
+	root.modulate.a = minf(1.0, root.modulate.a + delta * 7.0)
+	if root == _dialogue_root:
+		_update_portrait_fade(delta)
+	if _leaving_root != null:
+		# Goes only when the new one is half there, so the backdrop never shows through both.
+		_leaving_root.modulate.a = minf(_leaving_root.modulate.a, 2.0 * (1.0 - root.modulate.a))
+		if root.modulate.a >= 1.0:
+			_leaving_root.visible = false
+			_leaving_root = null
 
 
 func _update_next_indicator() -> void:
@@ -672,7 +868,7 @@ func _finish(skipped: bool) -> void:
 	if _next_indicator != null:
 		_next_indicator.visible = false
 	if _hint_label != null:
-		_hint_label.visible = false
+		_show_hints(false)
 	finished.emit(skipped)
 
 
@@ -684,472 +880,264 @@ func _ensure_ui_built() -> void:
 	if _ui_built:
 		return
 	_ui_built = true
+	resized.connect(_update_layout)
+	_build_ui()
+
+
+## Builds the whole screen from scratch. Also used when the skin changes, so nothing here may
+## emit a signal or touch playback state.
+func _build_ui() -> void:
+	remove_children(self)
+	_column_rows.clear()
 	theme = TacticalUiTheme.build_theme()
 
 	# 1. Backdrop clip & Ken Burns motion container
-	_backdrop_clip = Control.new()
-	_backdrop_clip.name = "BackdropClip"
-	_backdrop_clip.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_backdrop_clip = _full_rect(Control.new(), "BackdropClip", self)
 	_backdrop_clip.clip_contents = true
-	_backdrop_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_backdrop_clip)
-
-	_backdrop_motion = Control.new()
-	_backdrop_motion.name = "BackdropMotion"
-	_backdrop_motion.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_backdrop_motion.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_backdrop_clip.add_child(_backdrop_motion)
-
+	_backdrop_motion = _full_rect(Control.new(), "BackdropMotion", _backdrop_clip)
 	_backdrop_fallback = _CinematicBackdropFallback.new()
-	_backdrop_fallback.name = "ProceduralBackdrop"
-	_backdrop_fallback.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_backdrop_fallback.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_backdrop_motion.add_child(_backdrop_fallback)
-
+	_full_rect(_backdrop_fallback, "ProceduralBackdrop", _backdrop_motion)
 	_backdrop_texture = TextureRect.new()
-	_backdrop_texture.name = "BackdropTexture"
-	_backdrop_texture.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_backdrop_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_backdrop_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_backdrop_texture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_backdrop_texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_backdrop_texture.visible = false
-	_backdrop_motion.add_child(_backdrop_texture)
+	_full_rect(_backdrop_texture, "BackdropTexture", _backdrop_motion)
 
 	# 2. Dark readability vignette scrim
 	_vignette = _CutsceneScrim.new()
-	_vignette.name = "CinematicScrim"
-	_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_vignette)
+	_full_rect(_vignette, "CinematicScrim", self)
 
 	# 3. Cinematic letterbox bars
-	_letterbox_top = ColorRect.new()
-	_letterbox_top.name = "LetterboxTop"
-	_letterbox_top.anchor_left = 0.0
-	_letterbox_top.anchor_right = 1.0
-	_letterbox_top.anchor_top = 0.0
-	_letterbox_top.anchor_bottom = 0.0
-	_letterbox_top.offset_left = 0.0
-	_letterbox_top.offset_right = 0.0
-	_letterbox_top.offset_top = 0.0
-	_letterbox_top.offset_bottom = 0.0
-	_letterbox_top.color = Color(0.01, 0.012, 0.02, 0.94)
-	_letterbox_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_letterbox_top)
+	_letterbox_top = _build_letterbox("LetterboxTop", 0.0)
+	_letterbox_bottom = _build_letterbox("LetterboxBottom", 1.0)
 
-	_letterbox_bottom = ColorRect.new()
-	_letterbox_bottom.name = "LetterboxBottom"
-	_letterbox_bottom.anchor_left = 0.0
-	_letterbox_bottom.anchor_right = 1.0
-	_letterbox_bottom.anchor_top = 1.0
-	_letterbox_bottom.anchor_bottom = 1.0
-	_letterbox_bottom.offset_left = 0.0
-	_letterbox_bottom.offset_right = 0.0
-	_letterbox_bottom.offset_top = 0.0
-	_letterbox_bottom.offset_bottom = 0.0
-	_letterbox_bottom.color = Color(0.01, 0.012, 0.02, 0.94)
-	_letterbox_bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_letterbox_bottom)
-
-	# 4. Location / chapter chrome label (top-left)
-	_location_label = Label.new()
-	_location_label.name = "LocationLabel"
-	_location_label.anchor_left = 0.0
-	_location_label.anchor_right = 0.0
-	_location_label.anchor_top = 0.0
-	_location_label.anchor_bottom = 0.0
-	_location_label.offset_left = 34.0
-	_location_label.offset_top = 8.0
-	_location_label.offset_right = 640.0
-	_location_label.offset_bottom = 48.0
-	_location_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_location_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_location_label.text = ""
-	_location_label.add_theme_font_size_override("font_size", 14)
-	_location_label.add_theme_color_override("font_color", Color("#d8c9a3"))
-	_location_label.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.05, 0.9))
-	_location_label.add_theme_constant_override("outline_size", 3)
-	_location_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_location_label)
-
-	# 5. Dialogue beat layout
+	# 4. One beat layout per kind
 	_build_dialogue_root()
-
-	# 6. Narration beat layout
 	_build_narration_root()
-
-	# 7. Title card beat layout
 	_build_title_card_root()
 
-	# 8. Footer hint + next indicator
-	_next_indicator = Label.new()
-	_next_indicator.name = "NextIndicator"
-	_next_indicator.anchor_left = 1.0
-	_next_indicator.anchor_right = 1.0
-	_next_indicator.anchor_top = 1.0
-	_next_indicator.anchor_bottom = 1.0
-	_next_indicator.offset_left = -360.0
-	_next_indicator.offset_right = -334.0
-	_next_indicator.offset_top = -45.0
-	_next_indicator.offset_bottom = -17.0
-	_next_indicator.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_next_indicator.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_next_indicator.text = "▼"
-	_next_indicator.add_theme_font_size_override("font_size", 16)
-	_next_indicator.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	_next_indicator.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.05, 0.95))
-	_next_indicator.add_theme_constant_override("outline_size", 3)
-	_next_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_next_indicator.visible = false
-	add_child(_next_indicator)
+	# 5. Location in the top bar, control hints in the bottom bar
+	_build_header()
+	_build_footer()
 
-	_hint_label = Label.new()
-	_hint_label.name = "HintLabel"
-	_hint_label.anchor_left = 1.0
-	_hint_label.anchor_right = 1.0
-	_hint_label.anchor_top = 1.0
-	_hint_label.anchor_bottom = 1.0
-	_hint_label.offset_left = -326.0
-	_hint_label.offset_right = -28.0
-	_hint_label.offset_top = -45.0
-	_hint_label.offset_bottom = -17.0
-	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_hint_label.text = HINT_TEXT
-	_hint_label.add_theme_font_size_override("font_size", 13)
-	_hint_label.add_theme_color_override("font_color", Color("#d8c9a3"))
-	_hint_label.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.05, 0.95))
-	_hint_label.add_theme_constant_override("outline_size", 3)
-	_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint_label.visible = false
-	add_child(_hint_label)
-
+	TacticalUiTheme.add_screen_border(self)
 	_disable_mouse_on_descendants(self)
 	_hide_all_beat_roots()
-	if not resized.is_connected(_update_dialogue_row_layout):
-		resized.connect(_update_dialogue_row_layout)
-	_update_dialogue_row_layout()
+	_set_letterbox_height(LETTERBOX_BAR_HEIGHT)
+	_update_layout()
+
+
+func _full_rect(ctrl: Control, node_name: String, parent: Node) -> Control:
+	ctrl.name = node_name
+	ctrl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	parent.add_child(ctrl)
+	return ctrl
+
+
+func _build_letterbox(node_name: String, edge: float) -> ColorRect:
+	var bar: ColorRect = ColorRect.new()
+	bar.name = node_name
+	bar.anchor_right = 1.0
+	bar.anchor_top = edge
+	bar.anchor_bottom = edge
+	bar.color = Color(TacticalUiTheme.SCRIM, LETTERBOX_ALPHA)
+	add_child(bar)
+	return bar
+
+
+## A row spanning the shared column (see _update_layout). edge 0 = top of the screen, 1 = bottom.
+func _column_row(node_name: String, parent: Node, edge: float, near: float, height: float) -> HBoxContainer:
+	var box: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.PANEL_GAP)
+	box.name = node_name
+	box.anchor_left = 0.5
+	box.anchor_right = 0.5
+	box.anchor_top = edge
+	box.anchor_bottom = edge
+	if edge > 0.0:
+		box.offset_top = -near - height
+		box.offset_bottom = -near
+		box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	else:
+		box.offset_top = near
+		box.offset_bottom = near + height
+	parent.add_child(box)
+	_column_rows.append(box)
+	return box
+
+
+func _build_header() -> void:
+	var header: HBoxContainer = _column_row("HeaderRow", self, 0.0, 0.0, LETTERBOX_BAR_HEIGHT)
+	_location_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_SLIM)
+	_location_panel.name = "LocationPanel"
+	_location_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(_location_panel)
+	_location_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_STRONG)
+	_location_label.name = "LocationLabel"
+	_location_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_location_panel.add_child(_location_label)
+
+
+func _build_footer() -> void:
+	var footer: HBoxContainer = _column_row("FooterRow", self, 1.0, 0.0, LETTERBOX_BAR_HEIGHT)
+	footer.alignment = BoxContainer.ALIGNMENT_END
+	# The arrow blinks beside the bar, so the hints stay where they are.
+	var slot: CenterContainer = CenterContainer.new()
+	footer.add_child(slot)
+	var arrow: Texture2D = TacticalUiTheme.picture("arrow_down")
+	slot.custom_minimum_size = Vector2(INDICATOR_SLOT_WIDTH, 0.0) if arrow == null else arrow.get_size()
+	_next_indicator = (
+		TacticalUiTheme.picture_rect(arrow) if arrow != null
+		else TacticalUiTheme.label("▼", TacticalUiTheme.TEXT_CAPTION)
+	)
+	_next_indicator.name = "NextIndicator"
+	_next_indicator.visible = false
+	slot.add_child(_next_indicator)
+	_hint_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_SLIM)
+	_hint_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_hint_panel.name = "HintPanel"
+	_hint_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	footer.add_child(_hint_panel)
+	# As wide as its words, or the bar would keep room for other keys.
+	_hint_label = TacticalUiTheme.hint_bar()
+	_hint_label.is_one_line = true
+	_hint_label.name = "HintLabel"
+	_hint_panel.add_child(_hint_label)
+	_hint_label.set_hints(_hints)
+	_show_hints(_playing)
+
+
+func _show_hints(shown: bool) -> void:
+	_hint_label.visible = shown
+	_hint_panel.visible = shown
 
 
 func _build_dialogue_root() -> void:
-	_dialogue_root = Control.new()
-	_dialogue_root.name = "DialogueRoot"
-	_dialogue_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_dialogue_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dialogue_root.visible = false
-	add_child(_dialogue_root)
+	_dialogue_root = _full_rect(Control.new(), "DialogueRoot", self)
+	_dialogue_row = _column_row("DialogueRow", _dialogue_root, 1.0, BOX_BOTTOM, 0.0)
 
-	_dialogue_row = HBoxContainer.new()
-	_dialogue_row.name = "DialogueRow"
-	_dialogue_row.anchor_left = 0.5
-	_dialogue_row.anchor_right = 0.5
-	_dialogue_row.anchor_top = 1.0
-	_dialogue_row.anchor_bottom = 1.0
-	_dialogue_row.offset_left = -DIALOGUE_ROW_MAX_WIDTH * 0.5
-	_dialogue_row.offset_right = DIALOGUE_ROW_MAX_WIDTH * 0.5
-	_dialogue_row.offset_top = -346.0
-	_dialogue_row.offset_bottom = -80.0
-	_dialogue_row.add_theme_constant_override("separation", 16)
-	_dialogue_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dialogue_root.add_child(_dialogue_row)
-
-	# Portrait frame (left by default; repositioned to the right for side == "right")
-	_portrait_frame = PanelContainer.new()
-	_portrait_frame.name = "PortraitFrame"
-	_portrait_frame.custom_minimum_size = Vector2(206.0, 250.0)
-	_portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_portrait_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var portrait_style: StyleBoxFlat = StyleBoxFlat.new()
-	portrait_style.bg_color = Color(0.055, 0.07, 0.11, 0.96)
-	portrait_style.border_color = TacticalUiTheme.COLOR_BORDER_GOLD
-	portrait_style.set_border_width_all(3)
-	portrait_style.set_corner_radius_all(6)
-	portrait_style.shadow_color = Color(0.0, 0.0, 0.0, 0.62)
-	portrait_style.shadow_size = 12
-	portrait_style.shadow_offset = Vector2(0.0, 4.0)
-	portrait_style.content_margin_left = 5.0
-	portrait_style.content_margin_right = 5.0
-	portrait_style.content_margin_top = 5.0
-	portrait_style.content_margin_bottom = 5.0
-	_portrait_frame.add_theme_stylebox_override("panel", portrait_style)
-	_dialogue_row.add_child(_portrait_frame)
-
-	var portrait_holder: Control = Control.new()
-	portrait_holder.name = "PortraitHolder"
-	portrait_holder.custom_minimum_size = Vector2(196.0, 240.0)
-	portrait_holder.clip_contents = true
-	portrait_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_portrait_frame.add_child(portrait_holder)
-
-	_portrait_texture = TextureRect.new()
-	_portrait_texture.name = "PortraitTexture"
-	_portrait_texture.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_portrait_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_portrait_texture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_portrait_texture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	_portrait_texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_portrait_texture.visible = false
-	portrait_holder.add_child(_portrait_texture)
-
-	_portrait_fallback = PanelContainer.new()
-	_portrait_fallback.name = "PortraitMonogram"
-	_portrait_fallback.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_portrait_fallback.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_portrait_fallback_style = StyleBoxFlat.new()
-	_portrait_fallback_style.bg_color = Color("#1c2333")
-	_portrait_fallback_style.border_color = Color(TacticalUiTheme.COLOR_ACCENT_GOLD.r, TacticalUiTheme.COLOR_ACCENT_GOLD.g, TacticalUiTheme.COLOR_ACCENT_GOLD.b, 0.5)
-	_portrait_fallback_style.set_border_width_all(1)
-	_portrait_fallback_style.set_corner_radius_all(3)
-	_portrait_fallback.add_theme_stylebox_override("panel", _portrait_fallback_style)
-	portrait_holder.add_child(_portrait_fallback)
-
-	_portrait_monogram_label = Label.new()
-	_portrait_monogram_label.name = "MonogramLabel"
-	_portrait_monogram_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_portrait_monogram_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_portrait_monogram_label.add_theme_font_size_override("font_size", 88)
-	_portrait_monogram_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	_portrait_monogram_label.add_theme_color_override("font_outline_color", Color(0.04, 0.05, 0.08, 0.95))
-	_portrait_monogram_label.add_theme_constant_override("outline_size", 8)
-	_portrait_monogram_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_portrait_monogram_label.text = "?"
-	_portrait_fallback.add_child(_portrait_monogram_label)
+	_portrait_slot = Control.new()
+	_portrait_slot.custom_minimum_size.x = PORTRAIT_SLOT - TacticalUiTheme.PANEL_GAP
+	_dialogue_row.add_child(_portrait_slot)
+	_drop_pictures()
+	_portraits = [_Portrait.new(), _Portrait.new()]
+	for portrait: _Portrait in _portraits:
+		_dialogue_root.add_child(portrait.frame)
+	_use_portrait(_portraits[0])
 
 	# Dialogue text panel
-	_dialogue_panel = PanelContainer.new()
+	_dialogue_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_DIALOG)
 	_dialogue_panel.name = "DialoguePanel"
 	_dialogue_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_dialogue_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var panel_style: StyleBoxFlat = StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.035, 0.048, 0.078, 0.93)
-	panel_style.border_color = TacticalUiTheme.COLOR_BORDER_GOLD
-	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(6)
-	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.58)
-	panel_style.shadow_size = 14
-	panel_style.shadow_offset = Vector2(0.0, 5.0)
-	panel_style.content_margin_left = 26.0
-	panel_style.content_margin_right = 26.0
-	panel_style.content_margin_top = 20.0
-	panel_style.content_margin_bottom = 20.0
-	_dialogue_panel.add_theme_stylebox_override("panel", panel_style)
 	_dialogue_row.add_child(_dialogue_panel)
-
-	var text_vbox: VBoxContainer = VBoxContainer.new()
+	var text_vbox: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_M)
 	text_vbox.name = "DialogueVBox"
-	text_vbox.add_theme_constant_override("separation", 12)
-	text_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dialogue_panel.add_child(text_vbox)
-
-	var nameplate_row: HBoxContainer = HBoxContainer.new()
-	nameplate_row.name = "NameplateRow"
-	nameplate_row.alignment = BoxContainer.ALIGNMENT_BEGIN
-	nameplate_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	text_vbox.add_child(nameplate_row)
 
 	_nameplate_panel = PanelContainer.new()
 	_nameplate_panel.name = "Nameplate"
-	_nameplate_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_nameplate_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var nameplate_style: StyleBoxFlat = StyleBoxFlat.new()
-	nameplate_style.bg_color = Color(0.10, 0.08, 0.045, 0.96)
-	nameplate_style.border_color = TacticalUiTheme.COLOR_ACCENT_GOLD
-	nameplate_style.border_width_left = 4
-	nameplate_style.border_width_top = 1
-	nameplate_style.border_width_right = 1
-	nameplate_style.border_width_bottom = 1
-	nameplate_style.set_corner_radius_all(3)
-	nameplate_style.content_margin_left = 14.0
-	nameplate_style.content_margin_right = 14.0
-	nameplate_style.content_margin_top = 5.0
-	nameplate_style.content_margin_bottom = 5.0
-	_nameplate_panel.add_theme_stylebox_override("panel", nameplate_style)
-	nameplate_row.add_child(_nameplate_panel)
-
-	_speaker_label = Label.new()
+	_show_speaker_side(DEFAULT_SPEAKER)
+	text_vbox.add_child(_nameplate_panel)
+	var nameplate_row: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	nameplate_row.name = "NameplateRow"
+	_nameplate_panel.add_child(nameplate_row)
+	_accent_tick = TacticalUiTheme.tick_mark(Color.TRANSPARENT)
+	nameplate_row.add_child(_accent_tick)
+	_speaker_label = TacticalUiTheme.label(DEFAULT_SPEAKER, TacticalUiTheme.TEXT_BAND)
 	_speaker_label.name = "SpeakerLabel"
-	_speaker_label.text = DEFAULT_SPEAKER
-	_speaker_label.add_theme_font_size_override("font_size", 20)
-	_speaker_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	_speaker_label.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.01, 0.95))
-	_speaker_label.add_theme_constant_override("outline_size", 3)
-	_speaker_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_nameplate_panel.add_child(_speaker_label)
-
-	var nameplate_spacer: Control = Control.new()
-	nameplate_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nameplate_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	nameplate_row.add_child(nameplate_spacer)
-
-	_beat_counter_label = Label.new()
+	_speaker_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_speaker_label.clip_text = true
+	_speaker_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	nameplate_row.add_child(_speaker_label)
+	_beat_counter_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_BAND_VALUE)
 	_beat_counter_label.name = "BeatCounter"
-	_beat_counter_label.text = ""
-	_beat_counter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_beat_counter_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_beat_counter_label.add_theme_font_size_override("font_size", 12)
-	_beat_counter_label.add_theme_color_override("font_color", Color(0.85, 0.80, 0.68, 0.62))
-	_beat_counter_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_beat_counter_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	nameplate_row.add_child(_beat_counter_label)
 
-	_text_label = Label.new()
-	_text_label.name = "DialogueText"
-	_text_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_text_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_text_label = _story_text("DialogueText")
 	_text_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_text_label.add_theme_font_size_override("font_size", 21)
-	_text_label.add_theme_constant_override("line_spacing", 8)
-	_text_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	_text_label.add_theme_color_override("font_outline_color", Color(0.02, 0.025, 0.04, 0.9))
-	_text_label.add_theme_constant_override("outline_size", 3)
-	_text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_text_label.text = ""
 	text_vbox.add_child(_text_label)
 
 
 func _build_narration_root() -> void:
-	_narration_root = Control.new()
-	_narration_root.name = "NarrationRoot"
-	_narration_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_narration_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_narration_root.visible = false
-	add_child(_narration_root)
-
-	var margin: MarginContainer = MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 130)
-	margin.add_theme_constant_override("margin_right", 130)
-	margin.add_theme_constant_override("margin_top", 130)
-	margin.add_theme_constant_override("margin_bottom", 150)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_narration_root.add_child(margin)
-
-	var center: CenterContainer = CenterContainer.new()
-	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(center)
-
-	_narration_panel = PanelContainer.new()
+	_narration_root = _full_rect(Control.new(), "NarrationRoot", self)
+	_narration_row = _column_row("NarrationRow", _narration_root, 1.0, BOX_BOTTOM, 0.0)
+	_narration_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_DIALOG)
 	_narration_panel.name = "NarrationPanel"
-	_narration_panel.custom_minimum_size = Vector2(820.0, 0.0)
-	_narration_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var narration_style: StyleBoxFlat = StyleBoxFlat.new()
-	narration_style.bg_color = Color(0.02, 0.028, 0.05, 0.72)
-	narration_style.border_color = Color(TacticalUiTheme.COLOR_BORDER_GOLD.r, TacticalUiTheme.COLOR_BORDER_GOLD.g, TacticalUiTheme.COLOR_BORDER_GOLD.b, 0.55)
-	narration_style.border_width_top = 1
-	narration_style.border_width_bottom = 1
-	narration_style.set_corner_radius_all(4)
-	narration_style.content_margin_left = 34.0
-	narration_style.content_margin_right = 34.0
-	narration_style.content_margin_top = 22.0
-	narration_style.content_margin_bottom = 22.0
-	narration_style.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
-	narration_style.shadow_size = 10
-	_narration_panel.add_theme_stylebox_override("panel", narration_style)
-	center.add_child(_narration_panel)
+	_narration_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_narration_row.add_child(_narration_panel)
 
-	var narration_vbox: VBoxContainer = VBoxContainer.new()
+	# Same box as the dialogue; the text keeps to a narrower measure so lines stay readable.
+	var narration_vbox: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_M)
 	narration_vbox.name = "NarrationVBox"
-	narration_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	narration_vbox.add_theme_constant_override("separation", 8)
-	narration_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	narration_vbox.custom_minimum_size.x = NARRATION_MEASURE
+	narration_vbox.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_narration_panel.add_child(narration_vbox)
-
-	var narration_counter_row: HBoxContainer = HBoxContainer.new()
-	narration_counter_row.alignment = BoxContainer.ALIGNMENT_END
-	narration_counter_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	narration_vbox.add_child(narration_counter_row)
-
-	_narration_beat_counter_label = Label.new()
-	_narration_beat_counter_label.name = "NarrationBeatCounter"
-	_narration_beat_counter_label.text = ""
-	_narration_beat_counter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_narration_beat_counter_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_narration_beat_counter_label.add_theme_font_size_override("font_size", 12)
-	_narration_beat_counter_label.add_theme_color_override("font_color", Color(0.85, 0.80, 0.68, 0.62))
-	_narration_beat_counter_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	narration_counter_row.add_child(_narration_beat_counter_label)
-
-	_narration_label = Label.new()
-	_narration_label.name = "NarrationText"
-	_narration_label.custom_minimum_size = Vector2(750.0, 0.0)
-	_narration_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_narration_label = _story_text("NarrationText")
 	_narration_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_narration_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_narration_label.add_theme_font_size_override("font_size", 23)
-	_narration_label.add_theme_constant_override("line_spacing", 11)
-	_narration_label.add_theme_color_override("font_color", Color("#f4ecd8"))
-	_narration_label.add_theme_color_override("font_outline_color", Color(0.02, 0.025, 0.04, 0.94))
-	_narration_label.add_theme_constant_override("outline_size", 4)
-	_narration_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_narration_label.text = ""
 	narration_vbox.add_child(_narration_label)
+	narration_vbox.add_child(TacticalUiTheme.ornament())
+	_narration_beat_counter_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_CAPTION)
+	_narration_beat_counter_label.name = "NarrationBeatCounter"
+	_narration_beat_counter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	narration_vbox.add_child(_narration_beat_counter_label)
 
 
 func _build_title_card_root() -> void:
-	_title_card_root = Control.new()
-	_title_card_root.name = "TitleCardRoot"
-	_title_card_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_title_card_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title_card_root.visible = false
-	add_child(_title_card_root)
-
+	_title_card_root = _full_rect(Control.new(), "TitleCardRoot", self)
 	var center: CenterContainer = CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title_card_root.add_child(center)
-
-	var vbox: VBoxContainer = VBoxContainer.new()
+	_full_rect(center, "TitleCardCenter", _title_card_root)
+	_title_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_DIALOG)
+	_title_panel.name = "TitleCardPanel"
+	center.add_child(_title_panel)
+	var vbox: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_L)
 	vbox.name = "TitleCardVBox"
-	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_theme_constant_override("separation", 16)
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.add_child(vbox)
+	_title_panel.add_child(vbox)
 
-	_title_ornament_top = ColorRect.new()
-	_title_ornament_top.custom_minimum_size = Vector2(160.0, 3.0)
-	_title_ornament_top.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_title_ornament_top.color = TacticalUiTheme.COLOR_ACCENT_GOLD
-	_title_ornament_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(_title_ornament_top)
-
-	_title_heading_label = Label.new()
+	_title_heading_label = TacticalUiTheme.paragraph(DEFAULT_TITLE, TacticalUiTheme.TEXT_DISPLAY)
 	_title_heading_label.name = "TitleHeading"
 	_title_heading_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title_heading_label.add_theme_font_size_override("font_size", 58)
-	_title_heading_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	_title_heading_label.add_theme_color_override("font_outline_color", Color(0.03, 0.035, 0.06, 0.96))
-	_title_heading_label.add_theme_constant_override("outline_size", 10)
-	_title_heading_label.add_theme_constant_override("shadow_offset_x", 3)
-	_title_heading_label.add_theme_constant_override("shadow_offset_y", 4)
-	_title_heading_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title_heading_label.text = DEFAULT_TITLE
 	vbox.add_child(_title_heading_label)
-
-	_title_divider = ColorRect.new()
-	_title_divider.custom_minimum_size = Vector2(300.0, 2.0)
-	_title_divider.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_title_divider.color = TacticalUiTheme.COLOR_ACCENT_GOLD
-	_title_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(_title_divider)
-
-	_title_subtitle_label = Label.new()
+	_title_rule = TacticalUiTheme.ornament()
+	vbox.add_child(_title_rule)
+	_title_subtitle_label = TacticalUiTheme.paragraph("", TacticalUiTheme.TEXT_LEAD)
 	_title_subtitle_label.name = "TitleSubtitle"
 	_title_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title_subtitle_label.custom_minimum_size = Vector2(720.0, 0.0)
-	_title_subtitle_label.add_theme_font_size_override("font_size", 23)
-	_title_subtitle_label.add_theme_constant_override("line_spacing", 6)
-	_title_subtitle_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	_title_subtitle_label.add_theme_color_override("font_outline_color", Color(0.03, 0.035, 0.06, 0.95))
-	_title_subtitle_label.add_theme_constant_override("outline_size", 4)
-	_title_subtitle_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title_subtitle_label.text = ""
 	vbox.add_child(_title_subtitle_label)
+
+
+## Text that types out: heading size in the book face, with open lines. All of it is laid out
+## from the start and only then revealed, so words never change line or slide while typing.
+func _story_text(node_name: String) -> Label:
+	var lbl: Label = TacticalUiTheme.paragraph("", TacticalUiTheme.TEXT_HEADING)
+	lbl.name = node_name
+	lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lbl.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
+	lbl.add_theme_font_override("font", TacticalUiTheme.font(TacticalUiTheme.FONT_MEDIUM))
+	lbl.add_theme_color_override("font_color", TacticalUiTheme.BONE)
+	lbl.add_theme_constant_override("line_spacing", TacticalUiTheme.SPACE_XS)
+	return lbl
+
+
+## Centred text looks ragged when one word is left on the last line: narrows the label as far
+## as it goes without another line.
+func _balance_lines(lbl: Label, widest: float) -> void:
+	var face: Font = lbl.get_theme_font("font")
+	var face_size: int = lbl.get_theme_font_size("font_size")
+	var height_at: Callable = func(width: float) -> float:
+		return face.get_multiline_string_size(lbl.text, HORIZONTAL_ALIGNMENT_CENTER, width, face_size).y
+	var full_height: float = height_at.call(widest)
+	var low: float = widest * 0.5
+	var high: float = widest
+	while high - low > 4.0:
+		var middle: float = (low + high) * 0.5
+		if height_at.call(middle) > full_height:
+			low = middle
+		else:
+			high = middle
+	lbl.custom_minimum_size.x = ceilf(high * 0.5) * 2.0
+	lbl.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 
 
 func _disable_mouse_on_descendants(node: Node) -> void:
@@ -1171,8 +1159,50 @@ static func _parse_color(raw: Variant, fallback: Color) -> Color:
 
 
 # ===========================================================================
-# Inner Classes: Procedural Backdrop & Cinematic Scrim
+# Inner Classes: Key Hints, Procedural Backdrop & Cinematic Scrim
 # ===========================================================================
+
+## Scales one portrait outside the main thread.
+class _PictureJob extends RefCounted:
+	var image: Image = null
+	var wanted: int = 0
+	var task_id: int = 0
+
+	func run() -> void:
+		TacticalUiTheme.scale_portrait(image, wanted)
+
+
+## A framed picture of a speaker, or the first letter of the name where there is none.
+class _Portrait extends RefCounted:
+	var frame: PanelContainer = null
+	var picture: TextureRect = TextureRect.new()
+	var fallback: PanelContainer = TacticalUiTheme.panel(TacticalUiTheme.PANEL_WELL)
+	var monogram: Label = TacticalUiTheme.label("?", TacticalUiTheme.TEXT_DISPLAY)
+	var is_right: bool = false
+	## Picture, speaker and side; empty before the first use.
+	var key: String = ""
+
+	func _init() -> void:
+		var holder: Control = Control.new()
+		holder.name = "PortraitHolder"
+		holder.clip_contents = true
+		frame = TacticalUiTheme.framed(holder, TacticalUiTheme.FRAME_PORTRAIT)
+		frame.name = "PortraitFrame"
+		frame.anchor_left = 0.5
+		frame.anchor_right = 0.5
+		frame.anchor_top = 1.0
+		frame.anchor_bottom = 1.0
+		frame.visible = false
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		picture.visible = false
+		monogram.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		monogram.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		fallback.add_child(monogram)
+		for part: Control in [picture, fallback] as Array[Control]:
+			part.set_anchors_preset(Control.PRESET_FULL_RECT)
+			holder.add_child(part)
+
 
 class _CinematicBackdropFallback extends Control:
 	var _sky_top: Color = Color("#0b1226")
@@ -1222,7 +1252,8 @@ class _CinematicBackdropFallback extends Control:
 			_ground_bottom = Color("#070a12")
 			_sun_color = Color("#ffd9a0")
 		# Let custom accent tint the horizon glow subtly.
-		_sun_color = _sun_color.lerp(accent, 0.22)
+		if accent.a > 0.0:
+			_sun_color = _sun_color.lerp(accent, 0.22)
 		queue_redraw()
 
 	func _draw() -> void:
@@ -1307,34 +1338,13 @@ class _CutsceneScrim extends Control:
 		if w <= 1.0 or h <= 1.0:
 			return
 		# Vertical darkening gradient (darker at top & bottom)
-		var bands: int = 20
-		for i: int in range(bands):
-			var t0: float = float(i) / float(bands)
-			var t1: float = float(i + 1) / float(bands)
-			var tm: float = (t0 + t1) * 0.5
-			var a_top: float = 0.44 * pow(maxf(0.0, 1.0 - tm * 1.8), 2.0)
-			var a_bot: float = 0.66 * pow(maxf(0.0, (tm - 0.42) / 0.58), 2.2)
-			var alpha: float = clampf(maxf(a_top, a_bot) + 0.05, 0.0, 0.82)
-			draw_rect(Rect2(0.0, floorf(t0 * h), w, ceilf((t1 - t0) * h) + 1.0), Color(0.015, 0.02, 0.035, alpha), true)
-
-		# Side vignette columns
-		var cols: int = 14
-		var side_w: float = w * 0.17
-		for i: int in range(cols):
-			var f: float = float(i) / float(cols)
-			var alpha_side: float = (1.0 - f) * (1.0 - f) * 0.46
-			var cw: float = side_w / float(cols)
-			var col: Color = Color(0.01, 0.015, 0.03, alpha_side)
-			draw_rect(Rect2(float(i) * cw, 0.0, cw + 1.0, h), col, true)
-			draw_rect(Rect2(w - float(i + 1) * cw, 0.0, cw + 1.0, h), col, true)
-
-		# Subtle top & bottom corner darkening for cinematic framing
-		for ring: int in range(6):
-			var f2: float = float(ring) / 6.0
-			var bw: float = w * 0.25 * (1.0 - f2)
-			var bh: float = h * 0.20 * (1.0 - f2)
-			var corner_col: Color = Color(0.0, 0.0, 0.01, 0.05)
-			draw_rect(Rect2(0.0, 0.0, bw, bh), corner_col, true)
-			draw_rect(Rect2(w - bw, 0.0, bw, bh), corner_col, true)
-			draw_rect(Rect2(0.0, h - bh, bw, bh), corner_col, true)
-			draw_rect(Rect2(w - bw, h - bh, bw, bh), corner_col, true)
+		var alphas: PackedFloat32Array = PackedFloat32Array()
+		for i: int in range(21):
+			var t: float = float(i) / 20.0
+			var a_top: float = 0.44 * pow(maxf(0.0, 1.0 - t * 1.8), 2.0)
+			var a_bot: float = 0.66 * pow(maxf(0.0, (t - 0.42) / 0.58), 2.2)
+			alphas.append(clampf(maxf(a_top, a_bot) + 0.05, 0.0, 0.82))
+		TacticalUiTheme.draw_alpha_gradient(self, Rect2(0.0, 0.0, w, h), Color(TacticalUiTheme.SCRIM, 1.0), alphas, true)
+		TacticalUiTheme.draw_edge_vignette(
+			self, Rect2(0.0, 0.0, w, h), Color(TacticalUiTheme.SCRIM, 1.0), 0.46, Vector2(w * 0.17, 0.0)
+		)

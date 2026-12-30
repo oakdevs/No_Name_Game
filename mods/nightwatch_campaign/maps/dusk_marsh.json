@@ -1,6 +1,7 @@
 {
   "id": "dusk_marsh",
   "name": "Dusk Marsh",
+  "order": 1,
   "width": 18,
   "height": 14,
   "default_terrain": "plains",
@@ -676,6 +677,13 @@
       "display_name": "Maren"
     },
     {
+      "unit_id": "marsh_corvin",
+      "character_id": "corvin",
+      "faction": "player",
+      "x": 1,
+      "y": 11
+    },
+    {
       "unit_id": "marsh_boss",
       "character_id": "knight_boss",
       "faction": "enemy",
@@ -863,6 +871,16 @@
       "portrait_id": "portrait_draven",
       "side": "right",
       "text": "Then we cut through the fog and relight them ourselves. Rowan, Maren, stay close. The Dusk Warden holds the eastern redoubt.",
+      "title": "",
+      "subtitle": "",
+      "background": "dusk_marsh"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Corvin",
+      "portrait_id": "portrait_corvin",
+      "side": "left",
+      "text": "There's a dry path under the reeds. I ran lamp oil along it for years, and nobody ever paid duty.",
       "title": "",
       "subtitle": "",
       "background": "dusk_marsh"

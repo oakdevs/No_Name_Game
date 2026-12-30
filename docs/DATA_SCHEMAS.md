@@ -114,8 +114,9 @@ Array or keyed object of terrain definitions:
 }
 ```
 *`weapon_categories` accepts `"sword"`, `"lance"`, `"axe"`, `"bow"`, `"tome"`, and `"staff"`. Base `mage` supports `["tome", "staff"]`; the base `cleric` class supports `["staff", "tome"]` (`movement_type: "infantry"`, hp 20 / mag 9 / res 10, `mastery_xp: 80`, class skills `pack_tactics` at 0 Job XP and `resolve` at 80 Job XP, `sprite_id: "class_mage"`).*
-- **`assist_skills`** (optional `Array[String]`/`PackedStringArray`, default `[]`): support actions available to the class via `BattleCommand.assist`. Supported IDs are `"shove"` (push adjacent ally one tile away), `"reposition"` (pull adjacent ally across the actor), `"rally"` (grant adjacent allies `power_up` + `guard_up`), and `"dance"` (refresh an already-acted adjacent ally, cannot target another dancer). Base assignments: `vanguard` `["shove", "rally"]`, `cavalier` `["reposition"]`, `brigand`/`knight` `["shove"]`, `cleric` `["rally"]`, `dancer` `["dance"]`; when omitted/empty, `BattleState.get_unit_assist_skills()` falls back to a built-in class-to-assist table.
+- **`assist_skills`** (optional `Array[String]`/`PackedStringArray`, default `[]`): support actions available to the class via `BattleCommand.assist`. Supported IDs are `"shove"` (push adjacent ally one tile away), `"reposition"` (pull adjacent ally across the actor), `"rally"` (grant adjacent allies `power_up` + `guard_up`), and `"dance"` (refresh an already-acted adjacent ally, cannot target another dancer). Base assignments: `vanguard` `["shove", "rally"]`, `cavalier` `["reposition"]`, `brigand`/`knight` `["shove"]`, `cleric` `["rally"]`, `dancer` `["dance"]`, `sword_lord` `["shove"]`; from the packs `halberdier` `["shove"]`, `shrine_guardian` `["reposition"]`; when omitted/empty, `BattleState.get_unit_assist_skills()` falls back to a built-in class-to-assist table.
 - **`sight_bonus`** (optional `int`, default `0`, clamped `-2..4`): per-class Fog of War sight radius modifier added to `ruleset.fog_sight_default` (plus `+1` on high ground `elevation >= elevation_threshold` and `torch` potency). Base `cavalier` grants `sight_bonus: 1`; all other base classes default to `0`.
+- **`duel_style`** (optional `String`, default `""`; also on `characters.json` entries, where it counts while the character still has its starting class): how the unit fights in the 3D duel. Styles per weapon category (`src/ui/duel/duel_styles.gd`): sword `"sword"`; axe `"axe"`, `"greataxe"`; lance `"pike"`, `"spear"`, `"lantern"`, `"halberd"`, `"dragoon"`. Empty, unknown or meant for another weapon category: the usual style of the weapon in hand. Presentation only, no effect on the rules. Classes with `movement_type` `"cavalry"` or `"flier"` get the 3D duel only with a valid `duel_style`.
 - **`dancer` class:** base `dancer` uses `movement_type: "infantry"`, `weapon_categories: ["sword"]`, `assist_skills: ["dance"]`, `tags: ["infantry"]`, `mastery_xp: 80`, `class_skills: []`, `sprite_id: "class_vanguard"`, and base stats hp 19 / str 5 / mag 6 / dex 10 / spd 12 / lck 12 / def 4 / res 7 / mov 5 / con 4.
 
 ## 5. `characters.json`
@@ -140,6 +141,7 @@ Lightweight identity + personal modifiers layered onto the active class:
   }
 }
 ```
+- **`model_id`** (optional `String`, default: the character's `id`): key of the board figure, `res://assets/models/units/mini_<model_id>.glb`, and of the duel model where one of that name exists, shown while the unit is in its starting class. For one person under two character ids: base `aldric_lancer` has `"model_id": "aldric"` and shows the figure of the bestiary's `aldric`. After a class change the class figure is shown as always.
 
 ## 6. `items.json`
 Unified schema for weapons, accessories, and consumables:
@@ -264,6 +266,14 @@ Supported triggers (extensible): `on_forecast`, `on_attack`, `on_defend`, `on_hi
 Supported conditions: `is_attacker`, `is_defender`, `hp_pct_lte`, `hp_pct_gte`, `terrain_is`, `weapon_category_is`, `target_has_tag`, `adjacent_ally_count_gte`.
 Supported effect ops: `add`, `mul`, `override` on combat/unit stats (`atk`, `def`, `res`, `hit`, `avoid`, `crit`, `crit_avoid`, `attack_speed`, `damage_out`, `damage_in`).
 
+Added with the second cast (each is used by the class named, any skill may use them):
+- Condition `elevation_diff_gte` (`value`, default `0.5`): the unit stands at least that much higher than its foe (dragoon).
+- Trigger `on_combat_end`: once per fight, for the unit that started it, if it is still standing. Its one effect stat is `step_back` (op `add`): the unit slips `value` tiles away from the foe, straight back if it can, only onto free and harmless ground it could walk on; otherwise it stays (rogue). The step is reported as a `unit_moved` event with `"reason": "step_back"`.
+- Effect field `scope` (default `"self"`): `"adjacent_allies"` (allies beside the unit; triggers `on_hit`, `on_turn_start`, `on_turn_end`) or `"target_adjacent_enemies"` (foes beside the one that was hit; trigger `on_hit`). With a scope the effect stat is one of `heal_hp`, `heal_pct`, `damage_out` (never defeats: 1 HP is left) or `status`, which takes a `status` object like `inflicts_status` (war monk, bard, alchemist). Effects on bystanders are reported after `combat_ended`.
+```json
+{ "stat": "status", "op": "add", "value": 1, "scope": "adjacent_allies", "status": { "id": "power_up", "turns": 1, "potency": 2 } }
+```
+
 ## 8. `maps/<map_id>.json`
 ```json
 {
@@ -310,9 +320,12 @@ Supported effect ops: `add`, `mul`, `override` on combat/unit stats (`atk`, `def
 }
 ```
 *Tiles omitted from `tiles` inherit `default_terrain` and its `default_elevation`.*
+- `order` (optional integer, default 0): place in the pack's map list. Maps are listed by pack (load order), then `order`, then `name`. A mod that overrides an existing map keeps that map's original pack position.
 
 ### 8.1 Optional Map Presentation, Objective & Reinforcement Fields (all optional; defaults preserve legacy behavior)
 - `backdrop_id: String` — art key for `res://assets/backdrops/backdrop_<backdrop_id>.png`. Defaults to `map_id`.
+- Look of one spawn (in `spawns` and in reinforcement waves; none of these changes a rule): `display_name`, `portrait_id`, `sprite_id` and `model_id`, each a `String` that replaces the character's own. `model_id` is the key of the board figure (`mini_<model_id>.glb`) and of the duel model while the unit is in its starting class; it is saved with the battle. For a named foe built on a shared character, e.g. the Glacier Castellan on `knight_boss`:
+  `{ "unit_id": "enemy_3", "character_id": "knight_boss", "faction": "enemy", "x": 12, "y": 2, "display_name": "Glacier Castellan", "portrait_id": "portrait_glacier_castellan", "sprite_id": "unit_glacier_castellan", "model_id": "glacier_castellan" }`
 - `fog_of_war: bool` — player-side fog of war toggle (default `false`). When `true`, hostile units are only visible on tiles within `ruleset.fog_sight_default` Manhattan tiles of a living player/ally unit; explored tiles persist per battle snapshot.
 - `intro_cutscene`, `outro_victory`, `outro_defeat: Array[Dictionary]` — ordered cutscene beats played before battle start / on victory / on defeat. Empty/omitted = no cutscene. Each beat:
   - `kind: String` — `"dialogue"` (default), `"narration"`, or `"title_card"`.
@@ -396,6 +409,9 @@ Corrupt/missing files load as empty progress without crashing. `record_result(ma
 - `roster: Dictionary` (`character_id -> entry`) — carried-over unit progression snapshots with fields `level`, `xp`, `active_class_id`, `job_xp`, `mastered_classes`, `level_bonus_stats`, `equipment`, `bag`, `fallen`.
 - `bonds: Dictionary` (`"char_a|char_b" -> int`, optional, default `{}`) — canonical alphabetically sorted character pair keys mapped to support bond points (`0..100`; ranks `C >= 20`, `B >= 50`, `A >= 80`).
 - `completed_maps: Array[String]` — unique cleared map IDs in completion order.
+- `roster_revision: int` (optional, default `0`) — goes up on every change to a unit's saved state (recorded battle, withdraw, deposit, equip, missing content set aside or returned) and on a campaign reset. Buying, selling and opening the panel do not change it.
+- `roster.<id>.missing_content` (optional, omitted when empty) — `{ active_class_id: String, equipment: { slot: item }, bag: [item] }`. Holds the class and items whose data pack is not installed. When the pack is back, equipment returns to its slot if that is free and the class can wield it, otherwise to the bag, or to the convoy when the bag is full. The class returns only if the unit is still on its starting class.
+- Campaign, progress, settings, suspend and replay files are written to `<file>.tmp` and then renamed. A campaign or progress file that cannot be read is copied to `<file>.bak` before it is overwritten.
 
 ## 11. User Settings (`user://settings.json` via `GameSettings`)
 ```json
@@ -410,11 +426,38 @@ Corrupt/missing files load as empty progress without crashing. `record_result(ma
   "master_volume": 1.0,
   "music_volume": 1.0,
   "sfx_volume": 1.0,
-  "fullscreen": false
+  "fullscreen": false,
+  "ui_skin_id": "royal_gilt"
 }
 ```
+- `ui_skin_id: String` (default `"royal_gilt"`): id of a UI skin (§12). An id no loaded pack has is kept, and the default skin is shown.
 - `combat_animations_enabled: bool` (default `true`), `sfx_muted: bool` (default `false`), `cutscenes_enabled: bool` (default `true`), `skip_seen_cutscenes: bool` (default `false`), `music_enabled: bool` (default `true`), `fullscreen: bool` (default `false`).
 - `animation_speed: float` (default `1.0`, clamped `0.5–3.0`).
 - `difficulty_id: String` (default `"normal"`; accepts `"story"`, `"normal"`, `"trial"`, unknown values fall back to `"normal"`).
 - `master_volume`, `music_volume`, `sfx_volume: float` (default `1.0`, linear range `0.0–1.0`, non-numeric/NaN fall back to `1.0`). `PauseControlsMenu` cycles these through `1.0, 0.8, 0.6, 0.4, 0.2, 0.0`; runtime audio converts linear volume via `GameSettings.volume_to_db(linear)` (`<= 0.001` maps to `-80.0` dB).
 - Corrupt/missing files are ignored and defaults remain in effect; `load_from_disk()` returns `false` without throwing.
+
+## 12. UI Skins (`<pack>/ui_skins/<id>.json`)
+One file per UI theme. A mod adds a skin with a new `id`, or changes a shipped one: `palette`, `fonts`, `styles`, `textures` and `layout` are merged entry by entry. Pictures and fonts given as a plain file name are looked up in `<pack>/ui_skins/<id>/`, then in `res://assets/ui/skins/<id>/`; full `res://` or `user://` paths also work. `DataRegistry.load_all()` reports missing entries and files; the game then shows a plain box, colour or font instead.
+```json
+{
+  "id": "royal_gilt", "name": "Royal Gilt", "order": 1,
+  "description": "Navy enamel in polished gold.",
+  "texture_scale": 2, "filter": "linear",
+  "palette": { "panel": "#1a2340", "text": "#f2e8d0" },
+  "fonts": { "regular": { "path": "res://assets/fonts/X.ttf", "wght": 500, "baseline": 0.0, "scale": 1.0 } },
+  "styles": {
+    "card": { "texture": "card.png", "margins": [30, 30, 30, 30], "expand": [0, 0, 0, 0], "edges": "tile_fit",
+      "fill": { "texture": "tile.png" }, "fill_inset": [4, 4, 4, 4], "content": [12, 8, 12, 8] },
+    "row": { "color": "#00000000" }
+  },
+  "textures": { "logo": "logo.png" },
+  "layout": { "title": "flank", "action_menu": "popup", "margin": 16 }
+}
+```
+- Numbers are units of the 1280x720 base; pictures are drawn at `texture_scale` times that size. `filter` is `linear` or `nearest` (pixel art, placed on even units). Lists of four are left, top, right, bottom.
+- `palette`: hex colours (`#RRGGBB` or `#RRGGBBAA`), never the name of another entry. Required: `ink`, `scrim`, `panel`, `raised`, `edge`, `text`, `text_dim`, `text_faint`, `text_heading`, `on_focus`, `on_button`, `accent`, `blue`, `red`, `green`, `blue_field`, `red_field`, `green_field`, `on_field`, `health_high`, `health_mid`, `health_low`, `xp`. Optional: `text_shadow`. Text needs a contrast of 4.5:1, `text_faint` 3:1.
+- `fonts`: `display`, `heading`, `regular`, `medium`, `bold`. Only `path` is required; pixel fonts set `pixel: true` and `size_step`.
+- `styles`: a box is flat (`color`, optional `border` and `border_width`; both may name a palette entry) or a nine-slice `texture` with `margins`. `edges` is `stretch`, `tile` or `tile_fit`; `fill` is a texture, a `color` or a `top`/`bottom` gradient under the frame; `expand` is the part of the picture outside the box (baked shadow); `content` is the padding, required for bordered boxes that hold text. The required boxes are `REQUIRED_STYLES` in `src/data/ui_skin_rules.gd`; `objective` is optional and falls back to `slim`.
+- `textures`, all optional: `logo`, `emblem`, `rule`, `title_ornament`, `cursor`, `icon_attack`, `icon_items`, `icon_swap`, `icon_wait`, `icon_player`, `icon_enemy`, `arrow_left`, `arrow_right`, `arrow_down`, `backdrop`. `rule` and `title_ornament` may be a box instead of a file name.
+- `layout`: `title` (`flank`, `strip`, `column`, `console`), `logo` (`center`, `left`, `in_menu`), `briefing` (`right`, `bottom_right`, `top_right`, `bottom`, `console`), `action_menu` (`popup`, `dock_left`, `bar`), `menu_align` (`left`, `center`), `screen_border` (a box around the whole screen), `margin`.

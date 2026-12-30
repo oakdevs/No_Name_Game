@@ -14,18 +14,18 @@ signal equip_roster_item_requested(character_id: String, bag_index: int)
 signal reset_campaign_requested()
 signal closed()
 
-const PANEL_MIN_SIZE: Vector2 = Vector2(1180.0, 640.0)
-const COLOR_ROW_BG: Color = Color(0.08, 0.11, 0.17, 0.88)
-const COLOR_ROW_BORDER: Color = Color(0.79, 0.64, 0.29, 0.28)
-const COLOR_ROW_HOVER: Color = Color(0.12, 0.16, 0.25, 0.94)
-const COLOR_ROW_PRESSED: Color = Color(0.09, 0.12, 0.19, 0.96)
-const COLOR_FALLEN_BG: Color = Color(0.32, 0.09, 0.09, 0.95)
-const COLOR_FALLEN_BORDER: Color = Color("#e85c5c")
-const COLOR_FALLEN_TEXT: Color = Color("#ffb4b4")
+const PANEL_MIN_SIZE: Vector2 = Vector2(1240.0, 680.0)
+## Width of the shop compared to the column beside it, whose rows have two buttons.
+const SHOP_WIDTH_SHARE: float = 0.75
+const CLOSE_BUTTON_WIDTH: float = 160.0
+const ITEM_ICON_SIZE: float = 32.0
+const MAX_NAME_WIDTH: float = 160.0
 const DEFAULT_DEFEAT_MODE: String = "casual"
-const COLOR_SUPPORT_BOND: Color = Color("#ff8fb8")
+const MISSING_ITEM_REASON: String = "This item's data pack is not installed. It is kept until the pack is back."
+const SELECTED_MARK: String = "►"
 
 var _ui_built: bool = false
+var _hint_label: TacticalUiTheme.HintBar = null
 var _campaign: Variant = null
 var _registry: DataRegistry = null
 var _enter_tween: Tween = null
@@ -57,7 +57,6 @@ var _convoy_list: VBoxContainer = null
 var _convoy_empty_label: Label = null
 var _roster_list: VBoxContainer = null
 var _roster_empty_label: Label = null
-var _loadout_section_label: Label = null
 var _loadout_unit_label: Label = null
 var _loadout_bonds_label: Label = null
 var _loadout_equipped_label: Label = null
@@ -71,6 +70,7 @@ var _sell_buttons: Array[Button] = []
 var _give_buttons: Array[Button] = []
 var _roster_buttons: Array[Button] = []
 var _roster_buttons_by_id: Dictionary = {}
+var _roster_marks_by_id: Dictionary = {}
 var _loadout_equip_buttons: Array[Button] = []
 var _loadout_store_buttons: Array[Button] = []
 var _header_controls: Array[Control] = []
@@ -98,6 +98,16 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		UiScreen.kill_tween(_enter_tween)
 		_enter_tween = null
+
+
+## Shows the bound buttons of the device in use. Call again when the device changes.
+func update_control_hints(config: InputConfig, active_device: String) -> void:
+	_ensure_ui_built()
+	_hint_label.set_actions(config, active_device, [
+		PackedStringArray(["move_up move_down move_left move_right", "Move"]),
+		PackedStringArray(["confirm", "Select"]),
+		PackedStringArray(["cancel", "Close"]),
+	] as Array[PackedStringArray])
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -132,6 +142,62 @@ func on_revealed() -> void:
 	_focus_default()
 
 
+func on_skin_changed() -> void:
+	if not _ui_built:
+		return
+	var hints: Array[PackedStringArray] = _hint_label.get_hints()
+	var place: Dictionary = _get_focus_place()
+	var shop_offset: Vector3 = _get_scroll_state(_shop_scroll)
+	var convoy_offset: Vector3 = _get_scroll_state(_convoy_scroll)
+	UiScreen.kill_tween(_enter_tween)
+	_enter_tween = null
+	_focused_control = null
+	_build_ui()
+	_hint_label.set_hints(hints)
+	if _campaign != null or _registry != null:
+		_refresh_header()
+		_rebuild_shop()
+		_rebuild_right_column()
+	_focused_control = _find_focus_place(place)
+	_rebuild_focus_ring()
+	_set_scroll_state(_shop_scroll, shop_offset)
+	_set_scroll_state(_convoy_scroll, convoy_offset)
+	_show_focused_row_soon()
+
+
+## Scrolls to the focused row in the next frame. New rows are focused before their layout, so
+## until then the lists must not follow the focus, or they would lose their place.
+func _show_focused_row_soon() -> void:
+	if not is_inside_tree():
+		return
+	_shop_scroll.follow_focus = false
+	_convoy_scroll.follow_focus = false
+	if not get_tree().process_frame.is_connected(_show_focused_row):
+		get_tree().process_frame.connect(_show_focused_row, CONNECT_ONE_SHOT)
+
+
+func _show_focused_row() -> void:
+	_shop_scroll.follow_focus = true
+	_convoy_scroll.follow_focus = true
+	if _focused_control == null:
+		return
+	_show_row_of(_focused_control, _shop_scroll, _shop_focus_controls)
+	_show_row_of(_focused_control, _convoy_scroll, _convoy_focus_controls)
+
+
+## The whole row, not only its focused button; for the first control also the heading above,
+## if there is room for both.
+func _show_row_of(ctrl: Control, scroll: ScrollContainer, controls: Array[Control]) -> void:
+	if not scroll.is_ancestor_of(ctrl):
+		return
+	var row: Control = _get_row_of(ctrl)
+	var height_above: float = row.global_position.y - (scroll.get_child(0) as Control).global_position.y
+	if ctrl == controls[0] and height_above + row.size.y <= scroll.size.y:
+		scroll.scroll_vertical = 0
+	else:
+		scroll.ensure_control_visible(row)
+
+
 func configure(campaign: Variant, registry: DataRegistry) -> void:
 	_campaign = campaign
 	_registry = registry
@@ -141,9 +207,12 @@ func configure(campaign: Variant, registry: DataRegistry) -> void:
 	_focus_default()
 
 
+## Shows the changed campaign. The focus and the lists stay where they are.
 func refresh() -> void:
 	_ensure_ui_built()
+	var place: Dictionary = _get_focus_place()
 	_rebuild_all()
+	_focused_control = _find_focus_place(place)
 	_focus_default()
 
 
@@ -185,6 +254,7 @@ func select_character(character_id: String) -> void:
 			found = true
 	if not found:
 		return
+	var place: Dictionary = _get_focus_place()
 	_selected_character_id = target
 	if _roster_buttons.is_empty():
 		_rebuild_right_column()
@@ -194,24 +264,26 @@ func select_character(character_id: String) -> void:
 	_refresh_give_button_states()
 	_rebuild_loadout_section()
 	_rebuild_focus_ring()
+	if _focused_control == null and not place.is_empty():
+		_focused_control = _find_focus_place(place)
+		_focus_default()
 
 
 func _refresh_roster_highlight() -> void:
-	for entry: Variant in _roster_entries:
-		var char_id: String = _extract_roster_character_id(entry)
-		if char_id == "":
-			continue
-		var row_btn: Button = _roster_buttons_by_id.get(char_id) as Button
+	for char_id: String in _roster_buttons_by_id:
+		var row_btn: Button = _roster_buttons_by_id[char_id] as Button
 		if row_btn == null or not is_instance_valid(row_btn):
 			continue
-		_apply_roster_row_style(row_btn, char_id == _selected_character_id)
+		var selected: bool = char_id == _selected_character_id
+		row_btn.set_pressed_no_signal(selected)
+		(_roster_marks_by_id[char_id] as Label).text = SELECTED_MARK if selected else ""
 
 
 func _refresh_give_button_states() -> void:
 	var can_give: bool = _can_give_convoy_to_selected()
 	var reason: String = _give_disabled_reason()
 	for give_btn: Button in _give_buttons:
-		if give_btn == null or not is_instance_valid(give_btn):
+		if give_btn == null or not is_instance_valid(give_btn) or give_btn.get_meta("missing_item", false):
 			continue
 		give_btn.disabled = not can_give
 		give_btn.tooltip_text = "Move this item into the selected unit's bag" if can_give else reason
@@ -246,12 +318,18 @@ func _ensure_ui_built() -> void:
 	if _ui_built:
 		return
 	_ui_built = true
+	_build_ui()
+	_rebuild_focus_ring()
 
+
+## Builds the screen without its rows, replacing an earlier build.
+func _build_ui() -> void:
+	_clear_container(self)
 	theme = TacticalUiTheme.build_theme()
 
 	_scrim = ColorRect.new()
 	_scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_scrim.color = Color(0.03, 0.05, 0.09, 0.76)
+	_scrim.color = TacticalUiTheme.SCRIM
 	_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_scrim)
 
@@ -260,301 +338,181 @@ func _ensure_ui_built() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 
-	_panel = PanelContainer.new()
+	_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_DIALOG)
 	_panel.custom_minimum_size = PANEL_MIN_SIZE
-	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.add_theme_stylebox_override("panel", TacticalUiTheme.make_panel_style(false))
 	center.add_child(_panel)
 
-	var root_vbox: VBoxContainer = VBoxContainer.new()
-	root_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_vbox.add_theme_constant_override("separation", 8)
-	_panel.add_child(root_vbox)
-
-	var accent_strip: ColorRect = ColorRect.new()
-	accent_strip.custom_minimum_size = Vector2(0.0, 4.0)
-	accent_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	accent_strip.color = TacticalUiTheme.COLOR_ACCENT_GOLD
-	root_vbox.add_child(accent_strip)
-
-	_build_header(root_vbox)
-	root_vbox.add_child(HSeparator.new())
-	_build_columns(root_vbox)
-	root_vbox.add_child(HSeparator.new())
-	_build_footer(root_vbox)
-
-	_rebuild_focus_ring()
+	var root_column: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_M)
+	_panel.add_child(root_column)
+	_build_header(root_column)
+	_build_columns(root_column)
+	_build_footer(root_column)
 
 
 func _build_header(parent: VBoxContainer) -> void:
-	var header_hbox: HBoxContainer = HBoxContainer.new()
-	header_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header_hbox.add_theme_constant_override("separation", 8)
-	parent.add_child(header_hbox)
+	var title_row: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_L)
+	parent.add_child(title_row)
 
-	_title_label = Label.new()
-	_title_label.text = "CAMPAIGN, ARMORY & CONVOY"
-	_title_label.add_theme_font_size_override("font_size", 22)
-	_title_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	header_hbox.add_child(_title_label)
+	_title_label = TacticalUiTheme.label("Campaign, armory & convoy", TacticalUiTheme.TEXT_TITLE)
+	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(_title_label)
 
-	var spacer: Control = Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header_hbox.add_child(spacer)
+	var gold: HBoxContainer = TacticalUiTheme.gold_amount("0")
+	gold.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title_row.add_child(gold)
+	_gold_label = gold.get_node("Amount") as Label
 
-	var gold_pill: PanelContainer = PanelContainer.new()
-	gold_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	gold_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gold_pill.add_theme_stylebox_override(
-		"panel",
-		_make_inset_box(Color(0.16, 0.13, 0.05, 0.95), TacticalUiTheme.COLOR_ACCENT_GOLD, 1, 12, 10.0, 3.0)
-	)
-	header_hbox.add_child(gold_pill)
-
-	_gold_label = Label.new()
-	_gold_label.text = "0 G"
-	_gold_label.add_theme_font_size_override("font_size", 14)
-	_gold_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	gold_pill.add_child(_gold_label)
-
-	_campaign_btn = _make_header_button("Campaign Mode: OFF", 174.0)
-	_campaign_btn.pressed.connect(_on_campaign_toggle_pressed)
-	header_hbox.add_child(_campaign_btn)
-
-	_defeat_btn = _make_header_button("Defeat Mode: Casual", 188.0)
-	_defeat_btn.pressed.connect(_on_defeat_toggle_pressed)
-	header_hbox.add_child(_defeat_btn)
-
-	_reset_btn = _make_header_button("Reset Campaign", 148.0)
-	_reset_btn.pressed.connect(_on_reset_pressed)
-	header_hbox.add_child(_reset_btn)
+	var settings_row: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	parent.add_child(settings_row)
+	_campaign_btn = _make_button("Campaign mode: Off", _on_campaign_toggle_pressed)
+	settings_row.add_child(_campaign_btn)
+	_defeat_btn = _make_button("Defeat mode: Casual", _on_defeat_toggle_pressed)
+	settings_row.add_child(_defeat_btn)
+	for btn: Button in [_campaign_btn, _defeat_btn] as Array[Button]:
+		btn.custom_minimum_size.x = _button_width(
+			["Campaign mode: Off", "Defeat mode: Permadeath"], btn.theme_type_variation
+		)
 
 
-func _make_header_button(text: String, min_width: float) -> Button:
-	var btn: Button = Button.new()
-	btn.text = text
-	btn.custom_minimum_size = Vector2(min_width, 34.0)
-	btn.focus_mode = Control.FOCUS_ALL
-	btn.add_theme_font_size_override("font_size", 13)
+## width 0 lets the button share the free space of its row.
+func _make_button(
+	text: String,
+	on_pressed: Callable,
+	variation: StringName = TacticalUiTheme.BUTTON_SECONDARY,
+	width: float = 0.0
+) -> Button:
+	var btn: Button = TacticalUiTheme.button(text, variation)
+	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if width > 0.0:
+		btn.size_flags_horizontal = Control.SIZE_FILL
+		btn.custom_minimum_size.x = width
+	btn.pressed.connect(on_pressed)
 	btn.focus_entered.connect(_on_control_focused.bind(btn))
+	btn.draw.connect(_sync_disabled_text.bind(btn))
 	UiScreen.wire_press_feedback(btn)
 	return btn
 
 
+## Keeps the text of a disabled button readable while it still has the focus plate.
+static func _sync_disabled_text(btn: Button) -> void:
+	var on_plate: bool = btn.disabled and btn.has_focus(true)
+	if on_plate == btn.has_theme_color_override("font_disabled_color"):
+		return
+	if on_plate:
+		btn.add_theme_color_override("font_disabled_color", Color(TacticalUiTheme.ON_BONE, 0.7))
+	else:
+		btn.remove_theme_color_override("font_disabled_color")
+	# A redraw asked for while drawing is dropped.
+	btn.queue_redraw.call_deferred()
+
+
 func _build_columns(parent: VBoxContainer) -> void:
-	var body_hbox: HBoxContainer = HBoxContainer.new()
-	body_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body_hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body_hbox.add_theme_constant_override("separation", 12)
-	parent.add_child(body_hbox)
+	var body: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.PANEL_GAP)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	parent.add_child(body)
 
-	# Left column: Armory shop
-	var left_panel: PanelContainer = PanelContainer.new()
-	left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left_panel.size_flags_stretch_ratio = 1.0
-	left_panel.add_theme_stylebox_override(
-		"panel",
-		_make_inset_box(Color(0.055, 0.075, 0.12, 0.86), Color(0.79, 0.64, 0.29, 0.35), 1, 4, 10.0, 8.0)
-	)
-	body_hbox.add_child(left_panel)
+	_shop_scroll = _make_scroll()
+	_add_well(body, "Armory shop", "Weapons, healing staffs & consumables", SHOP_WIDTH_SHARE).add_child(_shop_scroll)
+	var shop_section: VBoxContainer = _add_scroll_column(_shop_scroll, 0)
+	_shop_empty_label = _add_note(shop_section, "No armory stock available.")
+	_shop_list = _add_list(shop_section)
 
-	var left_vbox: VBoxContainer = VBoxContainer.new()
-	left_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left_vbox.add_theme_constant_override("separation", 6)
-	left_panel.add_child(left_vbox)
+	_convoy_scroll = _make_scroll()
+	_add_well(body, "Shared convoy & roster summary", "Items and units kept between battles", 1.0).add_child(_convoy_scroll)
+	var sections: VBoxContainer = _add_scroll_column(_convoy_scroll, TacticalUiTheme.SPACE_L)
+	var convoy_section: VBoxContainer = _add_section(sections, "Shared convoy")
+	_convoy_empty_label = _add_note(convoy_section, "Convoy is empty.")
+	_convoy_list = _add_list(convoy_section)
 
-	var shop_header: Label = Label.new()
-	shop_header.text = "ARMORY SHOP"
-	shop_header.add_theme_font_size_override("font_size", 14)
-	shop_header.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	left_vbox.add_child(shop_header)
+	var roster_section: VBoxContainer = _add_section(sections, "Roster summary")
+	_roster_empty_label = _add_note(roster_section, "No carried-over roster units yet.")
+	_roster_list = _add_list(roster_section)
 
-	var shop_sub: Label = Label.new()
-	shop_sub.text = "Weapons, healing staffs & consumables"
-	shop_sub.add_theme_font_size_override("font_size", 11)
-	shop_sub.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	left_vbox.add_child(shop_sub)
-
-	_shop_scroll = ScrollContainer.new()
-	_shop_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_shop_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_shop_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_shop_scroll.follow_focus = true
-	left_vbox.add_child(_shop_scroll)
-
-	var shop_content: VBoxContainer = VBoxContainer.new()
-	shop_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shop_content.add_theme_constant_override("separation", 6)
-	_shop_scroll.add_child(shop_content)
-
-	_shop_empty_label = Label.new()
-	_shop_empty_label.text = "No armory stock available."
-	_shop_empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_shop_empty_label.add_theme_font_size_override("font_size", 13)
-	_shop_empty_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	_shop_empty_label.custom_minimum_size = Vector2(0.0, 60.0)
-	_shop_empty_label.visible = false
-	shop_content.add_child(_shop_empty_label)
-
-	_shop_list = VBoxContainer.new()
-	_shop_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_shop_list.add_theme_constant_override("separation", 6)
-	shop_content.add_child(_shop_list)
-
-	body_hbox.add_child(VSeparator.new())
-
-	# Right column: Shared convoy & roster summary
-	var right_panel: PanelContainer = PanelContainer.new()
-	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_panel.size_flags_stretch_ratio = 1.05
-	right_panel.add_theme_stylebox_override(
-		"panel",
-		_make_inset_box(Color(0.055, 0.075, 0.12, 0.86), Color(0.79, 0.64, 0.29, 0.35), 1, 4, 10.0, 8.0)
-	)
-	body_hbox.add_child(right_panel)
-
-	var right_vbox: VBoxContainer = VBoxContainer.new()
-	right_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_vbox.add_theme_constant_override("separation", 6)
-	right_panel.add_child(right_vbox)
-
-	var convoy_header: Label = Label.new()
-	convoy_header.text = "SHARED CONVOY & ROSTER SUMMARY"
-	convoy_header.add_theme_font_size_override("font_size", 14)
-	convoy_header.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	right_vbox.add_child(convoy_header)
-
-	_convoy_scroll = ScrollContainer.new()
-	_convoy_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_convoy_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_convoy_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_convoy_scroll.follow_focus = true
-	right_vbox.add_child(_convoy_scroll)
-
-	var convoy_content: VBoxContainer = VBoxContainer.new()
-	convoy_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	convoy_content.add_theme_constant_override("separation", 6)
-	_convoy_scroll.add_child(convoy_content)
-
-	var convoy_section: Label = Label.new()
-	convoy_section.text = "SHARED CONVOY"
-	convoy_section.add_theme_font_size_override("font_size", 12)
-	convoy_section.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	convoy_content.add_child(convoy_section)
-
-	_convoy_empty_label = Label.new()
-	_convoy_empty_label.text = "Convoy is empty."
-	_convoy_empty_label.add_theme_font_size_override("font_size", 13)
-	_convoy_empty_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	_convoy_empty_label.custom_minimum_size = Vector2(0.0, 32.0)
-	_convoy_empty_label.visible = false
-	convoy_content.add_child(_convoy_empty_label)
-
-	_convoy_list = VBoxContainer.new()
-	_convoy_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_convoy_list.add_theme_constant_override("separation", 6)
-	convoy_content.add_child(_convoy_list)
-
-	convoy_content.add_child(HSeparator.new())
-
-	var roster_section: Label = Label.new()
-	roster_section.text = "ROSTER SUMMARY"
-	roster_section.add_theme_font_size_override("font_size", 12)
-	roster_section.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	convoy_content.add_child(roster_section)
-
-	_roster_empty_label = Label.new()
-	_roster_empty_label.text = "No carried-over roster units yet."
-	_roster_empty_label.add_theme_font_size_override("font_size", 13)
-	_roster_empty_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	_roster_empty_label.custom_minimum_size = Vector2(0.0, 32.0)
-	_roster_empty_label.visible = false
-	convoy_content.add_child(_roster_empty_label)
-
-	_roster_list = VBoxContainer.new()
-	_roster_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_roster_list.add_theme_constant_override("separation", 6)
-	convoy_content.add_child(_roster_list)
-
-	convoy_content.add_child(HSeparator.new())
-
-	_loadout_section_label = Label.new()
-	_loadout_section_label.text = "SELECTED UNIT LOADOUT"
-	_loadout_section_label.add_theme_font_size_override("font_size", 12)
-	_loadout_section_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	convoy_content.add_child(_loadout_section_label)
-
-	_loadout_unit_label = Label.new()
-	_loadout_unit_label.text = "No unit selected."
-	_loadout_unit_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_loadout_unit_label.add_theme_font_size_override("font_size", 13)
-	_loadout_unit_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	convoy_content.add_child(_loadout_unit_label)
-
-	_loadout_bonds_label = Label.new()
+	var loadout_section: VBoxContainer = _add_section(sections, "Selected unit loadout")
+	_loadout_unit_label = TacticalUiTheme.paragraph("No unit selected.", TacticalUiTheme.TEXT_STRONG)
+	loadout_section.add_child(_loadout_unit_label)
+	_loadout_bonds_label = TacticalUiTheme.paragraph("")
 	_loadout_bonds_label.name = "LoadoutBondsLabel"
-	_loadout_bonds_label.text = ""
-	_loadout_bonds_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_loadout_bonds_label.add_theme_font_size_override("font_size", 12)
-	_loadout_bonds_label.add_theme_color_override("font_color", COLOR_SUPPORT_BOND)
 	_loadout_bonds_label.visible = false
-	convoy_content.add_child(_loadout_bonds_label)
+	loadout_section.add_child(_loadout_bonds_label)
+	_loadout_equipped_label = TacticalUiTheme.paragraph("Weapon: —  •  Accessory: —")
+	loadout_section.add_child(_loadout_equipped_label)
 
-	_loadout_equipped_label = Label.new()
-	_loadout_equipped_label.text = "Weapon: —  •  Accessory: —"
-	_loadout_equipped_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_loadout_equipped_label.add_theme_font_size_override("font_size", 12)
-	_loadout_equipped_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	convoy_content.add_child(_loadout_equipped_label)
+	var bag_section: VBoxContainer = _add_section(sections)
+	_loadout_bag_header_label = TacticalUiTheme.label("Bag (0 / 6)", TacticalUiTheme.TEXT_STRONG)
+	bag_section.add_child(_loadout_bag_header_label)
+	_loadout_bag_empty_label = _add_note(bag_section, "Bag is empty.")
+	_loadout_bag_list = _add_list(bag_section)
 
-	_loadout_bag_header_label = Label.new()
-	_loadout_bag_header_label.text = "BAG (0 / 6)"
-	_loadout_bag_header_label.add_theme_font_size_override("font_size", 12)
-	_loadout_bag_header_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	convoy_content.add_child(_loadout_bag_header_label)
 
-	_loadout_bag_empty_label = Label.new()
-	_loadout_bag_empty_label.text = "Bag is empty."
-	_loadout_bag_empty_label.add_theme_font_size_override("font_size", 12)
-	_loadout_bag_empty_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	_loadout_bag_empty_label.visible = false
-	convoy_content.add_child(_loadout_bag_empty_label)
+## One of the panels side by side. Returns the column below its heading.
+func _add_well(parent: Container, heading: String, caption: String, share: float) -> VBoxContainer:
+	var well: PanelContainer = TacticalUiTheme.panel(TacticalUiTheme.PANEL_WELL)
+	well.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	well.size_flags_stretch_ratio = share
+	parent.add_child(well)
 
-	_loadout_bag_list = VBoxContainer.new()
-	_loadout_bag_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_loadout_bag_list.add_theme_constant_override("separation", 6)
-	convoy_content.add_child(_loadout_bag_list)
+	var content: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
+	well.add_child(content)
+	var head: VBoxContainer = TacticalUiTheme.column(0)
+	content.add_child(head)
+	head.add_child(_make_clipped_label(heading, TacticalUiTheme.TEXT_HEADING))
+	head.add_child(_make_clipped_label(caption, TacticalUiTheme.TEXT_CAPTION))
+	content.add_child(TacticalUiTheme.rule())
+	return content
+
+
+func _add_section(parent: Container, heading: String = "") -> VBoxContainer:
+	var section: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_XS)
+	RowScroll.mark_rows(section)
+	parent.add_child(section)
+	if heading != "":
+		section.add_child(TacticalUiTheme.label(heading, TacticalUiTheme.TEXT_LEAD))
+	return section
+
+
+## Shown while the list below it is empty.
+func _add_note(parent: Container, text: String) -> Label:
+	var note: Label = TacticalUiTheme.paragraph(text, TacticalUiTheme.TEXT_CAPTION)
+	note.visible = false
+	parent.add_child(note)
+	return note
+
+
+func _add_list(parent: Container) -> VBoxContainer:
+	var list: VBoxContainer = TacticalUiTheme.column(0)
+	RowScroll.mark_rows(list)
+	parent.add_child(list)
+	return list
+
+
+## Takes the free width of its row and ends in "..." when that is too narrow.
+static func _make_clipped_label(text: String, variation: StringName) -> Label:
+	var lbl: Label = TacticalUiTheme.label(text, variation)
+	lbl.clip_text = true
+	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return lbl
 
 
 func _build_footer(parent: VBoxContainer) -> void:
-	var footer_hbox: HBoxContainer = HBoxContainer.new()
-	footer_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer_hbox.add_theme_constant_override("separation", 10)
-	parent.add_child(footer_hbox)
+	var footer: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_L)
+	parent.add_child(footer)
 
-	var hint_label: Label = Label.new()
-	hint_label.text = "Up/Down: Navigate  •  Left/Right: Switch Column  •  Enter: Confirm  •  Esc: Close"
-	hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hint_label.add_theme_font_size_override("font_size", 12)
-	hint_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	footer_hbox.add_child(hint_label)
+	# Down here, away from the switches: it cannot be taken back.
+	_reset_btn = _make_button(
+		"Reset campaign", _on_reset_pressed, TacticalUiTheme.BUTTON_SECONDARY, CLOSE_BUTTON_WIDTH
+	)
+	footer.add_child(_reset_btn)
 
-	_close_btn = Button.new()
-	_close_btn.text = "Close"
-	_close_btn.custom_minimum_size = Vector2(130.0, 34.0)
-	_close_btn.focus_mode = Control.FOCUS_ALL
-	_close_btn.add_theme_font_size_override("font_size", 14)
-	_close_btn.pressed.connect(_on_close_pressed)
-	_close_btn.focus_entered.connect(_on_control_focused.bind(_close_btn))
-	footer_hbox.add_child(_close_btn)
-	UiScreen.wire_press_feedback(_close_btn)
+	_hint_label = TacticalUiTheme.hint_bar()
+	footer.add_child(_hint_label)
+	update_control_hints(null, "")
+
+	_close_btn = _make_button(
+		"Close", _on_close_pressed, TacticalUiTheme.BUTTON_SECONDARY, CLOSE_BUTTON_WIDTH
+	)
+	footer.add_child(_close_btn)
 
 
 func _rebuild_all() -> void:
@@ -571,11 +529,11 @@ func _rebuild_all() -> void:
 
 func _refresh_header() -> void:
 	if _gold_label != null:
-		_gold_label.text = "%d G" % _displayed_gold
+		_gold_label.text = str(_displayed_gold)
 	if _campaign_btn != null:
-		_campaign_btn.text = "Campaign Mode: %s" % ("ON" if _displayed_campaign_enabled else "OFF")
+		_campaign_btn.text = "Campaign mode: %s" % ("On" if _displayed_campaign_enabled else "Off")
 	if _defeat_btn != null:
-		_defeat_btn.text = "Defeat Mode: %s" % (
+		_defeat_btn.text = "Defeat mode: %s" % (
 			"Permadeath" if _displayed_defeat_mode == "permadeath" else "Casual"
 		)
 
@@ -590,67 +548,85 @@ func _rebuild_shop() -> void:
 
 	_read_shop_catalog()
 
+	var prices: Array[int] = []
+	var buy_texts: Array[String] = []
 	for item_id: String in _shop_item_ids:
-		var def: ItemDef = _registry.get_item_def(item_id) if _registry != null else null
-		var price: int = _get_item_price(item_id, def)
-		var row: PanelContainer = _make_shop_row(item_id, def, price)
-		_shop_list.add_child(row)
+		var price: int = _get_item_price(item_id, _get_item_def(item_id))
+		prices.append(price)
+		buy_texts.append("Buy %d G" % price)
+	var buy_width: float = _button_width(buy_texts, TacticalUiTheme.BUTTON_SMALL)
+	for i: int in range(_shop_item_ids.size()):
+		_shop_list.add_child(_make_shop_row(_shop_item_ids[i], prices[i], buy_width))
 
 	if _shop_empty_label != null:
 		_shop_empty_label.visible = _shop_item_ids.is_empty()
 
 
-func _make_shop_row(item_id: String, def: ItemDef, price: int) -> PanelContainer:
-	var row: PanelContainer = PanelContainer.new()
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_stylebox_override(
-		"panel",
-		_make_inset_box(COLOR_ROW_BG, COLOR_ROW_BORDER, 1, 4, 8.0, 5.0)
+func _make_shop_row(item_id: String, price: int, buy_width: float) -> VBoxContainer:
+	var def: ItemDef = _get_item_def(item_id)
+	var buy_btn: Button = _make_button(
+		"Buy %d G" % price, _on_buy_pressed.bind(item_id), TacticalUiTheme.BUTTON_SMALL, buy_width
+	)
+	# The prices of the column end at the same place, like every other number.
+	buy_btn.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	buy_btn.disabled = _displayed_gold < price
+	_buy_buttons_by_id[item_id] = buy_btn
+	return _make_item_row(
+		def.name if def != null and def.name != "" else item_id.capitalize(),
+		_format_item_detail(def),
+		_uses_text(_format_uses(def)),
+		"",
+		[buy_btn],
+		IconLibrary.get_item_icon(def)
 	)
 
-	var hbox: HBoxContainer = HBoxContainer.new()
-	hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hbox.add_theme_constant_override("separation", 8)
-	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(hbox)
 
-	var info_vbox: VBoxContainer = VBoxContainer.new()
-	info_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_vbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	info_vbox.add_theme_constant_override("separation", 1)
-	info_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hbox.add_child(info_vbox)
+## One item: name and details at the left, amounts right-aligned beside them, then the
+## buttons. Every row of a list is given buttons of the same widths, so its columns line up.
+func _make_item_row(
+	item_name: String, detail: String, uses_text: String, value_text: String, buttons: Array[Control],
+	icon: Texture2D = null
+) -> VBoxContainer:
+	var item_row: VBoxContainer = TacticalUiTheme.column(0)
+	# The text starts where the text of the roster rows starts.
+	var row_box: StyleBox = TacticalUiTheme.build_theme().get_stylebox("normal", TacticalUiTheme.BUTTON_LIST_ROW)
+	var pad: MarginContainer = TacticalUiTheme.padding(
+		int(row_box.get_margin(SIDE_LEFT)), TacticalUiTheme.SPACE_XS,
+		int(row_box.get_margin(SIDE_RIGHT)), TacticalUiTheme.SPACE_XS
+	)
+	item_row.add_child(pad)
+	item_row.add_child(TacticalUiTheme.rule())
 
-	var display_name: String = def.name if def != null and def.name != "" else item_id.capitalize()
-	var name_label: Label = Label.new()
-	name_label.text = display_name
-	name_label.add_theme_font_size_override("font_size", 14)
-	name_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info_vbox.add_child(name_label)
+	var columns: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	pad.add_child(columns)
+	columns.add_child(TacticalUiTheme.icon_rect(icon, ITEM_ICON_SIZE))
+	var text_lines: VBoxContainer = TacticalUiTheme.column(0)
+	text_lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_lines.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	columns.add_child(text_lines)
+	text_lines.add_child(_make_text_line(
+		item_name, TacticalUiTheme.TEXT_STRONG, uses_text, TacticalUiTheme.TEXT_NUMERIC
+	))
+	text_lines.add_child(_make_text_line(
+		detail, TacticalUiTheme.TEXT_CAPTION, value_text, TacticalUiTheme.TEXT_CAPTION
+	))
+	for button: Control in buttons:
+		columns.add_child(button)
+	return item_row
 
-	var detail_label: Label = Label.new()
-	detail_label.text = _format_item_detail(def)
-	detail_label.add_theme_font_size_override("font_size", 11)
-	detail_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	detail_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info_vbox.add_child(detail_label)
 
-	var buy_btn: Button = Button.new()
-	buy_btn.text = "Buy %dG" % price
-	buy_btn.custom_minimum_size = Vector2(108.0, 30.0)
-	buy_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	buy_btn.focus_mode = Control.FOCUS_ALL
-	buy_btn.add_theme_font_size_override("font_size", 13)
-	buy_btn.disabled = _displayed_gold < price
-	buy_btn.pressed.connect(_on_buy_pressed.bind(item_id))
-	buy_btn.focus_entered.connect(_on_control_focused.bind(buy_btn))
-	UiScreen.wire_press_feedback(buy_btn)
-	hbox.add_child(buy_btn)
+static func _make_text_line(
+	text: String, variation: StringName, amount: String, amount_variation: StringName
+) -> HBoxContainer:
+	var line: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	line.add_child(_make_clipped_label(text, variation))
+	if amount != "":
+		line.add_child(TacticalUiTheme.label(amount, amount_variation))
+	return line
 
-	_buy_buttons_by_id[item_id] = buy_btn
-	return row
+
+func _get_item_def(item_id: String) -> ItemDef:
+	return _registry.get_item_def(item_id) if _registry != null and item_id != "" else null
 
 
 func _rebuild_right_column() -> void:
@@ -664,6 +640,7 @@ func _rebuild_right_column() -> void:
 	_give_buttons.clear()
 	_roster_buttons.clear()
 	_roster_buttons_by_id.clear()
+	_roster_marks_by_id.clear()
 	_loadout_equip_buttons.clear()
 	_loadout_store_buttons.clear()
 	_convoy_entries = _read_convoy_entries()
@@ -672,15 +649,12 @@ func _rebuild_right_column() -> void:
 	_selected_bag_entries = _get_selected_unit_bag_entries()
 
 	for i: int in range(_convoy_entries.size()):
-		var row: PanelContainer = _make_convoy_row(_convoy_entries[i], i)
-		_convoy_list.add_child(row)
+		_convoy_list.add_child(_make_convoy_row(_convoy_entries[i], i))
 
 	if _convoy_empty_label != null:
 		_convoy_empty_label.visible = _convoy_entries.is_empty()
 
-	for entry: Variant in _roster_entries:
-		var roster_row: Control = _make_roster_row(entry)
-		_roster_list.add_child(roster_row)
+	_add_roster_rows()
 
 	if _roster_empty_label != null:
 		_roster_empty_label.visible = _roster_entries.is_empty()
@@ -689,184 +663,98 @@ func _rebuild_right_column() -> void:
 	_rebuild_focus_ring()
 
 
-func _make_convoy_row(entry: Variant, convoy_index: int) -> PanelContainer:
+func _make_convoy_row(entry: Variant, convoy_index: int) -> VBoxContainer:
 	var item_id: String = _extract_convoy_item_id(entry)
-	var def: ItemDef = _registry.get_item_def(item_id) if _registry != null and item_id != "" else null
+	var def: ItemDef = _get_item_def(item_id)
 	var display_name: String = def.name if def != null and def.name != "" else item_id.capitalize()
 	if display_name == "":
 		display_name = "Unknown Item"
 	var buy_price: int = _get_item_price(item_id, def)
 	var sell_price: int = maxi(1, int(floor(float(buy_price) * 0.5)))
+	var is_missing: bool = _registry != null and def == null
 
-	var row: PanelContainer = PanelContainer.new()
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_stylebox_override(
-		"panel",
-		_make_inset_box(COLOR_ROW_BG, COLOR_ROW_BORDER, 1, 4, 8.0, 5.0)
+	var give_btn: Button = _make_button(
+		"Give", _on_give_pressed.bind(convoy_index), TacticalUiTheme.BUTTON_SMALL, _first_button_width()
 	)
-
-	var hbox: HBoxContainer = HBoxContainer.new()
-	hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hbox.add_theme_constant_override("separation", 8)
-	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(hbox)
-
-	var info_vbox: VBoxContainer = VBoxContainer.new()
-	info_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_vbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	info_vbox.add_theme_constant_override("separation", 1)
-	info_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hbox.add_child(info_vbox)
-
-	var name_label: Label = Label.new()
-	name_label.text = display_name
-	name_label.add_theme_font_size_override("font_size", 14)
-	name_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info_vbox.add_child(name_label)
-
-	var value_label: Label = Label.new()
-	value_label.text = "Sell value: +%dG" % sell_price
-	value_label.add_theme_font_size_override("font_size", 11)
-	value_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	value_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info_vbox.add_child(value_label)
-
-	var give_btn: Button = Button.new()
-	give_btn.text = "Give"
-	give_btn.custom_minimum_size = Vector2(66.0, 30.0)
-	give_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	give_btn.focus_mode = Control.FOCUS_ALL
-	give_btn.add_theme_font_size_override("font_size", 12)
+	give_btn.set_meta("missing_item", is_missing)
+	give_btn.disabled = is_missing or not _can_give_convoy_to_selected()
 	give_btn.tooltip_text = "Move this item into the selected unit's bag"
-	give_btn.disabled = not _can_give_convoy_to_selected()
 	if give_btn.disabled:
-		give_btn.tooltip_text = _give_disabled_reason()
-	give_btn.pressed.connect(_on_give_pressed.bind(convoy_index))
-	give_btn.focus_entered.connect(_on_control_focused.bind(give_btn))
-	UiScreen.wire_press_feedback(give_btn)
-	hbox.add_child(give_btn)
+		give_btn.tooltip_text = MISSING_ITEM_REASON if is_missing else _give_disabled_reason()
 	_give_buttons.append(give_btn)
 
-	var sell_btn: Button = Button.new()
-	sell_btn.text = "Sell (+50%)"
-	sell_btn.custom_minimum_size = Vector2(118.0, 30.0)
-	sell_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	sell_btn.focus_mode = Control.FOCUS_ALL
-	sell_btn.add_theme_font_size_override("font_size", 12)
-	sell_btn.tooltip_text = "Sell for +%dG (50%% of buy price)" % sell_price
-	sell_btn.pressed.connect(_on_sell_pressed.bind(convoy_index))
-	sell_btn.focus_entered.connect(_on_control_focused.bind(sell_btn))
-	UiScreen.wire_press_feedback(sell_btn)
-	hbox.add_child(sell_btn)
+	var sell_btn: Button = _make_button(
+		"Sell", _on_sell_pressed.bind(convoy_index), TacticalUiTheme.BUTTON_SMALL, _second_button_width()
+	)
+	sell_btn.tooltip_text = "Sells for %d G, half its price" % sell_price
+	sell_btn.disabled = is_missing
+	if is_missing:
+		sell_btn.tooltip_text = MISSING_ITEM_REASON
+		sell_btn.set_meta("missing_item", true)
 	_sell_buttons.append(sell_btn)
 
-	return row
-
-
-func _make_roster_row(entry: Variant) -> Control:
-	var char_id: String = _extract_roster_character_id(entry)
-	var is_selected: bool = char_id != "" and char_id == _selected_character_id
-	var row_btn: Button = Button.new()
-	row_btn.text = ""
-	row_btn.focus_mode = Control.FOCUS_ALL
-	row_btn.custom_minimum_size = Vector2(0.0, 34.0)
-	row_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row_btn.mouse_filter = Control.MOUSE_FILTER_STOP
-	row_btn.tooltip_text = "Select %s" % _resolve_roster_name(entry)
-	row_btn.pressed.connect(_on_roster_row_pressed.bind(char_id))
-	row_btn.focus_entered.connect(_on_control_focused.bind(row_btn))
-	_apply_roster_row_style(row_btn, is_selected)
-	UiScreen.wire_press_feedback(row_btn)
-
-	var margin: MarginContainer = MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", 8)
-	margin.add_theme_constant_override("margin_right", 8)
-	margin.add_theme_constant_override("margin_top", 3)
-	margin.add_theme_constant_override("margin_bottom", 3)
-	row_btn.add_child(margin)
-
-	var hbox: HBoxContainer = HBoxContainer.new()
-	hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	hbox.add_theme_constant_override("separation", 8)
-	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(hbox)
-
-	var name_label: Label = Label.new()
-	name_label.text = _resolve_roster_name(entry)
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_label.add_theme_font_size_override("font_size", 14)
-	name_label.add_theme_color_override(
-		"font_color",
-		TacticalUiTheme.COLOR_ACCENT_GOLD if is_selected else TacticalUiTheme.COLOR_TEXT_BRIGHT
+	if is_missing:
+		return _make_item_row(display_name, "Its data pack is not installed", "", "", [give_btn, sell_btn])
+	return _make_item_row(
+		display_name,
+		_format_item_detail(def),
+		_uses_text(_format_entry_uses(entry, def)),
+		"Sells for %d G" % sell_price,
+		[give_btn, sell_btn],
+		IconLibrary.get_item_icon(def)
 	)
-	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hbox.add_child(name_label)
-
-	var level: int = maxi(1, _read_entry_int(entry, ["level", "lv"], 1))
-	var level_label: Label = Label.new()
-	level_label.text = "Lv %d" % level
-	level_label.add_theme_font_size_override("font_size", 13)
-	level_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	level_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hbox.add_child(level_label)
-
-	var class_label: Label = Label.new()
-	class_label.text = _resolve_roster_class(entry)
-	class_label.add_theme_font_size_override("font_size", 13)
-	class_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	class_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hbox.add_child(class_label)
-
-	var is_fallen: bool = _read_entry_bool(entry, ["fallen", "dead", "is_fallen", "is_dead"], false)
-	if _displayed_defeat_mode == "permadeath" and is_fallen:
-		var fallen_badge: PanelContainer = PanelContainer.new()
-		fallen_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		fallen_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fallen_badge.add_theme_stylebox_override(
-			"panel",
-			_make_inset_box(COLOR_FALLEN_BG, COLOR_FALLEN_BORDER, 1, 3, 6.0, 2.0)
-		)
-		var fallen_label: Label = Label.new()
-		fallen_label.text = "FALLEN"
-		fallen_label.add_theme_font_size_override("font_size", 11)
-		fallen_label.add_theme_color_override("font_color", COLOR_FALLEN_TEXT)
-		fallen_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fallen_badge.add_child(fallen_label)
-		hbox.add_child(fallen_badge)
-
-	if char_id != "":
-		_roster_buttons_by_id[char_id] = row_btn
-	_roster_buttons.append(row_btn)
-
-	return row_btn
 
 
-func _apply_roster_row_style(btn: Button, selected: bool) -> void:
-	var bg: Color = Color(0.16, 0.14, 0.06, 0.96) if selected else COLOR_ROW_BG
-	var border: Color = TacticalUiTheme.COLOR_ACCENT_GOLD if selected else COLOR_ROW_BORDER
-	var border_width: int = 2 if selected else 1
-	btn.add_theme_stylebox_override(
-		"normal",
-		_make_inset_box(bg, border, border_width, 4, 0.0, 0.0)
-	)
-	btn.add_theme_stylebox_override(
-		"hover",
-		_make_inset_box(COLOR_ROW_HOVER, Color(0.79, 0.64, 0.29, 0.65), 2, 4, 0.0, 0.0)
-	)
-	btn.add_theme_stylebox_override(
-		"pressed",
-		_make_inset_box(COLOR_ROW_PRESSED, TacticalUiTheme.COLOR_ACCENT_GOLD, 2, 4, 0.0, 0.0)
-	)
-	var focus_box: StyleBoxFlat = _make_inset_box(
-		Color(0.0, 0.0, 0.0, 0.0), TacticalUiTheme.COLOR_ACCENT_GOLD, 2, 4, 0.0, 0.0
-	)
-	focus_box.draw_center = false
-	btn.add_theme_stylebox_override("focus", focus_box)
+## The convoy and the bag share two button columns, so their widths fit the texts of both.
+func _first_button_width() -> float:
+	return _button_width(["Give", "Equip"], TacticalUiTheme.BUTTON_SMALL)
+
+
+func _second_button_width() -> float:
+	return _button_width(["Sell", "Store"], TacticalUiTheme.BUTTON_SMALL)
+
+
+func _add_roster_rows() -> void:
+	var unit_names: Array[String] = []
+	var class_names: Array[String] = []
+	var levels: Array[String] = []
+	var any_fallen: bool = false
+	for entry: Variant in _roster_entries:
+		unit_names.append(_resolve_roster_name(entry))
+		class_names.append(_resolve_roster_class(entry))
+		levels.append("Lv %d" % maxi(1, _read_entry_int(entry, ["level", "lv"], 1)))
+		any_fallen = any_fallen or _is_entry_fallen(entry)
+	var mark_width: float = _widest([SELECTED_MARK], TacticalUiTheme.TEXT_LEAD)
+	var name_width: float = minf(_widest(unit_names, TacticalUiTheme.TEXT_STRONG), MAX_NAME_WIDTH)
+	var fallen_width: float = _widest(["Fallen"], TacticalUiTheme.TEXT_STRONG)
+	var level_width: float = _widest(levels, TacticalUiTheme.TEXT_NUMERIC)
+
+	for i: int in range(_roster_entries.size()):
+		var entry: Variant = _roster_entries[i]
+		var char_id: String = _extract_roster_character_id(entry)
+		var row_btn: TacticalUiTheme.ListRow = TacticalUiTheme.list_row()
+		row_btn.toggle_mode = char_id != ""
+		row_btn.tooltip_text = "Select %s" % _resolve_roster_name(entry)
+		row_btn.pressed.connect(_on_roster_row_pressed.bind(char_id))
+		row_btn.focus_entered.connect(_on_control_focused.bind(row_btn))
+		UiScreen.wire_press_feedback(row_btn)
+
+		var mark: Label = row_btn.add_cell("", mark_width, TacticalUiTheme.TEXT_LEAD)
+		row_btn.add_cell(unit_names[i], name_width, TacticalUiTheme.TEXT_STRONG)
+		row_btn.add_cell(class_names[i], 0.0)
+		if any_fallen:
+			row_btn.add_cell(
+				"Fallen" if _is_entry_fallen(entry) else "", fallen_width,
+				TacticalUiTheme.TEXT_STRONG, HORIZONTAL_ALIGNMENT_LEFT, TacticalUiTheme.RED
+			)
+		row_btn.add_cell(levels[i], level_width, TacticalUiTheme.TEXT_NUMERIC, HORIZONTAL_ALIGNMENT_RIGHT)
+
+		_roster_list.add_child(row_btn)
+		_roster_buttons.append(row_btn)
+		if char_id != "":
+			_roster_buttons_by_id[char_id] = row_btn
+			_roster_marks_by_id[char_id] = mark
+	_refresh_roster_highlight()
 
 
 func _rebuild_loadout_section() -> void:
@@ -890,7 +778,7 @@ func _rebuild_loadout_section() -> void:
 		if _loadout_equipped_label != null:
 			_loadout_equipped_label.text = "Weapon: —  •  Accessory: —"
 		if _loadout_bag_header_label != null:
-			_loadout_bag_header_label.text = "BAG (0 / %d)" % bag_capacity
+			_loadout_bag_header_label.text = "Bag (0 / %d)" % bag_capacity
 		if _loadout_bag_empty_label != null:
 			_loadout_bag_empty_label.text = "Bag is empty."
 			_loadout_bag_empty_label.visible = true
@@ -911,7 +799,7 @@ func _rebuild_loadout_section() -> void:
 			unit_name,
 			level,
 			class_text,
-			"  •  FALLEN" if fallen else "",
+			"  •  Fallen" if fallen else "",
 		]
 
 	_refresh_loadout_bonds_label()
@@ -921,12 +809,15 @@ func _rebuild_loadout_section() -> void:
 	var accessory_id: String = _extract_convoy_item_id(equipment.get("accessory", null))
 	if _loadout_equipped_label != null:
 		_loadout_equipped_label.text = "Weapon: %s  •  Accessory: %s" % [
-			_resolve_item_display_name(weapon_id),
-			_resolve_item_display_name(accessory_id),
+			_format_equipped_item(weapon_id, equipment.get("weapon", null)),
+			_format_equipped_item(accessory_id, equipment.get("accessory", null)),
 		]
+		var missing_names: PackedStringArray = _get_missing_item_names(entry)
+		if not missing_names.is_empty():
+			_loadout_equipped_label.text += "\nKept until their data pack is back: %s" % ", ".join(missing_names)
 
 	if _loadout_bag_header_label != null:
-		_loadout_bag_header_label.text = "BAG (%d / %d)" % [
+		_loadout_bag_header_label.text = "Bag (%d / %d)" % [
 			_selected_bag_entries.size(),
 			bag_capacity,
 		]
@@ -937,90 +828,60 @@ func _rebuild_loadout_section() -> void:
 		_loadout_bag_list.add_child(_make_loadout_bag_row(_selected_bag_entries[i], i, fallen))
 
 
-func _make_loadout_bag_row(raw_entry: Variant, bag_index: int, fallen: bool) -> PanelContainer:
+func _make_loadout_bag_row(raw_entry: Variant, bag_index: int, fallen: bool) -> VBoxContainer:
 	var item_id: String = _extract_convoy_item_id(raw_entry)
-	var item_def: ItemDef = (
-		_registry.get_item_def(item_id) if _registry != null and item_id != "" else null
-	)
-	var row: PanelContainer = PanelContainer.new()
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_stylebox_override(
-		"panel",
-		_make_inset_box(COLOR_ROW_BG, COLOR_ROW_BORDER, 1, 4, 8.0, 5.0)
-	)
-
-	var hbox: HBoxContainer = HBoxContainer.new()
-	hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hbox.add_theme_constant_override("separation", 6)
-	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(hbox)
-
-	var info_vbox: VBoxContainer = VBoxContainer.new()
-	info_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_vbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	info_vbox.add_theme_constant_override("separation", 1)
-	info_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hbox.add_child(info_vbox)
-
-	var name_label: Label = Label.new()
-	name_label.text = _resolve_item_display_name(item_id)
-	name_label.add_theme_font_size_override("font_size", 13)
-	name_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info_vbox.add_child(name_label)
-
-	var detail_label: Label = Label.new()
-	detail_label.text = _format_item_detail(item_def) if item_def != null else "Item"
-	detail_label.add_theme_font_size_override("font_size", 10)
-	detail_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	detail_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info_vbox.add_child(detail_label)
+	var item_def: ItemDef = _get_item_def(item_id)
+	var buttons: Array[Control] = []
 
 	if item_def != null and (item_def.is_weapon() or item_def.is_accessory()):
-		var equip_btn: Button = Button.new()
-		equip_btn.text = "Equip"
-		equip_btn.custom_minimum_size = Vector2(64.0, 28.0)
-		equip_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		equip_btn.focus_mode = Control.FOCUS_ALL
-		equip_btn.add_theme_font_size_override("font_size", 12)
-		equip_btn.disabled = fallen
-		equip_btn.pressed.connect(_on_bag_equip_pressed.bind(bag_index))
-		equip_btn.focus_entered.connect(_on_control_focused.bind(equip_btn))
-		UiScreen.wire_press_feedback(equip_btn)
-		hbox.add_child(equip_btn)
+		var equip_btn: Button = _make_button(
+			"Equip", _on_bag_equip_pressed.bind(bag_index), TacticalUiTheme.BUTTON_SMALL, _first_button_width()
+		)
+		var blocked_reason: String = _equip_blocked_reason(raw_entry, item_def, fallen)
+		equip_btn.disabled = blocked_reason != ""
+		equip_btn.tooltip_text = blocked_reason
+		buttons.append(equip_btn)
 		_loadout_equip_buttons.append(equip_btn)
+	else:
+		# Keeps the place of the missing button.
+		var gap: Control = Control.new()
+		gap.custom_minimum_size.x = _first_button_width()
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		buttons.append(gap)
 
-	var store_btn: Button = Button.new()
-	store_btn.text = "Store"
-	store_btn.custom_minimum_size = Vector2(64.0, 28.0)
-	store_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	store_btn.focus_mode = Control.FOCUS_ALL
-	store_btn.add_theme_font_size_override("font_size", 12)
+	var store_btn: Button = _make_button(
+		"Store", _on_bag_store_pressed.bind(bag_index), TacticalUiTheme.BUTTON_SMALL, _second_button_width()
+	)
 	store_btn.disabled = fallen
-	store_btn.pressed.connect(_on_bag_store_pressed.bind(bag_index))
-	store_btn.focus_entered.connect(_on_control_focused.bind(store_btn))
-	UiScreen.wire_press_feedback(store_btn)
-	hbox.add_child(store_btn)
+	buttons.append(store_btn)
 	_loadout_store_buttons.append(store_btn)
 
-	return row
+	return _make_item_row(
+		_resolve_item_display_name(item_id),
+		_format_item_detail(item_def),
+		_uses_text(_format_entry_uses(raw_entry, item_def)) if item_def != null else "",
+		"",
+		buttons,
+		IconLibrary.get_item_icon(item_def)
+	)
 
 
 func _format_item_detail(def: ItemDef) -> String:
 	if def == null:
 		return "Item"
 	if def.is_consumable():
-		return "Consumable  •  Uses: %s" % _format_uses(def)
+		return "Consumable"
 	if def.is_staff():
-		var heal: int = int(def.effect.get("base_heal", def.might))
-		return "Healing Staff  •  Heal %d  •  Uses: %s" % [heal, _format_uses(def)]
+		return "Healing staff  •  Heal %d" % int(def.effect.get("base_heal", def.might))
 	if def.is_weapon():
 		var category: String = def.weapon_category.capitalize() if def.weapon_category != "" else "Weapon"
-		return "%s  •  Mt %d  •  Hit %d  •  Uses: %s" % [
-			category, def.might, def.hit, _format_uses(def)
-		]
+		return "%s  •  Mt %d  •  Hit %d" % [category, def.might, def.hit]
 	return def.item_type.capitalize() if def.item_type != "" else "Item"
+
+
+## Nothing for an item that never wears out.
+static func _uses_text(uses: String) -> String:
+	return "" if uses == "Infinite" else "Uses: %s" % uses
 
 
 func _format_uses(def: ItemDef) -> String:
@@ -1029,6 +890,54 @@ func _format_uses(def: ItemDef) -> String:
 	if def.is_infinite_uses():
 		return "Infinite"
 	return str(maxi(0, def.max_uses))
+
+
+## Remaining uses of one owned copy, e.g. "4/25".
+func _format_entry_uses(entry: Variant, def: ItemDef) -> String:
+	if def == null or def.is_infinite_uses() or not (entry is Dictionary and (entry as Dictionary).has("uses")):
+		return _format_uses(def)
+	var uses: int = _variant_to_int((entry as Dictionary)["uses"], def.max_uses)
+	if uses < 0:
+		return "Infinite"
+	return "%d/%d%s" % [uses, def.max_uses, " (broken)" if uses == 0 else ""]
+
+
+func _format_equipped_item(item_id: String, entry: Variant) -> String:
+	var def: ItemDef = _registry.get_item_def(item_id) if _registry != null and item_id != "" else null
+	if def == null or def.is_infinite_uses():
+		return _resolve_item_display_name(item_id)
+	return "%s (%s)" % [_resolve_item_display_name(item_id), _format_entry_uses(entry, def)]
+
+
+func _get_missing_item_names(entry: Variant) -> PackedStringArray:
+	var names: PackedStringArray = PackedStringArray()
+	if not (entry is Dictionary) or not ((entry as Dictionary).get("missing_content", null) is Dictionary):
+		return names
+	var missing: Dictionary = (entry as Dictionary)["missing_content"] as Dictionary
+	var items: Array = []
+	if missing.get("equipment", null) is Dictionary:
+		items.append_array((missing["equipment"] as Dictionary).values())
+	if missing.get("bag", null) is Array:
+		items.append_array(missing["bag"] as Array)
+	for item: Variant in items:
+		names.append(_resolve_item_display_name(_extract_convoy_item_id(item)))
+	return names
+
+
+## Why the selected unit cannot equip this bag item, or "" when it can.
+func _equip_blocked_reason(entry: Variant, def: ItemDef, fallen: bool) -> String:
+	if fallen:
+		return "Fallen units cannot change equipment"
+	if not def.is_infinite_uses() and entry is Dictionary and _variant_to_int((entry as Dictionary).get("uses", -1), -1) == 0:
+		return "This item is broken"
+	if not def.is_weapon() or _registry == null:
+		return ""
+	var unit_entry: Variant = _find_roster_entry(_selected_character_id)
+	var class_id: String = _read_entry_string(unit_entry, ["active_class_id", "class_id"], "")
+	var class_def: ClassDef = _registry.get_class_def(class_id) if class_id != "" else null
+	if class_def == null or class_def.can_use_weapon(def.weapon_category):
+		return ""
+	return "%s cannot wield %s weapons" % [class_def.name, def.weapon_category.capitalize()]
 
 
 func _fallback_item_price(def: ItemDef) -> int:
@@ -1583,9 +1492,10 @@ func _get_selected_unit_bag_entries() -> Array:
 		if char_def != null:
 			for bag_item_id: String in char_def.starting_bag:
 				if bag_item_id.strip_edges() != "":
+					var bag_item_def: ItemDef = _registry.get_item_def(bag_item_id)
 					entries.append({
 						"item_id": bag_item_id,
-						"uses": -1,
+						"uses": bag_item_def.max_uses if bag_item_def != null else -1,
 					})
 	return entries
 
@@ -1628,7 +1538,7 @@ func _focus_default() -> void:
 		target = _focused_control
 	_focused_control = target
 	if target.is_inside_tree() and target.focus_mode != Control.FOCUS_NONE:
-		target.call_deferred("grab_focus")
+		UiScreen.focus_deferred(target)
 
 
 func _rebuild_focus_ring() -> void:
@@ -1639,39 +1549,39 @@ func _rebuild_focus_ring() -> void:
 	_shop_focus_controls.clear()
 	_convoy_focus_controls.clear()
 
-	for ctrl: Control in [_campaign_btn, _defeat_btn, _reset_btn]:
+	for ctrl: Control in [_campaign_btn, _defeat_btn]:
 		if ctrl != null and is_instance_valid(ctrl):
 			_header_controls.append(ctrl)
 			_focus_ring.append(ctrl)
 
 	for item_id: String in _shop_item_ids:
 		var buy_btn: Button = _buy_buttons_by_id.get(item_id) as Button
-		if buy_btn != null and is_instance_valid(buy_btn) and not buy_btn.disabled:
+		if _can_hold_focus(buy_btn):
 			_shop_focus_controls.append(buy_btn)
 			_focus_ring.append(buy_btn)
 
 	for give_btn: Button in _give_buttons:
-		if give_btn != null and is_instance_valid(give_btn) and not give_btn.disabled:
+		if _can_hold_focus(give_btn):
 			_convoy_focus_controls.append(give_btn)
 			_focus_ring.append(give_btn)
 
 	for sell_btn: Button in _sell_buttons:
-		if sell_btn != null and is_instance_valid(sell_btn) and not sell_btn.disabled:
+		if _can_hold_focus(sell_btn):
 			_convoy_focus_controls.append(sell_btn)
 			_focus_ring.append(sell_btn)
 
 	for roster_btn: Button in _roster_buttons:
-		if roster_btn != null and is_instance_valid(roster_btn) and not roster_btn.disabled:
+		if _can_hold_focus(roster_btn):
 			_convoy_focus_controls.append(roster_btn)
 			_focus_ring.append(roster_btn)
 
 	for equip_btn: Button in _loadout_equip_buttons:
-		if equip_btn != null and is_instance_valid(equip_btn) and not equip_btn.disabled:
+		if _can_hold_focus(equip_btn):
 			_convoy_focus_controls.append(equip_btn)
 			_focus_ring.append(equip_btn)
 
 	for store_btn: Button in _loadout_store_buttons:
-		if store_btn != null and is_instance_valid(store_btn) and not store_btn.disabled:
+		if _can_hold_focus(store_btn):
 			_convoy_focus_controls.append(store_btn)
 			_focus_ring.append(store_btn)
 
@@ -1680,6 +1590,118 @@ func _rebuild_focus_ring() -> void:
 
 	if _focused_control != null and not _focus_ring.has(_focused_control):
 		_focused_control = null
+
+
+## A button that its own action has disabled keeps the focus, so that pressing again does
+## nothing instead of using the item next to it.
+func _can_hold_focus(btn: Button) -> bool:
+	return btn != null and is_instance_valid(btn) and (not btn.disabled or btn == _focused_control)
+
+
+## The lists with buttons, from top to bottom; the shop is a column of its own.
+func _get_lists() -> Array[VBoxContainer]:
+	return [_shop_list, _convoy_list, _roster_list, _loadout_bag_list]
+
+
+## What each row of a list shows, to find it again in a new list.
+func _get_row_keys(list: VBoxContainer) -> Array:
+	if list == _shop_list:
+		return _shop_item_ids
+	if list == _convoy_list:
+		return _convoy_entries
+	if list == _loadout_bag_list:
+		return _selected_bag_entries
+	return _roster_entries.map(_extract_roster_character_id)
+
+
+## The row of a list that a button belongs to, or null.
+func _get_row_of(ctrl: Control) -> Control:
+	for list: VBoxContainer in _get_lists():
+		if list.is_ancestor_of(ctrl):
+			var row: Node = ctrl
+			while row.get_parent() != list:
+				row = row.get_parent()
+			return row as Control
+	return null
+
+
+## The button in a column of a row, else another button of that row. Null for the rows of
+## missing data packs, whose buttons never work.
+static func _get_row_button(row: Control, column: int) -> Button:
+	if row is Button:
+		return row as Button
+	var columns: Array[Node] = row.get_child(0).get_child(0).get_children()
+	if column < columns.size():
+		columns.push_front(columns[column])
+	for cell: Node in columns:
+		if cell is Button and not cell.get_meta("missing_item", false):
+			return cell as Button
+	return null
+
+
+## The place of the focus, described so that it can be found after the rows are recreated.
+func _get_focus_place() -> Dictionary:
+	if _focused_control == null or not is_instance_valid(_focused_control):
+		return {}
+	var fixed_index: int = _get_fixed_controls().find(_focused_control)
+	if fixed_index >= 0:
+		return { "fixed": fixed_index }
+	var row: Control = _get_row_of(_focused_control)
+	if row == null:
+		return {}
+	var list: VBoxContainer = row.get_parent() as VBoxContainer
+	var keys: Array = _get_row_keys(list)
+	var index: int = row.get_index()
+	return {
+		"list": _get_lists().find(list),
+		"index": index,
+		"column": _focused_control.get_index(),
+		"key": keys[index],
+		"copies": keys.count(keys[index]),
+		"copies_before": keys.slice(0, index).count(keys[index]),
+	}
+
+
+func _get_fixed_controls() -> Array[Control]:
+	return [_campaign_btn, _defeat_btn, _reset_btn, _close_btn]
+
+
+## The same button of the same item. If that item is gone, the row now in its place, else the
+## nearest one above. An empty list passes the focus on to the lists above and below it.
+func _find_focus_place(place: Dictionary) -> Control:
+	if place.is_empty():
+		return null
+	if place.has("fixed"):
+		return _get_fixed_controls()[int(place["fixed"])]
+	var lists: Array[VBoxContainer] = _get_lists()
+	var list_index: int = int(place["list"])
+	var column: int = int(place["column"])
+	var keys: Array = _get_row_keys(lists[list_index])
+	var index: int = int(place["index"])
+	# With fewer copies than before, the focused one is the one that went away.
+	if keys.count(place["key"]) >= int(place["copies"]):
+		index = keys.find(place["key"])
+		for _copy: int in range(int(place["copies_before"])):
+			index = keys.find(place["key"], index + 1)
+
+	var rows: Array[Node] = _nearest_first(lists[list_index].get_children(), index)
+	if list_index > 0:
+		for above: int in range(list_index - 1, 0, -1):
+			rows.append_array(_nearest_first(lists[above].get_children(), lists[above].get_child_count() - 1))
+		for below: int in range(list_index + 1, lists.size()):
+			rows.append_array(lists[below].get_children())
+	for row: Node in rows:
+		var btn: Button = _get_row_button(row as Control, column)
+		if btn != null:
+			return btn
+	return null
+
+
+## The row at index, or the last one, then those above it upwards, then those below it.
+static func _nearest_first(rows: Array[Node], index: int) -> Array[Node]:
+	var upwards: Array[Node] = rows.slice(0, index + 1)
+	upwards.reverse()
+	return upwards + rows.slice(index + 1)
 
 
 func _get_current_focus() -> Control:
@@ -1697,10 +1719,6 @@ func _set_focus_control(ctrl: Control) -> void:
 	if ctrl == null or not is_instance_valid(ctrl):
 		return
 	_focused_control = ctrl
-	if _shop_focus_controls.has(ctrl) and _shop_scroll != null and ctrl.is_inside_tree():
-		_shop_scroll.ensure_control_visible(ctrl)
-	elif _convoy_focus_controls.has(ctrl) and _convoy_scroll != null and ctrl.is_inside_tree():
-		_convoy_scroll.ensure_control_visible(ctrl)
 	if ctrl.is_inside_tree() and ctrl.focus_mode != Control.FOCUS_NONE:
 		ctrl.grab_focus()
 
@@ -1753,10 +1771,7 @@ func _activate_focused() -> void:
 
 func _on_control_focused(ctrl: Control) -> void:
 	_focused_control = ctrl
-	if _shop_focus_controls.has(ctrl) and _shop_scroll != null and ctrl.is_inside_tree():
-		_shop_scroll.ensure_control_visible(ctrl)
-	elif _convoy_focus_controls.has(ctrl) and _convoy_scroll != null and ctrl.is_inside_tree():
-		_convoy_scroll.ensure_control_visible(ctrl)
+	_show_focused_row_soon()
 
 
 func _on_campaign_toggle_pressed() -> void:
@@ -1976,28 +1991,65 @@ func _clear_container(container: Node) -> void:
 		if child is CanvasItem:
 			UiScreen.cancel_control_motion(child as CanvasItem)
 		container.remove_child(child)
-		child.free()
+		# A clicked row is still emitting its signal, so freeing it now can crash the game.
+		if is_inside_tree():
+			child.queue_free()
+		else:
+			child.free()
 
 
-func _make_inset_box(
-	bg_color: Color,
-	border_color: Color,
-	border_width: int = 1,
-	corner_radius: int = 3,
-	pad_x: float = 8.0,
-	pad_y: float = -1.0
-) -> StyleBoxFlat:
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = bg_color
-	box.border_color = border_color
-	box.set_border_width_all(border_width)
-	box.set_corner_radius_all(corner_radius)
-	var py: float = pad_x if pad_y < 0.0 else pad_y
-	box.content_margin_left = pad_x
-	box.content_margin_right = pad_x
-	box.content_margin_top = py
-	box.content_margin_bottom = py
-	return box
+## Width of the widest text, for a column whose cells sit in separate rows.
+static func _widest(texts: Array[String], variation: StringName) -> float:
+	var width: float = 0.0
+	for text: String in texts:
+		width = maxf(width, TacticalUiTheme.text_width(text, variation))
+	return ceilf(width * 0.5) * 2.0
+
+
+## Width that fits every one of these button texts, so that a column of buttons is even.
+static func _button_width(texts: Array[String], variation: StringName) -> float:
+	var shared: Theme = TacticalUiTheme.build_theme()
+	var frame: float = 0.0
+	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		frame = maxf(frame, shared.get_stylebox(state, variation).get_minimum_size().x)
+	return _widest(texts, variation) + ceilf(frame)
+
+
+## A scroll area for the rest of its column, with a gap between the rows and the scroll bar.
+static func _make_scroll() -> ScrollContainer:
+	var scroll: RowScroll = RowScroll.new()
+	scroll.follow_focus = true
+	var pad: MarginContainer = TacticalUiTheme.padding(0, 0, 0, 0)
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(pad)
+	scroll.get_v_scroll_bar().visibility_changed.connect(_keep_off_scroll_bar.bind(scroll, pad))
+	return scroll
+
+
+static func _keep_off_scroll_bar(scroll: ScrollContainer, pad: MarginContainer) -> void:
+	var gap: int = TacticalUiTheme.SPACE_S if scroll.get_v_scroll_bar().visible else 0
+	pad.add_theme_constant_override("margin_right", gap)
+
+
+## The column inside a scroll area made by _make_scroll().
+static func _add_scroll_column(scroll: ScrollContainer, separation: int) -> VBoxContainer:
+	var content: VBoxContainer = TacticalUiTheme.column(separation)
+	scroll.get_child(0).add_child(content)
+	return content
+
+
+## Range, page and position of a list, to give its replacement the same place.
+static func _get_scroll_state(scroll: ScrollContainer) -> Vector3:
+	var bar: VScrollBar = scroll.get_v_scroll_bar()
+	return Vector3(bar.max_value, bar.page, bar.value)
+
+
+## Works before the new list has its first layout.
+static func _set_scroll_state(scroll: ScrollContainer, state: Vector3) -> void:
+	var bar: VScrollBar = scroll.get_v_scroll_bar()
+	bar.max_value = state.x
+	bar.page = state.y
+	bar.value = state.z
 
 
 func _play_open_animation() -> void:

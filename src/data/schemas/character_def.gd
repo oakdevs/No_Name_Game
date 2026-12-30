@@ -12,7 +12,15 @@ var starting_equipment: Dictionary = {}
 var starting_bag: Array[String] = []
 var portrait_id: String = ""
 var sprite_id: String = ""
+var model_id: String = ""          # board figure mini_<model_id>.glb; empty = the one named after the character
 var ai_profile: String = "aggressive"
+## Optional way to fight in the 3D duel (DuelStyles); empty means the usual one for the weapon.
+var duel_style: String = ""
+
+
+## Key of the figure this character shows in its starting class.
+func get_model_key() -> String:
+	return model_id if model_id != "" else id.strip_edges().to_lower()
 
 
 func get_stat_mod(stat_name: String) -> int:
@@ -27,6 +35,8 @@ static func from_dict(d: Dictionary) -> CharacterDef:
 	c.starting_class_id = String(d.get("starting_class_id", ""))
 	c.portrait_id = String(d.get("portrait_id", ""))
 	c.sprite_id = String(d.get("sprite_id", ""))
+	c.duel_style = String(d.get("duel_style", ""))
+	c.model_id = String(d.get("model_id", "")).strip_edges().to_lower()
 	c.ai_profile = String(d.get("ai_profile", "aggressive"))
 
 	var raw_mods: Variant = d.get("stat_mods", {})

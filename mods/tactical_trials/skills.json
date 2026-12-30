@@ -1,0 +1,89 @@
+{
+  "still_water": {
+    "id": "still_water",
+    "name": "Still Water",
+    "description": "+4 Atk and +15 Crit when attacked with a sword in hand.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" },
+      { "type": "weapon_category_is", "value": "sword" }
+    ],
+    "effects": [
+      { "stat": "atk", "op": "add", "value": 4 },
+      { "stat": "crit", "op": "add", "value": 15 }
+    ]
+  },
+  "swift_reply": {
+    "id": "swift_reply",
+    "name": "Swift Reply",
+    "description": "+4 Attack Speed when attacked at 50% HP or more.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" },
+      { "type": "hp_pct_gte", "value": 0.5 }
+    ],
+    "effects": [
+      { "stat": "attack_speed", "op": "add", "value": 4 }
+    ]
+  },
+  "marching_song": {
+    "id": "marching_song",
+    "name": "Marching Song",
+    "description": "At the start of your phase, adjacent allies gain +2 Str and Mag for 1 turn.",
+    "trigger": "on_turn_start",
+    "conditions": [],
+    "effects": [
+      {
+        "stat": "status",
+        "op": "add",
+        "value": 1,
+        "scope": "adjacent_allies",
+        "status": { "id": "power_up", "turns": 1, "potency": 2 }
+      }
+    ]
+  },
+  "closing_verse": {
+    "id": "closing_verse",
+    "name": "Closing Verse",
+    "description": "At the end of your phase, adjacent allies gain +2 Def and Res for 1 turn.",
+    "trigger": "on_turn_end",
+    "conditions": [],
+    "effects": [
+      {
+        "stat": "status",
+        "op": "add",
+        "value": 1,
+        "scope": "adjacent_allies",
+        "status": { "id": "guard_up", "turns": 1, "potency": 2 }
+      }
+    ]
+  },
+  "crank_shot": {
+    "id": "crank_shot",
+    "name": "Crank Shot",
+    "description": "+4 Atk against armored foes when initiating with a bow.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "weapon_category_is", "value": "bow" },
+      { "type": "target_has_tag", "value": "armored" }
+    ],
+    "effects": [
+      { "stat": "atk", "op": "add", "value": 4 }
+    ]
+  },
+  "dug_in": {
+    "id": "dug_in",
+    "name": "Dug In",
+    "description": "+3 Def and +10 Avoid when defending on Rubble.",
+    "trigger": "on_defend",
+    "conditions": [
+      { "type": "is_defender" },
+      { "type": "terrain_is", "value": "rubble" }
+    ],
+    "effects": [
+      { "stat": "def", "op": "add", "value": 3 },
+      { "stat": "avoid", "op": "add", "value": 10 }
+    ]
+  }
+}

@@ -24,6 +24,33 @@
     ],
     "sprite_id": "class_frost_warden"
   },
+  "dragoon": {
+    "id": "dragoon",
+    "duel_style": "dragoon",
+    "name": "Dragoon",
+    "movement_type": "flier",
+    "weapon_categories": ["lance"],
+    "assist_skills": [],
+    "tags": ["infantry", "dragon"],
+    "base_stats": {
+      "hp": 24,
+      "str": 9,
+      "mag": 1,
+      "dex": 8,
+      "spd": 7,
+      "lck": 4,
+      "def": 7,
+      "res": 3,
+      "mov": 5,
+      "con": 10
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "skyfall", "unlock_job_xp": 0 },
+      { "skill_id": "storm_perch", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "unit_vargan"
+  },
   "frost_monarch": {
     "id": "frost_monarch",
     "name": "Frost Monarch",

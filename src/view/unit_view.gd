@@ -25,6 +25,12 @@ const POPUP_HEIGHT_OFFSET: float = 1.44
 const HP_BAR_TEX_WIDTH: int = 104
 const HP_BAR_TEX_HEIGHT: int = 14
 const HP_BAR_PIXEL_SIZE: float = 0.0068
+const HP_BAR_EDGE: int = 2
+## The fill takes this long to its new length. What was lost stays pale a little longer, then
+## goes as well.
+const HP_RUN_TIME: float = 0.25
+const HP_REST_HOLD: float = 0.2
+const HP_REST_TIME: float = 0.2
 
 ## Legacy vertical idle-bob amplitude. Kept at 0.0 so unit feet stay planted;
 ## idle life now comes from a tiny scale-only breathing sway.
@@ -90,24 +96,15 @@ const COLOR_ACTED_MODULATE: Color = Color(0.50, 0.52, 0.56, 1.0)
 const COLOR_ACTIVE_MODULATE: Color = Color(1.0, 1.0, 1.0, 1.0)
 const COLOR_HOVER_MODULATE: Color = Color(1.12, 1.12, 1.12, 1.0)
 
+const COLOR_HP_PLAYER: Color = Color("#2f7dff")
+const COLOR_HP_ENEMY: Color = Color("#ee2f2f")
+const COLOR_HP_ALLY: Color = Color("#2fc060")
 const COLOR_HP_BORDER: Color = Color("#090c14")
-const COLOR_HP_BEVEL_TOP: Color = Color("#705c38")
-const COLOR_HP_BEVEL_BOTTOM: Color = Color("#3a3122")
+const COLOR_HP_REST: Color = Color("#f6ead0")
 const COLOR_HP_TROUGH: Color = Color("#151923")
 const COLOR_HP_TROUGH_SHADOW: Color = Color("#0e1118")
 const COLOR_HP_NOTCH_DARK: Color = Color(0.03, 0.04, 0.08, 1.0)
 
-const COLOR_HP_HIGH: Color = Color("#2ecc71")
-const COLOR_HP_HIGH_GLOSS: Color = Color("#6ee7a8")
-const COLOR_HP_HIGH_SHADE: Color = Color("#1b9e52")
-
-const COLOR_HP_MID: Color = Color("#f59e0b")
-const COLOR_HP_MID_GLOSS: Color = Color("#fde047")
-const COLOR_HP_MID_SHADE: Color = Color("#b45309")
-
-const COLOR_HP_LOW: Color = Color("#ef4444")
-const COLOR_HP_LOW_GLOSS: Color = Color("#fca5a5")
-const COLOR_HP_LOW_SHADE: Color = Color("#991b1b")
 
 const COLOR_POPUP_DAMAGE: Color = Color("#f87171")
 const COLOR_POPUP_CRIT: Color = Color("#fbbf24")
@@ -241,6 +238,8 @@ var _sprite_holder: Node3D = null
 var _sprite: Sprite3D = null
 var _model_node: Node3D = null
 var _resolved_mini_key: String = ""
+## How much higher or lower than usual everything above the head is, because the figure is tall or short.
+var _overhead: float = 0.0
 var _mini_retired_nodes: Array[Node] = []
 var _mini_facing_tween: Tween = null
 var _hp_bar_sprite: Sprite3D = null
@@ -250,7 +249,10 @@ var _hp_bar_texture: ImageTexture = null
 var tile_pos: Vector2i = Vector2i(-1, -1)
 var _faction: String = "player"
 var _is_alive: bool = true
+## Drives the spent look. True only while the unit's own faction is moving (see _acted_display).
 var _has_acted: bool = false
+var _unit_has_acted: bool = false
+var _acted_display: bool = true
 var _selected: bool = false
 var _hovered: bool = false
 var _is_animating: bool = false
@@ -327,6 +329,14 @@ var _cached_sprite_key: String = ""
 var _last_hp: int = -1
 var _last_max_hp: int = -1
 var _last_hp_faction: String = ""
+## What the bar shows now, as shares of the whole bar: the fill and the end of the pale rest.
+## Both end at _last_hp / _last_max_hp.
+var _hp_fill: float = 0.0
+var _hp_rest: float = 0.0
+var _hp_run_from: float = 0.0
+var _hp_run_elapsed: float = 0.0
+var _hp_rest_from: float = 0.0
+var _hp_bar_running: bool = false
 
 
 func _ready() -> void:
@@ -385,6 +395,9 @@ func get_resolved_mini_key() -> String:
 func _process(delta: float) -> void:
 	if not _built or not is_visible_in_tree():
 		return
+
+	if _hp_bar_running:
+		_advance_hp_bar(delta)
 
 	_update_camera_locked_offsets()
 	_update_facing_for_camera_change()
@@ -485,7 +498,8 @@ func sync_from_unit(
 
 	_faction = unit.faction
 	_is_alive = unit.alive
-	_has_acted = unit.has_acted
+	_unit_has_acted = unit.has_acted
+	_has_acted = _unit_has_acted and _acted_display
 	tile_pos = unit.pos
 
 	# Resolve appearance & class identity; starting class is part of the key so
@@ -926,15 +940,15 @@ func _get_class_emblem_icon_texture(family: String, accent: Color) -> Texture2D:
 	var icon_name: String = ""
 	match family:
 		"sword":
-			icon_name = "icon_cat_sword"
+			icon_name = "icon_sign_sword"
 		"lance":
-			icon_name = "icon_cat_lance"
+			icon_name = "icon_sign_lance"
 		"axe":
-			icon_name = "icon_cat_axe"
+			icon_name = "icon_sign_axe"
 		"bow":
-			icon_name = "icon_cat_bow"
+			icon_name = "icon_sign_bow"
 		"tome":
-			icon_name = "icon_cat_tome"
+			icon_name = "icon_sign_tome"
 		"shield":
 			icon_name = "icon_shield"
 		"boot":
@@ -1291,17 +1305,17 @@ static func _resolve_appearance(unit: UnitInstance, registry: DataRegistry) -> D
 func _resolve_mini_key(unit: UnitInstance, registry: DataRegistry) -> String:
 	if unit == null:
 		return ""
-	var char_id: String = unit.character_id.strip_edges().to_lower()
 	var active_cls: String = unit.active_class_id.strip_edges().to_lower()
 	var char_def: CharacterDef = registry.get_character_def(unit.character_id) if registry != null else null
+	var own_key: String = unit.get_model_key(char_def)
 	var starting_class_id: String = char_def.starting_class_id if char_def != null else ""
 	var is_class_changed: bool = (
 		starting_class_id != ""
 		and unit.active_class_id != ""
 		and unit.active_class_id != starting_class_id
 	)
-	if not is_class_changed and char_id != "" and has_mini_glb(char_id):
-		return char_id
+	if not is_class_changed and own_key != "" and has_mini_glb(own_key):
+		return own_key
 	if active_cls != "" and has_mini_glb(active_cls):
 		return active_cls
 	var fallback_key: String = String(MINI_CLASS_FALLBACKS.get(active_cls, ""))
@@ -1327,12 +1341,23 @@ func _sync_3d_mini(unit: UnitInstance, registry: DataRegistry) -> void:
 					node.name = "MiniModel"
 					node.position = Vector3(0.0, PEDESTAL_HEIGHT, 0.0)
 					node.rotation = Vector3.ZERO
+					node.scale = Vector3.ONE * FigureSizes.board(resolved_key)
 					_enable_mini_mesh_shadows(node)
 					_sprite_holder.add_child(node)
 					_model_node = node
 				else:
 					node.free()
+		_lift_what_is_overhead()
 	_refresh_3d_mini_state()
+
+
+func _lift_what_is_overhead() -> void:
+	_overhead = (FigureSizes.board(_resolved_mini_key) - 1.0) * TARGET_SPRITE_HEIGHT if _model_node != null else 0.0
+	if _hp_bar_sprite != null:
+		_hp_bar_sprite.position.y = HP_BAR_HEIGHT_OFFSET + _overhead
+	if _boss_marker_sprite != null:
+		_boss_marker_sprite.position.y = HP_BAR_HEIGHT_OFFSET + BOSS_MARKER_Y_OFFSET + _overhead
+	_update_camera_locked_offsets()
 
 
 func _refresh_3d_mini_state() -> void:
@@ -1341,6 +1366,17 @@ func _refresh_3d_mini_state() -> void:
 	if _model_node != null and is_instance_valid(_model_node):
 		_model_node.visible = _is_alive and not _fog_hidden
 		_apply_mini_acted_overlay()
+
+
+## Turns the spent look on or off. The board turns it on only for the faction that is moving,
+## because a unit's acted flag is not cleared until its own next phase.
+func set_acted_display(enabled: bool) -> void:
+	_acted_display = enabled
+	var shown: bool = _unit_has_acted and enabled
+	if shown == _has_acted:
+		return
+	_has_acted = shown
+	_apply_faction_and_acted_style()
 
 
 func _update_3d_mini_visibility() -> void:
@@ -1579,17 +1615,17 @@ func _update_camera_locked_offsets(camera: Camera3D = null) -> void:
 	if not _built:
 		return
 	var right_flat: Vector3 = _get_active_camera_right(camera)
-	var emblem_anchor: Vector3 = right_flat * CLASS_EMBLEM_RIGHT_RADIUS + Vector3(0.0, HP_BAR_HEIGHT_OFFSET, 0.0)
+	var emblem_anchor: Vector3 = right_flat * CLASS_EMBLEM_RIGHT_RADIUS + Vector3(0.0, HP_BAR_HEIGHT_OFFSET + _overhead, 0.0)
 	if _class_emblem_backing != null:
 		_class_emblem_backing.position = emblem_anchor
 	if _class_emblem_sprite != null:
 		_class_emblem_sprite.position = emblem_anchor
 	if _glint_sprite != null:
-		_glint_sprite.position = right_flat * GLINT_RIGHT_RADIUS + Vector3(0.0, GLINT_HEIGHT_OFFSET, 0.0)
+		_glint_sprite.position = right_flat * GLINT_RIGHT_RADIUS + Vector3(0.0, GLINT_HEIGHT_OFFSET + _overhead, 0.0)
 	if _status_badge_sprite != null:
 		_status_badge_sprite.position = (
 			-right_flat * STATUS_BADGE_SIDE_OFFSET
-			+ Vector3(0.0, HP_BAR_HEIGHT_OFFSET, 0.0)
+			+ Vector3(0.0, HP_BAR_HEIGHT_OFFSET + _overhead, 0.0)
 		)
 
 
@@ -3100,7 +3136,7 @@ func _play_bond_aura_pulse() -> void:
 		pulse.tween_property(ring_mat, "albedo_color", fade_ring, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		pulse.tween_property(ring_mat, "emission_energy_multiplier", 0.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if glint != null and glint_mat != null:
-		pulse.tween_property(glint, "position", Vector3(0.0, POPUP_HEIGHT_OFFSET + 0.34, 0.0), duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		pulse.tween_property(glint, "position", Vector3(0.0, POPUP_HEIGHT_OFFSET + _overhead + 0.34, 0.0), duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		pulse.tween_property(glint, "scale", Vector3(1.12, 1.12, 1.12), duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		pulse.tween_property(glint_mat, "albedo_color", fade_glint, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		pulse.tween_property(glint_mat, "emission_energy_multiplier", 0.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -3152,7 +3188,7 @@ func _build_bond_aura_node() -> Node3D:
 	glint.mesh = glint_quad
 	glint.material_override = glint_mat
 	glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	glint.position = Vector3(0.0, POPUP_HEIGHT_OFFSET + 0.10, 0.0)
+	glint.position = Vector3(0.0, POPUP_HEIGHT_OFFSET + _overhead + 0.10, 0.0)
 	glint.scale = Vector3(0.72, 0.72, 0.72)
 	aura_root.add_child(glint)
 	return aura_root
@@ -3687,7 +3723,8 @@ func _ensure_built() -> void:
 	_class_emblem_backing.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 	_class_emblem_backing.transparent = true
 	_class_emblem_backing.shaded = false
-	_class_emblem_backing.render_priority = 4
+	# In front of the bar, or the bar would cut the badge in half.
+	_class_emblem_backing.render_priority = 6
 	_class_emblem_backing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_class_emblem_backing.pixel_size = CLASS_EMBLEM_BACKING_HEIGHT / 64.0
 	_class_emblem_backing.position = CLASS_EMBLEM_POSITION
@@ -3700,7 +3737,7 @@ func _ensure_built() -> void:
 	_class_emblem_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 	_class_emblem_sprite.transparent = true
 	_class_emblem_sprite.shaded = false
-	_class_emblem_sprite.render_priority = 6
+	_class_emblem_sprite.render_priority = 7
 	_class_emblem_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_class_emblem_sprite.pixel_size = CLASS_EMBLEM_ICON_HEIGHT / 48.0
 	_class_emblem_sprite.position = CLASS_EMBLEM_POSITION + Vector3(0.0, 0.0, 0.01)
@@ -3751,7 +3788,7 @@ func _ensure_built() -> void:
 	_boss_marker_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
 	_boss_marker_sprite.transparent = true
 	_boss_marker_sprite.shaded = false
-	_boss_marker_sprite.render_priority = 7
+	_boss_marker_sprite.render_priority = 8
 	_boss_marker_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_boss_marker_sprite.position = Vector3(0.0, HP_BAR_HEIGHT_OFFSET + BOSS_MARKER_Y_OFFSET, 0.0)
 	_boss_marker_sprite.visible = false
@@ -3810,63 +3847,79 @@ func _update_ring_visibility() -> void:
 		_hover_ring.visible = _is_alive and _hovered and not _selected and not _fog_hidden
 
 
-func _update_hp_bar(current_hp: int, max_hp: int, _faction_unused: String = "") -> void:
+func _update_hp_bar(current_hp: int, max_hp: int, faction: String = "") -> void:
 	var safe_max: int = maxi(1, max_hp)
 	var safe_hp: int = clampi(current_hp, 0, safe_max)
-	if safe_hp == _last_hp and safe_max == _last_max_hp:
+	if safe_hp == _last_hp and safe_max == _last_max_hp and faction == _last_hp_faction:
 		return
 
+	var was_shown: bool = _last_hp >= 0 and faction == _last_hp_faction
 	_last_hp = safe_hp
 	_last_max_hp = safe_max
-	_last_hp_faction = _faction_unused
+	_last_hp_faction = faction
+	if was_shown and is_inside_tree() and is_visible_in_tree() and not _fog_hidden:
+		_hp_run_from = _hp_fill
+		_hp_run_elapsed = 0.0
+		_hp_rest = maxf(_hp_rest, _hp_fill)
+		_hp_rest_from = _hp_rest
+		_hp_bar_running = true
+	else:
+		_hp_fill = _get_hp_share()
+		_hp_rest = _hp_fill
+		_hp_bar_running = false
+	_paint_hp_bar()
 
-	var ratio: float = clampf(float(safe_hp) / float(safe_max), 0.0, 1.0)
-	var fill_base: Color = COLOR_HP_LOW
-	var fill_gloss: Color = COLOR_HP_LOW_GLOSS
-	var fill_shade: Color = COLOR_HP_LOW_SHADE
-	if ratio > 0.55:
-		fill_base = COLOR_HP_HIGH
-		fill_gloss = COLOR_HP_HIGH_GLOSS
-		fill_shade = COLOR_HP_HIGH_SHADE
-	elif ratio > 0.25:
-		fill_base = COLOR_HP_MID
-		fill_gloss = COLOR_HP_MID_GLOSS
-		fill_shade = COLOR_HP_MID_SHADE
 
-	# 1. Outer 1px obsidian border across entire 104x14 canvas.
+## HP the bar stands for, or is running to.
+func get_display_hp() -> int:
+	return _last_hp
+
+
+func _get_hp_share() -> float:
+	return clampf(float(_last_hp) / float(maxi(1, _last_max_hp)), 0.0, 1.0)
+
+
+func _advance_hp_bar(delta: float) -> void:
+	_hp_run_elapsed += maxf(delta, 0.0) * _animation_speed_scale
+	var goal: float = _get_hp_share()
+	var run: float = clampf(_hp_run_elapsed / HP_RUN_TIME, 0.0, 1.0)
+	_hp_fill = lerpf(_hp_run_from, goal, _ease_out_quad(run))
+	var fading: float = clampf((_hp_run_elapsed - HP_RUN_TIME - HP_REST_HOLD) / HP_REST_TIME, 0.0, 1.0)
+	_hp_rest = lerpf(_hp_rest_from, goal, fading)
+	if fading >= 1.0:
+		_hp_fill = goal
+		_hp_rest = goal
+		_hp_bar_running = false
+	_paint_hp_bar()
+
+
+func _paint_hp_bar() -> void:
+	# The colour names the side; the length of the fill shows how much HP is left.
+	var fill_base: Color = _get_hp_faction_color(_last_hp_faction)
+	var fill_gloss: Color = fill_base.lightened(0.25)
+	var fill_shade: Color = fill_base.darkened(0.25)
+
+	# A dark edge all round, so that the bar stands off from any ground.
 	_hp_bar_image.fill(COLOR_HP_BORDER)
-
-	# 2. Inner 1px warm antique-bronze bevel frame (x: 1..W-2, y: 1..H-2).
-	var bevel_last_x: int = HP_BAR_TEX_WIDTH - 2
-	var bevel_last_y: int = HP_BAR_TEX_HEIGHT - 2
-	var bevel_span_y: float = float(maxi(1, bevel_last_y - 1))
-	for x: int in range(1, HP_BAR_TEX_WIDTH - 1):
-		_hp_bar_image.set_pixel(x, 1, COLOR_HP_BEVEL_TOP)
-		_hp_bar_image.set_pixel(x, bevel_last_y, COLOR_HP_BEVEL_BOTTOM)
-	for y: int in range(2, bevel_last_y):
-		var side_t: float = float(y - 1) / bevel_span_y
-		var side_col: Color = COLOR_HP_BEVEL_TOP.lerp(COLOR_HP_BEVEL_BOTTOM, side_t)
-		_hp_bar_image.set_pixel(1, y, side_col)
-		_hp_bar_image.set_pixel(bevel_last_x, y, side_col)
-
-	# 3. Full-width recessed gauge interior (x: 2..W-3, y: 2..H-3) — zero faction pip.
-	var gauge_start_x: int = 2
-	var gauge_end_x: int = HP_BAR_TEX_WIDTH - 2
-	var gauge_start_y: int = 2
-	var gauge_end_y: int = HP_BAR_TEX_HEIGHT - 2
+	var gauge_start_x: int = HP_BAR_EDGE
+	var gauge_end_x: int = HP_BAR_TEX_WIDTH - HP_BAR_EDGE
+	var gauge_start_y: int = HP_BAR_EDGE
+	var gauge_end_y: int = HP_BAR_TEX_HEIGHT - HP_BAR_EDGE
 	var gauge_width: int = gauge_end_x - gauge_start_x
 	var gauge_height: int = gauge_end_y - gauge_start_y
 
-	var filled_px: int = int(round(ratio * float(gauge_width)))
-	if safe_hp > 0 and filled_px == 0:
+	var filled_px: int = int(round(_hp_fill * float(gauge_width)))
+	if _hp_fill > 0.0 and filled_px == 0:
 		filled_px = 1
+	# Lost health behind the fill, or health on its way back in front of it.
+	var rest_px: int = int(round(maxf(_hp_rest, _get_hp_share()) * float(gauge_width)))
 
 	# Precompute vertical HP segment notch x-offsets (every 5 HP if max <= 35, else every 10 HP).
 	var notch_offsets: Dictionary = {}
-	var hp_step: int = 5 if safe_max <= 35 else 10
+	var hp_step: int = 5 if _last_max_hp <= 35 else 10
 	var mark_hp: int = hp_step
-	while mark_hp < safe_max:
-		var notch_rel_x: int = int(round((float(mark_hp) / float(safe_max)) * float(gauge_width)))
+	while mark_hp < _last_max_hp:
+		var notch_rel_x: int = int(round((float(mark_hp) / float(_last_max_hp)) * float(gauge_width)))
 		if notch_rel_x > 0 and notch_rel_x < gauge_width:
 			notch_offsets[notch_rel_x] = true
 		mark_hp += hp_step
@@ -3884,6 +3937,8 @@ func _update_hp_bar(current_hp: int, max_hp: int, _faction_unused: String = "") 
 					_hp_bar_image.set_pixel(x, y, row_notch_col)
 				else:
 					_hp_bar_image.set_pixel(x, y, row_fill_col)
+			elif rel_x < rest_px:
+				_hp_bar_image.set_pixel(x, y, COLOR_HP_REST)
 			else:
 				_hp_bar_image.set_pixel(x, y, row_empty_col)
 
@@ -3936,7 +3991,7 @@ func _spawn_popup(
 	_active_popup_count += 1
 	var start_pos: Vector3 = Vector3(
 		float((stagger_idx % 3) - 1) * 0.08,
-		POPUP_HEIGHT_OFFSET + float(stagger_idx) * 0.16,
+		POPUP_HEIGHT_OFFSET + _overhead + float(stagger_idx) * 0.16,
 		0.0
 	)
 	label.position = start_pos
@@ -3974,12 +4029,18 @@ static func _get_faction_color(faction: String) -> Color:
 			return COLOR_FACTION_NEUTRAL
 
 
-static func _get_hp_ratio_color(ratio: float) -> Color:
-	if ratio > 0.55:
-		return COLOR_HP_HIGH
-	if ratio > 0.25:
-		return COLOR_HP_MID
-	return COLOR_HP_LOW
+## The same colours in every UI theme, and stronger than the board: a pale skin colour is hard
+## to tell apart on grass and snow.
+static func _get_hp_faction_color(faction: String) -> Color:
+	match faction:
+		"player":
+			return COLOR_HP_PLAYER
+		"enemy":
+			return COLOR_HP_ENEMY
+		"ally":
+			return COLOR_HP_ALLY
+		_:
+			return COLOR_FACTION_NEUTRAL
 
 
 static func _resolve_unit_texture(

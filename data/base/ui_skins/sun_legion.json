@@ -1,0 +1,334 @@
+{
+	"id": "sun_legion",
+	"name": "Sun Legion",
+	"order": 8,
+	"description": "Stepped gold and sunburst wings on oxblood lacquer.",
+	"texture_scale": 2,
+	"filter": "linear",
+	"palette": {
+		"ink": "#2B0610",
+		"scrim": "#1C030BCC",
+		"panel": "#650C15",
+		"raised": "#80151A",
+		"edge": "#D2954A",
+		"text": "#FFF5D7",
+		"text_dim": "#FAD49A",
+		"text_faint": "#CDAF90",
+		"text_heading": "#FFE28D",
+		"on_focus": "#5A0B11",
+		"on_button": "#FFF5D6",
+		"accent": "#FFCA58",
+		"blue": "#9CDFFF",
+		"red": "#FFAE9A",
+		"green": "#95F4B2",
+		"blue_field": "#1B4F8C",
+		"red_field": "#98202B",
+		"green_field": "#155835",
+		"on_field": "#FFFAEA",
+		"health_high": "#56D85C",
+		"health_mid": "#FFB42F",
+		"health_low": "#FF8468",
+		"xp": "#61CFFE"
+	},
+	"fonts": {
+		"display": {
+			"path": "res://assets/fonts/Teko-wght.ttf",
+			"wght": 650,
+			"scale": 1.06,
+			"baseline": 0.04
+		},
+		"heading": {
+			"path": "res://assets/fonts/Teko-wght.ttf",
+			"wght": 600,
+			"scale": 1.06,
+			"baseline": 0.04
+		},
+		"regular": {
+			"path": "res://assets/fonts/BarlowCondensed-Medium.ttf",
+			"wght": 500,
+			"scale": 1,
+			"baseline": -0.055
+		},
+		"medium": {
+			"path": "res://assets/fonts/BarlowCondensed-SemiBold.ttf",
+			"wght": 600,
+			"scale": 1,
+			"baseline": -0.055
+		},
+		"bold": {
+			"path": "res://assets/fonts/BarlowCondensed-Bold.ttf",
+			"wght": 700,
+			"scale": 1,
+			"baseline": -0.055
+		}
+	},
+	"styles": {
+		"dialog": {
+			"texture": "dialog.png",
+			"margins": [31, 31, 31, 31],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [20, 16, 20, 16],
+			"fill": {
+				"top": "#83111A",
+				"bottom": "#490611"
+			},
+			"fill_inset": [7, 7, 7, 7]
+		},
+		"title_menu": {
+			"texture": "dialog.png",
+			"margins": [31, 31, 31, 31],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [20, 16, 20, 16],
+			"fill": {
+				"top": "#83111A",
+				"bottom": "#490611"
+			},
+			"fill_inset": [7, 7, 7, 7]
+		},
+		"title_briefing": {
+			"texture": "dialog.png",
+			"margins": [31, 31, 31, 31],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [20, 16, 20, 16],
+			"fill": {
+				"top": "#83111A",
+				"bottom": "#490611"
+			},
+			"fill_inset": [7, 7, 7, 7]
+		},
+		"card": {
+			"texture": "card.png",
+			"margins": [17, 17, 17, 17],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [16, 12, 16, 12],
+			"fill": {
+				"top": "#83111A",
+				"bottom": "#490611"
+			},
+			"fill_inset": [4, 4, 4, 4]
+		},
+		"popup": {
+			"texture": "card.png",
+			"margins": [17, 17, 17, 17],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [16, 12, 16, 12],
+			"fill": {
+				"top": "#83111A",
+				"bottom": "#490611"
+			},
+			"fill_inset": [4, 4, 4, 4]
+		},
+		"slim": {
+			"texture": "slim.png",
+			"margins": [8, 8, 8, 8],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4],
+			"fill": {
+				"top": "#83111A",
+				"bottom": "#490611"
+			},
+			"fill_inset": [2, 2, 2, 2]
+		},
+		"portrait": {
+			"texture": "portrait.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [4, 4, 4, 4]
+		},
+		"minimap": {
+			"texture": "minimap.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [4, 4, 4, 4]
+		},
+		"gauge": {
+			"texture": "gauge.png",
+			"margins": [4, 4, 4, 4],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [4, 2, 4, 2],
+			"fill": {
+				"color": "#2B0610"
+			},
+			"fill_inset": [1, 1, 1, 1]
+		},
+		"gauge_fill": {
+			"color": "#FFFFFF"
+		},
+		"button": {
+			"texture": "button.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"button_hover": {
+			"texture": "button_hover.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"button_pressed": {
+			"texture": "button_pressed.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"button_disabled": {
+			"texture": "button_disabled.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"button_focus": {
+			"texture": "button_focus.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"row": {
+			"texture": "button.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"row_hover": {
+			"texture": "button_hover.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"row_disabled": {
+			"texture": "button_disabled.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"row_focus": {
+			"texture": "button_focus.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"selector": {
+			"texture": "button.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"tooltip": {
+			"texture": "slim.png",
+			"margins": [8, 8, 8, 8],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 8, 12, 8],
+			"fill": {
+				"top": "#83111A",
+				"bottom": "#490611"
+			},
+			"fill_inset": [2, 2, 2, 2]
+		},
+		"band_player": {
+			"texture": "slim.png",
+			"margins": [8, 8, 8, 8],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4],
+			"fill": {
+				"color": "#1B4F8C"
+			},
+			"fill_inset": [2, 2, 2, 2]
+		},
+		"band_enemy": {
+			"texture": "slim.png",
+			"margins": [8, 8, 8, 8],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4],
+			"fill": {
+				"color": "#98202B"
+			},
+			"fill_inset": [2, 2, 2, 2]
+		},
+		"band_ally": {
+			"texture": "slim.png",
+			"margins": [8, 8, 8, 8],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4],
+			"fill": {
+				"color": "#155835"
+			},
+			"fill_inset": [2, 2, 2, 2]
+		},
+		"well": {
+			"color": "#430810",
+			"border": "#D2954A",
+			"border_width": 1,
+			"content": [10, 8, 10, 8]
+		},
+		"key": {
+			"color": "#80151A",
+			"border": "#D2954A",
+			"border_width": 1,
+			"content": [5, 1, 5, 1]
+		},
+		"scroll": {
+			"color": "#2B0610"
+		},
+		"scroll_grabber": {
+			"color": "#F3BD54"
+		}
+	},
+	"textures": {
+		"icon_attack": "icon_attack.png",
+		"icon_items": "icon_items.png",
+		"icon_swap": "icon_swap.png",
+		"icon_wait": "icon_wait.png",
+		"icon_player": "icon_player.png",
+		"icon_enemy": "icon_enemy.png",
+		"arrow_right": "arrow_right.png",
+		"arrow_left": "arrow_left.png",
+		"arrow_down": "arrow_down.png",
+		"cursor": "cursor.png",
+		"emblem": "emblem.png",
+		"logo": "logo.png",
+		"rule": {
+			"texture": "rule.png",
+			"margins": [1, 0, 1, 0]
+		}
+	},
+	"layout": {
+		"title": "console",
+		"logo": "center",
+		"briefing": "console",
+		"action_menu": "bar",
+		"menu_align": "center",
+		"screen_border": {
+			"texture": "screen.png",
+			"margins": [40, 40, 40, 40],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [20, 20, 20, 20]
+		},
+		"margin": 22,
+		"uppercase": true
+	}
+}

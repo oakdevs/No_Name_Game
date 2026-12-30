@@ -1,6 +1,7 @@
 class_name InventoryPanel
 extends UiScreen
-## Tactical Equipment Slots, Inventory Bag, and Adjacent Ally Trade panel styled with TacticalUiTheme.
+## Equipment slots, bag and trade with adjacent allies. Every row reads icon, item, action, and
+## all actions share one column with the Close button.
 ## Strictly read-only observer of UnitInstance / DataRegistry; emits intent signals only.
 
 signal equip_weapon_requested(bag_index: int)
@@ -10,12 +11,16 @@ signal use_item_requested(bag_index: int)
 signal trade_requested(partner_id: String, give_index: int, take_index: int)
 signal closed()
 
-const PANEL_MIN_WIDTH: float = 720.0
-const PANEL_MAX_HEIGHT: float = 620.0
-const COLOR_WARN_AMBER: Color = Color("#f5b841")
-const COLOR_WARN_BG: Color = Color("#3a2b12")
-const COLOR_FREE_BLUE: Color = Color("#7ec4ff")
-const COLOR_HEAL_GREEN: Color = Color("#58c983")
+const CONTENT_WIDTH: float = 872.0
+## The item area has its height after this many frames at the latest.
+const OPENING_FRAMES: int = 10
+## Below this height the item area no longer shrinks to fit the screen.
+const MIN_BODY_HEIGHT: float = 160.0
+const ICON_SIZE: float = 32.0
+const TRADE_ICON_SIZE: float = 32.0
+const EMPTY_ICON_ALPHA: float = 0.3
+const ENDS_TURN: String = "ends turn"
+const COMPARED: Dictionary = { "atk": "Attack", "hit": "Hit", "crit": "Critical", "as": "Speed" }
 
 var _ui_built: bool = false
 var _unit: UnitInstance = null
@@ -29,6 +34,7 @@ var _last_trade_status_text: String = ""
 var _last_tab_mode: String = ""
 var _last_show_trade: bool = false
 var _default_focus_control: Control = null
+var _fit_pending: bool = false
 
 # View mode state ("inventory" | "trade")
 var _active_mode: String = "inventory"
@@ -39,10 +45,9 @@ var _selected_take_index: int = -1
 # Structural controls
 var _scrim: ColorRect = null
 var _panel: PanelContainer = null
-var _faction_bar: ColorRect = null
+var _mark_holder: HBoxContainer = null
 var _unit_name_label: Label = null
 var _unit_meta_label: Label = null
-var _load_pill: PanelContainer = null
 var _unit_load_label: Label = null
 var _unit_load_warn_label: Label = null
 var _unit_hp_label: Label = null
@@ -51,10 +56,14 @@ var _mode_tabs_hbox: HBoxContainer = null
 var _inventory_tab_btn: Button = null
 var _trade_tab_btn: Button = null
 
+var _body_scroll: ScrollContainer = null
+var _body_holder: MarginContainer = null
+var _body: VBoxContainer = null
+
 # Inventory view controls
 var _inventory_view: VBoxContainer = null
 var _equip_vbox: VBoxContainer = null
-var _bag_header_label: Label = null
+var _bag_count_label: Label = null
 var _bag_vbox: VBoxContainer = null
 
 # Trade view controls
@@ -62,13 +71,18 @@ var _trade_view: VBoxContainer = null
 var _trade_partners_hbox: HBoxContainer = null
 var _trade_left_title: Label = null
 var _trade_right_title: Label = null
+var _trade_left_count: Label = null
+var _trade_right_count: Label = null
 var _trade_left_vbox: VBoxContainer = null
 var _trade_right_vbox: VBoxContainer = null
+var _trade_swap_bar: HBoxContainer = null
 var _trade_swap_btn: Button = null
 var _trade_status_label: Label = null
 
 # Footer controls
-var _footer_hint_label: Label = null
+var _footer_hint_label: TacticalUiTheme.HintBar = null
+var _input_config: InputConfig = null
+var _input_device: String = InputRouter.DEVICE_KEYBOARD
 var _close_btn: Button = null
 
 
@@ -80,8 +94,30 @@ func _init() -> void:
 
 func _ready() -> void:
 	_ensure_ui_built()
+	resized.connect(_queue_fit)
+	_align_actions()
+	_fit_body()
 	_focus_default_control()
 	_play_open_animation()
+
+
+## Shows the bound buttons of the device in use. Call again when the device changes.
+func update_control_hints(config: InputConfig, active_device: String) -> void:
+	_input_config = config
+	_input_device = active_device if active_device != "" else InputRouter.DEVICE_KEYBOARD
+	_ensure_ui_built()
+	_refresh_control_hints()
+
+
+func _refresh_control_hints() -> void:
+	if _input_config == null:
+		_input_config = InputConfig.new()
+	var entries: Array[PackedStringArray] = []
+	if _input_device != InputRouter.DEVICE_MOUSE and not _adjacent_allies.is_empty():
+		entries.append(PackedStringArray(["camera_rot_left camera_rot_right", "Switch tab"]))
+	entries.append(PackedStringArray(["confirm", "Select"]))
+	entries.append(PackedStringArray(["cancel", "Close"]))
+	_footer_hint_label.set_actions(_input_config, _input_device, entries)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -102,13 +138,36 @@ func _gui_input(event: InputEvent) -> void:
 
 func on_pushed() -> void:
 	_ensure_ui_built()
-	UiScreen.bind_center_pivot(_panel)
 	_focus_default_control()
 	_play_open_animation()
+	_start_at_the_top()
 
 
 func on_revealed() -> void:
 	_focus_default_control()
+
+
+## The shared theme has another look now: build the same content again with its colours.
+func on_skin_changed() -> void:
+	if not _ui_built:
+		return
+	var scrolled: int = _body_scroll.scroll_vertical
+	for tween: Tween in [_enter_tween, _status_tween, _view_tween]:
+		UiScreen.kill_tween(tween)
+	_enter_tween = null
+	_status_tween = null
+	_view_tween = null
+	_reset_motion_state()
+	for child: Node in get_children():
+		remove_child(child)
+		child.queue_free()
+	_default_focus_control = null
+	_ui_built = false
+	_ensure_ui_built()
+	_refresh_all()
+	_reset_motion_state()
+	_fit_body()
+	_body_scroll.set_deferred("scroll_vertical", scrolled)
 
 
 func configure(
@@ -247,7 +306,7 @@ func _ensure_ui_built() -> void:
 
 	_scrim = ColorRect.new()
 	_scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_scrim.color = Color(0.03, 0.04, 0.07, 0.48)
+	_scrim.color = TacticalUiTheme.SCRIM
 	_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_scrim)
 
@@ -256,299 +315,268 @@ func _ensure_ui_built() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 
-	_panel = PanelContainer.new()
-	_panel.custom_minimum_size = Vector2(PANEL_MIN_WIDTH, 440.0)
+	_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_DIALOG)
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.add_theme_stylebox_override("panel", TacticalUiTheme.make_panel_style(false))
 	center.add_child(_panel)
+	UiScreen.bind_center_pivot(_panel)
 
-	var root_margin: MarginContainer = MarginContainer.new()
-	root_margin.add_theme_constant_override("margin_left", 10)
-	root_margin.add_theme_constant_override("margin_right", 10)
-	root_margin.add_theme_constant_override("margin_top", 8)
-	root_margin.add_theme_constant_override("margin_bottom", 8)
-	_panel.add_child(root_margin)
+	var root: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_M)
+	root.custom_minimum_size.x = CONTENT_WIDTH
+	_panel.add_child(root)
 
-	var root_vbox: VBoxContainer = VBoxContainer.new()
-	root_vbox.add_theme_constant_override("separation", 10)
-	root_margin.add_child(root_vbox)
+	_build_header(root)
 
-	# --- Unit Header ---
-	var header_hbox: HBoxContainer = HBoxContainer.new()
-	header_hbox.add_theme_constant_override("separation", 10)
-	root_vbox.add_child(header_hbox)
-
-	_faction_bar = ColorRect.new()
-	_faction_bar.custom_minimum_size = Vector2(5.0, 44.0)
-	_faction_bar.color = TacticalUiTheme.COLOR_PLAYER_BLUE
-	header_hbox.add_child(_faction_bar)
-
-	var header_info_vbox: VBoxContainer = VBoxContainer.new()
-	header_info_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header_info_vbox.add_theme_constant_override("separation", 2)
-	header_hbox.add_child(header_info_vbox)
-
-	_unit_name_label = Label.new()
-	_unit_name_label.text = "INVENTORY"
-	_unit_name_label.add_theme_font_size_override("font_size", 19)
-	_unit_name_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	header_info_vbox.add_child(_unit_name_label)
-
-	_unit_meta_label = Label.new()
-	_unit_meta_label.text = ""
-	_unit_meta_label.add_theme_font_size_override("font_size", 12)
-	_unit_meta_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	header_info_vbox.add_child(_unit_meta_label)
-
-	# Carry Load Pill right beside HP Pill
-	_load_pill = PanelContainer.new()
-	_load_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_load_pill.add_theme_stylebox_override("panel", _make_subcard_style(TacticalUiTheme.COLOR_BORDER_BRONZE))
-	header_hbox.add_child(_load_pill)
-
-	var load_vbox: VBoxContainer = VBoxContainer.new()
-	load_vbox.add_theme_constant_override("separation", 1)
-	_load_pill.add_child(load_vbox)
-
-	_unit_load_label = Label.new()
-	_unit_load_label.text = "Load 0 / 0"
-	_unit_load_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_unit_load_label.add_theme_font_size_override("font_size", 13)
-	_unit_load_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	load_vbox.add_child(_unit_load_label)
-
-	_unit_load_warn_label = Label.new()
-	_unit_load_warn_label.text = ""
-	_unit_load_warn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_unit_load_warn_label.visible = false
-	_unit_load_warn_label.add_theme_font_size_override("font_size", 10)
-	_unit_load_warn_label.add_theme_color_override("font_color", COLOR_WARN_AMBER)
-	load_vbox.add_child(_unit_load_warn_label)
-
-	var hp_pill: PanelContainer = PanelContainer.new()
-	hp_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	hp_pill.add_theme_stylebox_override("panel", _make_subcard_style(TacticalUiTheme.COLOR_BORDER_GOLD))
-	header_hbox.add_child(hp_pill)
-
-	var hp_hbox: HBoxContainer = HBoxContainer.new()
-	hp_hbox.add_theme_constant_override("separation", 6)
-	hp_pill.add_child(hp_hbox)
-
-	var heart_icon: TextureRect = _create_icon_rect(18.0)
-	heart_icon.texture = IconLibrary.get_badge_icon("hp_heart")
-	hp_hbox.add_child(heart_icon)
-
-	_unit_hp_label = Label.new()
-	_unit_hp_label.text = "HP 0/0"
-	_unit_hp_label.add_theme_font_size_override("font_size", 14)
-	_unit_hp_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	hp_hbox.add_child(_unit_hp_label)
-
-	# --- Optional Mode Tabs (Inventory vs Trade) ---
-	_mode_tabs_hbox = HBoxContainer.new()
-	_mode_tabs_hbox.add_theme_constant_override("separation", 8)
+	# --- Tabs, only with an ally next to the unit ---
+	_mode_tabs_hbox = TacticalUiTheme.row(TacticalUiTheme.SPACE_S)
 	_mode_tabs_hbox.visible = false
-	root_vbox.add_child(_mode_tabs_hbox)
+	root.add_child(_mode_tabs_hbox)
+	_inventory_tab_btn = _add_tab(_mode_tabs_hbox, "Equipment and bag", _on_inventory_tab_pressed)
+	_trade_tab_btn = _add_tab(_mode_tabs_hbox, "Trade with ally", _on_trade_tab_pressed)
+	root.add_child(TacticalUiTheme.rule())
 
-	_inventory_tab_btn = Button.new()
-	_inventory_tab_btn.text = "Equipment & Bag"
-	_inventory_tab_btn.custom_minimum_size = Vector2(180.0, 34.0)
-	_inventory_tab_btn.add_theme_font_size_override("font_size", 14)
-	_inventory_tab_btn.pressed.connect(_on_inventory_tab_pressed)
-	_mode_tabs_hbox.add_child(_inventory_tab_btn)
+	# --- Items ---
+	_body_scroll = ScrollContainer.new()
+	_body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_body_scroll.follow_focus = true
+	root.add_child(_body_scroll)
+	_body = TacticalUiTheme.column(0)
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body_holder = TacticalUiTheme.padding(0, 0, 0, 0)
+	_body_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body_scroll.add_child(_body_holder)
+	_body_holder.add_child(_body)
+	_build_inventory_view(_body)
+	_build_trade_view(_body)
 
-	_trade_tab_btn = Button.new()
-	_trade_tab_btn.text = "Trade with Ally"
-	_trade_tab_btn.custom_minimum_size = Vector2(180.0, 34.0)
-	_trade_tab_btn.add_theme_font_size_override("font_size", 14)
-	_trade_tab_btn.pressed.connect(_on_trade_tab_pressed)
-	_mode_tabs_hbox.add_child(_trade_tab_btn)
-
-	root_vbox.add_child(HSeparator.new())
-
-	# --- INVENTORY VIEW (Equipment Slots + Bag) ---
-	_inventory_view = VBoxContainer.new()
-	_inventory_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_inventory_view.add_theme_constant_override("separation", 10)
-	root_vbox.add_child(_inventory_view)
-
-	# Section 1: Equipment Slots
-	var equip_hdr_row: HBoxContainer = HBoxContainer.new()
-	equip_hdr_row.add_theme_constant_override("separation", 8)
-	_inventory_view.add_child(equip_hdr_row)
-
-	var equip_title: Label = Label.new()
-	equip_title.text = "EQUIPMENT SLOTS"
-	equip_title.add_theme_font_size_override("font_size", 14)
-	equip_title.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	equip_hdr_row.add_child(equip_title)
-
-	var equip_rule_lbl: Label = Label.new()
-	equip_rule_lbl.text = "Weapon swap: Free  •  Unequip gear: Ends turn"
-	equip_rule_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	equip_rule_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	equip_rule_lbl.add_theme_font_size_override("font_size", 11)
-	equip_rule_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	equip_hdr_row.add_child(equip_rule_lbl)
-
-	_equip_vbox = VBoxContainer.new()
-	_equip_vbox.add_theme_constant_override("separation", 6)
-	_inventory_view.add_child(_equip_vbox)
-
-	_inventory_view.add_child(HSeparator.new())
-
-	# Section 2: Inventory Bag
-	var bag_hdr_row: HBoxContainer = HBoxContainer.new()
-	bag_hdr_row.add_theme_constant_override("separation", 8)
-	_inventory_view.add_child(bag_hdr_row)
-
-	_bag_header_label = Label.new()
-	_bag_header_label.text = "INVENTORY BAG  (0 / 6)"
-	_bag_header_label.add_theme_font_size_override("font_size", 14)
-	_bag_header_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	bag_hdr_row.add_child(_bag_header_label)
-
-	var bag_rule_lbl: Label = Label.new()
-	bag_rule_lbl.text = "Backup gear, consumables & tradeables"
-	bag_rule_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bag_rule_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	bag_rule_lbl.add_theme_font_size_override("font_size", 11)
-	bag_rule_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	bag_hdr_row.add_child(bag_rule_lbl)
-
-	var bag_scroll: ScrollContainer = ScrollContainer.new()
-	bag_scroll.custom_minimum_size = Vector2(0.0, 210.0)
-	bag_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	bag_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	bag_scroll.follow_focus = true
-	_inventory_view.add_child(bag_scroll)
-
-	_bag_vbox = VBoxContainer.new()
-	_bag_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bag_vbox.add_theme_constant_override("separation", 6)
-	bag_scroll.add_child(_bag_vbox)
-
-	# --- TRADE VIEW ---
-	_trade_view = VBoxContainer.new()
-	_trade_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_trade_view.add_theme_constant_override("separation", 8)
-	_trade_view.visible = false
-	root_vbox.add_child(_trade_view)
-
-	_trade_partners_hbox = HBoxContainer.new()
-	_trade_partners_hbox.add_theme_constant_override("separation", 6)
-	_trade_view.add_child(_trade_partners_hbox)
-
-	var trade_note: Label = Label.new()
-	trade_note.text = "Bag-to-bag transfer with adjacent ally."
-	trade_note.add_theme_font_size_override("font_size", 12)
-	trade_note.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	_trade_view.add_child(trade_note)
-
-	var trade_cols: HBoxContainer = HBoxContainer.new()
-	trade_cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	trade_cols.add_theme_constant_override("separation", 10)
-	_trade_view.add_child(trade_cols)
-
-	# Left Bag (Active Unit)
-	var left_col: PanelContainer = PanelContainer.new()
-	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_col.add_theme_stylebox_override("panel", _make_subcard_style(TacticalUiTheme.COLOR_PLAYER_BLUE))
-	trade_cols.add_child(left_col)
-
-	var left_col_vbox: VBoxContainer = VBoxContainer.new()
-	left_col_vbox.add_theme_constant_override("separation", 6)
-	left_col.add_child(left_col_vbox)
-
-	_trade_left_title = Label.new()
-	_trade_left_title.text = "Unit Bag"
-	_trade_left_title.add_theme_font_size_override("font_size", 14)
-	_trade_left_title.add_theme_color_override("font_color", TacticalUiTheme.COLOR_PLAYER_BLUE)
-	left_col_vbox.add_child(_trade_left_title)
-
-	var left_scroll: ScrollContainer = ScrollContainer.new()
-	left_scroll.custom_minimum_size = Vector2(0.0, 230.0)
-	left_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	left_scroll.follow_focus = true
-	left_col_vbox.add_child(left_scroll)
-
-	_trade_left_vbox = VBoxContainer.new()
-	_trade_left_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_trade_left_vbox.add_theme_constant_override("separation", 5)
-	left_scroll.add_child(_trade_left_vbox)
-
-	# Right Bag (Partner)
-	var right_col: PanelContainer = PanelContainer.new()
-	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_col.add_theme_stylebox_override("panel", _make_subcard_style(TacticalUiTheme.COLOR_ALLY_GREEN))
-	trade_cols.add_child(right_col)
-
-	var right_col_vbox: VBoxContainer = VBoxContainer.new()
-	right_col_vbox.add_theme_constant_override("separation", 6)
-	right_col.add_child(right_col_vbox)
-
-	_trade_right_title = Label.new()
-	_trade_right_title.text = "Partner Bag"
-	_trade_right_title.add_theme_font_size_override("font_size", 14)
-	_trade_right_title.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ALLY_GREEN)
-	right_col_vbox.add_child(_trade_right_title)
-
-	var right_scroll: ScrollContainer = ScrollContainer.new()
-	right_scroll.custom_minimum_size = Vector2(0.0, 230.0)
-	right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	right_scroll.follow_focus = true
-	right_col_vbox.add_child(right_scroll)
-
-	_trade_right_vbox = VBoxContainer.new()
-	_trade_right_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_trade_right_vbox.add_theme_constant_override("separation", 5)
-	right_scroll.add_child(_trade_right_vbox)
-
-	var swap_bar: HBoxContainer = HBoxContainer.new()
-	swap_bar.add_theme_constant_override("separation", 10)
-	_trade_view.add_child(swap_bar)
-
-	_trade_status_label = Label.new()
-	_trade_status_label.text = "Give / Take, or Mark one each to Swap."
-	_trade_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_trade_status_label.add_theme_font_size_override("font_size", 12)
-	_trade_status_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	swap_bar.add_child(_trade_status_label)
-
-	_trade_swap_btn = Button.new()
-	_trade_swap_btn.text = "Swap Selected"
-	_trade_swap_btn.custom_minimum_size = Vector2(150.0, 34.0)
+	_trade_swap_bar = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	_trade_swap_bar.visible = false
+	root.add_child(_trade_swap_bar)
+	_trade_status_label = TacticalUiTheme.paragraph("", TacticalUiTheme.TEXT_BODY)
+	_trade_status_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_trade_swap_bar.add_child(_trade_status_label)
+	_trade_swap_btn = _make_action("Swap marked", TacticalUiTheme.BUTTON_SECONDARY)
 	_trade_swap_btn.disabled = true
-	_trade_swap_btn.add_theme_font_size_override("font_size", 13)
 	_trade_swap_btn.pressed.connect(_on_trade_swap_pressed)
-	swap_bar.add_child(_trade_swap_btn)
+	_trade_swap_bar.add_child(_trade_swap_btn)
 
-	root_vbox.add_child(HSeparator.new())
+	root.add_child(TacticalUiTheme.rule())
 
 	# --- Footer ---
-	var footer_hbox: HBoxContainer = HBoxContainer.new()
-	footer_hbox.add_theme_constant_override("separation", 10)
-	root_vbox.add_child(footer_hbox)
-
-	_footer_hint_label = Label.new()
-	_footer_hint_label.text = "Cancel / Right-Click: Close Inventory"
-	_footer_hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_footer_hint_label.add_theme_font_size_override("font_size", 12)
-	_footer_hint_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	footer_hbox.add_child(_footer_hint_label)
-
-	_close_btn = Button.new()
-	_close_btn.text = "Close"
-	_close_btn.custom_minimum_size = Vector2(120.0, 36.0)
-	_close_btn.add_theme_font_size_override("font_size", 15)
+	var footer: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	root.add_child(footer)
+	_footer_hint_label = TacticalUiTheme.hint_bar()
+	footer.add_child(_footer_hint_label)
+	_refresh_control_hints()
+	_close_btn = _make_action("Close", TacticalUiTheme.BUTTON_SECONDARY)
 	_close_btn.pressed.connect(_on_close_pressed)
-	footer_hbox.add_child(_close_btn)
-	UiScreen.wire_press_feedback(_close_btn)
-	UiScreen.wire_press_feedback(_trade_swap_btn)
-	UiScreen.wire_press_feedback(_inventory_tab_btn)
-	UiScreen.wire_press_feedback(_trade_tab_btn)
+	footer.add_child(_close_btn)
+
+	_panel.minimum_size_changed.connect(_queue_fit)
+	_body_holder.minimum_size_changed.connect(_queue_fit)
+
+
+## Who carries this, then the two numbers that matter here: health and load.
+func _build_header(root: VBoxContainer) -> void:
+	var header: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_L)
+	root.add_child(header)
+	var identity: VBoxContainer = TacticalUiTheme.column(0)
+	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(identity)
+	var name_row: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_S)
+	identity.add_child(name_row)
+	_mark_holder = TacticalUiTheme.row(0)
+	name_row.add_child(_mark_holder)
+	_unit_name_label = _trimmed(TacticalUiTheme.label("Inventory", TacticalUiTheme.TEXT_HEADING))
+	name_row.add_child(_unit_name_label)
+	_unit_meta_label = _trimmed(TacticalUiTheme.label("", TacticalUiTheme.TEXT_CAPTION))
+	identity.add_child(_unit_meta_label)
+
+	var numbers: VBoxContainer = TacticalUiTheme.column(0)
+	numbers.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(numbers)
+	_unit_hp_label = TacticalUiTheme.label("HP 0 / 0", TacticalUiTheme.TEXT_NUMERIC_STRONG)
+	_unit_load_label = TacticalUiTheme.label("Load 0 / 0", TacticalUiTheme.TEXT_NUMERIC)
+	_unit_load_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_unit_load_warn_label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_CAPTION)
+	_unit_load_warn_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_unit_load_warn_label.visible = false
+	_tint(_unit_load_warn_label, TacticalUiTheme.RED)
+	for number: Label in [_unit_hp_label, _unit_load_label, _unit_load_warn_label]:
+		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		numbers.add_child(number)
+
+
+func _add_tab(parent: HBoxContainer, text: String, handler: Callable) -> Button:
+	var tab: Button = TacticalUiTheme.button(text, TacticalUiTheme.BUTTON_SECONDARY)
+	# Both halves are equally wide, whatever is written on them.
+	tab.custom_minimum_size.x = (CONTENT_WIDTH - TacticalUiTheme.SPACE_S) * 0.5
+	tab.toggle_mode = true
+	tab.pressed.connect(handler)
+	parent.add_child(tab)
+	UiScreen.wire_press_feedback(tab)
+	return tab
+
+
+func _build_inventory_view(parent: VBoxContainer) -> void:
+	_inventory_view = TacticalUiTheme.column(TacticalUiTheme.SPACE_L)
+	parent.add_child(_inventory_view)
+
+	var equipment: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
+	_inventory_view.add_child(equipment)
+	_add_section_heading(equipment, "Equipment", "Swapping the weapon is free, taking off gear ends the turn")
+	_equip_vbox = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
+	equipment.add_child(_equip_vbox)
+
+	_inventory_view.add_child(TacticalUiTheme.rule())
+
+	var bag: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
+	_inventory_view.add_child(bag)
+	_bag_count_label = _add_section_heading(bag, "Bag", "Other weapons, gear and supplies")
+	_bag_vbox = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
+	bag.add_child(_bag_vbox)
+
+
+## Title, number and note. Returns the label of the number.
+func _add_section_heading(parent: VBoxContainer, text: String, note: String) -> Label:
+	var line: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	parent.add_child(line)
+	var title: Label = TacticalUiTheme.label(text, TacticalUiTheme.TEXT_SUBHEADING)
+	line.add_child(title)
+	# In the text face: the display face has no figures that can be told from letters.
+	var count: Label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_NUMERIC_STRONG)
+	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(count)
+	var note_label: Label = _trimmed(TacticalUiTheme.label(note, TacticalUiTheme.TEXT_CAPTION))
+	note_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	note_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	line.add_child(note_label)
+	return count
+
+
+func _build_trade_view(parent: VBoxContainer) -> void:
+	_trade_view = TacticalUiTheme.column(TacticalUiTheme.SPACE_L)
+	_trade_view.visible = false
+	parent.add_child(_trade_view)
+
+	var partners: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
+	_trade_view.add_child(partners)
+	partners.add_child(TacticalUiTheme.label("Trade with an adjacent ally", TacticalUiTheme.TEXT_CAPTION))
+	_trade_partners_hbox = TacticalUiTheme.row(TacticalUiTheme.SPACE_S)
+	partners.add_child(_trade_partners_hbox)
+
+	var bags: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_L)
+	_trade_view.add_child(bags)
+	var left: VBoxContainer = _add_trade_side(bags)
+	bags.add_child(VSeparator.new())
+	var right: VBoxContainer = _add_trade_side(bags)
+	_trade_left_title = left.get_child(0).get_child(0) as Label
+	_trade_left_count = left.get_child(0).get_child(1) as Label
+	_trade_left_vbox = left.get_child(1) as VBoxContainer
+	_trade_right_title = right.get_child(0).get_child(0) as Label
+	_trade_right_count = right.get_child(0).get_child(1) as Label
+	_trade_right_vbox = right.get_child(1) as VBoxContainer
+
+
+## One bag of a trade: owner and count over the item rows.
+func _add_trade_side(parent: HBoxContainer) -> VBoxContainer:
+	var side: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_S)
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(side)
+	var top: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_S)
+	side.add_child(top)
+	top.add_child(_trimmed(TacticalUiTheme.label("", TacticalUiTheme.TEXT_SUBHEADING)))
+	var count: Label = TacticalUiTheme.label("", TacticalUiTheme.TEXT_NUMERIC)
+	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(count)
+	side.add_child(TacticalUiTheme.column(TacticalUiTheme.SPACE_S))
+	return side
+
+
+## A label that takes the free width of its row and ends in "…" when that is too little.
+func _trimmed(lbl: Label) -> Label:
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.clip_text = true
+	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	return lbl
+
+
+func _tint(lbl: Label, color: Color) -> void:
+	lbl.add_theme_color_override("font_color", color)
+
+
+## A button of the action column at the right edge; _align_actions() makes them equally wide.
+func _make_action(text: String, variation: StringName = TacticalUiTheme.BUTTON_SMALL) -> Button:
+	var btn: Button = TacticalUiTheme.button(text, variation)
+	btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UiScreen.wire_press_feedback(btn)
+	return btn
+
+
+func _align_actions() -> void:
+	var column: Array[Control] = [_trade_swap_btn, _close_btn]
+	for list: VBoxContainer in [_equip_vbox, _bag_vbox]:
+		for item_row: Node in list.get_children():
+			if item_row.has_meta("action"):
+				column.append(item_row.get_meta("action") as Control)
+	_match_widths(column)
+	var marks: Array[Control] = []
+	var transfers: Array[Control] = []
+	for list: VBoxContainer in [_trade_left_vbox, _trade_right_vbox]:
+		for item_row: Node in list.get_children():
+			if item_row.has_meta("action"):
+				marks.append(item_row.get_node("MarkButton") as Control)
+				transfers.append(item_row.get_meta("action") as Control)
+	_match_widths(marks, TacticalUiTheme.SPACE_L)
+	_match_widths(transfers, TacticalUiTheme.SPACE_L)
+
+
+func _match_widths(controls: Array[Control], extra: float = 0.0) -> void:
+	var widest: float = 0.0
+	for ctrl: Control in controls:
+		ctrl.custom_minimum_size.x = 0.0
+		widest = maxf(widest, ceilf(ctrl.get_combined_minimum_size().x))
+	for ctrl: Control in controls:
+		ctrl.custom_minimum_size.x = widest + extra
+
+
+func _queue_fit() -> void:
+	if _fit_pending or not is_inside_tree():
+		return
+	_fit_pending = true
+	_fit_body.call_deferred()
+
+
+## The first focus falls while the item area has no height yet, and scrolls it down for nothing.
+func _start_at_the_top() -> void:
+	for i: int in range(OPENING_FRAMES):
+		if not is_inside_tree():
+			return
+		await get_tree().process_frame
+		var height: float = _body_scroll.custom_minimum_size.y
+		if height > 0.0 and not _fit_pending and _body_scroll.size.y >= height - 0.5:
+			break
+	if not is_inside_tree():
+		return
+	_body_scroll.scroll_vertical = 0
+	var focus: Control = _default_focus_control
+	if focus != null and is_instance_valid(focus) and _body_holder.is_ancestor_of(focus):
+		_body_scroll.ensure_control_visible(focus)
+
+
+## The item area is as high as its content, or scrolls if the screen has less room.
+func _fit_body() -> void:
+	_fit_pending = false
+	if not _ui_built or not is_inside_tree():
+		return
+	var rest: float = _panel.get_combined_minimum_size().y - _body_scroll.custom_minimum_size.y
+	var room: float = maxf(MIN_BODY_HEIGHT, size.y - 2.0 * TacticalUiTheme.SCREEN_MARGIN - rest)
+	var content: float = _body_holder.get_combined_minimum_size().y
+	# While it scrolls, the bar keeps some distance from the numbers.
+	_body_holder.add_theme_constant_override("margin_right", TacticalUiTheme.SPACE_S if content > room else 0)
+	var wanted: float = minf(content, room)
+	if not is_equal_approx(_body_scroll.custom_minimum_size.y, wanted):
+		_body_scroll.custom_minimum_size.y = wanted
 
 
 func _refresh_all() -> void:
@@ -556,12 +584,14 @@ func _refresh_all() -> void:
 		return
 
 	if _unit == null:
-		_unit_name_label.text = "No Unit Selected"
+		_unit_name_label.text = "No unit selected"
 		_unit_meta_label.text = ""
 		_unit_load_label.text = "Load -- / --"
 		_unit_load_warn_label.visible = false
 		_unit_hp_label.text = "HP --/--"
 		_mode_tabs_hbox.visible = false
+		_trade_swap_bar.visible = false
+		_clear_children(_mark_holder)
 		_inventory_view.visible = true
 		_trade_view.visible = false
 		_inventory_view.modulate = Color.WHITE
@@ -577,20 +607,21 @@ func _refresh_all() -> void:
 	var class_name_str: String = class_def.name if class_def != null else _unit.active_class_id.capitalize()
 	var max_hp: int = _unit.get_max_hp(_registry) if _registry != null else maxi(1, _unit.hp)
 
-	_faction_bar.color = _get_faction_color(_unit.faction)
+	_clear_children(_mark_holder)
+	_mark_holder.add_child(TacticalUiTheme.faction_mark(_unit.faction))
 	_unit_name_label.text = _unit.display_name if _unit.display_name != "" else _unit.unit_id
 
 	var wield_list: String = _format_allowed_weapons(class_def)
-	_unit_meta_label.text = "%s  •  Wields: %s" % [class_name_str, wield_list]
+	_unit_meta_label.text = "%s  •  Wields %s" % [class_name_str, wield_list]
 	_unit_hp_label.text = "HP %d / %d" % [_unit.hp, max_hp]
-	_refresh_load_pill()
+	_refresh_load()
 
 	# Mode tabs visibility
 	var has_trade_partners: bool = not _adjacent_allies.is_empty()
 	_mode_tabs_hbox.visible = has_trade_partners
 	var mode_changed: bool = has_trade_partners and _active_mode != _last_tab_mode
 	if has_trade_partners:
-		var ally_word: String = "Ally" if _adjacent_allies.size() == 1 else "Allies"
+		var ally_word: String = "ally" if _adjacent_allies.size() == 1 else "allies"
 		_trade_tab_btn.text = "Trade (%d %s)" % [_adjacent_allies.size(), ally_word]
 		_apply_tab_highlight(_inventory_tab_btn, _active_mode == "inventory", mode_changed and _active_mode == "inventory")
 		_apply_tab_highlight(_trade_tab_btn, _active_mode == "trade", mode_changed and _active_mode == "trade")
@@ -602,6 +633,7 @@ func _refresh_all() -> void:
 	var view_changed: bool = show_trade != _last_show_trade
 	_inventory_view.visible = not show_trade
 	_trade_view.visible = show_trade
+	_trade_swap_bar.visible = show_trade
 	_last_show_trade = show_trade
 	if view_changed:
 		_animate_view_switch(_trade_view if show_trade else _inventory_view)
@@ -611,10 +643,8 @@ func _refresh_all() -> void:
 	if show_trade:
 		_rebuild_trade_view(ruleset)
 
-	if has_trade_partners:
-		_footer_hint_label.text = "Q/E: Switch Tab  •  Cancel / Right-Click: Close"
-	else:
-		_footer_hint_label.text = "Cancel / Right-Click: Close"
+	_align_actions()
+	_refresh_control_hints()
 
 
 func _rebuild_equipment_slots(ruleset: RulesetDef) -> void:
@@ -630,99 +660,75 @@ func _rebuild_equipment_slots(ruleset: RulesetDef) -> void:
 		var slot_rule: Dictionary = ruleset.get_slot_rule(slot_id)
 		var unequip_ends_turn: bool = bool(slot_rule.get("unequip_ends_turn", false))
 
-		var border_col: Color = TacticalUiTheme.COLOR_PLAYER_BLUE if slot_id == "weapon" else TacticalUiTheme.COLOR_BORDER_GOLD
-		var row_card: PanelContainer = PanelContainer.new()
-		row_card.add_theme_stylebox_override("panel", _make_subcard_style(border_col))
-		_equip_vbox.add_child(row_card)
+		var is_filled: bool = item_inst != null and item_def != null
+		var icon: Texture2D = (
+			IconLibrary.get_item_icon(item_def) if is_filled
+			else IconLibrary.get_category_icon("accessory" if slot_id == "accessory" else "sword")
+		)
+		var item_row: HBoxContainer = _add_item_row(
+			_equip_vbox,
+			icon,
+			item_def.name if is_filled else "Empty",
+			_format_item_summary(item_inst, item_def) if is_filled else "No %s equipped" % slot_id,
+			is_filled
+		)
+		if not is_filled:
+			continue
+		if slot_id == "weapon" and not unequip_ends_turn:
+			var note: Label = TacticalUiTheme.label("Active weapon", TacticalUiTheme.TEXT_CAPTION)
+			note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			note.mouse_filter = Control.MOUSE_FILTER_PASS
+			note.tooltip_text = "Swap with any usable weapon in your Bag for free. Auto-replaces on break."
+			_set_row_action(item_row, note)
+			continue
 
-		var hbox: HBoxContainer = HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 10)
-		row_card.add_child(hbox)
-
-		# Slot Badge
-		var slot_badge: PanelContainer = PanelContainer.new()
-		slot_badge.custom_minimum_size = Vector2(96.0, 26.0)
-		slot_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var badge_bg: Color = Color(border_col.r * 0.25, border_col.g * 0.25, border_col.b * 0.25, 0.92)
-		slot_badge.add_theme_stylebox_override("panel", _make_pill_style(border_col, badge_bg))
-		hbox.add_child(slot_badge)
-
-		var slot_lbl: Label = Label.new()
-		slot_lbl.text = slot_id.to_upper()
-		slot_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		slot_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		slot_lbl.add_theme_font_size_override("font_size", 11)
-		slot_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-		slot_badge.add_child(slot_lbl)
-
-		# Item Icon
-		var icon_rect: TextureRect = _create_icon_rect(30.0)
-		if item_def != null:
-			icon_rect.texture = IconLibrary.get_item_icon(item_def)
-			icon_rect.modulate = Color.WHITE
+		var unequip_btn: Button = _make_action(
+			"Unequip"
+		)
+		if bag_full:
+			unequip_btn.disabled = true
+			unequip_btn.tooltip_text = "Inventory bag is full (%d/%d)." % [_unit.bag.size(), bag_cap]
+		elif unequip_ends_turn:
+			unequip_btn.tooltip_text = "Moves %s into tradeable Bag and immediately ends %s's turn." % [
+				item_def.name, _unit.display_name
+			]
 		else:
-			icon_rect.texture = IconLibrary.get_category_icon("accessory" if slot_id == "accessory" else "sword")
-			icon_rect.modulate = Color(1.0, 1.0, 1.0, 0.28)
-		hbox.add_child(icon_rect)
+			unequip_btn.tooltip_text = "Moves %s into your Inventory Bag." % item_def.name
+		unequip_btn.pressed.connect(_on_unequip_gear_pressed.bind(slot_id))
+		_set_row_action(item_row, unequip_btn, ENDS_TURN if unequip_ends_turn else "")
 
-		# Item Info
-		var info_vbox: VBoxContainer = VBoxContainer.new()
-		info_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_vbox.add_theme_constant_override("separation", 2)
-		hbox.add_child(info_vbox)
 
-		var name_lbl: Label = Label.new()
-		name_lbl.add_theme_font_size_override("font_size", 15)
-		info_vbox.add_child(name_lbl)
+## Icon, then the item's name over its details. The action joins with _set_row_action().
+func _add_item_row(
+	list: VBoxContainer, icon: Texture2D, item_name: String, details: String, is_usable: bool
+) -> HBoxContainer:
+	var item_row: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	list.add_child(item_row)
+	var icon_rect: TextureRect = TacticalUiTheme.icon_rect(icon, ICON_SIZE)
+	icon_rect.modulate.a = 1.0 if is_usable else EMPTY_ICON_ALPHA
+	item_row.add_child(icon_rect)
+	var texts: VBoxContainer = TacticalUiTheme.column(0)
+	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	item_row.add_child(texts)
+	var name_label: Label = _trimmed(TacticalUiTheme.label(item_name, TacticalUiTheme.TEXT_STRONG))
+	if not is_usable:
+		_tint(name_label, TacticalUiTheme.BONE_DIM)
+	texts.add_child(name_label)
+	var detail_label: Label = TacticalUiTheme.paragraph(details, TacticalUiTheme.TEXT_CAPTION)
+	texts.add_child(detail_label)
+	return item_row
 
-		var detail_lbl: Label = Label.new()
-		detail_lbl.add_theme_font_size_override("font_size", 12)
-		detail_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-		info_vbox.add_child(detail_lbl)
 
-		if item_inst == null or item_def == null:
-			name_lbl.text = "— Empty —"
-			name_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-			detail_lbl.text = "No %s equipped" % slot_id
-		else:
-			name_lbl.text = item_def.name
-			name_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-			detail_lbl.text = _format_item_summary(item_inst, item_def)
-
-		# Action Control on Right
-		if item_inst != null and item_def != null:
-			if slot_id == "weapon" and not unequip_ends_turn:
-				var note_lbl: Label = Label.new()
-				note_lbl.text = "Active Weapon"
-				note_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				note_lbl.add_theme_font_size_override("font_size", 12)
-				note_lbl.add_theme_color_override("font_color", COLOR_FREE_BLUE)
-				note_lbl.tooltip_text = "Swap with any usable weapon in your Bag for free. Auto-replaces on break."
-				hbox.add_child(note_lbl)
-			else:
-				var unequip_btn: Button = Button.new()
-				unequip_btn.custom_minimum_size = Vector2(215.0, 32.0)
-				unequip_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				unequip_btn.add_theme_font_size_override("font_size", 13)
-				if unequip_ends_turn:
-					unequip_btn.text = "Unequip → Bag (Ends Turn)"
-					_apply_warning_button_style(unequip_btn)
-				else:
-					unequip_btn.text = "Unequip → Bag"
-
-				if bag_full:
-					unequip_btn.disabled = true
-					unequip_btn.tooltip_text = "Inventory bag is full (%d/%d)." % [_unit.bag.size(), bag_cap]
-				elif unequip_ends_turn:
-					unequip_btn.tooltip_text = "Moves %s into tradeable Bag and immediately ends %s's turn." % [
-						item_def.name, _unit.display_name
-					]
-				else:
-					unequip_btn.tooltip_text = "Moves %s into your Inventory Bag." % item_def.name
-
-				unequip_btn.pressed.connect(_on_unequip_gear_pressed.bind(slot_id))
-				hbox.add_child(unequip_btn)
-				UiScreen.wire_press_feedback(unequip_btn)
+## The note in front of the action says what it costs.
+func _set_row_action(item_row: HBoxContainer, action: Control, note: String = "") -> void:
+	if not note.is_empty():
+		var note_label: Label = TacticalUiTheme.label(note, TacticalUiTheme.TEXT_CAPTION)
+		note_label.name = "ActionNote"
+		note_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		item_row.add_child(note_label)
+	item_row.add_child(action)
+	item_row.set_meta("action", action)
 
 
 func _rebuild_bag_rows(ruleset: RulesetDef, class_def: ClassDef) -> void:
@@ -730,19 +736,10 @@ func _rebuild_bag_rows(ruleset: RulesetDef, class_def: ClassDef) -> void:
 
 	var bag_cap: int = ruleset.bag_capacity
 	var bag_count: int = _unit.bag.size()
-	_bag_header_label.text = "INVENTORY BAG  (%d / %d)" % [bag_count, bag_cap]
-	if bag_count >= bag_cap:
-		_bag_header_label.add_theme_color_override("font_color", COLOR_WARN_AMBER)
-	else:
-		_bag_header_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
+	_bag_count_label.text = "%d / %d" % [bag_count, bag_cap]
 
 	if bag_count == 0:
-		var empty_lbl: Label = Label.new()
-		empty_lbl.text = "Inventory bag is empty."
-		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		empty_lbl.add_theme_font_size_override("font_size", 13)
-		empty_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-		_bag_vbox.add_child(empty_lbl)
+		_bag_vbox.add_child(TacticalUiTheme.label("The bag is empty.", TacticalUiTheme.TEXT_CAPTION))
 		return
 
 	var max_hp: int = _unit.get_max_hp(_registry) if _registry != null else maxi(1, _unit.hp)
@@ -753,51 +750,26 @@ func _rebuild_bag_rows(ruleset: RulesetDef, class_def: ClassDef) -> void:
 			continue
 		var item_def: ItemDef = _registry.get_item_def(item_inst.item_id) if _registry != null else null
 
-		var row_card: PanelContainer = PanelContainer.new()
-		row_card.add_theme_stylebox_override("panel", _make_subcard_style(TacticalUiTheme.COLOR_BORDER_BRONZE))
-		_bag_vbox.add_child(row_card)
-
-		var hbox: HBoxContainer = HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 10)
-		row_card.add_child(hbox)
-
-		var icon_rect: TextureRect = _create_icon_rect(28.0)
-		icon_rect.texture = IconLibrary.get_item_icon(item_def) if item_def != null else null
-		hbox.add_child(icon_rect)
-
-		var info_vbox: VBoxContainer = VBoxContainer.new()
-		info_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_vbox.add_theme_constant_override("separation", 1)
-		hbox.add_child(info_vbox)
-
-		var name_lbl: Label = Label.new()
-		name_lbl.text = item_def.name if item_def != null else item_inst.item_id
-		name_lbl.add_theme_font_size_override("font_size", 14)
-		name_lbl.add_theme_color_override(
-			"font_color",
-			TacticalUiTheme.COLOR_TEXT_MUTED if item_inst.is_broken() else TacticalUiTheme.COLOR_TEXT_BRIGHT
+		var item_row: HBoxContainer = _add_item_row(
+			_bag_vbox,
+			IconLibrary.get_item_icon(item_def) if item_def != null else null,
+			item_def.name if item_def != null else item_inst.item_id,
+			_format_item_summary(item_inst, item_def) if item_def != null else "",
+			not item_inst.is_broken()
 		)
-		info_vbox.add_child(name_lbl)
-
-		var detail_lbl: Label = Label.new()
-		detail_lbl.text = _format_item_summary(item_inst, item_def) if item_def != null else ""
-		detail_lbl.add_theme_font_size_override("font_size", 12)
-		detail_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-		info_vbox.add_child(detail_lbl)
-
 		if item_def == null:
 			continue
 
 		if item_def.is_weapon():
-			_add_bag_weapon_controls(hbox, bag_idx, item_inst, item_def, ruleset, class_def)
+			_add_bag_weapon_controls(item_row, bag_idx, item_inst, item_def, ruleset, class_def)
 		elif item_def.is_consumable():
-			_add_bag_consumable_controls(hbox, bag_idx, item_inst, item_def, max_hp)
+			_add_bag_consumable_controls(item_row, bag_idx, item_inst, item_def, max_hp)
 		else:
-			_add_bag_gear_controls(hbox, bag_idx, item_inst, item_def, ruleset)
+			_add_bag_gear_controls(item_row, bag_idx, item_inst, item_def, ruleset)
 
 
 func _add_bag_weapon_controls(
-	row: HBoxContainer,
+	item_row: HBoxContainer,
 	bag_idx: int,
 	item_inst: ItemInstance,
 	item_def: ItemDef,
@@ -807,11 +779,9 @@ func _add_bag_weapon_controls(
 	var can_wield: bool = (not item_inst.is_broken()) and _unit.can_equip_item(item_def, "weapon", _registry)
 	var weapon_rule: Dictionary = ruleset.get_slot_rule("weapon")
 	var equip_ends_turn: bool = bool(weapon_rule.get("equip_ends_turn", false))
+	var note: String = ""
 
-	var btn: Button = Button.new()
-	btn.custom_minimum_size = Vector2(180.0, 32.0)
-	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	btn.add_theme_font_size_override("font_size", 13)
+	var btn: Button = _make_action("")
 
 	if item_inst.is_broken():
 		btn.text = "Broken"
@@ -819,7 +789,7 @@ func _add_bag_weapon_controls(
 		btn.tooltip_text = "Weapon has 0 uses remaining."
 	elif not can_wield:
 		var cat_name: String = item_def.weapon_category.capitalize() if item_def.weapon_category != "" else "Weapon"
-		btn.text = "Class Cannot Wield"
+		btn.text = "Cannot wield"
 		btn.disabled = true
 		var allowed: String = _format_allowed_weapons(class_def)
 		btn.tooltip_text = "%s cannot wield %s weapons (Allowed: %s)." % [
@@ -828,57 +798,69 @@ func _add_bag_weapon_controls(
 			allowed
 		]
 	else:
-		if equip_ends_turn:
-			btn.text = "Equip (Ends Turn)"
-			_apply_warning_button_style(btn)
-		else:
-			btn.text = "Equip (Free)"
-			btn.add_theme_color_override("font_color", COLOR_FREE_BLUE)
+		note = ENDS_TURN if equip_ends_turn else ""
+		btn.text = "Equip"
+		_add_weapon_comparison(item_row, bag_idx)
 		btn.tooltip_text = "Swap %s into Weapon slot." % item_def.name
 		btn.pressed.connect(_on_equip_weapon_pressed.bind(bag_idx))
 
-	row.add_child(btn)
-	UiScreen.wire_press_feedback(btn)
+	_set_row_action(item_row, btn, note)
+
+
+## What the unit would bring to a fight with this weapon: "Attack 13 → 16", better in green,
+## worse in red. Numbers that stay the same are left out.
+func _add_weapon_comparison(item_row: HBoxContainer, bag_idx: int) -> void:
+	if _registry == null:
+		return
+	var now: Dictionary = UnitNumbers.in_battle(_unit, _registry)
+	var then: Dictionary = UnitNumbers.with_bag_weapon(_unit, bag_idx, _registry)
+	var changes: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	changes.name = "Comparison"
+	changes.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for key: String in COMPARED:
+		var before: int = int(now[key])
+		var after: int = int(then[key])
+		if before == after:
+			continue
+		var value: Label = TacticalUiTheme.add_stat(changes, String(COMPARED[key]), "%d → %d" % [before, after])
+		_tint(value, TacticalUiTheme.GREEN if after > before else TacticalUiTheme.RED)
+	if changes.get_child_count() == 0:
+		changes.free()
+		return
+	item_row.add_child(changes)
 
 
 func _add_bag_gear_controls(
-	row: HBoxContainer,
+	item_row: HBoxContainer,
 	bag_idx: int,
 	item_inst: ItemInstance,
 	item_def: ItemDef,
 	ruleset: RulesetDef
 ) -> void:
 	var target_slot: String = _find_compatible_gear_slot(item_def, ruleset)
-	var btn: Button = Button.new()
-	btn.custom_minimum_size = Vector2(180.0, 32.0)
-	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	btn.add_theme_font_size_override("font_size", 13)
+	var note: String = ""
+	var btn: Button = _make_action("")
 
 	if item_inst.is_broken():
 		btn.text = "Broken"
 		btn.disabled = true
 	elif target_slot == "":
-		btn.text = "Cannot Equip"
+		btn.text = "Cannot equip"
 		btn.disabled = true
 		btn.tooltip_text = "No compatible equipment slot for item type '%s'." % item_def.item_type
 	else:
 		var slot_rule: Dictionary = ruleset.get_slot_rule(target_slot)
 		var equip_ends_turn: bool = bool(slot_rule.get("equip_ends_turn", false))
-		if equip_ends_turn:
-			btn.text = "Equip (Ends Turn)"
-			_apply_warning_button_style(btn)
-		else:
-			btn.text = "Equip"
-			btn.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
+		note = ENDS_TURN if equip_ends_turn else ""
+		btn.text = "Equip"
 		btn.tooltip_text = "Equip %s into %s slot." % [item_def.name, target_slot.capitalize()]
 		btn.pressed.connect(_on_equip_gear_pressed.bind(target_slot, bag_idx))
 
-	row.add_child(btn)
-	UiScreen.wire_press_feedback(btn)
+	_set_row_action(item_row, btn, note)
 
 
 func _add_bag_consumable_controls(
-	row: HBoxContainer,
+	item_row: HBoxContainer,
 	bag_idx: int,
 	item_inst: ItemInstance,
 	item_def: ItemDef,
@@ -887,31 +869,103 @@ func _add_bag_consumable_controls(
 	var effect_type: String = String(item_def.effect.get("type", ""))
 	var heal_amount: int = int(item_def.effect.get("amount", 0))
 	var is_heal: bool = (effect_type == "heal_hp")
+	var effect_text: String = _describe_consumable_effect(item_def)
 	var at_full_hp: bool = is_heal and (_unit.hp >= max_hp)
 
-	var btn: Button = Button.new()
-	btn.custom_minimum_size = Vector2(180.0, 32.0)
-	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	btn.add_theme_font_size_override("font_size", 13)
+	var note: String = ""
+	var btn: Button = _make_action("")
 
 	if item_inst.is_broken():
 		btn.text = "Empty"
 		btn.disabled = true
 	elif is_heal and at_full_hp:
-		btn.text = "Use (Full HP)"
+		btn.text = "Use (full HP)"
 		btn.disabled = true
 		btn.tooltip_text = "%s is already at full HP (%d/%d)." % [_unit.display_name, _unit.hp, max_hp]
-	elif not is_heal or heal_amount <= 0:
-		btn.text = "Cannot Use"
+	elif effect_type == "cure_status" and not _has_curable_status(item_def):
+		btn.text = "Use (no ailment)"
 		btn.disabled = true
+		btn.tooltip_text = "%s has nothing this item can cure." % _unit.display_name
+	elif not _is_usable_effect(item_def, heal_amount):
+		btn.text = "Cannot use"
+		btn.disabled = true
+		btn.tooltip_text = "This item has no usable effect."
 	else:
-		btn.text = "Use (Ends Turn)"
-		_apply_warning_button_style(btn)
-		btn.tooltip_text = "Restores up to %d HP and ends %s's turn." % [heal_amount, _unit.display_name]
+		note = ENDS_TURN
+		btn.text = "Use"
+		btn.tooltip_text = "%s. Ends %s's turn." % [effect_text, _unit.display_name]
 		btn.pressed.connect(_on_use_item_pressed.bind(bag_idx))
 
-	row.add_child(btn)
-	UiScreen.wire_press_feedback(btn)
+	_set_row_action(item_row, btn, note)
+
+
+## Mirrors the effect rules in BattleState._validate_use_item().
+func _is_usable_effect(item_def: ItemDef, heal_amount: int) -> bool:
+	match String(item_def.effect.get("type", "")):
+		"heal_hp":
+			return heal_amount > 0
+		"cure_status":
+			return true
+		"apply_status":
+			var status: Dictionary = _get_effect_status(item_def)
+			return String(status.get("id", "")) != "" and int(status.get("turns", 0)) > 0
+	return false
+
+
+func _get_effect_status(item_def: ItemDef) -> Dictionary:
+	var raw_status: Variant = item_def.effect.get("status", {})
+	return raw_status as Dictionary if raw_status is Dictionary else {}
+
+
+func _get_curable_statuses(item_def: ItemDef) -> Array[String]:
+	var curable: Array[String] = []
+	var raw_statuses: Variant = item_def.effect.get("statuses", [])
+	if raw_statuses is Array or raw_statuses is PackedStringArray:
+		for raw_status: Variant in raw_statuses:
+			var status_id: String = String(raw_status).strip_edges()
+			if status_id != "" and not curable.has(status_id):
+				curable.append(status_id)
+	if curable.is_empty():
+		curable.append("poison")
+		curable.append("slow")
+	return curable
+
+
+func _has_curable_status(item_def: ItemDef) -> bool:
+	for status_id: String in _get_curable_statuses(item_def):
+		if _unit.has_status(status_id):
+			return true
+	return false
+
+
+func _describe_consumable_effect(item_def: ItemDef) -> String:
+	match String(item_def.effect.get("type", "")):
+		"heal_hp":
+			return "Heal +%d HP" % int(item_def.effect.get("amount", 0))
+		"cure_status":
+			var names: PackedStringArray = PackedStringArray()
+			for status_id: String in _get_curable_statuses(item_def):
+				names.append(status_id.capitalize())
+			return "Cures %s" % ", ".join(names)
+		"apply_status":
+			var status: Dictionary = _get_effect_status(item_def)
+			var status_id: String = String(status.get("id", ""))
+			var turns: int = int(status.get("turns", 0))
+			var potency: int = int(status.get("potency", 0))
+			var turn_text: String = "for %d turn%s" % [turns, "" if turns == 1 else "s"]
+			match status_id:
+				"guard_up":
+					return "DEF/RES +%d %s" % [potency if potency > 0 else 3, turn_text]
+				"power_up":
+					return "STR/MAG +%d %s" % [potency if potency > 0 else 3, turn_text]
+				"torch":
+					return "Sight +%d %s" % [potency if potency > 0 else 3, turn_text]
+				"regen":
+					return "Regain %d HP per turn %s" % [potency if potency > 0 else 5, turn_text]
+				"":
+					return "Consumable"
+			return "%s %s" % [status_id.capitalize(), turn_text]
+	return "Consumable"
 
 
 func _rebuild_trade_view(ruleset: RulesetDef) -> void:
@@ -924,88 +978,34 @@ func _rebuild_trade_view(ruleset: RulesetDef) -> void:
 		partner = _adjacent_allies[0]
 		_selected_partner_id = partner.unit_id
 
-	# Partner selector buttons
-	var partner_lbl: Label = Label.new()
-	partner_lbl.text = "Partner:"
-	partner_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	partner_lbl.add_theme_font_size_override("font_size", 13)
-	partner_lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	_trade_partners_hbox.add_child(partner_lbl)
-
 	for ally: UnitInstance in _adjacent_allies:
-		var pbtn: Button = Button.new()
-		pbtn.text = ally.display_name if ally.display_name != "" else ally.unit_id
-		pbtn.custom_minimum_size = Vector2(110.0, 30.0)
-		pbtn.add_theme_font_size_override("font_size", 13)
-		_apply_tab_highlight(pbtn, partner != null and ally.unit_id == partner.unit_id)
-		pbtn.pressed.connect(_on_trade_partner_selected.bind(ally.unit_id))
-		_trade_partners_hbox.add_child(pbtn)
-		UiScreen.wire_press_feedback(pbtn)
+		var partner_btn: Button = TacticalUiTheme.button(
+			ally.display_name if ally.display_name != "" else ally.unit_id, TacticalUiTheme.BUTTON_SMALL
+		)
+		partner_btn.toggle_mode = true
+		partner_btn.clip_text = true
+		partner_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_apply_tab_highlight(partner_btn, partner != null and ally.unit_id == partner.unit_id)
+		partner_btn.pressed.connect(_on_trade_partner_selected.bind(ally.unit_id))
+		_trade_partners_hbox.add_child(partner_btn)
+		UiScreen.wire_press_feedback(partner_btn)
 
 	if partner == null:
-		_trade_left_title.text = "Unit Bag"
-		_trade_right_title.text = "No Adjacent Ally"
+		_trade_left_title.text = "Unit's bag"
+		_trade_right_title.text = "No adjacent ally"
+		_trade_left_count.text = ""
+		_trade_right_count.text = ""
 		_trade_swap_btn.disabled = true
 		return
 
 	var cap: int = ruleset.bag_capacity
-	_trade_left_title.text = "%s's Bag  (%d / %d)" % [_unit.display_name, _unit.bag.size(), cap]
-	_trade_right_title.text = "%s's Bag  (%d / %d)" % [partner.display_name, partner.bag.size(), cap]
+	_trade_left_title.text = "%s's bag" % _unit.display_name
+	_trade_left_count.text = "%d / %d" % [_unit.bag.size(), cap]
+	_trade_right_title.text = "%s's bag" % partner.display_name
+	_trade_right_count.text = "%d / %d" % [partner.bag.size(), cap]
 
-	var partner_bag_full: bool = partner.bag.size() >= cap
-	var unit_bag_full: bool = _unit.bag.size() >= cap
-
-	# Active unit's bag rows (left)
-	if _unit.bag.is_empty():
-		var empty_l: Label = Label.new()
-		empty_l.text = "Empty bag"
-		empty_l.add_theme_font_size_override("font_size", 12)
-		empty_l.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-		_trade_left_vbox.add_child(empty_l)
-	else:
-		for i: int in range(_unit.bag.size()):
-			var inst: ItemInstance = _unit.bag[i]
-			if inst == null:
-				continue
-			var def: ItemDef = _registry.get_item_def(inst.item_id) if _registry != null else null
-			var row: HBoxContainer = _create_trade_item_row(
-				inst,
-				def,
-				true,
-				i == _selected_give_index,
-				not partner_bag_full,
-				partner.unit_id,
-				i
-			)
-			_trade_left_vbox.add_child(row)
-			if i == _selected_give_index:
-				_animate_marked_row(row)
-
-	# Partner's bag rows (right)
-	if partner.bag.is_empty():
-		var empty_r: Label = Label.new()
-		empty_r.text = "Empty bag"
-		empty_r.add_theme_font_size_override("font_size", 12)
-		empty_r.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-		_trade_right_vbox.add_child(empty_r)
-	else:
-		for j: int in range(partner.bag.size()):
-			var p_inst: ItemInstance = partner.bag[j]
-			if p_inst == null:
-				continue
-			var p_def: ItemDef = _registry.get_item_def(p_inst.item_id) if _registry != null else null
-			var p_row: HBoxContainer = _create_trade_item_row(
-				p_inst,
-				p_def,
-				false,
-				j == _selected_take_index,
-				not unit_bag_full,
-				partner.unit_id,
-				j
-			)
-			_trade_right_vbox.add_child(p_row)
-			if j == _selected_take_index:
-				_animate_marked_row(p_row)
+	_fill_trade_side(_trade_left_vbox, _unit, true, _selected_give_index, partner.bag.size() < cap, partner.unit_id)
+	_fill_trade_side(_trade_right_vbox, partner, false, _selected_take_index, _unit.bag.size() < cap, partner.unit_id)
 
 	var can_swap: bool = (
 		_selected_give_index >= 0
@@ -1015,9 +1015,29 @@ func _rebuild_trade_view(ruleset: RulesetDef) -> void:
 	)
 	_trade_swap_btn.disabled = not can_swap
 	if can_swap:
-		_set_trade_status("Ready to swap marked items.", TacticalUiTheme.COLOR_ACCENT_GOLD)
+		_set_trade_status("Ready to swap marked items.", TacticalUiTheme.BONE)
 	else:
-		_set_trade_status("Give / Take, or Mark one each to Swap.", TacticalUiTheme.COLOR_TEXT_MUTED)
+		_set_trade_status("Give or take an item, or mark one on each side to swap.", TacticalUiTheme.BONE_DIM)
+
+
+func _fill_trade_side(
+	list: VBoxContainer, bag_owner: UnitInstance, is_actor_side: bool, marked_index: int,
+	can_transfer_one_way: bool, partner_id: String
+) -> void:
+	if bag_owner.bag.is_empty():
+		list.add_child(TacticalUiTheme.label("The bag is empty.", TacticalUiTheme.TEXT_CAPTION))
+		return
+	for i: int in range(bag_owner.bag.size()):
+		var inst: ItemInstance = bag_owner.bag[i]
+		if inst == null:
+			continue
+		var item_def: ItemDef = _registry.get_item_def(inst.item_id) if _registry != null else null
+		var item_row: HBoxContainer = _create_trade_item_row(
+			inst, item_def, is_actor_side, i == marked_index, can_transfer_one_way, partner_id, i
+		)
+		list.add_child(item_row)
+		if i == marked_index:
+			_animate_marked_row(item_row)
 
 
 func _create_trade_item_row(
@@ -1029,53 +1049,41 @@ func _create_trade_item_row(
 	partner_id: String,
 	bag_index: int
 ) -> HBoxContainer:
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
+	var item_row: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_S)
 
-	var icon_rect: TextureRect = _create_icon_rect(22.0)
-	icon_rect.texture = IconLibrary.get_item_icon(item_def) if item_def != null else null
-	row.add_child(icon_rect)
+	item_row.add_child(TacticalUiTheme.icon_rect(IconLibrary.get_item_icon(item_def), TRADE_ICON_SIZE))
 
-	var name_lbl: Label = Label.new()
-	var uses_txt: String = _format_short_uses(item_inst, item_def)
-	var base_name: String = item_def.name if item_def != null else item_inst.item_id
-	name_lbl.text = "%s %s" % [base_name, uses_txt] if uses_txt != "" else base_name
-	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_lbl.add_theme_font_size_override("font_size", 13)
-	name_lbl.add_theme_color_override(
-		"font_color",
-		TacticalUiTheme.COLOR_ACCENT_GOLD if is_marked else TacticalUiTheme.COLOR_TEXT_IVORY
-	)
-	row.add_child(name_lbl)
+	var name_lbl: Label = _trimmed(TacticalUiTheme.label(
+		item_def.name if item_def != null else item_inst.item_id,
+		TacticalUiTheme.TEXT_STRONG if is_marked else TacticalUiTheme.TEXT_BODY
+	))
+	name_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	item_row.add_child(name_lbl)
+	var uses_lbl: Label = TacticalUiTheme.label(_format_short_uses(item_inst, item_def), TacticalUiTheme.TEXT_CAPTION)
+	uses_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	item_row.add_child(uses_lbl)
 
-	var mark_btn: Button = Button.new()
+	var mark_btn: Button = _make_action("✓" if is_marked else "Mark")
 	mark_btn.name = "MarkButton"
-	mark_btn.text = "✓" if is_marked else "Mark"
-	mark_btn.custom_minimum_size = Vector2(54.0, 26.0)
-	mark_btn.add_theme_font_size_override("font_size", 11)
-	mark_btn.tooltip_text = "Mark for 1-for-1 Swap"
+	mark_btn.toggle_mode = true
+	mark_btn.set_pressed_no_signal(is_marked)
+	mark_btn.tooltip_text = "Mark for a one-for-one swap"
 	if is_actor_side:
 		mark_btn.pressed.connect(_on_mark_give_pressed.bind(bag_index))
 	else:
 		mark_btn.pressed.connect(_on_mark_take_pressed.bind(bag_index))
-	row.add_child(mark_btn)
-	UiScreen.wire_press_feedback(mark_btn)
+	item_row.add_child(mark_btn)
 
-	var xfer_btn: Button = Button.new()
-	xfer_btn.text = "Give →" if is_actor_side else "← Take"
-	xfer_btn.custom_minimum_size = Vector2(72.0, 26.0)
+	var xfer_btn: Button = _make_action("Give →" if is_actor_side else "← Take")
 	xfer_btn.disabled = not can_transfer_one_way
-	xfer_btn.add_theme_font_size_override("font_size", 11)
 	if not can_transfer_one_way:
 		xfer_btn.tooltip_text = "Destination bag is full (use Mark + Swap instead)."
 	if is_actor_side:
 		xfer_btn.pressed.connect(_on_trade_give_pressed.bind(partner_id, bag_index))
 	else:
 		xfer_btn.pressed.connect(_on_trade_take_pressed.bind(partner_id, bag_index))
-	row.add_child(xfer_btn)
-	UiScreen.wire_press_feedback(xfer_btn)
-
-	return row
+	_set_row_action(item_row, xfer_btn)
+	return item_row
 
 
 func _get_ruleset() -> RulesetDef:
@@ -1133,8 +1141,8 @@ func _format_allowed_weapons(class_def: ClassDef) -> String:
 	return ", ".join(names)
 
 
-func _refresh_load_pill() -> void:
-	if _unit == null or _load_pill == null:
+func _refresh_load() -> void:
+	if _unit == null:
 		return
 	var eff_load: float = _unit.get_effective_load(_registry)
 	var cap: int = _unit.get_carry_capacity(_registry)
@@ -1146,27 +1154,17 @@ func _refresh_load_pill() -> void:
 
 	_unit_load_label.text = "Load %s / %d" % [_format_load_value(eff_load), cap]
 	var tip: String = "Equipped Wt %d (CON %d) • Bag Wt %d (×0.5)" % [equip_wt, con_val, bag_wt]
-	_load_pill.tooltip_text = tip
 	_unit_load_label.tooltip_text = tip
 
 	var warn_parts: PackedStringArray = PackedStringArray()
 	if encumbered:
-		warn_parts.append("ENCUMBERED (-1 MOV)")
+		warn_parts.append("Encumbered, -1 move")
 	if as_pen > 0:
-		warn_parts.append("AS -%d" % as_pen)
-
-	if not warn_parts.is_empty():
-		_unit_load_warn_label.visible = true
-		_unit_load_warn_label.text = " • ".join(warn_parts)
-		_unit_load_warn_label.tooltip_text = tip
-		_unit_load_label.add_theme_color_override("font_color", COLOR_WARN_AMBER)
-		var warn_style: StyleBoxFlat = _make_subcard_style(COLOR_WARN_AMBER)
-		warn_style.bg_color = COLOR_WARN_BG
-		_load_pill.add_theme_stylebox_override("panel", warn_style)
-	else:
-		_unit_load_warn_label.visible = false
-		_unit_load_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-		_load_pill.add_theme_stylebox_override("panel", _make_subcard_style(TacticalUiTheme.COLOR_BORDER_BRONZE))
+		warn_parts.append("Speed -%d" % as_pen)
+	_unit_load_warn_label.text = "  •  ".join(warn_parts)
+	_unit_load_warn_label.tooltip_text = tip
+	_unit_load_warn_label.visible = not warn_parts.is_empty()
+	_tint(_unit_load_label, TacticalUiTheme.BONE if warn_parts.is_empty() else TacticalUiTheme.RED)
 
 
 func _format_load_value(val: float) -> String:
@@ -1181,15 +1179,16 @@ func _format_item_summary(item_inst: ItemInstance, item_def: ItemDef) -> String:
 
 	if item_def.is_weapon():
 		var rng_str: String = "%d" % item_def.min_range if item_def.min_range == item_def.max_range else "%d-%d" % [item_def.min_range, item_def.max_range]
-		var uses_str: String = "∞" if item_inst.is_infinite() else "%d/%d" % [item_inst.uses, item_def.max_uses]
+		var uses_str: String = "" if item_inst.is_infinite() else "%d/%d" % [item_inst.uses, item_def.max_uses]
 		var parts: PackedStringArray = PackedStringArray([
 			item_def.weapon_category.capitalize(),
 			"Mt %d" % item_def.might,
 			"Hit %d" % item_def.hit,
 			"Wt %d" % item_def.weight,
 			"Rng %s" % rng_str,
-			uses_str,
 		])
+		if not uses_str.is_empty():
+			parts.append(uses_str)
 		if item_def.crit > 0:
 			parts.append("Crit %d" % item_def.crit)
 		if not item_def.effective_against.is_empty():
@@ -1201,14 +1200,11 @@ func _format_item_summary(item_inst: ItemInstance, item_def: ItemDef) -> String:
 
 	if item_def.is_consumable():
 		var parts: PackedStringArray = PackedStringArray()
-		var eff_type: String = String(item_def.effect.get("type", ""))
-		if eff_type == "heal_hp":
-			parts.append("Heal +%d HP" % int(item_def.effect.get("amount", 0)))
-		else:
-			parts.append("Consumable")
+		parts.append(_describe_consumable_effect(item_def))
 		parts.append("Wt %d" % item_def.weight)
-		var uses_str: String = "∞" if item_inst.is_infinite() else "%d/%d" % [item_inst.uses, item_def.max_uses]
-		parts.append(uses_str)
+		var uses_str: String = "" if item_inst.is_infinite() else "%d/%d" % [item_inst.uses, item_def.max_uses]
+		if not uses_str.is_empty():
+			parts.append(uses_str)
 		return " • ".join(parts)
 
 	# Accessory / other gear
@@ -1237,98 +1233,23 @@ func _format_short_uses(item_inst: ItemInstance, item_def: ItemDef) -> String:
 	if item_inst == null or item_inst.is_infinite():
 		return ""
 	if item_def != null and item_def.max_uses > 0:
-		return "(%d/%d)" % [item_inst.uses, item_def.max_uses]
-	return "(%d)" % item_inst.uses
-
-
-func _get_faction_color(faction: String) -> Color:
-	match faction.to_lower():
-		"player":
-			return TacticalUiTheme.COLOR_PLAYER_BLUE
-		"enemy":
-			return TacticalUiTheme.COLOR_ENEMY_CRIMSON
-		"ally":
-			return TacticalUiTheme.COLOR_ALLY_GREEN
-		_:
-			return TacticalUiTheme.COLOR_ACCENT_GOLD
-
-
-func _apply_warning_button_style(btn: Button) -> void:
-	btn.add_theme_color_override("font_color", COLOR_WARN_AMBER)
-	btn.add_theme_color_override("font_hover_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	btn.add_theme_color_override("font_focus_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-
-	var normal_box: StyleBoxFlat = StyleBoxFlat.new()
-	normal_box.bg_color = COLOR_WARN_BG
-	normal_box.border_color = COLOR_WARN_AMBER
-	normal_box.set_border_width_all(1)
-	normal_box.set_corner_radius_all(3)
-	normal_box.content_margin_left = 10.0
-	normal_box.content_margin_right = 10.0
-	normal_box.content_margin_top = 5.0
-	normal_box.content_margin_bottom = 5.0
-
-	var hover_box: StyleBoxFlat = normal_box.duplicate() as StyleBoxFlat
-	hover_box.bg_color = Color("#543d17")
-	hover_box.border_color = TacticalUiTheme.COLOR_ACCENT_GOLD
-
-	btn.add_theme_stylebox_override("normal", normal_box)
-	btn.add_theme_stylebox_override("hover", hover_box)
+		return "%d/%d" % [item_inst.uses, item_def.max_uses]
+	return "%d" % item_inst.uses
 
 
 func _apply_tab_highlight(btn: Button, is_active: bool, pulse: bool = false) -> void:
-	if is_active:
-		btn.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	else:
-		btn.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
+	btn.set_pressed_no_signal(is_active)
 	if is_active and pulse:
 		UiScreen.pulse_control(btn, 1.05, 0.14)
 
 
-func _create_icon_rect(icon_px: float) -> TextureRect:
-	var rect: TextureRect = TextureRect.new()
-	rect.custom_minimum_size = Vector2(icon_px, icon_px)
-	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return rect
-
-
-func _make_subcard_style(border_col: Color) -> StyleBoxFlat:
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = Color(0.08, 0.11, 0.17, 0.92)
-	box.border_color = Color(border_col.r, border_col.g, border_col.b, 0.72)
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(4)
-	box.content_margin_left = 10.0
-	box.content_margin_right = 10.0
-	box.content_margin_top = 6.0
-	box.content_margin_bottom = 6.0
-	return box
-
-
-func _make_pill_style(border_col: Color, bg_col: Color) -> StyleBoxFlat:
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = bg_col
-	box.border_color = border_col
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(3)
-	box.content_margin_left = 6.0
-	box.content_margin_right = 6.0
-	box.content_margin_top = 2.0
-	box.content_margin_bottom = 2.0
-	return box
-
-
 func _get_default_focus_control() -> Control:
-	# Prefer the first enabled action control in the active view, then mode tabs,
-	# and only fall back to Close when nothing else can receive focus.
+	# In the inventory view, prefer the bag over the equipment slots: "Unequip" ends the
+	# unit's turn, so a repeated confirm press must not land on it.
 	var candidates: Array[Button] = []
 	if _inventory_view != null and _inventory_view.visible:
-		_collect_focusable_buttons(_equip_vbox, candidates)
 		_collect_focusable_buttons(_bag_vbox, candidates)
+		return candidates[0] if not candidates.is_empty() else _close_btn
 	if candidates.is_empty() and _trade_view != null and _trade_view.visible:
 		_collect_focusable_buttons(_trade_view, candidates)
 	if candidates.is_empty() and _mode_tabs_hbox != null and _mode_tabs_hbox.visible:
@@ -1346,7 +1267,7 @@ func _focus_default_control() -> void:
 	if target is BaseButton and (target as BaseButton).disabled:
 		return
 	if target.is_inside_tree() and target.focus_mode != Control.FOCUS_NONE:
-		target.call_deferred("grab_focus")
+		UiScreen.focus_deferred(target)
 
 
 func _clear_children(container: Node) -> void:
@@ -1356,10 +1277,7 @@ func _clear_children(container: Node) -> void:
 		if child is CanvasItem:
 			UiScreen.cancel_control_motion(child as CanvasItem)
 		container.remove_child(child)
-		if is_inside_tree():
-			child.queue_free()
-		else:
-			child.free()
+		child.queue_free()
 
 
 func _play_open_animation() -> void:
@@ -1400,7 +1318,7 @@ func _set_trade_status(text: String, color: Color) -> void:
 		return
 	var changed: bool = text != _last_trade_status_text
 	_trade_status_label.text = text
-	_trade_status_label.add_theme_color_override("font_color", color)
+	_tint(_trade_status_label, color)
 	_last_trade_status_text = text
 	UiScreen.kill_tween(_status_tween)
 	_status_tween = null
@@ -1488,17 +1406,42 @@ func _on_trade_partner_selected(partner_id: String) -> void:
 	_selected_partner_id = partner_id
 	_selected_give_index = -1
 	_selected_take_index = -1
-	_refresh_all()
+	_keep_focus(_refresh_all)
+
+
+## Marking or choosing a partner builds the rows again; focus stays on the button just used.
+func _keep_focus(rebuild: Callable) -> void:
+	var place: PackedInt32Array = PackedInt32Array()
+	var node: Node = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	if node != null and is_ancestor_of(node):
+		while node != self:
+			place.insert(0, node.get_index())
+			node = node.get_parent()
+	rebuild.call()
+	if place.is_empty():
+		return
+	node = self
+	for index: int in place:
+		if index >= node.get_child_count():
+			return
+		node = node.get_child(index)
+	if node is Button and not (node as Button).disabled:
+		(node as Button).grab_focus()
+
+
+func _refresh_marks() -> void:
+	_rebuild_trade_view(_get_ruleset())
+	_align_actions()
 
 
 func _on_mark_give_pressed(bag_index: int) -> void:
 	_selected_give_index = -1 if _selected_give_index == bag_index else bag_index
-	_rebuild_trade_view(_get_ruleset())
+	_keep_focus(_refresh_marks)
 
 
 func _on_mark_take_pressed(bag_index: int) -> void:
 	_selected_take_index = -1 if _selected_take_index == bag_index else bag_index
-	_rebuild_trade_view(_get_ruleset())
+	_keep_focus(_refresh_marks)
 
 
 func _on_trade_give_pressed(partner_id: String, give_index: int) -> void:

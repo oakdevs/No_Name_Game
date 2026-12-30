@@ -55,6 +55,59 @@
     "sprite_id": "unit_maren",
     "ai_profile": "ranged"
   },
+  "aldric_lancer": {
+    "id": "aldric_lancer",
+    "name": "Aldric",
+    "faction": "player",
+    "starting_class_id": "cavalier",
+    "stat_mods": {
+      "str": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "iron_lance"
+    },
+    "starting_bag": ["iron_sword"],
+    "portrait_id": "portrait_aldric",
+    "sprite_id": "unit_aldric",
+    "model_id": "aldric",
+    "ai_profile": "aggressive"
+  },
+  "talia": {
+    "id": "talia",
+    "name": "Talia",
+    "faction": "player",
+    "starting_class_id": "archer",
+    "duel_style": "shortbow",
+    "stat_mods": {
+      "dex": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "iron_bow"
+    },
+    "starting_bag": [],
+    "portrait_id": "portrait_talia",
+    "sprite_id": "unit_talia",
+    "ai_profile": "ranged"
+  },
+  "bram": {
+    "id": "bram",
+    "name": "Bram",
+    "faction": "player",
+    "starting_class_id": "brigand",
+    "stat_mods": {
+      "hp": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "iron_axe"
+    },
+    "starting_bag": ["hand_axe"],
+    "portrait_id": "portrait_bram",
+    "sprite_id": "unit_bram",
+    "ai_profile": "aggressive"
+  },
   "brigand_1": {
     "id": "brigand_1",
     "name": "River Raider",
@@ -106,6 +159,19 @@
     "sprite_id": "unit_enemy_archer",
     "ai_profile": "ranged"
   },
+  "oswin": {
+    "id": "oswin",
+    "name": "Brother Oswin",
+    "faction": "player",
+    "starting_class_id": "war_monk",
+    "stat_mods": { "hp": 3, "str": 1 },
+    "personal_skills": [],
+    "starting_equipment": { "weapon": "iron_axe" },
+    "starting_bag": ["heal_staff", "vulnerary"],
+    "portrait_id": "portrait_oswin",
+    "sprite_id": "unit_oswin",
+    "ai_profile": "aggressive"
+  },
   "knight_boss": {
     "id": "knight_boss",
     "name": "Captain Vael",
@@ -122,8 +188,26 @@
       "accessory": "iron_ring"
     },
     "starting_bag": ["javelin"],
-    "portrait_id": "portrait_knight_boss",
+    "portrait_id": "portrait_captain_vael",
     "sprite_id": "unit_knight_boss",
     "ai_profile": "guard"
+  },
+  "leona": {
+    "id": "leona",
+    "name": "Leona",
+    "faction": "player",
+    "starting_class_id": "sword_lord",
+    "stat_mods": {
+      "hp": 1,
+      "str": 1
+    },
+    "personal_skills": [],
+    "starting_equipment": {
+      "weapon": "greatsword"
+    },
+    "starting_bag": ["iron_sword", "vulnerary"],
+    "portrait_id": "portrait_leona",
+    "sprite_id": "unit_leona",
+    "ai_profile": "aggressive"
   }
 }

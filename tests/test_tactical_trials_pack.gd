@@ -43,6 +43,11 @@ const ALLOWED_BACKDROPS: PackedStringArray = [
 	"border_citadel",
 ]
 
+## Places that only the story shows; the board keeps the look of its backdrop_id.
+const SCENE_BACKDROPS: Dictionary = {
+	"trial_iron_gauntlet": "trial_arena",
+}
+
 const ALLOWED_CUTSCENE_KINDS: PackedStringArray = [
 	"dialogue",
 	"narration",
@@ -268,7 +273,7 @@ func _test_map_contracts(t: TestContext) -> void:
 					break
 			t.assert_true(guard_found, "Map '%s' must place an enemy guard within 3 tiles of seize tile" % map_id)
 
-		# Cutscene contract: non-empty, valid kinds, 2-4 beats each.
+		# Cutscene contract: non-empty, valid kinds, 2-5 beats each.
 		var cutscene_fields: Dictionary = {
 			"intro_cutscene": map_def.intro_cutscene,
 			"outro_victory": map_def.outro_victory,
@@ -276,8 +281,8 @@ func _test_map_contracts(t: TestContext) -> void:
 		}
 		for field_name: String in cutscene_fields.keys():
 			var beats: Array = cutscene_fields[field_name] as Array
-			t.assert_true(beats.size() >= 2 and beats.size() <= 4,
-				"Map '%s' %s must have 2..4 beats (got %d)" % [map_id, field_name, beats.size()])
+			t.assert_true(beats.size() >= 2 and beats.size() <= 5,
+				"Map '%s' %s must have 2..5 beats (got %d)" % [map_id, field_name, beats.size()])
 			for i: int in range(beats.size()):
 				var beat: Dictionary = beats[i] as Dictionary
 				var kind: String = String(beat.get("kind", ""))
@@ -285,8 +290,10 @@ func _test_map_contracts(t: TestContext) -> void:
 					"Map '%s' %s beat %d kind '%s' invalid" % [map_id, field_name, i, kind])
 				var beat_bg: String = String(beat.get("background", ""))
 				if beat_bg != "":
-					t.assert_eq(beat_bg, map_def.backdrop_id,
-						"Map '%s' %s beat %d background should match backdrop_id" % [map_id, field_name, i])
+					t.assert_true(beat_bg == map_def.backdrop_id or beat_bg == String(SCENE_BACKDROPS.get(map_id, "")),
+						"Map '%s' %s beat %d background should be its backdrop_id or its own scene" % [map_id, field_name, i])
+					t.assert_true(ResourceLoader.exists("res://assets/backdrops/backdrop_%s.png" % beat_bg),
+						"Map '%s' %s beat %d background '%s' needs a picture" % [map_id, field_name, i, beat_bg])
 				if kind == "dialogue":
 					t.assert_true(String(beat.get("speaker", "")) != "",
 						"Map '%s' %s beat %d dialogue needs a speaker" % [map_id, field_name, i])

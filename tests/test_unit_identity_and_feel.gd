@@ -16,6 +16,7 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("unit_view_class_aware_appearance_resolution", func() -> void:
 		_test_appearance_resolution(t)
 	)
+	t.run_case("every_item_has_its_own_picture", func() -> void: _test_item_pictures(t))
 	t.run_case("unit_view_class_emblem_identity_and_visibility", func() -> void:
 		_test_class_emblem_identity(t)
 	)
@@ -54,6 +55,10 @@ func run_tests(t: TestContext) -> void:
 	)
 	t.run_case("unit_view_3d_mini_loader_class_swap_fog_and_fallback", func() -> void:
 		_test_unit_view_3d_mini_loader(t)
+	)
+	t.run_case("board_figures_have_their_size_and_bars_sit_above_them", func() -> void: _test_board_sizes(t))
+	t.run_case("every_face_exists_and_every_speaker_has_their_own", func() -> void:
+		_test_portraits(t)
 	)
 
 
@@ -198,6 +203,23 @@ func _test_appearance_resolution(t: TestContext) -> void:
 			t.assert_true(uv_char.get_resolved_sprite_id().begins_with("__proc_"))
 		uv_char.free()
 	uv.free()
+
+
+## Every item of every pack has a picture of its own, and the weapon signs for small places have no plate.
+func _test_item_pictures(t: TestContext) -> void:
+	var reg: DataRegistry = DataRegistry.new()
+	reg.load_all()
+	var seen: int = 0
+	for item_id: String in reg.list_ids("items"):
+		seen += 1
+		t.assert_not_null(IconLibrary.get_icon_by_id(item_id), "Item '%s' needs assets/icons/icon_%s.png" % [item_id, item_id])
+	t.assert_true(seen > 70, "Items of all packs are checked, got %d" % seen)
+	for category: String in ["sword", "lance", "axe", "bow", "tome"]:
+		var small: Texture2D = IconLibrary.get_category_sign(category)
+		t.assert_not_null(small, "Weapon sign for " + category)
+		t.assert_ne(small, IconLibrary.get_category_icon(category), "The small sign of %s is not the one on the plate" % category)
+	t.assert_eq(IconLibrary.get_category_sign("accessory"), IconLibrary.get_category_icon("accessory"),
+		"A category without a small sign shows its icon")
 
 
 func _test_class_emblem_identity(t: TestContext) -> void:
@@ -1718,3 +1740,65 @@ func _test_presenter_speed_scale(t: TestContext) -> void:
 	)
 	board.free()
 	presenter.free()
+
+
+## Every portrait named in the data exists, and no two people in the story scenes share a face.
+func _test_portraits(t: TestContext) -> void:
+	var speaker_of: Dictionary = {}
+	var packs: Array[String] = ["res://data/base"]
+	for pack: String in DirAccess.get_directories_at("res://mods"):
+		packs.append("res://mods/" + pack)
+	for pack: String in packs:
+		var characters: Variant = JSON.parse_string(FileAccess.get_file_as_string(pack + "/characters.json"))
+		for character_id: String in (characters as Dictionary if characters is Dictionary else {}):
+			_check_portrait(t, String(characters[character_id].get("portrait_id", "")), character_id)
+		for file_name: String in DirAccess.get_files_at(pack + "/maps"):
+			var map: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("%s/maps/%s" % [pack, file_name]))
+			for spawn: Dictionary in map.get("spawns", []):
+				_check_portrait(t, String(spawn.get("portrait_id", "")), file_name)
+			for key: String in map:
+				if not map[key] is Array:
+					continue
+				for beat: Variant in map[key]:
+					if not beat is Dictionary or String(beat.get("portrait_id", "")) == "" or not beat.has("speaker"):
+						continue
+					var face: String = beat["portrait_id"]
+					_check_portrait(t, face, file_name)
+					var speaker: String = speaker_of.get_or_add(face, beat["speaker"])
+					t.assert_eq(beat["speaker"], speaker, "%s: %s has a face of their own" % [file_name, beat["speaker"]])
+	t.assert_gt(float(speaker_of.size()), 20.0, "The story scenes were read")
+
+
+func _check_portrait(t: TestContext, portrait_id: String, owner: String) -> void:
+	if portrait_id != "":
+		t.assert_true(ResourceLoader.exists("res://assets/portraits/%s.png" % portrait_id), "%s: %s exists" % [owner, portrait_id])
+
+
+## A goblin is short and an orc tall on the board as well, and the life bar follows the head.
+func _test_board_sizes(t: TestContext) -> void:
+	var reg: DataRegistry = _load_registry(t)
+	var tree: SceneTree = _get_tree(t)
+	var state: BattleState = BattleState.new()
+	state.setup(reg, "demo_skirmish", 1337)
+	var unit: UnitInstance = state.get_unit("player_1")
+	var mini: PackedScene = _make_synthetic_mini_scene()
+	UnitView.clear_mini_cache()
+	for key: String in ["goblin_raider", "rowan", "ice_king"]:
+		UnitView._mini_scene_cache[key] = mini
+	var bars: Array[float] = []
+	var view: UnitView = UnitView.new()
+	tree.root.add_child(view)
+	for key: String in ["goblin_raider", "rowan", "ice_king"]:
+		unit.model_id = key
+		view.setup(unit, reg, Vector3.ZERO)
+		view.sync_from_unit(unit, reg, Vector3.ZERO, true)
+		t.assert_eq(view.get_resolved_mini_key(), key)
+		if view._model_node != null:
+			t.assert_true(is_equal_approx(view._model_node.scale.x, FigureSizes.board(key)), "%s has its size" % key)
+		bars.append(view._hp_bar_sprite.position.y)
+		t.assert_true(is_equal_approx(view._class_emblem_sprite.position.y, bars[-1]), "the badge stays beside the bar")
+	t.assert_lt(bars[0], bars[1], "lower above a goblin")
+	t.assert_true(is_equal_approx(bars[1], UnitView.HP_BAR_HEIGHT_OFFSET), "as ever above a human")
+	t.assert_gt(bars[2], bars[1], "higher above the Ice King")
+	view.free()
+	UnitView.clear_mini_cache()

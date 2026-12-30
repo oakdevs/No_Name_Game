@@ -9,6 +9,8 @@ extends Node3D
 
 const TILE_SIZE: float = 1.0
 const INVALID_TILE: Vector2i = Vector2i(-1, -1)
+## From a unit's feet to just above its health bar.
+const UNIT_VIEW_HEIGHT: float = 1.35
 const SEIZE_SHRINE_GLB_PATH: String = "res://assets/models/props/prop_seize_shrine.glb"
 
 const OVERLAY_Y_OFFSET: float = 0.016
@@ -17,6 +19,8 @@ const MOVE_Y_OFFSET: float = 0.016
 const ATTACK_Y_OFFSET: float = 0.019
 const ASSIST_Y_OFFSET: float = 0.020
 const TERRAIN_TARGET_Y_OFFSET: float = 0.021
+const WAVE_Y_OFFSET: float = 0.015
+const WAVE_SIGN_HEIGHT: float = 0.60
 const PATH_Y_OFFSET: float = 0.012
 const CURSOR_Y_OFFSET: float = 0.014
 ## Fog sits above terrain but below tactical overlays (path 0.012 / danger 0.014 / move 0.016 / attack 0.019).
@@ -30,6 +34,7 @@ const COLOR_ATTACK_OVERLAY: Color = Color(1.0, 0.26, 0.24, 0.66)
 const COLOR_OVERLAY_ASSIST: Color = Color(0.18, 0.85, 0.68, 0.44)
 const COLOR_TERRAIN_TARGET_OVERLAY: Color = Color(1.0, 0.58, 0.14, 0.68)
 const COLOR_DANGER_OVERLAY: Color = Color(0.92, 0.16, 0.58, 0.48)
+const COLOR_WAVE_OVERLAY: Color = Color(1.0, 0.55, 0.12, 0.88)
 const COLOR_PATH_GOLD: Color = Color(1.0, 0.83, 0.24, 0.97)
 const COLOR_PATH_CREAM: Color = Color(1.0, 0.96, 0.78, 1.0)
 const COLOR_PATH_ALT: Color = Color(1.0, 0.91, 0.46, 0.97)
@@ -88,6 +93,7 @@ var _move_overlay_root: Node3D = null
 var _attack_overlay_root: Node3D = null
 var _assist_overlay_root: Node3D = null
 var _terrain_target_overlay_root: Node3D = null
+var _wave_overlay_root: Node3D = null
 var _path_preview_root: Node3D = null
 var _cursor_root: Node3D = null
 var _cursor_frame: Node3D = null
@@ -111,6 +117,7 @@ var _hovered_unit_id: String = ""
 
 var _danger_zone_tiles: Array[Vector2i] = []
 var _danger_zone_visible: bool = false
+var _wave_tiles: Array[Vector2i] = []
 
 var _fog_root: Node3D = null
 var _seize_marker_root: Node3D = null
@@ -130,6 +137,7 @@ var _attack_overlay_mat: StandardMaterial3D = null
 var _assist_overlay_mat: StandardMaterial3D = null
 var _terrain_target_overlay_mat: StandardMaterial3D = null
 var _danger_overlay_mat: StandardMaterial3D = null
+var _wave_overlay_mat: StandardMaterial3D = null
 var _path_gold_mat: StandardMaterial3D = null
 var _path_alt_mat: StandardMaterial3D = null
 var _path_core_mat: StandardMaterial3D = null
@@ -185,6 +193,7 @@ func build_from_state(state: BattleState) -> void:
 	_hovered_unit_id = ""
 	clear_action_overlays()
 	set_danger_zone_overlay([], false)
+	set_wave_overlay([])
 
 	if state == null or state.grid == null or state.grid.width <= 0 or state.grid.height <= 0:
 		_board_width = 0
@@ -294,6 +303,7 @@ func sync_units(state: BattleState, snap_positions: bool = true) -> void:
 			_unit_views[unit.unit_id] = uv
 		else:
 			uv.sync_from_unit(unit, state.registry, world_pos, snap_positions)
+		uv.set_acted_display(unit.faction == state.get_current_faction())
 		if uv.has_method("set_boss_marker"):
 			uv.set_boss_marker(boss_unit_id != "" and unit.unit_id == boss_unit_id)
 
@@ -311,9 +321,126 @@ func sync_units(state: BattleState, snap_positions: bool = true) -> void:
 				stale_view.get_parent().remove_child(stale_view)
 			stale_view.queue_free()
 
+	set_wave_overlay(get_incoming_wave_tiles(state))
 	_apply_unit_highlights()
 	if _fog_enabled:
 		_apply_fog_to_unit_views()
+
+
+## Tiles where the next reinforcement wave will appear, from one turn before it is due.
+## In fog, only tiles the player can see right now are listed. Also meant for the minimap.
+static func get_incoming_wave_tiles(state: BattleState) -> Array[Vector2i]:
+	var tiles: Array[Vector2i] = []
+	if state == null or state.registry == null or state.battle_over:
+		return tiles
+	var map_def: MapDef = state.registry.get_map_def(state.map_id)
+	if map_def == null:
+		return tiles
+
+	# Same rule as BattleState: a wave has arrived once any of its units exists.
+	var next_turn: int = state.get_turn_number() + 1
+	var pending: Array[Dictionary] = []
+	for wave: Dictionary in map_def.reinforcements:
+		var wave_turn: int = int(wave.get("turn", 0))
+		if wave_turn > next_turn or _has_wave_arrived(state, wave):
+			continue
+		if not pending.is_empty() and wave_turn < int(pending[0].get("turn", 0)):
+			pending.clear()
+		if pending.is_empty() or wave_turn == int(pending[0].get("turn", 0)):
+			pending.append(wave)
+
+	for wave: Dictionary in pending:
+		for spawn: Variant in (wave.get("spawns", []) as Array):
+			var entry: Dictionary = spawn as Dictionary
+			var tile: Vector2i = Vector2i(int(entry.get("x", 0)), int(entry.get("y", 0)))
+			if state.is_tile_visible(tile, "player") and not tiles.has(tile):
+				tiles.append(tile)
+	return tiles
+
+
+static func _has_wave_arrived(state: BattleState, wave: Dictionary) -> bool:
+	for spawn: Variant in (wave.get("spawns", []) as Array):
+		if state.get_unit(String((spawn as Dictionary).get("unit_id", ""))) != null:
+			return true
+	return false
+
+
+## Moves the camera to where the most units can be seen beside the HUD's panels: all of the
+## player's if possible, and as many others as fit.
+func frame_units(state: BattleState, covered: Array[Rect2], immediate: bool = false) -> void:
+	_ensure_scene_rig()
+	if state == null or not is_inside_tree():
+		return
+	var own: Array[Vector3] = []
+	var others: Array[Vector3] = []
+	for unit: UnitInstance in state.get_all_units():
+		if not unit.alive:
+			continue
+		if unit.faction == "player":
+			own.append(get_tile_surface_world_pos(unit.pos))
+		elif state.is_unit_visible_to_player(unit.unit_id):
+			others.append(get_tile_surface_world_pos(unit.pos))
+	_camera.apply_framing(
+		_camera.find_framing(own, others, covered, get_viewport().get_visible_rect().size), immediate
+	)
+
+
+## Starts the short pan from the objective to end_tile, or to the given place instead of its
+## middle. Returns false if there is nothing to show.
+func play_opening_pan(state: BattleState, end_tile: Vector2i, end_focus: Variant = null) -> bool:
+	_ensure_scene_rig()
+	var start_tile: Vector2i = _get_opening_pan_start(state)
+	if start_tile == INVALID_TILE:
+		return false
+	var end: Vector3 = end_focus as Vector3 if end_focus is Vector3 else get_tile_surface_world_pos(end_tile)
+	return _camera.start_opening_pan(get_tile_surface_world_pos(start_tile), end)
+
+
+## The seize tile, else the boss, else the middle of the enemies. Never anything hidden by fog.
+func _get_opening_pan_start(state: BattleState) -> Vector2i:
+	if state == null or state.registry == null:
+		return INVALID_TILE
+	var map_def: MapDef = state.registry.get_map_def(state.map_id)
+	var objective: Dictionary = map_def.objective if map_def != null else {}
+	match String(objective.get("type", "")):
+		"seize":
+			return state.get_objective_target_tile()
+		"defeat_boss":
+			var boss: UnitInstance = state.get_unit(String(objective.get("boss_id", "")))
+			if boss != null and state.is_unit_visible_to_player(boss.unit_id):
+				return boss.pos
+			return INVALID_TILE
+
+	var sum: Vector2i = Vector2i.ZERO
+	var count: int = 0
+	for unit: UnitInstance in state.get_faction_units("enemy", true):
+		if state.is_unit_visible_to_player(unit.unit_id):
+			sum += unit.pos
+			count += 1
+	return sum / count if count > 0 else INVALID_TILE
+
+
+## Brings the units standing on these tiles comfortably into view, from the feet to the health
+## bar, with one smooth camera move. Returns its seconds, 0 when all of them are in view already.
+func show_tiles(tiles: Array[Vector2i], speed_scale: float = 1.0) -> float:
+	return get_camera().show_points(_get_unit_points(tiles), speed_scale)
+
+
+func are_tiles_in_view(tiles: Array[Vector2i]) -> bool:
+	return get_camera().are_points_in_view(_get_unit_points(tiles))
+
+
+func can_show_tiles_together(tiles: Array[Vector2i]) -> bool:
+	return get_camera().can_show_together(_get_unit_points(tiles))
+
+
+func _get_unit_points(tiles: Array[Vector2i]) -> Array[Vector3]:
+	var points: Array[Vector3] = []
+	for tile: Vector2i in tiles:
+		var feet: Vector3 = get_tile_surface_world_pos(tile)
+		points.append(feet)
+		points.append(feet + Vector3.UP * UNIT_VIEW_HEIGHT)
+	return points
 
 
 func get_unit_view(unit_id: String) -> UnitView:
@@ -323,6 +450,11 @@ func get_unit_view(unit_id: String) -> UnitView:
 	if raw is UnitView and is_instance_valid(raw as UnitView):
 		return raw as UnitView
 	return null
+
+
+## The land of the current map ("plains", "frost", ...), empty before a battle is shown.
+func get_biome() -> String:
+	return _weather_biome
 
 
 func get_camera() -> TacticalCamera:
@@ -500,6 +632,32 @@ func set_terrain_target_overlay(tiles: Array[Vector2i]) -> void:
 		TERRAIN_TARGET_Y_OFFSET,
 		"TerrainTargetTile"
 	)
+
+
+## Marks the tiles where reinforcements will appear, with a warning sign above each.
+func set_wave_overlay(tiles: Array[Vector2i]) -> void:
+	_ensure_scene_rig()
+	if tiles == _wave_tiles:
+		return
+	_apply_cached_tile_overlay(
+		_wave_tiles, _wave_overlay_root, tiles, _wave_overlay_mat, WAVE_Y_OFFSET, "WaveTile"
+	)
+	for marker: Node in _wave_overlay_root.get_children():
+		var sign_label: Label3D = Label3D.new()
+		sign_label.name = "WaveSign"
+		sign_label.text = "!"
+		sign_label.font_size = 150
+		sign_label.pixel_size = 0.0052
+		sign_label.outline_size = 26
+		sign_label.modulate = Color(COLOR_WAVE_OVERLAY, 1.0)
+		sign_label.outline_modulate = Color(0.05, 0.07, 0.12, 1.0)
+		sign_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sign_label.position = Vector3(0.0, WAVE_SIGN_HEIGHT, 0.0)
+		marker.add_child(sign_label)
+
+
+func get_wave_overlay_tiles() -> Array[Vector2i]:
+	return _copy_tile_array(_wave_tiles)
 
 
 func set_danger_zone_overlay(tiles: Array[Vector2i], show: bool) -> void:
@@ -862,12 +1020,12 @@ func screen_to_tile(screen_pos: Vector2) -> Vector2i:
 	return _camera.screen_to_tile(screen_pos, _average_top_y)
 
 
-func tile_to_screen_pos(tile: Vector2i) -> Vector2:
+func tile_to_screen_pos(tile: Vector2i, height: float = 0.0) -> Vector2:
 	_ensure_scene_rig()
 	var cam3d: Camera3D = _camera.get_camera()
 	if cam3d == null or not cam3d.is_inside_tree() or cam3d.get_viewport() == null:
 		return Vector2.ZERO
-	var world_pos: Vector3 = get_tile_surface_world_pos(tile)
+	var world_pos: Vector3 = get_tile_surface_world_pos(tile) + Vector3.UP * height
 	return cam3d.unproject_position(world_pos)
 
 
@@ -920,6 +1078,10 @@ func _ensure_scene_rig() -> void:
 	_terrain_target_overlay_root = Node3D.new()
 	_terrain_target_overlay_root.name = "TerrainTargetOverlay"
 	_overlays_root.add_child(_terrain_target_overlay_root)
+
+	_wave_overlay_root = Node3D.new()
+	_wave_overlay_root.name = "WaveOverlay"
+	_overlays_root.add_child(_wave_overlay_root)
 
 	_path_preview_root = Node3D.new()
 	_path_preview_root.name = "PathPreviewOverlay"
@@ -977,6 +1139,8 @@ func _setup_shared_resources() -> void:
 	_attack_overlay_mat = _create_overlay_material(COLOR_ATTACK_OVERLAY, border_tex, 4, 0.90)
 	_assist_overlay_mat = _create_overlay_material(COLOR_OVERLAY_ASSIST, border_tex, 4, 0.88)
 	_terrain_target_overlay_mat = _create_overlay_material(COLOR_TERRAIN_TARGET_OVERLAY, border_tex, 4, 0.95)
+
+	_wave_overlay_mat = _create_overlay_material(COLOR_WAVE_OVERLAY, border_tex, 2, 0.90)
 
 	_path_gold_mat = _create_path_material(COLOR_PATH_GOLD, COLOR_PATH_GOLD, 1.35)
 	_path_alt_mat = _create_path_material(COLOR_PATH_ALT, COLOR_PATH_ALT, 1.45)
@@ -1062,8 +1226,8 @@ func _setup_lighting_and_environment() -> void:
 	env.ambient_light_sky_contribution = 0.55
 	env.ambient_light_color = Color(0.84, 0.89, 0.98, 1.0)
 	env.ambient_light_energy = 0.30
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.92
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.74
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.0
 	env.adjustment_contrast = 1.04
@@ -1304,6 +1468,8 @@ func _animate_overlay_pulses() -> void:
 		_terrain_target_overlay_mat.emission_energy_multiplier = 0.80 + pulse * 0.36
 	if _danger_overlay_mat != null:
 		_danger_overlay_mat.emission_energy_multiplier = 0.55 + pulse * 0.25
+	if _wave_overlay_mat != null:
+		_wave_overlay_mat.emission_energy_multiplier = 0.70 + pulse * 0.45
 
 
 func _register_water_material_from_tile(tile_node: Node3D) -> void:
@@ -1522,7 +1688,7 @@ func _get_biome_mood(biome: String) -> Dictionary:
 				"fog_enabled": true,
 				"fog_color": Color(0.28, 0.16, 0.13, 1.0),
 				"fog_density": 0.005,
-				"exposure": 0.90,
+				"exposure": 0.72,
 				"adjust_brightness": 1.0,
 				"adjust_contrast": 1.05,
 				"adjust_saturation": 1.06,
@@ -1544,7 +1710,7 @@ func _get_biome_mood(biome: String) -> Dictionary:
 				"fog_enabled": true,
 				"fog_color": Color(0.32, 0.44, 0.58, 1.0),
 				"fog_density": 0.005,
-				"exposure": 0.84,
+				"exposure": 0.67,
 				"adjust_brightness": 1.0,
 				"adjust_contrast": 1.04,
 				"adjust_saturation": 1.08,
@@ -1566,7 +1732,7 @@ func _get_biome_mood(biome: String) -> Dictionary:
 				"fog_enabled": true,
 				"fog_color": Color(0.48, 0.36, 0.22, 1.0),
 				"fog_density": 0.004,
-				"exposure": 0.90,
+				"exposure": 0.72,
 				"adjust_brightness": 1.0,
 				"adjust_contrast": 1.04,
 				"adjust_saturation": 1.08,
@@ -1588,7 +1754,7 @@ func _get_biome_mood(biome: String) -> Dictionary:
 				"fog_enabled": true,
 				"fog_color": Color(0.38, 0.46, 0.52, 1.0),
 				"fog_density": 0.006,
-				"exposure": 0.90,
+				"exposure": 0.72,
 				"adjust_brightness": 1.0,
 				"adjust_contrast": 1.04,
 				"adjust_saturation": 1.06,
@@ -1610,7 +1776,7 @@ func _get_biome_mood(biome: String) -> Dictionary:
 				"fog_enabled": false,
 				"fog_color": Color(0.30, 0.32, 0.38, 1.0),
 				"fog_density": 0.0,
-				"exposure": 0.92,
+				"exposure": 0.74,
 				"adjust_brightness": 1.0,
 				"adjust_contrast": 1.04,
 				"adjust_saturation": 1.06,
@@ -1619,20 +1785,20 @@ func _get_biome_mood(biome: String) -> Dictionary:
 			return {
 				"sun_color": Color(0.70, 0.78, 0.96, 1.0),
 				"sun_energy": 0.76,
-				"fill_color": Color(0.38, 0.44, 0.70, 1.0),
-				"fill_energy": 0.24,
+				"fill_color": Color(0.62, 0.68, 0.90, 1.0),
+				"fill_energy": 0.42,
 				"rim_color": Color(0.68, 0.76, 1.0, 1.0),
 				"rim_energy": 0.18,
 				"sky_top": Color(0.05, 0.08, 0.16, 1.0),
 				"sky_horizon": Color(0.14, 0.18, 0.30, 1.0),
 				"ground_bottom": Color(0.03, 0.04, 0.07, 1.0),
 				"ground_horizon": Color(0.09, 0.11, 0.18, 1.0),
-				"ambient_color": Color(0.42, 0.50, 0.72, 1.0),
-				"ambient_energy": 0.24,
+				"ambient_color": Color(0.66, 0.70, 0.88, 1.0),
+				"ambient_energy": 0.50,
 				"fog_enabled": true,
 				"fog_color": Color(0.10, 0.13, 0.22, 1.0),
 				"fog_density": 0.006,
-				"exposure": 0.88,
+				"exposure": 0.70,
 				"adjust_brightness": 1.0,
 				"adjust_contrast": 1.04,
 				"adjust_saturation": 1.06,
@@ -1654,7 +1820,7 @@ func _get_biome_mood(biome: String) -> Dictionary:
 				"fog_enabled": false,
 				"fog_color": Color(0.30, 0.34, 0.40, 1.0),
 				"fog_density": 0.0,
-				"exposure": 0.92,
+				"exposure": 0.74,
 				"adjust_brightness": 1.0,
 				"adjust_contrast": 1.04,
 				"adjust_saturation": 1.06,
@@ -2164,6 +2330,10 @@ func _refresh_fog_dependent_overlays() -> void:
 		var danger_copy: Array[Vector2i] = _copy_tile_array(_danger_zone_tiles)
 		_danger_zone_visible = false
 		set_danger_zone_overlay(danger_copy, true)
+	if not _wave_tiles.is_empty():
+		var wave_copy: Array[Vector2i] = _copy_tile_array(_wave_tiles)
+		_wave_tiles.clear()
+		set_wave_overlay(wave_copy)
 
 
 func _append_fog_quad(st: SurfaceTool, center_x: float, top_y: float, center_z: float) -> void:
@@ -2301,6 +2471,10 @@ func _refresh_overlays_for_rebuilt_tile(tile_pos: Vector2i) -> void:
 		var danger_copy: Array[Vector2i] = _copy_tile_array(_danger_zone_tiles)
 		_danger_zone_visible = false
 		set_danger_zone_overlay(danger_copy, true)
+	if _wave_tiles.has(tile_pos):
+		var wave_copy: Array[Vector2i] = _copy_tile_array(_wave_tiles)
+		_wave_tiles.clear()
+		set_wave_overlay(wave_copy)
 	if _cached_path_preview.has(tile_pos):
 		var path_copy: Array[Vector2i] = _copy_tile_array(_cached_path_preview)
 		_cached_path_preview.clear()

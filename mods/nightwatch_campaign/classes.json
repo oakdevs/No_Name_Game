@@ -49,6 +49,33 @@
     ],
     "sprite_id": "class_lantern_warden"
   },
+  "rogue": {
+    "id": "rogue",
+    "name": "Rogue",
+    "movement_type": "infantry",
+    "weapon_categories": ["sword"],
+    "assist_skills": [],
+    "tags": ["infantry", "scout"],
+    "base_stats": {
+      "hp": 19,
+      "str": 6,
+      "mag": 2,
+      "dex": 10,
+      "spd": 11,
+      "lck": 7,
+      "def": 4,
+      "res": 3,
+      "mov": 6,
+      "con": 6
+    },
+    "mastery_xp": 100,
+    "class_skills": [
+      { "skill_id": "quick_exit", "unlock_job_xp": 0 },
+      { "skill_id": "side_cut", "unlock_job_xp": 100 }
+    ],
+    "sprite_id": "unit_corvin",
+    "sight_bonus": 1
+  },
   "veil_queen": {
     "id": "veil_queen",
     "name": "Veil Queen",

@@ -13,6 +13,12 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("story_cutscene_skip_semantic_mouse_and_empty", func() -> void:
 		_test_cutscene_skip_and_input(t)
 	)
+	t.run_case("story_cutscene_text_does_not_move_while_typing_and_survives_skin_change", func() -> void:
+		_test_cutscene_steady_text_and_skin(t)
+	)
+	t.run_case("story_cutscene_name_band_shows_the_side_of_the_speaker", func() -> void:
+		_test_cutscene_speaker_side(t)
+	)
 	t.run_case("battle_hud_objective_summaries_and_reinforcements", func() -> void:
 		_test_hud_objective_and_reinforcements(t)
 	)
@@ -132,7 +138,7 @@ func _test_cutscene_flow(t: TestContext) -> void:
 	t.assert_eq(screen.get_current_beat_index(), 0, "Cutscene should start on beat 0")
 	t.assert_false(screen.was_skipped(), "Freshly configured cutscene must not report skipped")
 	t.assert_true(screen.blocks_board_input, "StoryCutsceneScreen must block underlying board input")
-	t.assert_eq(screen._location_label.text, "PROLOGUE", "Location chrome should prefer opts.title")
+	t.assert_eq(screen._location_label.text, "Prologue", "Location chrome should prefer opts.title")
 	t.assert_true(screen._backdrop_fallback != null, "Procedural backdrop fallback should exist")
 
 	screen.play()
@@ -155,8 +161,8 @@ func _test_cutscene_flow(t: TestContext) -> void:
 	)
 	t.assert_lt(screen._dialogue_root.modulate.a, 0.5, "Dialogue beat should begin a fade-in from transparent")
 	t.assert_true(screen._hint_label.visible, "Control hint should be visible while playing")
-	t.assert_true(screen._hint_label.text.contains("Enter/Space"), "Hint should mention Enter/Space advance")
-	t.assert_true(screen._hint_label.text.contains("Esc skip"), "Hint should mention Esc skip")
+	t.assert_true(screen._hint_label.text.contains("Enter / Space Next"), "Hint should mention Enter/Space advance")
+	t.assert_true(screen._hint_label.text.contains("Esc Skip"), "Hint should mention Esc skip")
 	t.assert_false(screen.is_text_fully_revealed(), "Dialogue text should begin unrevealed")
 
 	# First confirm completes the typewriter reveal without leaving the beat.
@@ -173,6 +179,7 @@ func _test_cutscene_flow(t: TestContext) -> void:
 	screen.advance()
 	t.assert_eq(screen.get_current_beat_index(), 1, "Second advance should move to narration beat")
 	t.assert_true(screen._narration_root.visible, "Narration beat should show narration root")
+	screen._process(0.2)
 	t.assert_false(screen._dialogue_root.visible, "Narration beat must hide dialogue root")
 	t.assert_false(screen._title_card_root.visible, "Narration beat must hide title card root")
 	t.assert_eq(screen._beat_counter_label.text, "2 / 3", "Dialogue beat counter should update on narration beat")
@@ -185,6 +192,7 @@ func _test_cutscene_flow(t: TestContext) -> void:
 	# Title card beat.
 	t.assert_eq(screen.get_current_beat_index(), 2, "Advance should move to title card beat")
 	t.assert_true(screen._title_card_root.visible, "Title card beat should show title card root")
+	screen._process(0.2)
 	t.assert_false(screen._dialogue_root.visible, "Title card beat must hide dialogue root")
 	t.assert_false(screen._narration_root.visible, "Title card beat must hide narration root")
 	t.assert_eq(screen._title_heading_label.text, "Chapter One", "Title card heading should use beat.title")
@@ -230,11 +238,7 @@ func _test_cutscene_typewriter(t: TestContext) -> void:
 	t.assert_true(screen._portrait_fallback.visible, "Missing portrait should fall back to monogram panel")
 	t.assert_false(screen._portrait_texture.visible, "Missing portrait texture should stay hidden")
 	t.assert_eq(screen._portrait_monogram_label.text, "L", "Monogram initial should derive from speaker")
-	t.assert_gt(
-		float(screen._portrait_frame.get_index()),
-		float(screen._dialogue_panel.get_index()),
-		"Right-side portrait should be laid out after dialogue panel"
-	)
+	t.assert_gt(screen._portrait_frame.offset_left, 0.0, "A speaker on the right stands in the right half")
 	t.assert_true(screen._backdrop_fallback.visible, "Missing backdrop should fall back to procedural backdrop")
 	t.assert_false(screen._backdrop_texture.visible, "Missing backdrop texture should stay hidden")
 
@@ -369,6 +373,93 @@ func _test_cutscene_skip_and_input(t: TestContext) -> void:
 	_unmount_control(screen4)
 
 
+func _test_cutscene_steady_text_and_skin(t: TestContext) -> void:
+	var registry: DataRegistry = DataRegistry.new()
+	registry.load_all()
+	var skin_before: String = TacticalUiTheme.skin_id()
+	var screen: StoryCutsceneScreen = StoryCutsceneScreen.new()
+	_mount_control(screen, t)
+	var finishes: Array[bool] = []
+	screen.finished.connect(func(skipped: bool) -> void:
+		finishes.append(skipped)
+	)
+	var beats: Array[Dictionary] = [
+		{ "kind": "title_card", "title": "Chapter One" },
+		{
+			"kind": "dialogue",
+			"speaker": "Maren",
+			"side": "right",
+			"text": "Give me a clear shot from the bridge and the palisade goes up. After that, Thorne's knight guards the gate; crack the walls around him or slip past onto the fort.",
+		},
+	]
+	screen.configure(beats, { "title": "Prologue" })
+	screen.play()
+	screen.advance()
+	t.assert_eq(
+		screen._text_label.visible_characters_behavior,
+		TextServer.VC_CHARS_AFTER_SHAPING,
+		"Lines must be laid out in full before typing, so words do not jump to the next line"
+	)
+	screen._process(1.0)
+	var typed: int = screen._text_label.visible_characters
+	t.assert_gt(float(typed), 0.0, "Text should be typing before the skin changes")
+
+	for skin_id: String in ["manuscript", "pixel_kingdom"]:
+		var skin: Dictionary = registry.get_ui_skin(skin_id)
+		t.assert_false(skin.is_empty(), "Skin should exist: " + skin_id)
+		var child_count: int = screen.get_child_count()
+		TacticalUiTheme.apply_skin(skin)
+		t.assert_eq(screen.get_child_count(), child_count, "A rebuild must not stack up old controls: " + skin_id)
+		t.assert_eq(screen.get_current_beat_index(), 1, "Skin change must stay on the beat")
+		t.assert_true(screen.is_playing(), "Skin change must not stop playback")
+		t.assert_true(screen._dialogue_root.visible, "The dialogue should still be shown")
+		t.assert_eq(screen._speaker_label.text, "Maren", "The speaker should be kept")
+		t.assert_eq(screen._location_label.text, "Prologue", "The location should be kept")
+		t.assert_true(screen._hint_label.visible, "The hints should be kept")
+		t.assert_eq(screen._text_label.visible_characters, typed, "Typing should carry on at the same letter")
+		t.assert_false(screen.is_text_fully_revealed(), "Skin change must not complete the text")
+		t.assert_gt(screen._portrait_frame.offset_left, 0.0, "The portrait should stay on the right")
+	t.assert_true(finishes.is_empty(), "Skin change must not emit finished")
+	screen._process(10.0)
+	t.assert_true(screen.is_text_fully_revealed(), "Typing should finish after a skin change")
+	_unmount_control(screen)
+	TacticalUiTheme.apply_skin(registry.get_ui_skin(skin_before))
+
+
+func _test_cutscene_speaker_side(t: TestContext) -> void:
+	var registry: DataRegistry = DataRegistry.new()
+	registry.load_all()
+	var skin_before: String = TacticalUiTheme.skin_id()
+	var screen: StoryCutsceneScreen = StoryCutsceneScreen.new()
+	_mount_control(screen, t)
+	var beats: Array[Dictionary] = [
+		{ "kind": "dialogue", "speaker": "Ice King", "text": "Kneel." },
+		{ "kind": "dialogue", "speaker": "Captain Halen", "text": "Hold the gate." },
+		{ "kind": "dialogue", "speaker": "Eira", "text": "Never." },
+		{ "kind": "dialogue", "speaker": "A Stranger", "text": "Hm." },
+	]
+	var sides: Array[String] = ["enemy", "ally", "player", "player"]
+	screen.configure(beats, {
+		"speaker_factions": { "Ice King": "enemy", "Captain Halen": "ally", "Eira": "player" },
+	})
+	screen.play()
+	for i: int in range(beats.size()):
+		for skin_id: String in registry.get_ui_skin_ids():
+			TacticalUiTheme.apply_skin(registry.get_ui_skin(skin_id))
+			var shown: TacticalUiTheme.SkinBox = screen._nameplate_panel.get_theme_stylebox("panel") as TacticalUiTheme.SkinBox
+			var expected: TacticalUiTheme.SkinBox = TacticalUiTheme.box("band_" + sides[i])
+			var same: bool = shown != null and shown.frame.get_class() == expected.frame.get_class()
+			if same and expected.frame is StyleBoxTexture:
+				same = (shown.frame as StyleBoxTexture).texture == (expected.frame as StyleBoxTexture).texture
+			elif same and expected.frame is StyleBoxFlat:
+				same = (shown.frame as StyleBoxFlat).bg_color == (expected.frame as StyleBoxFlat).bg_color
+			t.assert_true(same, "%s should have the %s band in %s" % [beats[i]["speaker"], sides[i], skin_id])
+		screen.advance()
+		screen.advance()
+	_unmount_control(screen)
+	TacticalUiTheme.apply_skin(registry.get_ui_skin(skin_before))
+
+
 # ---------------------------------------------------------------------------
 # BattleHud Objective & Reinforcements
 # ---------------------------------------------------------------------------
@@ -407,14 +498,17 @@ func _test_hud_objective_and_reinforcements(t: TestContext) -> void:
 		var summary: Dictionary = summaries[i]
 		hud.update_objective(summary)
 		t.assert_true(hud._objective_panel.visible, "Objective panel should be visible for %s" % String(summary["type"]))
-		t.assert_eq(hud._objective_header_label.text, "OBJECTIVE", "Objective header should read OBJECTIVE")
 		t.assert_eq(hud._objective_label.text, String(summary["label"]), "Objective label should match summary.label")
-		t.assert_eq(
-			hud._objective_progress_label.text,
-			String(summary["progress"]),
-			"Objective progress should match summary.progress"
+		# "Name: value" is split into a label column and a value column.
+		t.assert_true(
+			String(summary["progress"]).ends_with(hud._objective_progress_label.text)
+			and hud._objective_progress_label.text != "",
+			"Objective progress value should come from summary.progress"
 		)
-		t.assert_true(hud._objective_progress_label.visible, "Non-empty progress should be visible")
+		t.assert_eq(
+			hud._objective_progress_row.visible,
+			String(summary["progress"]) != String(summary["label"]), "Progress should show unless it repeats the objective"
+		)
 		var expect_completed: bool = bool(summary["completed"])
 		t.assert_eq(
 			hud._objective_state_label.visible,
@@ -423,19 +517,19 @@ func _test_hud_objective_and_reinforcements(t: TestContext) -> void:
 		)
 		if expect_completed:
 			t.assert_true(
-				hud._objective_state_label.text.contains("COMPLETE"),
-				"Completed objective should show checkmark/COMPLETE state"
+				hud._objective_state_label.text.contains("Complete"),
+				"Completed objective should show the Complete state"
 			)
 			t.assert_eq(
-				hud._objective_style.border_color,
-				BattleHud.COLOR_HP_HIGH,
-				"Completed objective panel should use green completion accent"
+				hud._objective_mark.color,
+				TacticalUiTheme.HEALTH_HIGH,
+				"Completed objective should use a green completion accent"
 			)
 		else:
 			t.assert_eq(
-				hud._objective_style.border_color,
-				TacticalUiTheme.COLOR_ACCENT_GOLD,
-				"In-progress objective panel should use gold accent"
+				hud._objective_mark.color,
+				TacticalUiTheme.GOLD,
+				"In-progress objective should use a gold accent"
 			)
 
 	# Fallback labels by objective type when label is empty.
@@ -458,7 +552,7 @@ func _test_hud_objective_and_reinforcements(t: TestContext) -> void:
 			"Objective type '%s' should generate fallback label (got: '%s')" % [type_key, hud._objective_label.text]
 		)
 		t.assert_false(
-			hud._objective_progress_label.visible,
+			hud._objective_progress_row.visible,
 			"Empty progress text should hide the progress label for %s" % type_key
 		)
 		t.assert_false(hud._objective_state_label.visible, "Incomplete fallback should hide completion badge")
@@ -489,23 +583,26 @@ func _test_hud_objective_and_reinforcements(t: TestContext) -> void:
 	t.assert_true(hud._reinforcements_panel.visible, "Reinforcements banner should become visible")
 	t.assert_eq(
 		hud._reinforcements_label.text,
-		"REINFORCEMENTS ARRIVED!",
+		"Reinforcements have arrived",
 		"Default reinforcements banner text should match"
 	)
 	hud.show_reinforcements_banner("REINFORCEMENTS: NORTH GATE!")
 	t.assert_true(hud._reinforcements_panel.visible, "Custom reinforcements banner should stay visible")
 	t.assert_eq(
 		hud._reinforcements_label.text,
-		"REINFORCEMENTS: NORTH GATE!",
-		"Reinforcements banner should display custom text"
+		"Reinforcements: north gate!",
+		"Reinforcements banner should display custom text in sentence case"
 	)
+	hud.show_reinforcements_banner("REINFORCEMENTS — ENEMY (2)")
+	t.assert_eq(hud._reinforcements_label.text, "2 enemies have arrived", "Arrival should read as a sentence")
 	hud.show_phase_banner("enemy", 3)
 	t.assert_true(hud._phase_banner_panel.visible, "Phase banner should still work alongside reinforcements")
 	t.assert_true(hud._reinforcements_panel.visible, "Reinforcements banner should coexist with phase banner")
-	t.assert_lt(
-		hud._reinforcements_panel.anchor_top,
-		0.5,
-		"Reinforcements banner should be positioned above the centered phase banner"
+	t.assert_eq(hud._phase_banner_panel.anchor_top, 0.0, "Phase banner should sit at the top, off the middle of the board")
+	t.assert_gte(
+		hud._phase_banner_panel.offset_top,
+		hud._reinforcements_panel.offset_top + hud._reinforcements_panel.get_combined_minimum_size().y,
+		"Phase banner should not cover the reinforcements banner"
 	)
 	if hud._reinforcements_tween != null and hud._reinforcements_tween.is_valid():
 		hud._reinforcements_tween.kill()
@@ -550,8 +647,8 @@ func _test_hud_wave_telegraph_replay_banner_and_torch(t: TestContext) -> void:
 	hud.update_reinforcement_telegraph([single_wave] as Array[Dictionary])
 	t.assert_eq(
 		hud.get_reinforcement_telegraph_text(),
-		"Next Wave: Turn 2 Enemy (2)",
-		"Single wave telegraph should format turn, phase and count"
+		"2 enemies arrive after turn 2.",
+		"Single wave telegraph should read as a sentence with count and turn"
 	)
 	t.assert_true(
 		hud._objective_telegraph_label.visible,
@@ -559,7 +656,7 @@ func _test_hud_wave_telegraph_replay_banner_and_torch(t: TestContext) -> void:
 	)
 	t.assert_eq(
 		hud._objective_telegraph_label.text,
-		"Next Wave: Turn 2 Enemy (2)",
+		"2 enemies arrive after turn 2.",
 		"Telegraph label text should match getter"
 	)
 
@@ -587,13 +684,20 @@ func _test_hud_wave_telegraph_replay_banner_and_torch(t: TestContext) -> void:
 	hud.update_reinforcement_telegraph(waves)
 	t.assert_eq(
 		hud.get_reinforcement_telegraph_text(),
-		"Next Wave: Turn 2 Enemy (2) +2 more",
-		"Multiple waves telegraph should show soonest wave plus remaining count"
+		"2 enemies arrive after turn 2, more after turn 3.",
+		"Multiple waves telegraph should show the soonest wave and when more come"
 	)
 	t.assert_eq(
 		hud._objective_telegraph_label.text,
 		hud.get_reinforcement_telegraph_text(),
 		"Label should track multi-wave telegraph text"
+	)
+	hud.update_turn_info(2, "player", 3, 2, true, false, 0)
+	hud.update_reinforcement_telegraph([single_wave] as Array[Dictionary])
+	t.assert_eq(
+		hud.get_reinforcement_telegraph_text(),
+		"2 enemies arrive after this turn.",
+		"A wave of the current turn comes when the player ends it"
 	)
 	hud.update_reinforcement_telegraph([] as Array[Dictionary])
 	t.assert_eq(hud.get_reinforcement_telegraph_text(), "", "Telegraph should clear again on empty update")
@@ -671,7 +775,7 @@ func _test_unit_inspect_sight_and_torch(t: TestContext) -> void:
 	panel.configure(unit, registry, false)
 	t.assert_not_null(panel._sight_badge_label, "Inspect panel should build a sight badge")
 	t.assert_true(panel._sight_row.visible, "Sight row should be visible while inspecting a unit")
-	t.assert_eq(panel.get_sight_badge_text(), "SIGHT 5", "Vanguard base sight should be ruleset default 5")
+	t.assert_eq(panel.get_sight_badge_text(), "Sight 5", "Vanguard base sight should be ruleset default 5")
 	t.assert_eq(
 		panel._derived_stats_row.get_child_count(),
 		UnitInspectPanel.DERIVED_STAT_KEYS.size(),
@@ -680,33 +784,28 @@ func _test_unit_inspect_sight_and_torch(t: TestContext) -> void:
 
 	unit.active_class_id = "cavalier"
 	panel.configure(unit, registry, false)
-	t.assert_eq(panel.get_sight_badge_text(), "SIGHT +1", "Cavalier sight_bonus should show SIGHT +1")
+	t.assert_eq(panel.get_sight_badge_text(), "Sight +1", "Cavalier sight_bonus should show Sight +1")
 	t.assert_eq(panel._sight_detail_label.text, "(Total 6 tiles)", "Sight detail should show total tiles")
 
 	unit.add_status("torch", 3, 3)
 	panel.configure(unit, registry, false)
-	t.assert_eq(panel.get_sight_badge_text(), "SIGHT +4", "Class + torch bonuses should total SIGHT +4")
+	t.assert_eq(panel.get_sight_badge_text(), "Sight +4", "Class + torch bonuses should total Sight +4")
 	t.assert_eq(panel._sight_detail_label.text, "(Total 9 tiles)", "Sight detail should include torch bonus")
 	t.assert_true(panel._status_effects_flow.visible, "Torch status should show in inspect status row")
 	if panel._status_effects_flow.get_child_count() > 0:
-		var badge: PanelContainer = panel._status_effects_flow.get_child(0) as PanelContainer
+		var badge: Control = panel._status_effects_flow.get_child(0) as Control
 		var badge_texts: Array[String] = []
 		_collect_label_texts(badge, badge_texts)
 		t.assert_true(badge_texts.has("Torch (3t)"), "Inspect torch badge should use full Torch label")
-		if badge != null:
-			var badge_style: StyleBoxFlat = badge.get_theme_stylebox("panel") as StyleBoxFlat
-			t.assert_not_null(badge_style, "Torch badge should have stylebox")
-			if badge_style != null:
-				t.assert_eq(
-					badge_style.border_color,
-					Color("#ffbe42"),
-					"Inspect torch badge should use warm gold accent"
-				)
+		var badge_mark: ColorRect = badge.get_child(0) as ColorRect
+		t.assert_not_null(badge_mark, "Torch badge should have a colour mark")
+		if badge_mark != null:
+			t.assert_eq(badge_mark.color, TacticalUiTheme.TORCHLIGHT, "Inspect torch badge should use warm gold accent")
 
 	unit.clear_statuses()
 	panel.configure(null, registry, false)
 	t.assert_false(panel._sight_row.visible, "Empty inspect state should hide sight row")
-	t.assert_eq(panel.get_sight_badge_text(), "SIGHT --", "Empty inspect state should reset sight badge")
+	t.assert_eq(panel.get_sight_badge_text(), "Sight --", "Empty inspect state should reset sight badge")
 
 	_unmount_control(panel)
 
@@ -719,67 +818,26 @@ func _test_hud_mouse_blocking_and_layout(t: TestContext) -> void:
 	var hud: BattleHud = BattleHud.new()
 	_mount_control(hud, t)
 
-	# Docked HUD panels over the 3D board must STOP mouse events so clicks do not
-	# fall through to select/confirm board tiles behind the HUD.
-	t.assert_eq(
-		hud._unit_card_panel.mouse_filter,
-		Control.MOUSE_FILTER_STOP,
-		"Unit card must block clicks from reaching the board behind it"
-	)
-	t.assert_eq(
-		hud._terrain_card_panel.mouse_filter,
-		Control.MOUSE_FILTER_STOP,
-		"Terrain card must block clicks from reaching the board behind it"
-	)
-	t.assert_eq(
-		hud._hints_panel.mouse_filter,
-		Control.MOUSE_FILTER_STOP,
-		"Hints panel must block clicks from reaching the board behind it"
-	)
-	t.assert_eq(
-		hud._objective_panel.mouse_filter,
-		Control.MOUSE_FILTER_STOP,
-		"Objective panel must block accidental clicks from reaching the board"
-	)
-	t.assert_eq(
-		hud._turn_panel.mouse_filter,
-		Control.MOUSE_FILTER_STOP,
-		"Turn panel should remain click-blocking"
-	)
-	t.assert_eq(
-		hud._minimap_panel.mouse_filter,
-		Control.MOUSE_FILTER_STOP,
-		"Minimap panel should remain click-blocking"
-	)
-	# Inner display content remains IGNORE so the docked card panel itself owns blocking.
-	t.assert_eq(
-		hud._unit_hp_bar.mouse_filter,
-		Control.MOUSE_FILTER_IGNORE,
-		"Unit card inner widgets should stay click-through to the card panel"
-	)
-	t.assert_eq(
-		hud._terrain_bonus_label.mouse_filter,
-		Control.MOUSE_FILTER_IGNORE,
-		"Terrain card inner labels should stay click-through to the card panel"
-	)
-	t.assert_eq(
-		hud._hints_label.mouse_filter,
-		Control.MOUSE_FILTER_IGNORE,
-		"Hints label should stay click-through to the hints panel"
-	)
+	# Information panels let clicks through to the board; only controls catch the mouse.
+	for info: Control in [
+		hud._turn_panel, hud._objective_panel, hud._unit_card_panel, hud._terrain_card_panel,
+		hud._hints_panel, hud._minimap_panel,
+	] as Array[Control]:
+		t.assert_eq(info.mouse_filter, Control.MOUSE_FILTER_IGNORE, "%s must let clicks reach the board" % info.name)
+		for child: Node in info.find_children("*", "Label", true, false):
+			t.assert_eq(
+				(child as Label).mouse_filter, Control.MOUSE_FILTER_IGNORE, "Text in %s must not catch clicks" % info.name
+			)
+	for control: Control in [hud._end_turn_btn, hud._minimap_canvas, hud._rotate_left_btn, hud._inspect_btn] as Array[Control]:
+		t.assert_ne(control.mouse_filter, Control.MOUSE_FILTER_IGNORE, "HUD controls must catch their clicks")
 
-	# Hints bar is width-constrained and wraps so long rebound key names cannot
-	# collide with the bottom-left unit card or bottom-right terrain card.
+	# The hints keep to the space between the columns, so that long rebound key names
+	# cannot collide with the unit card or the terrain card.
 	var hints_width: float = hud._hints_panel.offset_right - hud._hints_panel.offset_left
 	t.assert_lte(
 		hints_width,
-		BattleHud.HINTS_MAX_WIDTH + 0.01,
-		"Hints panel width should be constrained to HINTS_MAX_WIDTH"
-	)
-	t.assert_eq(
-		hud._hints_label.autowrap_mode,
-		TextServer.AUTOWRAP_WORD_SMART,
-		"Hints label should wrap long control hints"
+		hud._center_width() + 0.01,
+		"The hints should fit between the columns"
 	)
 	t.assert_true(
 		hud._hints_panel.offset_left < 0.0 and hud._hints_panel.offset_right > 0.0,
@@ -793,11 +851,11 @@ func _test_hud_mouse_blocking_and_layout(t: TestContext) -> void:
 	cfg.set_primary_binding("rollback", { "type": "key", "code": int(KEY_HOME) })
 	cfg.set_primary_binding("pause", { "type": "key", "code": int(KEY_END) })
 	hud.update_control_hints(cfg, InputRouter.DEVICE_MOUSE)
-	t.assert_gt(float(hud._hints_label.text.length()), 40.0, "Long rebound key hints should populate")
-	t.assert_eq(
-		hud._hints_label.autowrap_mode,
-		TextServer.AUTOWRAP_WORD_SMART,
-		"Long rebound key hints should remain wrapped"
+	t.assert_eq(hud._hints_flow.get_child_count(), 3, "Every key hint should be listed")
+	t.assert_lte(
+		hud._hints_panel.offset_right - hud._hints_panel.offset_left,
+		hud._center_width() + 0.01,
+		"Long rebound keys should drop the last hints instead of widening the bar"
 	)
 
 	# 1280x720 clearance checks (dock geometry is deterministic from offsets/min sizes).
@@ -806,9 +864,9 @@ func _test_hud_mouse_blocking_and_layout(t: TestContext) -> void:
 	var hints_left: float = view_w * 0.5 + hud._hints_panel.offset_left
 	var hints_right: float = view_w * 0.5 + hud._hints_panel.offset_right
 	var unit_left: float = hud._unit_card_panel.offset_left
-	var unit_right: float = hud._unit_card_panel.offset_left + maxf(hud._unit_card_panel.custom_minimum_size.x, 304.0)
+	var unit_right: float = hud._unit_card_panel.offset_left + hud._unit_card_panel.custom_minimum_size.x
 	var terrain_right: float = view_w + hud._terrain_card_panel.offset_right
-	var terrain_left: float = terrain_right - maxf(hud._terrain_card_panel.custom_minimum_size.x, 236.0)
+	var terrain_left: float = terrain_right - hud._terrain_card_panel.custom_minimum_size.x
 	t.assert_gte(hints_left, unit_right + 8.0, "Hints bar should keep clear of the unit card at 1280x720")
 	t.assert_lte(hints_right, terrain_left - 8.0, "Hints bar should keep clear of the terrain card at 1280x720")
 	t.assert_lte(hints_right, view_w, "Hints bar should stay on-screen at 1280x720")
@@ -818,7 +876,7 @@ func _test_hud_mouse_blocking_and_layout(t: TestContext) -> void:
 	# horizontally separated on opposite sides, and cards sit at the bottom corners.
 	t.assert_gt(
 		hud._objective_panel.offset_top,
-		hud._turn_panel.offset_top + 60.0,
+		hud._turn_panel.offset_top + hud._turn_panel.get_combined_minimum_size().y,
 		"Objective panel should be positioned below the turn panel"
 	)
 	var objective_right: float = hud._objective_panel.offset_left + maxf(hud._objective_panel.custom_minimum_size.x, 286.0)
@@ -848,47 +906,32 @@ func _test_hud_result_rank_and_fog_minimap(t: TestContext) -> void:
 	# Legacy 2-arg show_battle_result remains compatible and hides optional rank/detail.
 	hud.show_battle_result(true, "All enemies routed.")
 	t.assert_true(hud._result_overlay.visible, "Result overlay should become visible")
-	t.assert_eq(hud._result_title_label.text, "VICTORY", "Victory result title")
+	t.assert_eq(hud._result_title_label.text, "Victory", "Victory result title")
 	t.assert_eq(hud._result_summary_label.text, "All enemies routed.", "Legacy summary text preserved")
 	t.assert_false(hud._result_rank_panel.visible, "Rank badge must hide when rank arg is empty")
-	t.assert_false(hud._result_detail_label.visible, "Detail line must hide when detail arg is empty")
+	t.assert_false(hud._result_facts.visible, "Facts must hide when detail arg is empty")
 	hud.hide_battle_result()
 	t.assert_false(hud._result_overlay.visible, "hide_battle_result should hide overlay")
 	t.assert_eq(hud._result_overlay.mouse_filter, Control.MOUSE_FILTER_IGNORE, "Hidden overlay must not block input")
 
-	# Rank badge + detail line with color-coded rank styling.
+	# Rank and the facts of the battle.
 	hud.show_battle_result(false, "Your forces fell on the field.", "B", "Turns: 9 · Survivors: 2")
-	t.assert_eq(hud._result_title_label.text, "DEFEAT", "Defeat result title")
+	t.assert_eq(hud._result_title_label.text, "Defeat", "Defeat result title")
 	t.assert_true(hud._result_rank_panel.visible, "Rank badge should show when rank is supplied")
 	t.assert_eq(hud._result_rank_label.text, "B", "Rank badge label should show rank letter")
+	t.assert_true(hud._result_facts.visible, "Facts should show when detail is supplied")
 	t.assert_eq(
-		hud._result_rank_style.border_color,
-		BattleHud.get_rank_color("B"),
-		"Rank badge border should use rank-specific color"
+		hud.get_result_facts(),
+		[PackedStringArray(["Turns", "9"]), PackedStringArray(["Survivors", "2"])] as Array[PackedStringArray],
+		"Detail text should be split into label/value rows"
 	)
-	t.assert_true(hud._result_detail_label.visible, "Detail line should show when detail is supplied")
-	t.assert_eq(
-		hud._result_detail_label.text,
-		"Turns: 9 · Survivors: 2",
-		"Detail line should preserve supplied detail text"
-	)
-	var rank_colors: Dictionary = {}
-	for rank_letter: String in ["S", "A", "B", "C"]:
-		var rank_col: Color = BattleHud.get_rank_color(rank_letter)
-		t.assert_false(rank_colors.has(rank_col), "Rank colors should be distinct for S/A/B/C")
-		rank_colors[rank_col] = rank_letter
 
 	hud.show_battle_result(true, "Routed the enemy.", "S", "")
 	t.assert_eq(hud._result_rank_label.text, "S", "S rank shown")
-	t.assert_eq(
-		hud._result_rank_style.border_color,
-		BattleHud.get_rank_color("S"),
-		"S rank badge uses gold S color"
-	)
-	t.assert_false(hud._result_detail_label.visible, "Empty detail hides detail line")
+	t.assert_false(hud._result_facts.visible, "Empty detail hides the facts")
 	hud.show_battle_result(true, "Routed the enemy.")
 	t.assert_false(hud._result_rank_panel.visible, "Rank badge should hide again on 2-arg call")
-	t.assert_false(hud._result_detail_label.visible, "Detail line should hide again on 2-arg call")
+	t.assert_false(hud._result_facts.visible, "Facts should hide again on 2-arg call")
 	hud.hide_battle_result()
 
 	# Minimap fog of war behavior.
@@ -910,11 +953,9 @@ func _test_hud_result_rank_and_fog_minimap(t: TestContext) -> void:
 	var all_living: Array[UnitInstance] = state.get_all_units(true)
 	var canvas: BattleHud._MinimapCanvas = hud._minimap_canvas
 	var cursor_tile: Vector2i = Vector2i(1, 1)
-	var expected_title: String = "MAP %d×%d" % [state.grid.width, state.grid.height]
 
 	# Legacy 2-arg call: no fog overlay, all living unit markers rendered.
 	hud.update_minimap(state, cursor_tile)
-	t.assert_eq(hud._minimap_title_label.text, expected_title, "Legacy minimap title unchanged")
 	t.assert_false(canvas._fog_enabled, "Legacy 2-arg update_minimap keeps fog disabled")
 	t.assert_null(canvas._fog_texture, "Legacy 2-arg call should not create fog overlay texture")
 	t.assert_eq(canvas._fog_rebuild_count, 0, "Legacy 2-arg call should not build fog overlay")
@@ -1025,8 +1066,7 @@ func _test_hud_result_rank_and_fog_minimap(t: TestContext) -> void:
 		"completed": false,
 	}, true)
 	t.assert_true(hud._objective_fog_label.visible, "Fog tag should show when fog_enabled arg is true")
-	t.assert_eq(hud._objective_fog_label.text, "FOG OF WAR", "Objective fog tag text")
-	t.assert_eq(hud._objective_header_label.text, "OBJECTIVE", "Objective header remains unchanged")
+	t.assert_eq(hud._objective_fog_label.text, "Fog", "Objective fog tag text")
 	hud.update_objective({
 		"type": "rout",
 		"label": "Rout all enemy forces",
@@ -1086,20 +1126,20 @@ func _test_pause_settings_expansion(t: TestContext) -> void:
 	t.assert_true(menu.is_cutscenes_enabled(), "is_cutscenes_enabled default")
 	t.assert_true(menu.is_music_enabled(), "is_music_enabled default")
 	t.assert_eq(menu.get_animation_speed(), 1.0, "get_animation_speed default")
-	t.assert_eq(menu._combat_anim_btn.text, "Combat Animations: ON", "Existing combat animation toggle label preserved")
-	t.assert_eq(menu._sfx_mute_btn.text, "Sound FX: ON", "Existing SFX toggle label preserved")
-	t.assert_eq(menu._difficulty_btn.text, "Difficulty: Normal", "Difficulty button default label")
-	t.assert_eq(menu._cutscenes_btn.text, "Cutscenes: ON", "Cutscenes button default label")
-	t.assert_eq(menu._music_btn.text, "Music: ON", "Music button default label")
-	t.assert_eq(menu._anim_speed_btn.text, "Animation Speed: 1.0x", "Animation speed button default label")
+	t.assert_eq(_shown_setting(menu._combat_anim_btn), "Combat animations: On", "Existing combat animation toggle label preserved")
+	t.assert_eq(_shown_setting(menu._sfx_mute_btn), "Sound FX: On", "Existing SFX toggle label preserved")
+	t.assert_eq(_shown_setting(menu._difficulty_btn), "Difficulty: Normal", "Difficulty button default label")
+	t.assert_eq(_shown_setting(menu._cutscenes_btn), "Cutscenes: On", "Cutscenes button default label")
+	t.assert_eq(_shown_setting(menu._music_btn), "Music: On", "Music button default label")
+	t.assert_eq(_shown_setting(menu._anim_speed_btn), "Animation speed: 1.0x", "Animation speed button default label")
 
 	# Difficulty cycles Story / Normal / Trial and emits on change.
 	menu._difficulty_btn.pressed.emit()
 	t.assert_eq(menu._difficulty_id, "trial", "Difficulty cycle normal -> trial")
-	t.assert_eq(menu._difficulty_btn.text, "Difficulty: Trial", "Difficulty button text updates to Trial")
+	t.assert_eq(_shown_setting(menu._difficulty_btn), "Difficulty: Trial", "Difficulty button text updates to Trial")
 	menu._difficulty_btn.pressed.emit()
 	t.assert_eq(menu._difficulty_id, "story", "Difficulty cycle trial -> story")
-	t.assert_eq(menu._difficulty_btn.text, "Difficulty: Story", "Difficulty button text updates to Story")
+	t.assert_eq(_shown_setting(menu._difficulty_btn), "Difficulty: Story", "Difficulty button text updates to Story")
 	menu._difficulty_btn.pressed.emit()
 	t.assert_eq(menu._difficulty_id, "normal", "Difficulty cycle story -> normal")
 	t.assert_eq(difficulty_events.size(), 3, "difficulty_changed should emit per cycle press")
@@ -1112,50 +1152,50 @@ func _test_pause_settings_expansion(t: TestContext) -> void:
 	# Setters update state/text without emitting change signals; invalid difficulty falls back to normal.
 	menu.set_difficulty_id("story")
 	t.assert_eq(menu._difficulty_id, "story", "set_difficulty_id updates state")
-	t.assert_eq(menu._difficulty_btn.text, "Difficulty: Story", "set_difficulty_id updates button text")
+	t.assert_eq(_shown_setting(menu._difficulty_btn), "Difficulty: Story", "set_difficulty_id updates button text")
 	menu.set_difficulty_id("unknown_difficulty")
 	t.assert_eq(menu._difficulty_id, "normal", "Unknown difficulty setter falls back to normal")
-	t.assert_eq(menu._difficulty_btn.text, "Difficulty: Normal", "Fallback difficulty updates button text")
+	t.assert_eq(_shown_setting(menu._difficulty_btn), "Difficulty: Normal", "Fallback difficulty updates button text")
 	t.assert_eq(difficulty_events.size(), 3, "Setters must not emit difficulty_changed")
 
 	# Cutscene toggle + setter.
 	menu._cutscenes_btn.pressed.emit()
 	t.assert_false(menu._cutscenes_enabled, "Cutscene press toggles OFF")
-	t.assert_eq(menu._cutscenes_btn.text, "Cutscenes: OFF", "Cutscenes button text updates OFF")
+	t.assert_eq(_shown_setting(menu._cutscenes_btn), "Cutscenes: Off", "Cutscenes button text updates OFF")
 	menu._cutscenes_btn.pressed.emit()
 	t.assert_true(menu._cutscenes_enabled, "Cutscene press toggles ON")
-	t.assert_eq(menu._cutscenes_btn.text, "Cutscenes: ON", "Cutscenes button text updates ON")
+	t.assert_eq(_shown_setting(menu._cutscenes_btn), "Cutscenes: On", "Cutscenes button text updates ON")
 	t.assert_eq(cutscene_events.size(), 2, "cutscene_enabled_toggled emits per press")
 	if cutscene_events.size() == 2:
 		t.assert_false(cutscene_events[0], "Cutscene signal emitted false first")
 		t.assert_true(cutscene_events[1], "Cutscene signal emitted true second")
 	menu.set_cutscenes_enabled(false)
 	t.assert_false(menu._cutscenes_enabled, "set_cutscenes_enabled updates state")
-	t.assert_eq(menu._cutscenes_btn.text, "Cutscenes: OFF", "set_cutscenes_enabled updates button text")
+	t.assert_eq(_shown_setting(menu._cutscenes_btn), "Cutscenes: Off", "set_cutscenes_enabled updates button text")
 	t.assert_eq(cutscene_events.size(), 2, "set_cutscenes_enabled must not emit signal")
 	menu.set_cutscenes_enabled(true)
 
 	# Music toggle + setter.
 	menu._music_btn.pressed.emit()
 	t.assert_false(menu._music_enabled, "Music press toggles OFF")
-	t.assert_eq(menu._music_btn.text, "Music: OFF", "Music button text updates OFF")
+	t.assert_eq(_shown_setting(menu._music_btn), "Music: Off", "Music button text updates OFF")
 	menu._music_btn.pressed.emit()
 	t.assert_true(menu._music_enabled, "Music press toggles ON")
-	t.assert_eq(menu._music_btn.text, "Music: ON", "Music button text updates ON")
+	t.assert_eq(_shown_setting(menu._music_btn), "Music: On", "Music button text updates ON")
 	t.assert_eq(music_events.size(), 2, "music_enabled_toggled emits per press")
 	if music_events.size() == 2:
 		t.assert_false(music_events[0], "Music signal emitted false first")
 		t.assert_true(music_events[1], "Music signal emitted true second")
 	menu.set_music_enabled(false)
 	t.assert_false(menu._music_enabled, "set_music_enabled updates state")
-	t.assert_eq(menu._music_btn.text, "Music: OFF", "set_music_enabled updates button text")
+	t.assert_eq(_shown_setting(menu._music_btn), "Music: Off", "set_music_enabled updates button text")
 	t.assert_eq(music_events.size(), 2, "set_music_enabled must not emit signal")
 	menu.set_music_enabled(true)
 
 	# Animation speed cycle 0.5x / 1.0x / 1.5x / 2.0x + nearest-step setter.
 	menu._anim_speed_btn.pressed.emit()
 	t.assert_eq(menu._animation_speed, 1.5, "Speed cycle 1.0 -> 1.5")
-	t.assert_eq(menu._anim_speed_btn.text, "Animation Speed: 1.5x", "Speed button updates 1.5x")
+	t.assert_eq(_shown_setting(menu._anim_speed_btn), "Animation speed: 1.5x", "Speed button updates 1.5x")
 	menu._anim_speed_btn.pressed.emit()
 	t.assert_eq(menu._animation_speed, 2.0, "Speed cycle 1.5 -> 2.0")
 	menu._anim_speed_btn.pressed.emit()
@@ -1171,7 +1211,7 @@ func _test_pause_settings_expansion(t: TestContext) -> void:
 	t.assert_true(menu._status_label.text.to_lower().contains("animation speed"), "Status text updates on speed change")
 	menu.set_animation_speed(0.74)
 	t.assert_eq(menu._animation_speed, 0.5, "set_animation_speed snaps 0.74 to nearest 0.5")
-	t.assert_eq(menu._anim_speed_btn.text, "Animation Speed: 0.5x", "Speed button shows 0.5x")
+	t.assert_eq(_shown_setting(menu._anim_speed_btn), "Animation speed: 0.5x", "Speed button shows 0.5x")
 	menu.set_animation_speed(0.76)
 	t.assert_eq(menu._animation_speed, 1.0, "set_animation_speed snaps 0.76 to nearest 1.0")
 	menu.set_animation_speed(1.3)
@@ -1194,22 +1234,8 @@ func _test_pause_settings_expansion(t: TestContext) -> void:
 		menu._anim_speed_btn,
 	]:
 		t.assert_not_null(settings_btn, "Settings button should exist")
-		t.assert_true(menu._focus_ring.has(settings_btn), "Focus ring should include settings button '%s'" % settings_btn.text)
+		t.assert_true(menu._focus_ring.has(settings_btn), "Focus ring should include settings button '%s'" % _shown_setting(settings_btn))
 
-	# Layout: HFlowContainer wraps 6 toggle buttons cleanly inside panel at 1280x720.
-	t.assert_true(menu._settings_flow is HFlowContainer, "Settings should use a wrapping HFlowContainer")
-	t.assert_eq(menu._settings_flow.get_child_count(), 6, "Settings flow should contain 6 setting buttons")
-	var max_button_width: float = 0.0
-	for child: Node in menu._settings_flow.get_children():
-		var btn: Button = child as Button
-		if btn != null:
-			max_button_width = maxf(max_button_width, btn.custom_minimum_size.x)
-	t.assert_lte(max_button_width, 215.0, "Settings buttons should stay compact")
-	t.assert_lte(
-		max_button_width * 3.0 + 16.0,
-		720.0,
-		"Three compact settings buttons per row should fit the 780px settings panel"
-	)
 	var panel_min: Vector2 = menu._panel.get_combined_minimum_size()
 	t.assert_lte(panel_min.x, 1280.0 - 48.0, "Expanded pause/settings panel should fit 1280 width")
 	t.assert_lte(panel_min.y, 720.0 - 48.0, "Expanded pause/settings panel should fit 720 height")
@@ -1361,7 +1387,7 @@ func _test_combat_cinematic(t: TestContext) -> void:
 	t.assert_false(screen._versus_layer.visible, "Headless versus intro should finish/hide promptly")
 	screen._play_finishing_beat(events, state, null)
 	t.assert_true(screen._outro_layer.visible, "Lethal finishing beat should present outro overlay")
-	t.assert_eq(screen._outro_label.text, "VICTORY", "Player defeating enemy should present VICTORY outro")
+	t.assert_true(screen._outro_label.text.ends_with(" defeated"), "A kill names the fallen enemy, not VICTORY")
 	screen._hide_outro_overlay()
 	screen.request_skip()
 
@@ -1437,11 +1463,6 @@ func _test_title_backdrop(t: TestContext) -> void:
 	# Mission briefing panel exists and degrades gracefully with registry == null.
 	t.assert_not_null(title._briefing_panel, "TitleScreen should build the mission briefing panel")
 	t.assert_not_null(title._briefing_header_label, "Briefing header label should exist")
-	t.assert_eq(
-		title._briefing_header_label.text,
-		"MISSION BRIEFING",
-		"Briefing panel header should read MISSION BRIEFING"
-	)
 	t.assert_true(
 		title._briefing_objective_label.text.contains("unavailable")
 		or title._briefing_objective_label.text.contains("No mission"),
@@ -1512,7 +1533,7 @@ func _test_title_mission_briefing(t: TestContext) -> void:
 	title.configure(reg)
 
 	t.assert_not_null(title._briefing_panel, "TitleScreen should build the mission briefing panel")
-	t.assert_eq(title._briefing_header_label.text, "MISSION BRIEFING", "Briefing header should be present")
+	t.assert_eq(title._briefing_header_label.text, "Border Crossing", "Briefing should be headed by the map name")
 	t.assert_eq(title.get_selected_map_id(), "demo_skirmish", "TitleScreen should default to demo_skirmish")
 
 	# Layout bounds: fixed compact width, wrapped labels, total columns fit inside 1280x720 margins.
@@ -1532,7 +1553,6 @@ func _test_title_mission_briefing(t: TestContext) -> void:
 		title._briefing_threat_label,
 		title._briefing_commander_label,
 		title._briefing_reinforcements_label,
-		title._briefing_cutscene_label,
 	]
 	for lbl: Label in briefing_labels:
 		t.assert_not_null(lbl, "Briefing line labels should be built")
@@ -1543,7 +1563,7 @@ func _test_title_mission_briefing(t: TestContext) -> void:
 		)
 		t.assert_lte(
 			lbl.custom_minimum_size.x,
-			TitleScreen.BRIEFING_TEXT_WIDTH + 0.01,
+			TitleScreen.BRIEFING_PANEL_WIDTH + 0.01,
 			"Briefing label width should stay within the panel text column"
 		)
 	# 460+ menu column + 14px gap + 380px briefing column fits 1280px with 36px margins.
@@ -1560,33 +1580,16 @@ func _test_title_mission_briefing(t: TestContext) -> void:
 		var rout_player: int = _count_map_spawns_for_test(rout_def, "player")
 		var rout_ally: int = _count_map_spawns_for_test(rout_def, "ally")
 		var rout_enemy: int = _count_map_spawns_for_test(rout_def, "enemy")
-		t.assert_eq(title._briefing_type_tag_label.text, "ROUT", "Rout map should show ROUT type tag")
 		t.assert_eq(
 			title._briefing_objective_label.text,
 			String(rout_def.objective.get("label", "Rout all enemy forces")),
 			"Rout map should show objective.label"
 		)
-		t.assert_true(
-			title._briefing_forces_label.text.contains("Player: %d" % rout_player)
-			and title._briefing_forces_label.text.contains("Allied: %d" % rout_ally)
-			and title._briefing_forces_label.text.contains("Enemy: %d" % rout_enemy),
-			"Rout force summary should count player/allied/enemy spawns (got: '%s')" % title._briefing_forces_label.text
-		)
-		t.assert_true(
-			title._briefing_threat_label.text.contains("%d total" % rout_enemy),
-			"Rout threat should total initial enemies with no reinforcements (got: '%s')" % title._briefing_threat_label.text
-		)
+		t.assert_eq(title._briefing_forces_label.text, str(rout_player), "Rout briefing should count your units")
+		t.assert_eq(title._briefing_allies_label.visible, rout_ally > 0, "Allies are listed only when there are some")
+		t.assert_eq(title._briefing_threat_label.text, str(rout_enemy), "Rout briefing should count the enemies")
 		t.assert_false(title._briefing_commander_label.visible, "Rout map should hide commander line")
-		t.assert_eq(
-			title._briefing_reinforcements_label.text,
-			"No reinforcements reported",
-			"Rout map with no waves should report none"
-		)
-		t.assert_true(
-			title._briefing_cutscene_label.text.contains(str(rout_def.intro_cutscene.size()))
-			and title._briefing_cutscene_label.text.contains("cutscene"),
-			"Rout briefing note should mention cutscene beats (got: '%s')" % title._briefing_cutscene_label.text
-		)
+		t.assert_false(title._briefing_reinforcements_label.visible, "A map without waves should have no arrival row")
 
 	# 2. Defeat boss map (ember_vale): boss name resolved via registry character (Captain Vael), 1 wave.
 	if _select_title_map(t, title, "ember_vale"):
@@ -1596,7 +1599,6 @@ func _test_title_mission_briefing(t: TestContext) -> void:
 			var boss_player: int = _count_map_spawns_for_test(boss_def, "player")
 			var boss_enemy: int = _count_map_spawns_for_test(boss_def, "enemy")
 			var boss_reinf_enemy: int = _count_enemy_reinforcements_for_test(boss_def)
-			t.assert_eq(title._briefing_type_tag_label.text, "DEFEAT BOSS", "Boss map should show DEFEAT BOSS tag")
 			t.assert_eq(
 				title._briefing_objective_label.text,
 				String(boss_def.objective.get("label", "")),
@@ -1611,21 +1613,15 @@ func _test_title_mission_briefing(t: TestContext) -> void:
 				"Commander line should resolve boss display name from registry character (got: '%s')" % title._briefing_commander_label.text
 			)
 			t.assert_true(
-				title._briefing_reinforcements_label.text.contains("Reinforcements:")
-				and title._briefing_reinforcements_label.text.contains("Turn 3 (enemy)"),
-				"Boss map should telegraph reinforcement wave turn/phase (got: '%s')" % title._briefing_reinforcements_label.text
+				title._briefing_reinforcements_label.text.contains("Turn 3"),
+				"Boss map should say when reinforcements arrive (got: '%s')" % title._briefing_reinforcements_label.text
 			)
-			t.assert_true(
-				title._briefing_threat_label.text.contains("%d total" % (boss_enemy + boss_reinf_enemy))
-				and title._briefing_threat_label.text.contains("%d initial" % boss_enemy)
-				and title._briefing_threat_label.text.contains("%d reinforcements" % boss_reinf_enemy),
-				"Boss map threat should include reinforcement spawns (got: '%s')" % title._briefing_threat_label.text
+			t.assert_eq(
+				title._briefing_threat_label.text,
+				"%d, then %d more" % [boss_enemy, boss_reinf_enemy],
+				"Boss map should count initial and arriving enemies"
 			)
-			t.assert_true(
-				title._briefing_forces_label.text.contains("Player: %d" % boss_player)
-				and title._briefing_forces_label.text.contains("Enemy: %d" % boss_enemy),
-				"Boss map force summary should match spawn counts (got: '%s')" % title._briefing_forces_label.text
-			)
+			t.assert_eq(title._briefing_forces_label.text, str(boss_player), "Boss map should count your units")
 
 	# 3. Survive turns map (highland_fortress): tag includes turn count, no reinforcements.
 	if _select_title_map(t, title, "highland_fortress"):
@@ -1635,31 +1631,14 @@ func _test_title_mission_briefing(t: TestContext) -> void:
 			var survive_player: int = _count_map_spawns_for_test(survive_def, "player")
 			var survive_enemy: int = _count_map_spawns_for_test(survive_def, "enemy")
 			var survive_turns: int = int(survive_def.objective.get("turns", 0))
-			t.assert_eq(
-				title._briefing_type_tag_label.text,
-				"SURVIVE %d TURNS" % survive_turns,
-				"Survive map tag should include the turn count"
-			)
 			t.assert_true(
 				title._briefing_objective_label.text.contains(str(survive_turns)),
 				"Survive objective label should mention turn count (got: '%s')" % title._briefing_objective_label.text
 			)
-			t.assert_true(
-				title._briefing_forces_label.text.contains("Player: %d" % survive_player)
-				and title._briefing_forces_label.text.contains("Enemy: %d" % survive_enemy),
-				"Survive map force summary should update for selected map (got: '%s')" % title._briefing_forces_label.text
-			)
+			t.assert_eq(title._briefing_forces_label.text, str(survive_player), "Survive map should count your units")
 			t.assert_false(title._briefing_commander_label.visible, "Survive map should hide commander line")
-			t.assert_eq(
-				title._briefing_reinforcements_label.text,
-				"No reinforcements reported",
-				"Survive map without waves should report no reinforcements"
-			)
-			t.assert_eq(
-				title._briefing_threat_label.text,
-				"Enemy threat: %d total" % survive_enemy,
-				"Survive map threat should equal initial enemy count"
-			)
+			t.assert_false(title._briefing_reinforcements_label.visible, "Survive map without waves has no arrival row")
+			t.assert_eq(title._briefing_threat_label.text, str(survive_enemy), "Survive map should count the enemies")
 
 	# 4. Seize map (glacier_keep): SEIZE tag, seize objective, reinforcement intel updates.
 	if _select_title_map(t, title, "glacier_keep"):
@@ -1669,25 +1648,20 @@ func _test_title_mission_briefing(t: TestContext) -> void:
 			var seize_player: int = _count_map_spawns_for_test(seize_def, "player")
 			var seize_enemy: int = _count_map_spawns_for_test(seize_def, "enemy")
 			var seize_reinf: int = _count_enemy_reinforcements_for_test(seize_def)
-			t.assert_eq(title._briefing_type_tag_label.text, "SEIZE", "Seize map should show SEIZE tag")
 			t.assert_true(
 				title._briefing_objective_label.text.to_lower().contains("seize"),
 				"Seize map objective should mention seizing (got: '%s')" % title._briefing_objective_label.text
 			)
-			t.assert_true(
-				title._briefing_forces_label.text.contains("Player: %d" % seize_player)
-				and title._briefing_forces_label.text.contains("Enemy: %d" % seize_enemy),
-				"Seize map force summary should match spawn counts (got: '%s')" % title._briefing_forces_label.text
-			)
+			t.assert_eq(title._briefing_forces_label.text, str(seize_player), "Seize map should count your units")
 			t.assert_false(title._briefing_commander_label.visible, "Seize map should hide commander line")
 			t.assert_true(
-				title._briefing_reinforcements_label.text.contains("Turn 3 (enemy)"),
-				"Seize map should telegraph its wave (got: '%s')" % title._briefing_reinforcements_label.text
+				title._briefing_reinforcements_label.text.contains("Turn 3"),
+				"Seize map should say when its wave arrives (got: '%s')" % title._briefing_reinforcements_label.text
 			)
-			t.assert_true(
-				title._briefing_threat_label.text.contains("%d total" % (seize_enemy + seize_reinf))
-				and title._briefing_threat_label.text.contains("reinforcements"),
-				"Seize map threat should include reinforcement count (got: '%s')" % title._briefing_threat_label.text
+			t.assert_eq(
+				title._briefing_threat_label.text,
+				"%d, then %d more" % [seize_enemy, seize_reinf],
+				"Seize map should count initial and arriving enemies"
 			)
 
 	# 5. Synthetic MapDef coverage: auto labels, boss display_name/fallback, multiple waves, truncation.
@@ -1846,7 +1820,6 @@ func _test_title_mission_briefing(t: TestContext) -> void:
 
 	# Re-selecting a real map should restore briefing content after synthetic checks.
 	if _select_title_map(t, title, "demo_skirmish"):
-		t.assert_eq(title._briefing_type_tag_label.text, "ROUT", "Selection change should refresh briefing back to ROUT")
 		t.assert_eq(title._briefing_objective_label.text, "Rout all enemy forces", "Selection change should refresh objective label")
 
 	_unmount_control(title)
@@ -1874,7 +1847,7 @@ func _test_title_briefing_progress_and_fog(t: TestContext) -> void:
 	if _select_title_map(t, title, "demo_skirmish"):
 		t.assert_eq(
 			title._briefing_status_label.text,
-			"Cleared ✓ — Best Rank A · Best 7 turns · 2 clears",
+			"Rank A, 7 turns, 2 clears",
 			"Cleared map briefing should show best rank/turns/clear count"
 		)
 		t.assert_true(title._briefing_status_label.visible, "Cleared status label should be visible")
@@ -1885,8 +1858,8 @@ func _test_title_briefing_progress_and_fog(t: TestContext) -> void:
 	if _select_title_map(t, title, "ember_vale"):
 		t.assert_eq(
 			title._briefing_status_label.text,
-			"Not yet cleared",
-			"Uncleared map briefing should show Not yet cleared"
+			"Not cleared yet",
+			"Uncleared map briefing should show Not cleared yet"
 		)
 		t.assert_false(title._briefing_fog_label.visible, "Non-fog ember_vale hides fog indicator")
 
@@ -1901,23 +1874,19 @@ func _test_title_briefing_progress_and_fog(t: TestContext) -> void:
 		if _select_title_map(t, title, fog_map_id):
 			t.assert_true(title._briefing_fog_label.visible, "Fog map should show FOG OF WAR indicator")
 			t.assert_true(
-				title._briefing_fog_label.text.contains("FOG OF WAR"),
-				"Fog map briefing should mention FOG OF WAR (got: '%s')" % title._briefing_fog_label.text
-			)
-			t.assert_true(
 				title._briefing_fog_label.text.to_lower().contains("hidden"),
 				"Fog note should explain hidden enemies until scouted"
 			)
 			t.assert_eq(
 				title._briefing_status_label.text,
-				"Not yet cleared",
-				"Fog map with no progress record shows Not yet cleared"
+				"Not cleared yet",
+				"Fog map with no progress record shows Not cleared yet"
 			)
 		# Switching back restores cleared status and hides fog indicator.
 		if _select_title_map(t, title, "demo_skirmish"):
 			t.assert_eq(
 				title._briefing_status_label.text,
-				"Cleared ✓ — Best Rank A · Best 7 turns · 2 clears",
+				"Rank A, 7 turns, 2 clears",
 				"Selection change back to cleared map restores clear status"
 			)
 			t.assert_false(title._briefing_fog_label.visible, "Selection change hides fog indicator")
@@ -1944,10 +1913,7 @@ func _test_title_briefing_progress_and_fog(t: TestContext) -> void:
 	)
 	title._apply_briefing_data(fog_data)
 	t.assert_true(title._briefing_fog_label.visible, "Applied fog data should show fog label")
-	t.assert_true(
-		title._briefing_fog_label.text.contains("FOG OF WAR"),
-		"Applied fog label should display FOG OF WAR"
-	)
+	t.assert_true(title._briefing_fog_label.text.contains("hidden"), "Applied fog row should explain the fog")
 
 	var no_fog_synth: MapDef = MapDef.from_dict({
 		"id": "synth_no_fog",
@@ -1968,17 +1934,17 @@ func _test_title_briefing_progress_and_fog(t: TestContext) -> void:
 	if _select_title_map(t, title, "demo_skirmish"):
 		t.assert_eq(
 			title._briefing_status_label.text,
-			"Not yet cleared",
-			"Null progress should show Not yet cleared for previously cleared map"
+			"Not cleared yet",
+			"Null progress should show Not cleared yet for previously cleared map"
 		)
 		t.assert_true(title._briefing_status_label.visible, "Status label should remain visible without progress")
 		t.assert_false(title._briefing_fog_label.visible, "Non-fog map keeps fog hidden without progress")
 	if fog_map_id != "":
 		if _select_title_map(t, title, fog_map_id):
 			t.assert_true(title._briefing_fog_label.visible, "Fog indicator should still show when progress is null")
-			t.assert_true(title._briefing_fog_label.text.contains("FOG OF WAR"), "Fog text still present without progress")
+			t.assert_true(title._briefing_fog_label.text.contains("hidden"), "Fog text still present without progress")
 	if _select_title_map(t, title, "ember_vale"):
-		t.assert_eq(title._briefing_status_label.text, "Not yet cleared", "Null progress uncleared fallback")
+		t.assert_eq(title._briefing_status_label.text, "Not cleared yet", "Null progress uncleared fallback")
 
 	# Briefing layout bounds/wrap remain clean at 1280x720 with status + fog lines.
 	for detail_lbl: Label in [title._briefing_status_label, title._briefing_fog_label]:
@@ -1989,7 +1955,7 @@ func _test_title_briefing_progress_and_fog(t: TestContext) -> void:
 		)
 		t.assert_lte(
 			detail_lbl.custom_minimum_size.x,
-			TitleScreen.BRIEFING_TEXT_WIDTH + 0.01,
+			TitleScreen.BRIEFING_PANEL_WIDTH + 0.01,
 			"Progress/fog labels should stay within briefing text column width"
 		)
 	t.assert_lte(
@@ -1999,7 +1965,7 @@ func _test_title_briefing_progress_and_fog(t: TestContext) -> void:
 	)
 	var briefing_min_size: Vector2 = title._briefing_panel.get_combined_minimum_size()
 	t.assert_lte(briefing_min_size.x, 400.0, "Briefing panel minimum width should fit compact column")
-	t.assert_lte(briefing_min_size.y, 320.0, "Briefing panel minimum height should fit 1280x720 layout")
+	t.assert_lte(briefing_min_size.y, 720.0 - 2.0 * TitleScreen.PAGE_MARGIN, "Briefing panel minimum height should fit 1280x720 layout")
 	t.assert_lte(
 		TitleScreen.BRIEFING_PANEL_WIDTH + 500.0 + 14.0,
 		1280.0 - 72.0,
@@ -2046,15 +2012,12 @@ func _test_unit_inspect_support_bonds(t: TestContext) -> void:
 	t.assert_true(chip_texts.has("Lyra [B]"), "Lyra chip should show resolved name and rank")
 	t.assert_true(chip_texts.has("Maren (10)"), "Maren chip should show points when rank is empty")
 	if panel._bonds_flow.get_child_count() > 0:
-		var first_chip: PanelContainer = panel._bonds_flow.get_child(0) as PanelContainer
-		if first_chip != null and first_chip.get_child_count() > 0:
-			var first_lbl: Label = first_chip.get_child(0) as Label
-			if first_lbl != null:
-				t.assert_eq(
-					first_lbl.get_theme_color("font_color"),
-					Color("#ff8fb8"),
-					"Bond chips should use rose-gold accent"
-				)
+		var first_lbl: Label = panel._bonds_flow.get_child(0) as Label
+		t.assert_not_null(first_lbl, "A bond should be a line of text")
+		if first_lbl != null:
+			t.assert_eq(
+				first_lbl.get_theme_color("font_color"), TacticalUiTheme.BONE, "Bonds should use the normal text colour"
+			)
 
 	# Explicit partner_name overrides registry lookup.
 	var explicit_bonds: Array[Dictionary] = [
@@ -2086,6 +2049,14 @@ func _test_unit_inspect_support_bonds(t: TestContext) -> void:
 	_unmount_control(panel)
 
 
+## What a settings row of the menu shows, as "name: value".
+func _shown_setting(setting: Button) -> String:
+	var texts: PackedStringArray = PackedStringArray()
+	for cell: Node in setting.find_children("*", "Label", true, false):
+		texts.append((cell as Label).text)
+	return ": ".join(texts)
+
+
 func _test_pause_skip_seen_toggle(t: TestContext) -> void:
 	var router: InputRouter = InputRouter.new()
 	var menu: PauseControlsMenu = PauseControlsMenu.new()
@@ -2098,26 +2069,26 @@ func _test_pause_skip_seen_toggle(t: TestContext) -> void:
 	)
 	t.assert_not_null(menu._skip_seen_btn, "Pause menu should build a Skip Seen cutscenes settings button")
 	t.assert_false(menu.is_skip_seen_cutscenes_enabled(), "Skip seen cutscenes defaults to OFF")
-	t.assert_eq(menu._skip_seen_btn.text, "Skip Seen: OFF", "Skip Seen button default label")
+	t.assert_eq(_shown_setting(menu._skip_seen_btn), "Skip seen cutscenes: Off", "Skip Seen button default label")
 	t.assert_true(menu._focus_ring.has(menu._skip_seen_btn), "Focus ring should include Skip Seen button")
-	t.assert_true(menu._cutscenes_row.get_parent() == menu._settings_flow, "Cutscene settings row stays in settings flow")
+	t.assert_true(menu._settings_rows.is_ancestor_of(menu._cutscenes_row), "Cutscene settings row stays in the settings list")
 	t.assert_true(menu._cutscenes_row.is_ancestor_of(menu._skip_seen_btn), "Skip Seen sits next to Cutscenes toggle")
-	t.assert_eq(menu._settings_flow.get_child_count(), 6, "Settings flow keeps 6 layout rows/buttons")
+	t.assert_true(menu._cutscenes_row.is_ancestor_of(menu._cutscenes_btn), "The Cutscenes toggle is in the same row")
 
 	menu._skip_seen_btn.pressed.emit()
 	t.assert_true(menu.is_skip_seen_cutscenes_enabled(), "Clicking Skip Seen toggles ON")
-	t.assert_eq(menu._skip_seen_btn.text, "Skip Seen: ON", "Skip Seen button label updates ON")
+	t.assert_eq(_shown_setting(menu._skip_seen_btn), "Skip seen cutscenes: On", "Skip Seen button label updates ON")
 	t.assert_eq(skip_events, [true] as Array[bool], "skip_seen_cutscenes_toggled emits true")
 	t.assert_true(menu._status_label.text.to_lower().contains("skip"), "Status text updates on skip toggle")
 
 	menu._skip_seen_btn.pressed.emit()
 	t.assert_false(menu.is_skip_seen_cutscenes_enabled(), "Clicking Skip Seen toggles OFF")
-	t.assert_eq(menu._skip_seen_btn.text, "Skip Seen: OFF", "Skip Seen button label updates OFF")
+	t.assert_eq(_shown_setting(menu._skip_seen_btn), "Skip seen cutscenes: Off", "Skip Seen button label updates OFF")
 	t.assert_eq(skip_events, [true, false] as Array[bool], "skip_seen_cutscenes_toggled emits false")
 
 	menu.set_skip_seen_cutscenes(true)
 	t.assert_true(menu.is_skip_seen_cutscenes_enabled(), "set_skip_seen_cutscenes updates state")
-	t.assert_eq(menu._skip_seen_btn.text, "Skip Seen: ON", "set_skip_seen_cutscenes updates button label")
+	t.assert_eq(_shown_setting(menu._skip_seen_btn), "Skip seen cutscenes: On", "set_skip_seen_cutscenes updates button label")
 	t.assert_eq(skip_events.size(), 2, "set_skip_seen_cutscenes must not emit signal")
 	menu.set_skip_seen_cutscenes(false)
 

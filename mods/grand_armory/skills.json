@@ -16,7 +16,7 @@
   "miasma_leech": {
     "id": "miasma_leech",
     "name": "Miasma Leech",
-    "description": "Restores 3 HP whenever the wielder lands an attack.",
+    "description": "When you attack, each hit restores 3 HP.",
     "trigger": "on_hit",
     "conditions": [
       { "type": "is_attacker" }
@@ -69,7 +69,7 @@
   "reaper_harvest": {
     "id": "reaper_harvest",
     "name": "Reaper Harvest",
-    "description": "Restores 5 HP and grants +5 bonus Job XP upon defeating a foe.",
+    "description": "When you attack and defeat a foe, restores 5 HP and gives +5 Job XP.",
     "trigger": "on_kill",
     "conditions": [
       { "type": "is_attacker" }
@@ -101,6 +101,21 @@
     "conditions": [],
     "effects": [
       { "stat": "heal_hp", "op": "add", "value": 3 }
+    ]
+  },
+  "falling_star": {
+    "id": "falling_star",
+    "name": "Falling Star",
+    "description": "+3 Atk and +15 Hit when initiating with a tome at full HP.",
+    "trigger": "on_attack",
+    "conditions": [
+      { "type": "is_attacker" },
+      { "type": "weapon_category_is", "value": "tome" },
+      { "type": "hp_pct_gte", "value": 1.0 }
+    ],
+    "effects": [
+      { "stat": "atk", "op": "add", "value": 3 },
+      { "stat": "hit", "op": "add", "value": 15 }
     ]
   }
 }

@@ -6,7 +6,8 @@
     "starting_class_id": "mage",
     "stat_mods": {
       "mag": 1,
-      "spd": 2
+      "spd": 2,
+      "con": 4
     },
     "personal_skills": [
       "tailwind_attunement"
@@ -17,9 +18,7 @@
     },
     "starting_bag": [
       "aether_tome",
-      "firestorm_tome",
       "meteor_tome",
-      "radiant_tome",
       "tempest_tome",
       "field_tonic"
     ],
@@ -35,7 +34,8 @@
     "stat_mods": {
       "str": 1,
       "spd": 1,
-      "def": 1
+      "def": 1,
+      "con": 5
     },
     "personal_skills": [
       "oathbound_strike"
@@ -100,7 +100,7 @@
       "reaper_axe",
       "berserker_axe"
     ],
-    "portrait_id": "portrait_brigand",
+    "portrait_id": "portrait_armory_reaver",
     "sprite_id": "unit_armory_reaver",
     "ai_profile": "aggressive"
   },
@@ -119,8 +119,27 @@
     "starting_bag": [
       "thunder_tome"
     ],
-    "portrait_id": "portrait_maren",
+    "portrait_id": "portrait_armory_acolyte",
     "sprite_id": "unit_armory_acolyte",
+    "ai_profile": "ranged"
+  },
+  "amara": {
+    "id": "amara",
+    "name": "Amara",
+    "faction": "player",
+    "starting_class_id": "mage",
+    "stat_mods": {
+      "mag": 1,
+      "dex": 1,
+      "con": 4
+    },
+    "personal_skills": ["falling_star"],
+    "starting_equipment": {
+      "weapon": "radiant_tome"
+    },
+    "starting_bag": ["firestorm_tome", "vulnerary"],
+    "portrait_id": "portrait_amara",
+    "sprite_id": "unit_amara",
     "ai_profile": "ranged"
   }
 }

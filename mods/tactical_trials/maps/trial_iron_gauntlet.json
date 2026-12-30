@@ -1,6 +1,7 @@
 {
   "id": "trial_iron_gauntlet",
   "name": "Trial IV - Iron Gauntlet",
+  "order": 4,
   "width": 20,
   "height": 16,
   "default_terrain": "plains",
@@ -261,7 +262,7 @@
     },
     {
       "unit_id": "gauntlet_aldric",
-      "character_id": "cavalier_1",
+      "character_id": "aldric_lancer",
       "faction": "player",
       "x": 2,
       "y": 9,
@@ -273,7 +274,10 @@
       "faction": "enemy",
       "x": 13,
       "y": 8,
-      "display_name": "Gauntlet Champion"
+      "display_name": "Gauntlet Champion",
+      "sprite_id": "unit_gauntlet_champion",
+      "portrait_id": "portrait_gauntlet_champion",
+      "model_id": "gauntlet_champion"
     },
     {
       "unit_id": "gauntlet_reaver",
@@ -317,13 +321,11 @@
     },
     {
       "unit_id": "gauntlet_hexer",
-      "character_id": "maren",
+      "character_id": "trial_hexer",
       "faction": "enemy",
       "x": 13,
       "y": 9,
-      "display_name": "Pit Hexer",
-      "portrait_id": "portrait_maren",
-      "sprite_id": "unit_maren"
+      "display_name": "Pit Hexer"
     }
   ],
   "objective": {
@@ -389,7 +391,7 @@
       "text": "The pit champions of the border citadel drill behind a narrow road of barricades and ruins. Every defender here is a veteran, and fresh fighters are already marching to their drum.",
       "title": "",
       "subtitle": "",
-      "background": "border_citadel"
+      "background": "trial_arena"
     },
     {
       "kind": "dialogue",
@@ -399,29 +401,29 @@
       "text": "Axes, lances, bows and fire, all dug into good ground. Break their line before the reinforcements pile in.",
       "title": "",
       "subtitle": "",
-      "background": "border_citadel"
+      "background": "trial_arena"
     },
     {
       "kind": "dialogue",
       "speaker": "Gauntlet Champion",
-      "portrait_id": "portrait_knight_boss",
+      "portrait_id": "portrait_gauntlet_champion",
       "side": "right",
       "text": "No hedges, no tricks. Just iron. Show me what your little company can break.",
       "title": "",
       "subtitle": "",
-      "background": "border_citadel"
+      "background": "trial_arena"
     }
   ],
   "outro_victory": [
     {
       "kind": "dialogue",
       "speaker": "Aldric",
-      "portrait_id": "portrait_cavalier",
+      "portrait_id": "portrait_aldric",
       "side": "left",
       "text": "That is the last of them! Even the pit champions are down.",
       "title": "",
       "subtitle": "",
-      "background": "border_citadel"
+      "background": "trial_arena"
     },
     {
       "kind": "dialogue",
@@ -431,7 +433,7 @@
       "text": "Do not linger. There are still drums in the hills.",
       "title": "",
       "subtitle": "",
-      "background": "border_citadel"
+      "background": "trial_arena"
     },
     {
       "kind": "narration",
@@ -449,12 +451,12 @@
     {
       "kind": "dialogue",
       "speaker": "Gauntlet Champion",
-      "portrait_id": "portrait_knight_boss",
+      "portrait_id": "portrait_gauntlet_champion",
       "side": "right",
       "text": "The pit is hungry today. Feed it another company.",
       "title": "",
       "subtitle": "",
-      "background": "border_citadel"
+      "background": "trial_arena"
     },
     {
       "kind": "narration",

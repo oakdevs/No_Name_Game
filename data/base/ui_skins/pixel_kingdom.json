@@ -1,0 +1,559 @@
+{
+  "id": "pixel_kingdom",
+  "name": "16-bit Kingdom",
+  "order": 2,
+  "description": "Chunky gold windows, royal blue and a pointing glove.",
+  "texture_scale": 2,
+  "filter": "nearest",
+  "palette": {
+    "ink": "#101C48",
+    "scrim": "#080C24C8",
+    "panel": "#2848A0",
+    "raised": "#3058B8",
+    "edge": "#D09A3C",
+    "text": "#FFF8E8",
+    "text_dim": "#B4D2FF",
+    "text_faint": "#9CAEE6",
+    "text_heading": "#FFE070",
+    "on_focus": "#FFF8E8",
+    "on_button": "#FFF8E8",
+    "accent": "#FFD848",
+    "blue": "#A4D4FF",
+    "red": "#FFBCB2",
+    "green": "#98F088",
+    "blue_field": "#1C3480",
+    "red_field": "#98203C",
+    "green_field": "#1C6638",
+    "on_field": "#FFF8E8",
+    "health_high": "#78E050",
+    "health_mid": "#FFC038",
+    "health_low": "#FF5848",
+    "xp": "#70B0FF",
+    "text_shadow": "#101840FF"
+  },
+  "fonts": {
+    "display": {
+      "path": "res://assets/fonts/KingdomBlackletter.ttf",
+      "pixel": true,
+      "size_step": 72
+    },
+    "heading": {
+      "path": "res://assets/fonts/KingdomPixelBold.ttf",
+      "pixel": true,
+      "size_step": 20
+    },
+    "regular": {
+      "path": "res://assets/fonts/KingdomPixel.ttf",
+      "pixel": true,
+      "size_step": 20
+    },
+    "medium": {
+      "path": "res://assets/fonts/KingdomPixel.ttf",
+      "pixel": true,
+      "size_step": 20
+    },
+    "bold": {
+      "path": "res://assets/fonts/KingdomPixelBold.ttf",
+      "pixel": true,
+      "size_step": 20
+    }
+  },
+  "styles": {
+    "dialog": {
+      "texture": "dialog.png",
+      "margins": [
+        30,
+        30,
+        30,
+        30
+      ],
+      "edges": "tile",
+      "content": [
+        28,
+        26,
+        28,
+        26
+      ],
+      "fill": {
+        "texture": "pattern.png"
+      },
+      "fill_inset": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "title_menu": {
+      "texture": "dialog.png",
+      "margins": [
+        30,
+        30,
+        30,
+        30
+      ],
+      "edges": "tile",
+      "content": [
+        24,
+        22,
+        24,
+        22
+      ],
+      "fill": {
+        "texture": "pattern.png"
+      },
+      "fill_inset": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "title_briefing": {
+      "texture": "dialog.png",
+      "margins": [
+        30,
+        30,
+        30,
+        30
+      ],
+      "edges": "tile",
+      "content": [
+        24,
+        22,
+        24,
+        22
+      ],
+      "fill": {
+        "texture": "pattern.png"
+      },
+      "fill_inset": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "card": {
+      "texture": "card.png",
+      "margins": [
+        30,
+        30,
+        30,
+        30
+      ],
+      "edges": "tile",
+      "content": [
+        18,
+        14,
+        18,
+        14
+      ],
+      "fill": {
+        "texture": "pattern.png"
+      },
+      "fill_inset": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "slim": {
+      "texture": "slim.png",
+      "margins": [
+        10,
+        10,
+        10,
+        10
+      ],
+      "edges": "stretch",
+      "content": [
+        18,
+        4,
+        18,
+        4
+      ]
+    },
+    "popup": {
+      "texture": "dialog.png",
+      "margins": [
+        30,
+        30,
+        30,
+        30
+      ],
+      "edges": "tile",
+      "content": [
+        22,
+        22,
+        22,
+        22
+      ],
+      "fill": {
+        "texture": "pattern.png"
+      },
+      "fill_inset": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "band_player": {
+      "texture": "band_player.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "edges": "stretch",
+      "content": [
+        10,
+        4,
+        10,
+        4
+      ]
+    },
+    "band_enemy": {
+      "texture": "band_enemy.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "edges": "stretch",
+      "content": [
+        10,
+        4,
+        10,
+        4
+      ]
+    },
+    "band_ally": {
+      "texture": "band_ally.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "edges": "stretch",
+      "content": [
+        10,
+        4,
+        10,
+        4
+      ]
+    },
+    "well": {
+      "texture": "well.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "edges": "stretch",
+      "content": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    "tooltip": {
+      "texture": "tooltip.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "edges": "stretch",
+      "content": [
+        12,
+        8,
+        12,
+        8
+      ]
+    },
+    "button": {
+      "texture": "button.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "edges": "stretch",
+      "content": [
+        12,
+        4,
+        12,
+        4
+      ]
+    },
+    "button_hover": {
+      "texture": "button_hover.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "edges": "stretch",
+      "content": [
+        12,
+        4,
+        12,
+        4
+      ]
+    },
+    "button_pressed": {
+      "texture": "button_pressed.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "edges": "stretch",
+      "content": [
+        12,
+        4,
+        12,
+        4
+      ]
+    },
+    "button_disabled": {
+      "texture": "button_disabled.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "edges": "stretch",
+      "content": [
+        12,
+        4,
+        12,
+        4
+      ]
+    },
+    "button_focus": {
+      "texture": "button_focus.png",
+      "margins": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "edges": "stretch",
+      "content": [
+        12,
+        4,
+        12,
+        4
+      ]
+    },
+    "row": {
+      "color": "#00000000",
+      "content": [
+        8,
+        4,
+        8,
+        4
+      ]
+    },
+    "row_hover": {
+      "color": "#5C88E02A",
+      "content": [
+        8,
+        4,
+        8,
+        4
+      ]
+    },
+    "row_focus": {
+      "texture": "row_focus.png",
+      "margins": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "edges": "stretch",
+      "content": [
+        8,
+        4,
+        8,
+        4
+      ]
+    },
+    "row_disabled": {
+      "color": "#00000000",
+      "content": [
+        8,
+        4,
+        8,
+        4
+      ]
+    },
+    "selector": {
+      "texture": "well.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "edges": "stretch",
+      "content": [
+        12,
+        4,
+        12,
+        4
+      ]
+    },
+    "key": {
+      "texture": "key.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "edges": "stretch",
+      "content": [
+        6,
+        2,
+        6,
+        2
+      ]
+    },
+    "gauge": {
+      "texture": "gauge.png",
+      "margins": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "edges": "stretch",
+      "content": [
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "gauge_fill": {
+      "texture": "gauge_fill.png",
+      "margins": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "edges": "stretch",
+      "content": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "portrait": {
+      "texture": "portrait.png",
+      "margins": [
+        10,
+        10,
+        10,
+        10
+      ],
+      "edges": "stretch",
+      "content": [
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "minimap": {
+      "texture": "minimap.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "edges": "stretch",
+      "content": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "scroll": {
+      "texture": "scroll.png",
+      "margins": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "edges": "stretch",
+      "content": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "scroll_grabber": {
+      "texture": "scroll_grabber.png",
+      "margins": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "edges": "stretch",
+      "content": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "textures": {
+    "logo": "logo.png",
+    "emblem": "emblem.png",
+    "rule": "rule.png",
+    "cursor": "cursor.png",
+    "icon_attack": "icon_attack.png",
+    "icon_items": "icon_items.png",
+    "icon_swap": "icon_swap.png",
+    "icon_wait": "icon_wait.png",
+    "icon_player": "icon_player.png",
+    "icon_enemy": "icon_enemy.png",
+    "arrow_left": "arrow_left.png",
+    "arrow_right": "arrow_right.png",
+    "arrow_down": "arrow_down.png",
+    "backdrop": "backdrop.png"
+  },
+  "layout": {
+    "title": "strip",
+    "logo": "center",
+    "briefing": "bottom",
+    "action_menu": "popup",
+    "menu_align": "left",
+    "margin": 16
+  }
+}

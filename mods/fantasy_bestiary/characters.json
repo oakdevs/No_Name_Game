@@ -60,6 +60,27 @@
     "sprite_id": "unit_lizardman",
     "ai_profile": "aggressive"
   },
+  "highland_scaleblade": {
+    "id": "highland_scaleblade",
+    "name": "Highland Scaleblade",
+    "faction": "enemy",
+    "starting_class_id": "vanguard",
+    "stat_mods": {
+      "hp": 3,
+      "str": 2,
+      "def": 2,
+      "res": -1
+    },
+    "personal_skills": ["bloodlust"],
+    "starting_equipment": {
+      "weapon": "silver_lance",
+      "accessory": "dragon_scale"
+    },
+    "starting_bag": ["javelin", "killer_edge", "vulnerary"],
+    "portrait_id": "portrait_scaleblade",
+    "sprite_id": "unit_scaleblade",
+    "ai_profile": "aggressive"
+  },
   "rattlebones": {
     "id": "rattlebones",
     "name": "Rattlebones",
@@ -92,7 +113,7 @@
       "weapon": "iron_lance"
     },
     "starting_bag": ["javelin"],
-    "portrait_id": "portrait_skeleton",
+    "portrait_id": "portrait_boneguard",
     "sprite_id": "unit_boneguard",
     "ai_profile": "guard"
   },
@@ -151,7 +172,7 @@
       "weapon": "silver_lance"
     },
     "starting_bag": ["hand_axe"],
-    "portrait_id": "portrait_wyvern",
+    "portrait_id": "portrait_wyvern_rider",
     "sprite_id": "unit_wyvern",
     "ai_profile": "aggressive"
   },
@@ -174,6 +195,19 @@
     "sprite_id": "unit_dark_mage",
     "ai_profile": "ranged"
   },
+  "fizzik": {
+    "id": "fizzik",
+    "name": "Fizzik",
+    "faction": "enemy",
+    "starting_class_id": "alchemist",
+    "stat_mods": { "hp": 1, "mag": 1 },
+    "personal_skills": [],
+    "starting_equipment": { "weapon": "fire_tome" },
+    "starting_bag": ["wind_tome", "vulnerary"],
+    "portrait_id": "portrait_fizzik",
+    "sprite_id": "unit_fizzik",
+    "ai_profile": "ranged"
+  },
   "crag": {
     "id": "crag",
     "name": "Crag",
@@ -188,8 +222,26 @@
       "weapon": "iron_axe"
     },
     "starting_bag": ["hand_axe"],
-    "portrait_id": "portrait_brigand",
+    "portrait_id": "portrait_crag",
     "sprite_id": "unit_crag",
+    "ai_profile": "aggressive"
+  },
+  "rhaska": {
+    "id": "rhaska",
+    "name": "Rhaska",
+    "faction": "player",
+    "starting_class_id": "halberdier",
+    "stat_mods": {
+      "hp": 1,
+      "str": 1
+    },
+    "personal_skills": ["wing_clipper"],
+    "starting_equipment": {
+      "weapon": "drake_halberd"
+    },
+    "starting_bag": ["hand_axe", "vulnerary"],
+    "portrait_id": "portrait_rhaska",
+    "sprite_id": "unit_rhaska",
     "ai_profile": "aggressive"
   }
 }

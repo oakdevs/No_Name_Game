@@ -655,17 +655,15 @@ func get_unit_threat_tiles(unit_id: String) -> Dictionary:
 		move_tiles.append(tile)
 	move_tiles.sort_custom(_compare_pos)
 
-	var weapon_def: ItemDef = _get_usable_weapon_def(unit)
-	if weapon_def != null and not move_tiles.is_empty():
-		var all_attack: Array[Vector2i] = Pathfinder.get_attackable_tiles_from_positions(
-			grid,
-			move_tiles,
-			weapon_def.min_range,
-			weapon_def.max_range
-		)
-		for tile: Vector2i in all_attack:
-			if not move_set.has(tile):
+	var threat_seen: Dictionary = {}
+	for weapon_def: ItemDef in _get_threat_weapon_defs(unit):
+		for tile: Vector2i in Pathfinder.get_attackable_tiles_from_positions(
+			grid, move_tiles, weapon_def.min_range, weapon_def.max_range
+		):
+			if not move_set.has(tile) and not threat_seen.has(tile):
+				threat_seen[tile] = true
 				attack_tiles.append(tile)
+	if not attack_tiles.is_empty():
 		attack_tiles.sort_custom(_compare_pos)
 
 	return { "move_tiles": move_tiles, "attack_tiles": attack_tiles }
@@ -893,7 +891,7 @@ func get_assist_targets(
 			"rally":
 				result.append(uid)
 			"dance":
-				if other.has_acted and other.active_class_id != "dancer":
+				if other.faction == actor.faction and other.has_acted and other.active_class_id != "dancer":
 					result.append(uid)
 	return result
 
@@ -1009,6 +1007,22 @@ func get_healable_ally_ids(unit_id: String, from_pos: Vector2i = Vector2i(-1, -1
 	return result
 
 
+## Weapons whose range counts as a threat. Enemies switch weapons for free, so their bag counts too.
+func _get_threat_weapon_defs(unit: UnitInstance) -> Array[ItemDef]:
+	var defs: Array[ItemDef] = []
+	var equipped: ItemDef = _get_usable_weapon_def(unit)
+	if equipped != null:
+		defs.append(equipped)
+	if unit != null and are_factions_hostile(unit.faction, "player"):
+		for inst: ItemInstance in unit.bag:
+			if inst == null or inst.is_broken():
+				continue
+			var d: ItemDef = registry.get_item_def(inst.item_id)
+			if d != null and d.is_weapon() and not d.is_staff() and unit.can_equip_item(d, "weapon", registry):
+				defs.append(d)
+	return defs
+
+
 func get_danger_zone(faction: String) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	if grid == null or registry == null:
@@ -1019,23 +1033,20 @@ func get_danger_zone(faction: String) -> Array[Vector2i]:
 	for unit: UnitInstance in get_faction_units(faction, true):
 		if fog_culling and not is_unit_visible_to_player(unit.unit_id):
 			continue
-		var weapon_def: ItemDef = _get_usable_weapon_def(unit)
-		if weapon_def == null:
+		var weapon_defs: Array[ItemDef] = _get_threat_weapon_defs(unit)
+		if weapon_defs.is_empty():
 			continue
 		var reachable: Dictionary = get_reachable_tiles(unit.unit_id, true)
 		var positions: Array[Vector2i] = []
 		for key: Variant in reachable.keys():
 			positions.append(key as Vector2i)
-		var threat_tiles: Array[Vector2i] = Pathfinder.get_attackable_tiles_from_positions(
-			grid,
-			positions,
-			weapon_def.min_range,
-			weapon_def.max_range
-		)
-		for tile: Vector2i in threat_tiles:
-			if not seen.has(tile):
-				seen[tile] = true
-				result.append(tile)
+		for weapon_def: ItemDef in weapon_defs:
+			for tile: Vector2i in Pathfinder.get_attackable_tiles_from_positions(
+				grid, positions, weapon_def.min_range, weapon_def.max_range
+			):
+				if not seen.has(tile):
+					seen[tile] = true
+					result.append(tile)
 
 	result.sort_custom(_compare_pos)
 	return result
@@ -1641,10 +1652,54 @@ func _execute_attack(actor: UnitInstance, payload: Dictionary, events: Array[Dic
 			if TacticalGrid.manhattan(actor.pos, other.pos) == 1:
 				_award_bond_pair(actor, other, 5, events)
 
+	_apply_combat_end_skills(actor, target, events)
 	scheduler.on_unit_acted(actor)
 	_check_battle_over(events)
 	if not battle_over:
 		_advance_phase_if_needed(events)
+
+
+## on_combat_end skills of the unit that started the fight, if it is still standing.
+func _apply_combat_end_skills(
+	actor: UnitInstance,
+	target: UnitInstance,
+	events: Array[Dictionary]
+) -> void:
+	if actor == null or not actor.alive or target == null or grid == null or registry == null:
+		return
+	var weapon_def: ItemDef = _get_usable_weapon_def(actor)
+	var ctx: Dictionary = {
+		"is_attacker": true,
+		"is_defender": false,
+		"terrain_id": grid.get_terrain_id(actor.pos),
+		"weapon_category": weapon_def.weapon_category if weapon_def != null else "",
+		"target": target,
+		"target_tags": target.get_tags(registry),
+		"adjacent_allies": get_adjacent_ally_ids(actor.unit_id, false).size(),
+		"distance": TacticalGrid.manhattan(actor.pos, target.pos),
+		"elevation_diff": grid.get_elevation(actor.pos) - grid.get_elevation(target.pos),
+	}
+	var trigger_list: Array[String] = ["on_combat_end"]
+	var mods: Dictionary = ModifierEngine.evaluate_triggers(trigger_list, actor, ctx, registry)["mods"] as Dictionary
+	var steps: int = roundi(ModifierEngine.apply_stat(0.0, mods, "step_back"))
+	if steps <= 0:
+		return
+	var from_pos: Vector2i = actor.pos
+	var path: Array[Vector2i] = [from_pos]
+	path.append_array(CombatResolver.get_step_back_path(
+		actor, target.pos, steps, grid, registry, get_all_units(true)
+	))
+	if path.size() < 2:
+		return
+	actor.pos = path[path.size() - 1]
+	events.append({
+		"type": "unit_moved",
+		"unit_id": actor.unit_id,
+		"from": from_pos,
+		"to": actor.pos,
+		"path": path,
+		"reason": "step_back",
+	})
 
 
 func _execute_attack_terrain(actor: UnitInstance, payload: Dictionary, events: Array[Dictionary]) -> void:
@@ -2247,6 +2302,11 @@ func _apply_phase_skill_triggers(
 			if skill_def == null:
 				continue
 			for effect: Dictionary in skill_def.effects:
+				if String(effect.get("scope", "self")) != "self":
+					events.append_array(CombatResolver.apply_scoped_effect(
+						effect, skill_id, trigger, unit, null, get_all_units(true), registry
+					))
+					continue
 				var stat: String = String(effect.get("stat", ""))
 				var op: String = String(effect.get("op", "add"))
 				var val: float = float(effect.get("value", 0.0))
@@ -2713,7 +2773,7 @@ func _get_usable_weapon_def(unit: UnitInstance) -> ItemDef:
 	if weapon_inst == null or weapon_inst.is_broken():
 		return null
 	var weapon_def: ItemDef = registry.get_item_def(weapon_inst.item_id)
-	if weapon_def == null or not weapon_def.is_weapon():
+	if weapon_def == null or not weapon_def.is_weapon() or weapon_def.is_staff():
 		return null
 	if not unit.can_equip_item(weapon_def, "weapon", registry):
 		return null
@@ -2836,10 +2896,18 @@ func _apply_roster_entry(unit: UnitInstance, entry: Dictionary) -> void:
 				if cid != "" and not unit.mastered_classes.has(cid):
 					unit.mastered_classes.append(cid)
 
+	var spawn_weapon: ItemInstance = unit.get_equipped_weapon()
 	if entry.has("equipment"):
 		_apply_roster_equipment(unit, entry.get("equipment"))
 	if entry.has("bag"):
 		_apply_roster_bag(unit, entry.get("bag"))
+	# A unit saved without a weapon takes one from its bag. The spawn weapon is the last resort,
+	# for a unit whose last weapon broke.
+	if unit.get_equipped_weapon() == null and registry != null:
+		unit.auto_equip_next_weapon(registry)
+		if unit.get_equipped_weapon() == null and spawn_weapon != null:
+			if unit.can_equip_item(registry.get_item_def(spawn_weapon.item_id), "weapon", registry):
+				unit.equipment["weapon"] = spawn_weapon
 
 	unit.hp = unit.get_max_hp(registry)
 	unit.alive = true
@@ -2852,6 +2920,10 @@ func _apply_roster_equipment(unit: UnitInstance, raw: Variant) -> void:
 	for slot_key: Variant in equip_dict.keys():
 		var slot_id: String = String(slot_key)
 		var raw_item: Variant = equip_dict[slot_key]
+		# A slot saved empty stays empty, or the spawn default would duplicate the unequipped item.
+		if raw_item == null:
+			unit.equipment[slot_id] = null
+			continue
 		var item_inst: ItemInstance = _create_roster_item_instance(
 			raw_item,
 			"%s_roster_eq_%s" % [unit.unit_id, slot_id]

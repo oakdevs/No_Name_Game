@@ -7,11 +7,8 @@ signal closed()
 signal replay_requested(replay_path: String)
 signal delete_replay_requested(replay_path: String)
 
-const PANEL_MIN_SIZE: Vector2 = Vector2(1040.0, 620.0)
-const COLOR_ROW_BG: Color = Color(0.08, 0.11, 0.17, 0.88)
-const COLOR_ROW_BORDER: Color = Color(0.79, 0.64, 0.29, 0.28)
-const COLOR_ROW_HOVER: Color = Color(0.12, 0.16, 0.25, 0.94)
-const COLOR_ROW_PRESSED: Color = Color(0.09, 0.12, 0.19, 0.96)
+const PANEL_MIN_SIZE: Vector2 = Vector2(1120.0, 680.0)
+const CLOSE_BUTTON_WIDTH: float = 160.0
 const REPLAY_DIR_DISPLAY: String = "user://saves/replays/"
 const REPLAY_EMPTY_TEXT: String = "No saved replays yet — complete a battle to record one."
 const COUNT_CATEGORIES: Array[Array] = [
@@ -24,6 +21,7 @@ const COUNT_CATEGORIES: Array[Array] = [
 ]
 
 var _ui_built: bool = false
+var _hint_label: TacticalUiTheme.HintBar = null
 var _registry: DataRegistry = null
 var _progress: ProgressManager = null
 var _enter_tween: Tween = null
@@ -37,9 +35,8 @@ var _count_labels: Dictionary = {}
 var _scrim: ColorRect = null
 var _panel: PanelContainer = null
 var _title_label: Label = null
-var _counts_flow: HFlowContainer = null
+var _details_label: Label = null
 var _progress_label: Label = null
-var _replay_label: Label = null
 var _scroll: ScrollContainer = null
 var _list_vbox: VBoxContainer = null
 var _empty_label: Label = null
@@ -74,6 +71,16 @@ func _notification(what: int) -> void:
 		_enter_tween = null
 
 
+## Shows the bound buttons of the device in use. Call again when the device changes.
+func update_control_hints(config: InputConfig, active_device: String) -> void:
+	_ensure_ui_built()
+	_hint_label.set_actions(config, active_device, [
+		PackedStringArray(["move_up move_down", "Move"]),
+		PackedStringArray(["confirm", "Select"]),
+		PackedStringArray(["cancel", "Close"]),
+	] as Array[PackedStringArray])
+
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
@@ -106,6 +113,47 @@ func on_revealed() -> void:
 	_focus_default()
 
 
+func on_skin_changed() -> void:
+	if not _ui_built:
+		return
+	var hints: Array[PackedStringArray] = _hint_label.get_hints()
+	var place: Dictionary = _get_focus_place()
+	var offset: Vector3 = _get_scroll_state(_scroll)
+	UiScreen.kill_tween(_enter_tween)
+	_enter_tween = null
+	_focused_control = null
+	_build_ui()
+	_hint_label.set_hints(hints)
+	_rebuild_all()
+	_focused_control = _find_focus_place(place)
+	_set_scroll_state(_scroll, offset)
+	_show_focused_row_soon()
+
+
+## Scrolls to the focused row in the next frame. New rows are focused before their layout, so
+## until then the lists must not follow the focus, or they would lose their place.
+func _show_focused_row_soon() -> void:
+	if not is_inside_tree():
+		return
+	_scroll.follow_focus = false
+	if not get_tree().process_frame.is_connected(_show_focused_row):
+		get_tree().process_frame.connect(_show_focused_row, CONNECT_ONE_SHOT)
+
+
+func _show_focused_row() -> void:
+	_scroll.follow_focus = true
+	if _focused_control == null or not _scroll.is_ancestor_of(_focused_control):
+		return
+	if _focused_control == _focus_ring[0]:
+		# With the heading above it.
+		_scroll.scroll_vertical = 0
+		return
+	var row: Control = _focused_control
+	while not row.get_parent() in [_list_vbox, _replay_list_vbox]:
+		row = row.get_parent() as Control
+	_scroll.ensure_control_visible(row)
+
+
 func configure(registry: DataRegistry, progress: ProgressManager = null) -> void:
 	_registry = registry
 	_progress = progress
@@ -115,9 +163,12 @@ func configure(registry: DataRegistry, progress: ProgressManager = null) -> void
 	_focus_default()
 
 
+## Shows the changed packs and progress. The focus and the list stay where they are.
 func refresh() -> void:
 	_ensure_ui_built()
+	var place: Dictionary = _get_focus_place()
 	_rebuild_all()
+	_focused_control = _find_focus_place(place)
 	_focus_default()
 
 
@@ -129,11 +180,15 @@ func get_listed_pack_ids() -> Array[String]:
 
 func set_replays(replays: Array[Dictionary]) -> void:
 	_ensure_ui_built()
+	var place: Dictionary = _get_focus_place()
 	_replays.clear()
 	for entry: Dictionary in replays:
 		_replays.append(entry.duplicate(true))
 	_rebuild_replays()
 	_rebuild_focus_ring()
+	if _focused_control == null and not place.is_empty():
+		_focused_control = _find_focus_place(place)
+		_focus_default()
 
 
 func get_listed_replay_paths() -> Array[String]:
@@ -165,12 +220,18 @@ func _ensure_ui_built() -> void:
 	if _ui_built:
 		return
 	_ui_built = true
+	_build_ui()
+	_rebuild_focus_ring()
 
+
+## Builds the screen without its rows, replacing an earlier build.
+func _build_ui() -> void:
+	_clear_container(self)
 	theme = TacticalUiTheme.build_theme()
 
 	_scrim = ColorRect.new()
 	_scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_scrim.color = Color(0.03, 0.05, 0.09, 0.76)
+	_scrim.color = TacticalUiTheme.SCRIM
 	_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_scrim)
 
@@ -179,196 +240,137 @@ func _ensure_ui_built() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 
-	_panel = PanelContainer.new()
+	_panel = TacticalUiTheme.panel(TacticalUiTheme.PANEL_DIALOG)
 	_panel.custom_minimum_size = PANEL_MIN_SIZE
-	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.add_theme_stylebox_override("panel", TacticalUiTheme.make_panel_style(false))
 	center.add_child(_panel)
 
-	var root_vbox: VBoxContainer = VBoxContainer.new()
-	root_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root_vbox.add_theme_constant_override("separation", 8)
-	_panel.add_child(root_vbox)
+	var root_column: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_M)
+	_panel.add_child(root_column)
+	_title_label = TacticalUiTheme.label("Packs and replays", TacticalUiTheme.TEXT_TITLE)
+	root_column.add_child(_title_label)
+	root_column.add_child(_build_summary_panel())
 
-	var accent_strip: ColorRect = ColorRect.new()
-	accent_strip.custom_minimum_size = Vector2(0.0, 4.0)
-	accent_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	accent_strip.color = TacticalUiTheme.COLOR_ACCENT_GOLD
-	root_vbox.add_child(accent_strip)
+	var list_well: PanelContainer = TacticalUiTheme.panel(TacticalUiTheme.PANEL_WELL)
+	list_well.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_column.add_child(list_well)
+	_scroll = _make_scroll()
+	list_well.add_child(_scroll)
+	var sections: VBoxContainer = _add_scroll_column(_scroll, TacticalUiTheme.SPACE_L)
 
-	_title_label = Label.new()
-	_title_label.text = "DATA PACKS, CODEX & PROGRESS"
-	_title_label.add_theme_font_size_override("font_size", 22)
-	_title_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	root_vbox.add_child(_title_label)
-
-	root_vbox.add_child(_build_summary_panel())
-	root_vbox.add_child(HSeparator.new())
-
-	_scroll = ScrollContainer.new()
-	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.follow_focus = true
-	root_vbox.add_child(_scroll)
-
-	var content_vbox: VBoxContainer = VBoxContainer.new()
-	content_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content_vbox.add_theme_constant_override("separation", 6)
-	_scroll.add_child(content_vbox)
-
-	_empty_label = Label.new()
-	_empty_label.text = "No data packs loaded."
-	_empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_empty_label.add_theme_font_size_override("font_size", 14)
-	_empty_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	_empty_label.custom_minimum_size = Vector2(0.0, 80.0)
+	var packs_section: VBoxContainer = _add_section(sections, "Loaded packs", "In load order")
+	_empty_label = TacticalUiTheme.paragraph("No data packs loaded.", TacticalUiTheme.TEXT_CAPTION)
 	_empty_label.visible = false
-	content_vbox.add_child(_empty_label)
+	packs_section.add_child(_empty_label)
+	_list_vbox = TacticalUiTheme.column(0)
+	RowScroll.mark_rows(_list_vbox)
+	packs_section.add_child(_list_vbox)
 
-	_list_vbox = VBoxContainer.new()
-	_list_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list_vbox.add_theme_constant_override("separation", 6)
-	content_vbox.add_child(_list_vbox)
+	var replays_section: VBoxContainer = _add_section(sections, "Saved replays", REPLAY_DIR_DISPLAY)
+	_replay_empty_label = TacticalUiTheme.paragraph(REPLAY_EMPTY_TEXT, TacticalUiTheme.TEXT_CAPTION)
+	replays_section.add_child(_replay_empty_label)
+	_replay_list_vbox = TacticalUiTheme.column(0)
+	RowScroll.mark_rows(_replay_list_vbox)
+	replays_section.add_child(_replay_list_vbox)
 
-	content_vbox.add_child(HSeparator.new())
+	_details_label = _make_clipped_label("", TacticalUiTheme.TEXT_CAPTION)
+	root_column.add_child(_details_label)
+	_build_footer(root_column)
 
-	var replays_header: Label = Label.new()
-	replays_header.text = "SAVED REPLAYS"
-	replays_header.add_theme_font_size_override("font_size", 13)
-	replays_header.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	content_vbox.add_child(replays_header)
 
-	_replay_empty_label = Label.new()
-	_replay_empty_label.text = REPLAY_EMPTY_TEXT
-	_replay_empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_replay_empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_replay_empty_label.add_theme_font_size_override("font_size", 12)
-	_replay_empty_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	_replay_empty_label.custom_minimum_size = Vector2(0.0, 32.0)
-	_replay_empty_label.visible = true
-	content_vbox.add_child(_replay_empty_label)
+func _build_footer(parent: VBoxContainer) -> void:
+	var footer: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_L)
+	parent.add_child(footer)
 
-	_replay_list_vbox = VBoxContainer.new()
-	_replay_list_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_replay_list_vbox.add_theme_constant_override("separation", 6)
-	content_vbox.add_child(_replay_list_vbox)
+	_hint_label = TacticalUiTheme.hint_bar()
+	footer.add_child(_hint_label)
+	update_control_hints(null, "")
 
-	root_vbox.add_child(HSeparator.new())
+	_close_btn = _make_button("Close", _on_close_pressed, TacticalUiTheme.BUTTON_SECONDARY, CLOSE_BUTTON_WIDTH)
+	footer.add_child(_close_btn)
 
-	var footer_hbox: HBoxContainer = HBoxContainer.new()
-	footer_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer_hbox.add_theme_constant_override("separation", 10)
-	root_vbox.add_child(footer_hbox)
 
-	var hint_label: Label = Label.new()
-	hint_label.text = "Up/Down: Scroll Packs  •  Enter: Confirm  •  Esc: Close"
-	hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hint_label.add_theme_font_size_override("font_size", 12)
-	hint_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	footer_hbox.add_child(hint_label)
+func _make_button(text: String, on_pressed: Callable, variation: StringName, width: float) -> Button:
+	var btn: Button = TacticalUiTheme.button(text, variation)
+	btn.size_flags_horizontal = Control.SIZE_FILL
+	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	btn.custom_minimum_size.x = width
+	btn.pressed.connect(on_pressed)
+	btn.focus_entered.connect(_on_control_focused.bind(btn))
+	UiScreen.wire_press_feedback(btn)
+	return btn
 
-	_close_btn = Button.new()
-	_close_btn.text = "Close"
-	_close_btn.custom_minimum_size = Vector2(130.0, 34.0)
-	_close_btn.focus_mode = Control.FOCUS_ALL
-	_close_btn.add_theme_font_size_override("font_size", 14)
-	_close_btn.pressed.connect(_on_close_pressed)
-	_close_btn.focus_entered.connect(_on_control_focused.bind(_close_btn))
-	footer_hbox.add_child(_close_btn)
-	UiScreen.wire_press_feedback(_close_btn)
 
-	_rebuild_focus_ring()
+## A heading with a note at the right end of its line, a rule, and room for a list.
+func _add_section(parent: Container, heading: String, note: String) -> VBoxContainer:
+	var section: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_XS)
+	RowScroll.mark_rows(section)
+	parent.add_child(section)
+	section.add_child(_make_text_line(
+		heading, TacticalUiTheme.TEXT_HEADING, note, TacticalUiTheme.TEXT_CAPTION
+	))
+	section.add_child(TacticalUiTheme.rule())
+	return section
+
+
+## Text at the left, a number or note right-aligned at the end of the line.
+static func _make_text_line(
+	text: String, variation: StringName, amount: String, amount_variation: StringName
+) -> HBoxContainer:
+	var line: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	line.add_child(_make_clipped_label(text, variation))
+	if amount != "":
+		var amount_label: Label = TacticalUiTheme.label(amount, amount_variation)
+		amount_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(amount_label)
+	return line
+
+
+## Takes the free width of its row and ends in "..." when that is too narrow.
+static func _make_clipped_label(text: String, variation: StringName) -> Label:
+	var lbl: Label = TacticalUiTheme.label(text, variation)
+	lbl.clip_text = true
+	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return lbl
 
 
 func _build_summary_panel() -> Control:
-	var summary_panel: PanelContainer = PanelContainer.new()
-	summary_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	summary_panel.add_theme_stylebox_override(
-		"panel",
-		_make_inset_box(Color(0.07, 0.10, 0.16, 0.92), Color(0.79, 0.64, 0.29, 0.35), 1, 4, 10.0, 7.0)
-	)
+	var well: PanelContainer = TacticalUiTheme.panel(TacticalUiTheme.PANEL_WELL)
+	var lines: VBoxContainer = TacticalUiTheme.column(TacticalUiTheme.SPACE_XS)
+	well.add_child(lines)
 
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 5)
-	summary_panel.add_child(vbox)
+	var head: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	lines.add_child(head)
+	head.add_child(_make_clipped_label("All packs together", TacticalUiTheme.TEXT_STRONG))
+	_progress_label = TacticalUiTheme.label("Cleared 0 / 0 maps", TacticalUiTheme.TEXT_NUMERIC_STRONG)
+	head.add_child(_progress_label)
 
-	var top_hbox: HBoxContainer = HBoxContainer.new()
-	top_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_hbox.add_theme_constant_override("separation", 12)
-	vbox.add_child(top_hbox)
-
-	var codex_label: Label = Label.new()
-	codex_label.text = "CONTENT CODEX"
-	codex_label.add_theme_font_size_override("font_size", 12)
-	codex_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	top_hbox.add_child(codex_label)
-
-	_counts_flow = HFlowContainer.new()
-	_counts_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_counts_flow.add_theme_constant_override("h_separation", 12)
-	_counts_flow.add_theme_constant_override("v_separation", 4)
-	top_hbox.add_child(_counts_flow)
-
+	var counts: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	lines.add_child(counts)
 	for pair: Array in COUNT_CATEGORIES:
-		var key: String = String(pair[0])
-		var display_name: String = String(pair[1])
-		var count_label: Label = Label.new()
-		count_label.text = "%s: 0" % display_name
-		count_label.add_theme_font_size_override("font_size", 12)
-		count_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-		_counts_flow.add_child(count_label)
-		_count_labels[key] = count_label
-
-	var bottom_hbox: HBoxContainer = HBoxContainer.new()
-	bottom_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom_hbox.add_theme_constant_override("separation", 12)
-	vbox.add_child(bottom_hbox)
-
-	_progress_label = Label.new()
-	_progress_label.text = "Cleared 0 / 0 maps"
-	_progress_label.add_theme_font_size_override("font_size", 13)
-	_progress_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	bottom_hbox.add_child(_progress_label)
-
-	var spacer: Control = Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bottom_hbox.add_child(spacer)
-
-	var replay_caption: Label = Label.new()
-	replay_caption.text = "Replay Storage:"
-	replay_caption.add_theme_font_size_override("font_size", 12)
-	replay_caption.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	bottom_hbox.add_child(replay_caption)
-
-	_replay_label = Label.new()
-	_replay_label.text = REPLAY_DIR_DISPLAY
-	_replay_label.add_theme_font_size_override("font_size", 12)
-	_replay_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	bottom_hbox.add_child(_replay_label)
-
-	return summary_panel
+		var count_label: Label = _make_clipped_label("%s: 0" % String(pair[1]), TacticalUiTheme.TEXT_NUMERIC)
+		counts.add_child(count_label)
+		_count_labels[String(pair[0])] = count_label
+	return well
 
 
 func _rebuild_all() -> void:
 	if not _ui_built:
 		return
-	_clear_list_rows()
+	_clear_container(_list_vbox)
 	_row_buttons_by_id.clear()
 	_listed_pack_ids.clear()
 
+	var manifests: Array[ManifestDef] = []
 	if _registry != null:
-		var manifests: Array[ManifestDef] = _registry.get_manifests()
-		for manifest: ManifestDef in manifests:
-			if manifest == null:
-				continue
-			_listed_pack_ids.append(manifest.id)
-			var row_btn: Button = _make_pack_row(manifest)
-			_list_vbox.add_child(row_btn)
-			_row_buttons_by_id[manifest.id] = row_btn
+		for manifest: ManifestDef in _registry.get_manifests():
+			if manifest != null:
+				manifests.append(manifest)
+	for manifest: ManifestDef in manifests:
+		_listed_pack_ids.append(manifest.id)
+		var row_btn: Button = _make_pack_row(manifest)
+		_list_vbox.add_child(row_btn)
+		_row_buttons_by_id[manifest.id] = row_btn
 
 	if _empty_label != null:
 		_empty_label.visible = _listed_pack_ids.is_empty()
@@ -378,77 +380,57 @@ func _rebuild_all() -> void:
 	_rebuild_focus_ring()
 
 
+## The name, and what the pack brings into the game.
 func _make_pack_row(manifest: ManifestDef) -> Button:
-	var btn: Button = Button.new()
-	btn.text = ""
-	btn.focus_mode = Control.FOCUS_ALL
-	btn.custom_minimum_size = Vector2(0.0, 70.0)
-	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn.mouse_filter = Control.MOUSE_FILTER_STOP
-	btn.tooltip_text = "%s — %s" % [manifest.id, manifest.name]
+	var btn: TacticalUiTheme.ListRow = TacticalUiTheme.list_row()
 	btn.pressed.connect(_on_pack_row_pressed.bind(manifest.id))
 	btn.focus_entered.connect(_on_control_focused.bind(btn))
-	_apply_row_styles(btn)
+	btn.mouse_entered.connect(_show_details.bind(manifest))
 	UiScreen.wire_press_feedback(btn)
-
-	var margin: MarginContainer = MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", 10)
-	margin.add_theme_constant_override("margin_right", 10)
-	margin.add_theme_constant_override("margin_top", 6)
-	margin.add_theme_constant_override("margin_bottom", 6)
-	btn.add_child(margin)
-
-	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_theme_constant_override("separation", 3)
-	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(vbox)
-
-	var top_hbox: HBoxContainer = HBoxContainer.new()
-	top_hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_hbox.add_theme_constant_override("separation", 12)
-	top_hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(top_hbox)
-
-	var name_label: Label = Label.new()
-	name_label.text = manifest.name if manifest.name != "" else manifest.id
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_label.add_theme_font_size_override("font_size", 15)
-	name_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_ACCENT_GOLD)
-	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_hbox.add_child(name_label)
-
-	top_hbox.add_child(_make_meta_label("ID: %s" % manifest.id))
-	top_hbox.add_child(_make_meta_label("Version: %s" % manifest.version))
-	top_hbox.add_child(_make_meta_label("Author: %s" % _read_manifest_author(manifest)))
-	top_hbox.add_child(_make_meta_label("Load Order: %d" % manifest.load_order))
-
-	var deps_text: String = "None"
-	if not manifest.dependencies.is_empty():
-		var dep_list: PackedStringArray = PackedStringArray()
-		for dep: String in manifest.dependencies:
-			dep_list.append(dep)
-		deps_text = ", ".join(dep_list)
-	var deps_label: Label = Label.new()
-	deps_label.text = "Dependencies: %s" % deps_text
-	deps_label.add_theme_font_size_override("font_size", 12)
-	deps_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	deps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_child(deps_label)
-
+	btn.add_cell(manifest.name if manifest.name != "" else manifest.id, 0.0, TacticalUiTheme.TEXT_STRONG)
+	btn.add_cell(
+		_format_content(manifest.id), _widest(_all_content_texts(), TacticalUiTheme.TEXT_CAPTION),
+		TacticalUiTheme.TEXT_CAPTION, HORIZONTAL_ALIGNMENT_RIGHT
+	)
 	return btn
 
 
-func _make_meta_label(text: String) -> Label:
-	var lbl: Label = Label.new()
-	lbl.text = text
-	lbl.add_theme_font_size_override("font_size", 12)
-	lbl.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_IVORY)
-	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return lbl
+func _all_content_texts() -> Array[String]:
+	var texts: Array[String] = []
+	for manifest: ManifestDef in _registry.get_manifests():
+		texts.append(_format_content(manifest.id))
+	return texts
+
+
+## "3 maps, 5 classes, 12 items"
+func _format_content(pack_id: String) -> String:
+	var content: Dictionary = _registry.get_pack_content(pack_id)
+	var parts: PackedStringArray = PackedStringArray()
+	for pair: Array in [["maps", "map"], ["classes", "class"], ["characters", "character"], ["items", "item"]]:
+		var count: int = int(content.get(pair[0], 0))
+		if count > 0:
+			parts.append("%d %s" % [count, pair[1] if count == 1 else pair[0]])
+	return ", ".join(parts) if not parts.is_empty() else "Changes only"
+
+
+## The technical data of one pack, in the line below the list.
+func _show_details(manifest: ManifestDef) -> void:
+	var parts: PackedStringArray = PackedStringArray([
+		"ID: %s" % manifest.id, "Version: %s" % manifest.version, "Load order: %d" % manifest.load_order,
+	])
+	if not manifest.dependencies.is_empty():
+		parts.append("Needs: %s" % ", ".join(manifest.dependencies))
+	var author: String = _read_manifest_author(manifest)
+	if author != "Unknown":
+		parts.append("Author: %s" % author)
+	_details_label.text = "  •  ".join(parts)
+
+
+func _show_details_of_focus() -> void:
+	_details_label.text = ""
+	for manifest: ManifestDef in (_registry.get_manifests() if _registry != null else [] as Array[ManifestDef]):
+		if _row_buttons_by_id.get(manifest.id) == _focused_control and _focused_control != null:
+			_show_details(manifest)
 
 
 func _read_manifest_author(manifest: ManifestDef) -> String:
@@ -503,14 +485,12 @@ func _refresh_summary() -> void:
 					cleared_maps += 1
 	if _progress_label != null:
 		_progress_label.text = "Cleared %d / %d maps" % [cleared_maps, total_maps]
-	if _replay_label != null:
-		_replay_label.text = REPLAY_DIR_DISPLAY
 
 
 func _rebuild_replays() -> void:
 	if _replay_list_vbox == null:
 		return
-	_clear_replay_rows()
+	_clear_container(_replay_list_vbox)
 	_listed_replay_paths.clear()
 	_replay_watch_buttons.clear()
 	_replay_delete_buttons.clear()
@@ -525,7 +505,7 @@ func _rebuild_replays() -> void:
 		_replay_empty_label.text = REPLAY_EMPTY_TEXT
 
 
-func _make_replay_row(entry: Dictionary) -> PanelContainer:
+func _make_replay_row(entry: Dictionary) -> VBoxContainer:
 	var path: String = String(entry.get("path", "")).strip_edges()
 	var meta: Dictionary = {}
 	var raw_meta: Variant = entry.get("meta", {})
@@ -540,76 +520,54 @@ func _make_replay_row(entry: Dictionary) -> PanelContainer:
 		map_name = map_id
 	if map_name == "":
 		var filename: String = String(entry.get("filename", "")).strip_edges()
-		map_name = filename if filename != "" else "Unknown Map"
+		map_name = filename if filename != "" else "Unknown map"
 
-	var row: PanelContainer = PanelContainer.new()
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_stylebox_override(
-		"panel",
-		_make_inset_box(COLOR_ROW_BG, COLOR_ROW_BORDER, 1, 4, 8.0, 5.0)
+	# Lines up with the text of the pack rows.
+	var row_box: StyleBox = TacticalUiTheme.build_theme().get_stylebox("normal", TacticalUiTheme.BUTTON_LIST_ROW)
+	var item_row: VBoxContainer = TacticalUiTheme.column(0)
+	var pad: MarginContainer = TacticalUiTheme.padding(
+		int(row_box.get_margin(SIDE_LEFT)), TacticalUiTheme.SPACE_XS,
+		int(row_box.get_margin(SIDE_RIGHT)), TacticalUiTheme.SPACE_XS
 	)
+	item_row.add_child(pad)
+	item_row.add_child(TacticalUiTheme.rule())
+	var columns: HBoxContainer = TacticalUiTheme.row(TacticalUiTheme.SPACE_M)
+	pad.add_child(columns)
 
-	var hbox: HBoxContainer = HBoxContainer.new()
-	hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hbox.add_theme_constant_override("separation", 8)
-	hbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(hbox)
-
-	var info_vbox: VBoxContainer = VBoxContainer.new()
-	info_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_vbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	info_vbox.add_theme_constant_override("separation", 1)
-	info_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hbox.add_child(info_vbox)
-
-	var name_label: Label = Label.new()
-	name_label.text = map_name
-	name_label.add_theme_font_size_override("font_size", 14)
-	name_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_BRIGHT)
-	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info_vbox.add_child(name_label)
-
-	var summary_label: Label = Label.new()
-	summary_label.text = _format_replay_summary(entry, meta)
-	summary_label.add_theme_font_size_override("font_size", 11)
-	summary_label.add_theme_color_override("font_color", TacticalUiTheme.COLOR_TEXT_MUTED)
-	summary_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info_vbox.add_child(summary_label)
-
-	var watch_btn: Button = Button.new()
-	watch_btn.text = "Watch"
-	watch_btn.custom_minimum_size = Vector2(76.0, 30.0)
-	watch_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	watch_btn.focus_mode = Control.FOCUS_ALL
-	watch_btn.add_theme_font_size_override("font_size", 12)
-	watch_btn.disabled = path == ""
-	watch_btn.pressed.connect(_on_replay_watch_pressed.bind(path))
-	watch_btn.focus_entered.connect(_on_control_focused.bind(watch_btn))
-	UiScreen.wire_press_feedback(watch_btn)
-	hbox.add_child(watch_btn)
-	_replay_watch_buttons.append(watch_btn)
-
-	var delete_btn: Button = Button.new()
-	delete_btn.text = "Delete"
-	delete_btn.custom_minimum_size = Vector2(76.0, 30.0)
-	delete_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	delete_btn.focus_mode = Control.FOCUS_ALL
-	delete_btn.add_theme_font_size_override("font_size", 12)
-	delete_btn.disabled = path == ""
-	delete_btn.pressed.connect(_on_replay_delete_pressed.bind(path))
-	delete_btn.focus_entered.connect(_on_control_focused.bind(delete_btn))
-	UiScreen.wire_press_feedback(delete_btn)
-	hbox.add_child(delete_btn)
-	_replay_delete_buttons.append(delete_btn)
-
-	return row
-
-
-func _format_replay_summary(entry: Dictionary, meta: Dictionary) -> String:
-	var parts: PackedStringArray = PackedStringArray()
+	var text_lines: VBoxContainer = TacticalUiTheme.column(0)
+	text_lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_lines.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	columns.add_child(text_lines)
+	var turns_text: String = ""
 	if meta.has("turns"):
-		parts.append("Turns: %d" % maxi(0, _coerce_int(meta.get("turns", 0), 0)))
+		turns_text = "Turns: %d" % maxi(0, _coerce_int(meta.get("turns", 0), 0))
+	var command_count: int = maxi(0, _coerce_int(entry.get("command_count", 0), 0))
+	text_lines.add_child(_make_text_line(
+		map_name, TacticalUiTheme.TEXT_STRONG, turns_text, TacticalUiTheme.TEXT_NUMERIC
+	))
+	text_lines.add_child(_make_text_line(
+		_format_replay_summary(meta), TacticalUiTheme.TEXT_CAPTION,
+		"%d command%s" % [command_count, "" if command_count == 1 else "s"], TacticalUiTheme.TEXT_CAPTION
+	))
+
+	var button_width: float = _button_width(["Watch", "Delete"], TacticalUiTheme.BUTTON_SMALL)
+	var watch_btn: Button = _make_button(
+		"Watch", _on_replay_watch_pressed.bind(path), TacticalUiTheme.BUTTON_SMALL, button_width
+	)
+	watch_btn.disabled = path == ""
+	columns.add_child(watch_btn)
+	_replay_watch_buttons.append(watch_btn)
+	var delete_btn: Button = _make_button(
+		"Delete", _on_replay_delete_pressed.bind(path), TacticalUiTheme.BUTTON_SMALL, button_width
+	)
+	delete_btn.disabled = path == ""
+	columns.add_child(delete_btn)
+	_replay_delete_buttons.append(delete_btn)
+	return item_row
+
+
+func _format_replay_summary(meta: Dictionary) -> String:
+	var parts: PackedStringArray = PackedStringArray()
 	var result_text: String = String(meta.get("result", "")).strip_edges()
 	if result_text == "" and meta.has("victory"):
 		var raw_victory: Variant = meta.get("victory", false)
@@ -620,8 +578,6 @@ func _format_replay_summary(entry: Dictionary, meta: Dictionary) -> String:
 	var difficulty: String = String(meta.get("difficulty", "")).strip_edges()
 	if difficulty != "":
 		parts.append(difficulty.capitalize())
-	var command_count: int = maxi(0, _coerce_int(entry.get("command_count", 0), 0))
-	parts.append("%d command%s" % [command_count, "" if command_count == 1 else "s"])
 	return "  •  ".join(parts)
 
 
@@ -637,87 +593,72 @@ func _coerce_int(value: Variant, fallback: int) -> int:
 	return fallback
 
 
-func _clear_replay_rows() -> void:
-	if _replay_list_vbox == null:
+## Width of the widest text, for a column whose cells sit in separate rows.
+static func _widest(texts: Array[String], variation: StringName) -> float:
+	var width: float = 0.0
+	for text: String in texts:
+		width = maxf(width, TacticalUiTheme.text_width(text, variation))
+	return ceilf(width * 0.5) * 2.0
+
+
+## Width that fits every one of these button texts, so that a column of buttons is even.
+static func _button_width(texts: Array[String], variation: StringName) -> float:
+	var shared: Theme = TacticalUiTheme.build_theme()
+	var frame: float = 0.0
+	for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		frame = maxf(frame, shared.get_stylebox(state, variation).get_minimum_size().x)
+	return _widest(texts, variation) + ceilf(frame)
+
+
+## A scroll area for the rest of its column, with a gap between the rows and the scroll bar.
+static func _make_scroll() -> ScrollContainer:
+	var scroll: RowScroll = RowScroll.new()
+	scroll.follow_focus = true
+	var pad: MarginContainer = TacticalUiTheme.padding(0, 0, 0, 0)
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(pad)
+	scroll.get_v_scroll_bar().visibility_changed.connect(_keep_off_scroll_bar.bind(scroll, pad))
+	return scroll
+
+
+static func _keep_off_scroll_bar(scroll: ScrollContainer, pad: MarginContainer) -> void:
+	var gap: int = TacticalUiTheme.SPACE_S if scroll.get_v_scroll_bar().visible else 0
+	pad.add_theme_constant_override("margin_right", gap)
+
+
+## The column inside a scroll area made by _make_scroll().
+static func _add_scroll_column(scroll: ScrollContainer, separation: int) -> VBoxContainer:
+	var content: VBoxContainer = TacticalUiTheme.column(separation)
+	scroll.get_child(0).add_child(content)
+	return content
+
+
+## Range, page and position of a list, to give its replacement the same place.
+static func _get_scroll_state(scroll: ScrollContainer) -> Vector3:
+	var bar: VScrollBar = scroll.get_v_scroll_bar()
+	return Vector3(bar.max_value, bar.page, bar.value)
+
+
+## Works before the new list has its first layout.
+static func _set_scroll_state(scroll: ScrollContainer, state: Vector3) -> void:
+	var bar: VScrollBar = scroll.get_v_scroll_bar()
+	bar.max_value = state.x
+	bar.page = state.y
+	bar.value = state.z
+
+
+func _clear_container(container: Node) -> void:
+	if container == null:
 		return
-	for child: Node in _replay_list_vbox.get_children():
+	for child: Node in container.get_children():
 		if child is CanvasItem:
 			UiScreen.cancel_control_motion(child as CanvasItem)
-		_replay_list_vbox.remove_child(child)
-		child.free()
-
-
-func _apply_row_styles(btn: Button) -> void:
-	btn.add_theme_stylebox_override(
-		"normal",
-		_make_row_style(COLOR_ROW_BG, COLOR_ROW_BORDER, 1)
-	)
-	btn.add_theme_stylebox_override(
-		"hover",
-		_make_row_style(COLOR_ROW_HOVER, Color(0.79, 0.64, 0.29, 0.65), 2)
-	)
-	btn.add_theme_stylebox_override(
-		"pressed",
-		_make_row_style(COLOR_ROW_PRESSED, TacticalUiTheme.COLOR_ACCENT_GOLD, 2)
-	)
-	btn.add_theme_stylebox_override("focus", _make_focus_style())
-
-
-func _make_row_style(bg_color: Color, border_color: Color, border_width: int) -> StyleBoxFlat:
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = bg_color
-	box.border_color = border_color
-	box.set_border_width_all(border_width)
-	box.set_corner_radius_all(4)
-	box.content_margin_left = 0.0
-	box.content_margin_right = 0.0
-	box.content_margin_top = 0.0
-	box.content_margin_bottom = 0.0
-	return box
-
-
-func _make_focus_style() -> StyleBoxFlat:
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.draw_center = false
-	box.border_color = TacticalUiTheme.COLOR_ACCENT_GOLD
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(4)
-	box.expand_margin_left = 1.0
-	box.expand_margin_top = 1.0
-	box.expand_margin_right = 1.0
-	box.expand_margin_bottom = 1.0
-	return box
-
-
-func _make_inset_box(
-	bg_color: Color,
-	border_color: Color,
-	border_width: int = 1,
-	corner_radius: int = 3,
-	pad_x: float = 8.0,
-	pad_y: float = -1.0
-) -> StyleBoxFlat:
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = bg_color
-	box.border_color = border_color
-	box.set_border_width_all(border_width)
-	box.set_corner_radius_all(corner_radius)
-	var py: float = pad_x if pad_y < 0.0 else pad_y
-	box.content_margin_left = pad_x
-	box.content_margin_right = pad_x
-	box.content_margin_top = py
-	box.content_margin_bottom = py
-	return box
-
-
-func _clear_list_rows() -> void:
-	if _list_vbox == null:
-		return
-	for child: Node in _list_vbox.get_children():
-		if child is CanvasItem:
-			UiScreen.cancel_control_motion(child as CanvasItem)
-		_list_vbox.remove_child(child)
-		child.free()
+		container.remove_child(child)
+		# A clicked row is still emitting its signal, so freeing it now can crash the game.
+		if is_inside_tree():
+			child.queue_free()
+		else:
+			child.free()
 
 
 func _rebuild_focus_ring() -> void:
@@ -751,7 +692,42 @@ func _focus_default() -> void:
 		target = _focused_control
 	_focused_control = target
 	if target.is_inside_tree() and target.focus_mode != Control.FOCUS_NONE:
-		target.call_deferred("grab_focus")
+		UiScreen.focus_deferred(target)
+
+
+## The place of the focus, described so that it can be found after the rows are recreated.
+func _get_focus_place() -> Dictionary:
+	if _focused_control == null or not is_instance_valid(_focused_control):
+		return {}
+	if _focused_control == _close_btn:
+		return { "close": true }
+	for pack_id: String in _row_buttons_by_id:
+		if _row_buttons_by_id[pack_id] == _focused_control:
+			return { "pack": pack_id }
+	for buttons: Array[Button] in [_replay_watch_buttons, _replay_delete_buttons] as Array[Array]:
+		var index: int = buttons.find(_focused_control)
+		if index >= 0:
+			return { "replay": _listed_replay_paths[index], "index": index, "delete": buttons == _replay_delete_buttons }
+	return {}
+
+
+## The same button of the same pack or replay. If that replay is gone, the one now in its
+## place, else the nearest one above, which is the last pack when no replays are left.
+func _find_focus_place(place: Dictionary) -> Control:
+	if place.has("close"):
+		return _close_btn
+	if place.has("pack"):
+		return _row_buttons_by_id.get(place["pack"]) as Control
+	if not place.has("replay"):
+		return null
+	var index: int = _listed_replay_paths.find(place["replay"])
+	if index < 0:
+		index = mini(int(place["index"]), _listed_replay_paths.size() - 1)
+	var buttons: Array[Button] = _replay_delete_buttons if bool(place["delete"]) else _replay_watch_buttons
+	for row: int in range(index, -1, -1) + range(index + 1, buttons.size()):
+		if not buttons[row].disabled:
+			return buttons[row]
+	return _row_buttons_by_id.get(_listed_pack_ids[-1]) as Control if not _listed_pack_ids.is_empty() else null
 
 
 func _get_current_focus() -> Control:
@@ -769,8 +745,6 @@ func _set_focus_control(ctrl: Control) -> void:
 	if ctrl == null or not is_instance_valid(ctrl):
 		return
 	_focused_control = ctrl
-	if _scroll != null and ctrl.is_inside_tree():
-		_scroll.ensure_control_visible(ctrl)
 	if ctrl.is_inside_tree() and ctrl.focus_mode != Control.FOCUS_NONE:
 		ctrl.grab_focus()
 
@@ -800,8 +774,8 @@ func _activate_focused() -> void:
 
 func _on_control_focused(ctrl: Control) -> void:
 	_focused_control = ctrl
-	if _scroll != null and ctrl.is_inside_tree():
-		_scroll.ensure_control_visible(ctrl)
+	_show_details_of_focus()
+	_show_focused_row_soon()
 
 
 func _on_pack_row_pressed(_pack_id: String) -> void:

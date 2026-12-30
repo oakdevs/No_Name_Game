@@ -1,6 +1,7 @@
 {
   "id": "trial_last_stand",
   "name": "Trial II - The Last Stand",
+  "order": 2,
   "width": 16,
   "height": 12,
   "default_terrain": "plains",
@@ -307,12 +308,11 @@
       "display_name": "Maren"
     },
     {
-      "unit_id": "stand_brigand_1",
-      "character_id": "brigand_1",
+      "unit_id": "stand_dolgrim",
+      "character_id": "dolgrim",
       "faction": "enemy",
-      "x": 9,
-      "y": 5,
-      "display_name": "Highland Raider"
+      "x": 13,
+      "y": 4
     },
     {
       "unit_id": "stand_archer_1",
@@ -351,13 +351,11 @@
       "spawns": [
         {
           "unit_id": "stand_wave2_hexer",
-          "character_id": "maren",
+          "character_id": "trial_hexer",
           "faction": "enemy",
           "x": 11,
           "y": 9,
-          "display_name": "Highland Hexer",
-          "portrait_id": "portrait_maren",
-          "sprite_id": "unit_maren"
+          "display_name": "Highland Hexer"
         }
       ]
     },
@@ -383,12 +381,12 @@
           "display_name": "Cliff Marksman"
         },
         {
-          "unit_id": "stand_wave3_cav",
-          "character_id": "cavalier_1",
+          "unit_id": "stand_wave3_raider",
+          "character_id": "brigand_1",
           "faction": "enemy",
           "x": 12,
           "y": 8,
-          "display_name": "Highland Rearguard"
+          "display_name": "Highland Raider"
         }
       ]
     }
@@ -417,7 +415,7 @@
     {
       "kind": "dialogue",
       "speaker": "Sentinel Kael",
-      "portrait_id": "portrait_rowan",
+      "portrait_id": "portrait_sentinel_kael",
       "side": "left",
       "text": "I will anchor the gate fort. Lyra, take the north fort; Maren, the south. Fall back to the spare fort if I need relief.",
       "title": "",
@@ -427,9 +425,19 @@
     {
       "kind": "dialogue",
       "speaker": "Highland Chieftain",
-      "portrait_id": "portrait_orc_chieftain",
+      "portrait_id": "portrait_highland_chieftain",
       "side": "right",
       "text": "Burn the redoubt! Their little forts will be their tombs!",
+      "title": "",
+      "subtitle": "",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Dolgrim",
+      "portrait_id": "portrait_dolgrim",
+      "side": "right",
+      "text": "Old mortar, lime and river sand. One bolt and that wall's a doorway, Chief. Then we can all go home.",
       "title": "",
       "subtitle": "",
       "background": "highland_fortress"
@@ -449,7 +457,7 @@
     {
       "kind": "dialogue",
       "speaker": "Sentinel Kael",
-      "portrait_id": "portrait_rowan",
+      "portrait_id": "portrait_sentinel_kael",
       "side": "left",
       "text": "The redoubt held. Every stone of it earned its keep today.",
       "title": "",
@@ -472,7 +480,7 @@
     {
       "kind": "dialogue",
       "speaker": "Sentinel Kael",
-      "portrait_id": "portrait_rowan",
+      "portrait_id": "portrait_sentinel_kael",
       "side": "left",
       "text": "The gate is lost... fall back to the inner hall!",
       "title": "",

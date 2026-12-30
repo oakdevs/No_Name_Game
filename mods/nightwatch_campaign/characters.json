@@ -20,6 +20,7 @@
   },
   "draven": {
     "id": "draven",
+    "duel_style": "lantern",
     "name": "Draven",
     "faction": "player",
     "starting_class_id": "lantern_warden",
@@ -35,6 +36,19 @@
     "starting_bag": ["starlight_tome", "moon_herb"],
     "portrait_id": "portrait_draven",
     "sprite_id": "unit_draven",
+    "ai_profile": "aggressive"
+  },
+  "corvin": {
+    "id": "corvin",
+    "name": "Corvin",
+    "faction": "player",
+    "starting_class_id": "rogue",
+    "stat_mods": { "dex": 1, "lck": 1 },
+    "personal_skills": ["side_cut"],
+    "starting_equipment": { "weapon": "venom_blade" },
+    "starting_bag": ["iron_sword", "moon_herb"],
+    "portrait_id": "portrait_corvin",
+    "sprite_id": "unit_corvin",
     "ai_profile": "aggressive"
   },
   "veil_queen": {
@@ -56,5 +70,25 @@
     "portrait_id": "portrait_veil_queen",
     "sprite_id": "unit_veil_queen",
     "ai_profile": "guard"
+  },
+  "neris": {
+    "id": "neris",
+    "name": "Neris",
+    "faction": "player",
+    "starting_class_id": "mage",
+    "stat_mods": {
+      "hp": 1,
+      "mag": 1,
+      "res": 2,
+      "spd": -1
+    },
+    "personal_skills": ["wisplight"],
+    "starting_equipment": {
+      "weapon": "witch_lantern"
+    },
+    "starting_bag": ["torch", "moon_herb"],
+    "portrait_id": "portrait_neris",
+    "sprite_id": "unit_neris",
+    "ai_profile": "ranged"
   }
 }

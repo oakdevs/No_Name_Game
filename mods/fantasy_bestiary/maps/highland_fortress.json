@@ -1999,6 +1999,13 @@
       "y": 14
     },
     {
+      "unit_id": "player_7",
+      "character_id": "rhaska",
+      "faction": "player",
+      "x": 11,
+      "y": 13
+    },
+    {
       "unit_id": "enemy_1",
       "character_id": "crag",
       "faction": "enemy",
@@ -2011,18 +2018,19 @@
       "character_id": "boneguard",
       "faction": "enemy",
       "x": 10,
-      "y": 8
+      "y": 4,
+      "ai_profile": "aggressive"
     },
     {
       "unit_id": "enemy_3",
-      "character_id": "crag",
+      "character_id": "fizzik",
       "faction": "enemy",
       "x": 17,
       "y": 9
     },
     {
       "unit_id": "enemy_4",
-      "character_id": "krex",
+      "character_id": "highland_scaleblade",
       "faction": "enemy",
       "x": 7,
       "y": 7,
@@ -2030,7 +2038,7 @@
     },
     {
       "unit_id": "enemy_5",
-      "character_id": "krex",
+      "character_id": "highland_scaleblade",
       "faction": "enemy",
       "x": 15,
       "y": 7,
@@ -2089,10 +2097,26 @@
     },
     {
       "kind": "dialogue",
+      "speaker": "Rhaska",
+      "portrait_id": "portrait_rhaska",
+      "side": "right",
+      "text": "Let them come up to us. My kin held these heights before your first stone was laid, Thrain. Cut me, and I only stand firmer.",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "dialogue",
       "speaker": "Malakor",
       "portrait_id": "portrait_dark_mage",
       "side": "right",
       "text": "Brug's horde and Vexis's wings will tear your stones apart. Your fortress is already a tomb.",
+      "background": "highland_fortress"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Fizzik",
+      "portrait_id": "portrait_fizzik",
+      "side": "right",
+      "text": "Stand closer together, please! It's so much better when it spreads.",
       "background": "highland_fortress"
     },
     {

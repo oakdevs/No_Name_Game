@@ -14,7 +14,7 @@
       "weapon": "iron_bow"
     },
     "starting_bag": ["vulnerary"],
-    "portrait_id": "portrait_enemy_archer",
+    "portrait_id": "portrait_goblin_raider",
     "sprite_id": "unit_goblin_raider",
     "ai_profile": "ranged"
   },
@@ -35,9 +35,22 @@
       "accessory": "desert_cloak"
     },
     "starting_bag": ["iron_axe", "vulnerary"],
-    "portrait_id": "portrait_brigand",
+    "portrait_id": "portrait_grommash",
     "sprite_id": "unit_orc_warlord",
     "ai_profile": "guard"
+  },
+  "torgal": {
+    "id": "torgal",
+    "name": "Torgal",
+    "faction": "enemy",
+    "starting_class_id": "beast_tamer",
+    "stat_mods": { "str": -1 },
+    "personal_skills": ["circling_pack"],
+    "starting_equipment": { "weapon": "hand_axe" },
+    "starting_bag": ["iron_axe"],
+    "portrait_id": "portrait_torgal",
+    "sprite_id": "unit_torgal",
+    "ai_profile": "aggressive"
   },
   "dune_duelist": {
     "id": "dune_duelist",
@@ -52,8 +65,23 @@
       "weapon": "scimitar"
     },
     "starting_bag": ["vulnerary"],
-    "portrait_id": "portrait_cavalier",
+    "portrait_id": "portrait_dune_duelist",
     "sprite_id": "unit_dune_duelist",
     "ai_profile": "aggressive"
+  },
+  "samira": {
+    "id": "samira",
+    "name": "Samira",
+    "faction": "player",
+    "starting_class_id": "dancer",
+    "stat_mods": { "con": 1 },
+    "personal_skills": ["sand_stride"],
+    "starting_equipment": {
+      "weapon": "iron_sword"
+    },
+    "starting_bag": ["vulnerary"],
+    "portrait_id": "portrait_samira",
+    "sprite_id": "unit_samira",
+    "ai_profile": "ranged"
   }
 }

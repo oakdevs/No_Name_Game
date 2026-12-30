@@ -5,10 +5,17 @@ extends RefCounted
 ## Operates on serialized unit snapshot dictionaries so it stays independent of
 ## runtime battle simulation classes.
 
+const SafeFile := preload("res://src/data/safe_file.gd")
 const DEFAULT_CAMPAIGN_PATH: String = "user://campaign.json"
 const SCHEMA_VERSION: int = 1
 const DEFAULT_STARTING_GOLD: int = 1200
 const VALID_DEFEAT_MODES: PackedStringArray = ["casual", "permadeath"]
+## Player units that used to share a generic id with enemies, and the id they have now.
+const RENAMED_CHARACTERS: Dictionary = {
+	"cavalier_1": "aldric_lancer",
+	"archer_1": "talia",
+	"brigand_1": "bram",
+}
 
 var enabled: bool = false
 var defeat_mode: String = "casual"
@@ -17,17 +24,37 @@ var convoy: Array[Dictionary] = []
 var roster: Dictionary = {}
 var completed_maps: Array[String] = []
 var bonds: Dictionary = {}
+## Goes up on every change to a unit's saved state and on a player reset.
+var roster_revision: int = 0
+
+var _registry: DataRegistry = null
+var _unreadable_path: String = ""
+
+
+## Gives the campaign the loaded content packs. Items and classes from a pack that is not
+## installed are set aside in the roster entry's "missing_content" and come back with the pack.
+func set_registry(registry: DataRegistry) -> void:
+	_registry = registry
+	_sync_missing_content()
 
 
 func reset(start_enabled: bool = false, mode: String = "casual") -> void:
+	var next_revision: int = roster_revision + 1
+	_clear_state()
 	enabled = start_enabled
-	defeat_mode = "casual"
 	set_defeat_mode(mode)
+	roster_revision = next_revision
+
+
+func _clear_state() -> void:
+	enabled = false
+	defeat_mode = "casual"
 	gold = DEFAULT_STARTING_GOLD
 	convoy.clear()
 	roster.clear()
 	completed_maps.clear()
 	bonds.clear()
+	roster_revision = 0
 
 
 func set_defeat_mode(mode: String) -> void:
@@ -47,41 +74,42 @@ func save_to_disk(path: String = DEFAULT_CAMPAIGN_PATH) -> bool:
 	if parent_dir != "" and parent_dir != "res://":
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(parent_dir))
 
-	var file: FileAccess = FileAccess.open(trimmed, FileAccess.WRITE)
-	if file == null:
-		return false
-	file.store_string(JSON.stringify(serialize(), "  "))
-	file.close()
-	return true
+	# Keep a file the last load could not read before anything replaces it.
+	if _unreadable_path == trimmed:
+		if SafeFile.backup(trimmed) != OK:
+			return false
+		_unreadable_path = ""
+	return SafeFile.write_text(trimmed, JSON.stringify(serialize(), "  ")) == OK
 
 
 func load_from_disk(path: String = DEFAULT_CAMPAIGN_PATH) -> bool:
 	var trimmed: String = path.strip_edges()
-	if trimmed == "":
-		reset()
-		return false
-	if not FileAccess.file_exists(trimmed):
-		reset()
+	SafeFile.recover(trimmed)
+	_unreadable_path = ""
+	if trimmed == "" or not FileAccess.file_exists(trimmed):
+		_clear_state()
 		return false
 
+	_unreadable_path = trimmed
 	var file: FileAccess = FileAccess.open(trimmed, FileAccess.READ)
 	if file == null:
-		reset()
+		_clear_state()
 		return false
 	var text: String = file.get_as_text()
 	file.close()
 
 	var json: JSON = JSON.new()
 	if json.parse(text) != OK or not (json.data is Dictionary):
-		reset()
+		_clear_state()
 		return false
 
 	var root: Dictionary = json.data as Dictionary
 	if not _is_valid_envelope(root):
-		reset()
+		_clear_state()
 		return false
 
-	reset()
+	_unreadable_path = ""
+	_clear_state()
 	_apply_root(root)
 	return true
 
@@ -96,11 +124,12 @@ func serialize() -> Dictionary:
 		"roster": roster.duplicate(true),
 		"completed_maps": completed_maps.duplicate(),
 		"bonds": bonds.duplicate(true),
+		"roster_revision": roster_revision,
 	}
 
 
 func deserialize(data: Dictionary) -> void:
-	reset()
+	_clear_state()
 	if not _is_valid_envelope(data):
 		return
 	_apply_root(data)
@@ -330,6 +359,7 @@ func withdraw_from_convoy(character_id: String, convoy_index: int, registry: Dat
 	})
 	entry["bag"] = bag
 	roster[key] = entry
+	roster_revision += 1
 	convoy.remove_at(convoy_index)
 	return {
 		"ok": true,
@@ -386,6 +416,7 @@ func deposit_to_convoy(character_id: String, bag_index: int, registry: DataRegis
 	bag.remove_at(bag_index)
 	entry["bag"] = bag
 	roster[key] = entry
+	roster_revision += 1
 	convoy.append({
 		"item_id": item_id,
 		"uses": item_uses,
@@ -503,6 +534,7 @@ func equip_roster_bag_item(character_id: String, bag_index: int, registry: DataR
 	entry["equipment"] = equipment
 	entry["bag"] = bag
 	roster[key] = entry
+	roster_revision += 1
 	return {
 		"ok": true,
 		"error": "",
@@ -523,7 +555,7 @@ func record_unit_snapshot(unit_snap: Dictionary) -> void:
 	var level: int = maxi(1, _safe_int(unit_snap.get("level", 1), 1))
 	var xp: int = maxi(0, _safe_int(unit_snap.get("xp", 0), 0))
 
-	roster[character_id] = {
+	var entry: Dictionary = {
 		"level": level,
 		"xp": xp,
 		"active_class_id": _as_string(unit_snap.get("active_class_id", ""), ""),
@@ -534,6 +566,9 @@ func record_unit_snapshot(unit_snap: Dictionary) -> void:
 		"bag": _copy_array(unit_snap.get("bag", [])),
 		"fallen": fallen,
 	}
+	_carry_missing_content(character_id, entry)
+	roster[character_id] = entry
+	roster_revision += 1
 
 
 func record_map_clear(map_id: String, victory: bool, reward_gold: int = 400) -> void:
@@ -724,7 +759,14 @@ func _apply_root(root: Dictionary) -> void:
 			var raw_entry: Variant = roster_dict[raw_char_id]
 			if not (raw_entry is Dictionary):
 				continue
-			roster[char_id] = _normalize_roster_entry(raw_entry as Dictionary)
+			# A save with both ids already has its own entry under the new one.
+			var current_id: String = _current_character_id(char_id)
+			if current_id != char_id and roster_dict.has(current_id):
+				continue
+			roster[current_id] = _normalize_roster_entry(raw_entry as Dictionary)
+
+	roster_revision = _safe_nonneg_int(root.get("roster_revision", 0), 0)
+	_sync_missing_content()
 
 	completed_maps.clear()
 	var raw_completed: Variant = root.get("completed_maps", [])
@@ -745,18 +787,22 @@ func _apply_root(root: Dictionary) -> void:
 			var parts: PackedStringArray = key_text.split("|")
 			if parts.size() != 2:
 				continue
-			var canonical: String = make_bond_key(parts[0], parts[1])
+			var canonical: String = make_bond_key(_current_character_id(parts[0]), _current_character_id(parts[1]))
 			if canonical == "":
 				continue
 			var points: int = clampi(_safe_int(bonds_dict[raw_bond_key], 0), 0, 100)
 			if points > 0:
-				bonds[canonical] = points
+				bonds[canonical] = maxi(points, _safe_int(bonds.get(canonical, 0), 0))
+
+
+static func _current_character_id(character_id: String) -> String:
+	return String(RENAMED_CHARACTERS.get(character_id.strip_edges(), character_id))
 
 
 static func _normalize_roster_entry(raw: Dictionary) -> Dictionary:
 	var level: int = maxi(1, _safe_int(raw.get("level", 1), 1))
 	var xp: int = maxi(0, _safe_int(raw.get("xp", 0), 0))
-	return {
+	var entry: Dictionary = {
 		"level": level,
 		"xp": xp,
 		"active_class_id": _as_string(raw.get("active_class_id", ""), ""),
@@ -767,6 +813,181 @@ static func _normalize_roster_entry(raw: Dictionary) -> Dictionary:
 		"bag": _copy_array(raw.get("bag", [])),
 		"fallen": _parse_bool(raw.get("fallen", false), false),
 	}
+	var missing: Dictionary = _normalize_missing_content(raw.get("missing_content", null))
+	if not _is_missing_content_empty(missing):
+		entry["missing_content"] = missing
+	return entry
+
+
+# ------------------------------------------------------------------------------
+# Content from packs that are not installed
+# ------------------------------------------------------------------------------
+
+func _sync_missing_content() -> void:
+	if _registry == null:
+		return
+	for raw_id: Variant in roster.keys():
+		var char_def: CharacterDef = _registry.get_character_def(String(raw_id))
+		if char_def == null or not (roster[raw_id] is Dictionary):
+			continue
+		var entry: Dictionary = roster[raw_id] as Dictionary
+		var restored: bool = _restore_missing_content(entry, char_def)
+		if _set_aside_missing_content(entry, char_def) or restored:
+			roster_revision += 1
+
+
+## Battles drop unknown items and classes, so carry them over from the previous entry.
+func _carry_missing_content(character_id: String, entry: Dictionary) -> void:
+	var char_def: CharacterDef = null
+	if _registry != null:
+		char_def = _registry.get_character_def(character_id)
+	if char_def != null:
+		_set_aside_missing_content(entry, char_def)
+		if entry.has("missing_content"):
+			return
+	if not (roster.get(character_id, null) is Dictionary):
+		return
+	var previous: Dictionary = (roster[character_id] as Dictionary).duplicate(true)
+	if char_def != null:
+		_set_aside_missing_content(previous, char_def)
+	if previous.has("missing_content"):
+		entry["missing_content"] = previous["missing_content"]
+
+
+func _set_aside_missing_content(entry: Dictionary, char_def: CharacterDef) -> bool:
+	var missing: Dictionary = _normalize_missing_content(entry.get("missing_content", null))
+	var missing_equipment: Dictionary = missing["equipment"] as Dictionary
+	var missing_bag: Array = missing["bag"] as Array
+	var changed: bool = false
+
+	var class_id: String = _as_string(entry.get("active_class_id", ""), "").strip_edges()
+	if class_id != "" and _registry.get_class_def(class_id) == null:
+		missing["active_class_id"] = class_id
+		entry["active_class_id"] = char_def.starting_class_id
+		changed = true
+
+	if entry.get("equipment", null) is Dictionary:
+		var equipment: Dictionary = entry["equipment"] as Dictionary
+		for slot_key: Variant in equipment.keys():
+			if not _is_unknown_item(equipment[slot_key]):
+				continue
+			if missing_equipment.has(slot_key):
+				missing_bag.append(missing_equipment[slot_key])
+			missing_equipment[slot_key] = equipment[slot_key]
+			equipment[slot_key] = null
+			changed = true
+
+	if entry.get("bag", null) is Array:
+		var bag: Array = entry["bag"] as Array
+		for i: int in range(bag.size() - 1, -1, -1):
+			if _is_unknown_item(bag[i]):
+				missing_bag.append(bag[i])
+				bag.remove_at(i)
+				changed = true
+
+	if changed:
+		entry["missing_content"] = missing
+	return changed
+
+
+func _restore_missing_content(entry: Dictionary, char_def: CharacterDef) -> bool:
+	if not entry.has("missing_content"):
+		return false
+	var missing: Dictionary = _normalize_missing_content(entry["missing_content"])
+	var changed: bool = false
+
+	var class_id: String = String(missing["active_class_id"])
+	if class_id != "" and _registry.get_class_def(class_id) != null:
+		# A class the player picked in the meantime wins over the restored one.
+		if _as_string(entry.get("active_class_id", ""), "") in ["", char_def.starting_class_id]:
+			entry["active_class_id"] = class_id
+		missing["active_class_id"] = ""
+		changed = true
+
+	var missing_equipment: Dictionary = missing["equipment"] as Dictionary
+	for slot_key: Variant in missing_equipment.keys():
+		var item: Variant = missing_equipment[slot_key]
+		if _is_unknown_item(item):
+			continue
+		if not (entry.get("equipment", null) is Dictionary):
+			entry["equipment"] = {}
+		var equipment: Dictionary = entry["equipment"] as Dictionary
+		if equipment.get(slot_key, null) == null and _can_entry_wield(entry, item):
+			equipment[slot_key] = item
+		else:
+			_return_item(entry, item)
+		missing_equipment.erase(slot_key)
+		changed = true
+
+	var missing_bag: Array = missing["bag"] as Array
+	var still_missing: Array = []
+	for item: Variant in missing_bag:
+		if _is_unknown_item(item):
+			still_missing.append(item)
+		else:
+			_return_item(entry, item)
+			changed = true
+	missing["bag"] = still_missing
+
+	if _is_missing_content_empty(missing):
+		entry.erase("missing_content")
+	else:
+		entry["missing_content"] = missing
+	return changed
+
+
+## Puts an item in the unit's bag, or in the convoy when the bag is full.
+func _return_item(entry: Dictionary, item: Variant) -> void:
+	if not (entry.get("bag", null) is Array):
+		entry["bag"] = []
+	var bag: Array = entry["bag"] as Array
+	var ruleset: RulesetDef = _registry.get_ruleset()
+	if bag.size() < (ruleset.bag_capacity if ruleset != null else 6):
+		bag.append(item)
+		return
+	convoy.append({
+		"item_id": _item_entry_id(item),
+		"uses": _safe_int((item as Dictionary).get("uses", -1), -1) if item is Dictionary else -1,
+	})
+
+
+func _can_entry_wield(entry: Dictionary, item: Variant) -> bool:
+	var item_def: ItemDef = _registry.get_item_def(_item_entry_id(item))
+	if item_def == null or not item_def.is_weapon():
+		return true
+	var class_def: ClassDef = _registry.get_class_def(_as_string(entry.get("active_class_id", ""), ""))
+	return class_def == null or class_def.can_use_weapon(item_def.weapon_category)
+
+
+func _is_unknown_item(item: Variant) -> bool:
+	var item_id: String = _item_entry_id(item)
+	return item_id != "" and _registry.get_item_def(item_id) == null
+
+
+static func _item_entry_id(item: Variant) -> String:
+	if item is Dictionary:
+		var item_dict: Dictionary = item as Dictionary
+		return _as_string(item_dict.get("item_id", item_dict.get("id", "")), "").strip_edges()
+	return _as_string(item, "").strip_edges()
+
+
+static func _normalize_missing_content(raw: Variant) -> Dictionary:
+	var source: Dictionary = {}
+	if raw is Dictionary:
+		source = raw as Dictionary
+	return {
+		"active_class_id": _as_string(source.get("active_class_id", ""), "").strip_edges(),
+		"equipment": _copy_dictionary(source.get("equipment", {})),
+		"bag": _copy_array(source.get("bag", [])),
+	}
+
+
+static func _is_missing_content_empty(missing: Dictionary) -> bool:
+	return (
+		String(missing["active_class_id"]) == ""
+		and (missing["equipment"] as Dictionary).is_empty()
+		and (missing["bag"] as Array).is_empty()
+	)
 
 
 static func _normalize_int_dict(raw: Variant) -> Dictionary:

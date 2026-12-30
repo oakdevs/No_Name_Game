@@ -1,0 +1,333 @@
+{
+	"id": "lily_court",
+	"name": "Lily Court",
+	"order": 7,
+	"description": "White bells and jade on pale celadon porcelain.",
+	"texture_scale": 2,
+	"filter": "linear",
+	"palette": {
+		"ink": "#092E23",
+		"scrim": "#061F1FBF",
+		"panel": "#E2ECD9",
+		"raised": "#FFFBED",
+		"edge": "#A17C39",
+		"text": "#0D3425",
+		"text_dim": "#284C3D",
+		"text_faint": "#506455",
+		"text_heading": "#073824",
+		"on_focus": "#FFFBE9",
+		"on_button": "#072F20",
+		"accent": "#74420B",
+		"blue": "#12488B",
+		"red": "#992737",
+		"green": "#14613F",
+		"blue_field": "#1B5196",
+		"red_field": "#A02837",
+		"green_field": "#116341",
+		"on_field": "#FFFFF1",
+		"health_high": "#14733A",
+		"health_mid": "#8A5000",
+		"health_low": "#B8222F",
+		"xp": "#1B62A8"
+	},
+	"fonts": {
+		"display": {
+			"path": "res://assets/fonts/Alegreya-Italic-wght.ttf",
+			"wght": 750,
+			"scale": 1,
+			"baseline": -0.055
+		},
+		"heading": {
+			"path": "res://assets/fonts/Alegreya-wght.ttf",
+			"wght": 800,
+			"scale": 1,
+			"baseline": -0.055
+		},
+		"regular": {
+			"path": "res://assets/fonts/Alegreya-wght.ttf",
+			"wght": 500,
+			"scale": 1,
+			"baseline": -0.055
+		},
+		"medium": {
+			"path": "res://assets/fonts/Alegreya-wght.ttf",
+			"wght": 600,
+			"scale": 1,
+			"baseline": -0.055
+		},
+		"bold": {
+			"path": "res://assets/fonts/Alegreya-wght.ttf",
+			"wght": 750,
+			"scale": 1,
+			"baseline": -0.055
+		}
+	},
+	"styles": {
+		"dialog": {
+			"texture": "dialog.png",
+			"margins": [78, 85, 78, 85],
+			"expand": [7, 9, 7, 9],
+			"edges": "stretch",
+			"content": [24, 22, 24, 22],
+			"fill": {
+				"top": "#F9F9E8",
+				"bottom": "#CEDFC8"
+			},
+			"fill_inset": [2, 2, 2, 2]
+		},
+		"title_menu": {
+			"texture": "dialog.png",
+			"margins": [78, 85, 78, 85],
+			"expand": [7, 9, 7, 9],
+			"edges": "stretch",
+			"content": [24, 22, 24, 22],
+			"fill": {
+				"top": "#F9F9E8",
+				"bottom": "#CEDFC8"
+			},
+			"fill_inset": [2, 2, 2, 2]
+		},
+		"title_briefing": {
+			"texture": "title_briefing.png",
+			"margins": [60, 42, 60, 42],
+			"expand": [4, 6, 4, 6],
+			"edges": "stretch",
+			"content": [20, 16, 20, 16],
+			"fill": {
+				"top": "#F9F9E8",
+				"bottom": "#CEDFC8"
+			},
+			"fill_inset": [2, 2, 2, 2]
+		},
+		"card": {
+			"texture": "card.png",
+			"margins": [56, 28, 56, 28],
+			"expand": [3, 5, 3, 5],
+			"edges": "stretch",
+			"content": [16, 12, 16, 12],
+			"fill": {
+				"top": "#F9F9E8",
+				"bottom": "#CEDFC8"
+			},
+			"fill_inset": [1, 1, 1, 1]
+		},
+		"popup": {
+			"texture": "card.png",
+			"margins": [56, 28, 56, 28],
+			"expand": [3, 5, 3, 5],
+			"edges": "stretch",
+			"content": [16, 12, 16, 12],
+			"fill": {
+				"top": "#F9F9E8",
+				"bottom": "#CEDFC8"
+			},
+			"fill_inset": [1, 1, 1, 1]
+		},
+		"slim": {
+			"texture": "slim.png",
+			"margins": [11, 11, 11, 11],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4],
+			"fill": {
+				"top": "#F9F9E8",
+				"bottom": "#CEDFC8"
+			},
+			"fill_inset": [1, 1, 1, 1]
+		},
+		"portrait": {
+			"texture": "portrait.png",
+			"margins": [18, 18, 18, 18],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [4, 4, 4, 4]
+		},
+		"minimap": {
+			"texture": "minimap.png",
+			"margins": [20, 18, 20, 18],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [4, 4, 4, 4]
+		},
+		"gauge": {
+			"texture": "gauge.png",
+			"margins": [4, 4, 4, 4],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [4, 2, 4, 2],
+			"fill": {
+				"color": "#FBF8E6"
+			},
+			"fill_inset": [1, 1, 1, 1]
+		},
+		"gauge_fill": {
+			"color": "#FFFFFF"
+		},
+		"button": {
+			"texture": "button.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"button_hover": {
+			"texture": "button_hover.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"button_pressed": {
+			"texture": "button_pressed.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"button_disabled": {
+			"texture": "button_disabled.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"button_focus": {
+			"texture": "button_focus.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"row": {
+			"texture": "button.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"row_hover": {
+			"texture": "button_hover.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"row_disabled": {
+			"texture": "button_disabled.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"row_focus": {
+			"texture": "button_focus.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"selector": {
+			"texture": "button.png",
+			"margins": [12, 12, 12, 12],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4]
+		},
+		"tooltip": {
+			"texture": "slim.png",
+			"margins": [11, 11, 11, 11],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 8, 12, 8],
+			"fill": {
+				"top": "#F9F9E8",
+				"bottom": "#CEDFC8"
+			},
+			"fill_inset": [1, 1, 1, 1]
+		},
+		"band_player": {
+			"texture": "slim.png",
+			"margins": [11, 11, 11, 11],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4],
+			"fill": {
+				"color": "#1B5196"
+			},
+			"fill_inset": [1, 1, 1, 1]
+		},
+		"band_enemy": {
+			"texture": "slim.png",
+			"margins": [11, 11, 11, 11],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4],
+			"fill": {
+				"color": "#A02837"
+			},
+			"fill_inset": [1, 1, 1, 1]
+		},
+		"band_ally": {
+			"texture": "slim.png",
+			"margins": [11, 11, 11, 11],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [12, 4, 12, 4],
+			"fill": {
+				"color": "#116341"
+			},
+			"fill_inset": [1, 1, 1, 1]
+		},
+		"well": {
+			"color": "#CDDCC6",
+			"border": "#A17C39",
+			"border_width": 1,
+			"content": [10, 8, 10, 8]
+		},
+		"key": {
+			"color": "#FFFBED",
+			"border": "#A17C39",
+			"border_width": 1,
+			"content": [5, 1, 5, 1]
+		},
+		"scroll": {
+			"color": "#ADC6AD"
+		},
+		"scroll_grabber": {
+			"color": "#30604C"
+		}
+	},
+	"textures": {
+		"icon_attack": "icon_attack.png",
+		"icon_items": "icon_items.png",
+		"icon_swap": "icon_swap.png",
+		"icon_wait": "icon_wait.png",
+		"icon_player": "icon_player.png",
+		"icon_enemy": "icon_enemy.png",
+		"arrow_right": "arrow_right.png",
+		"arrow_left": "arrow_left.png",
+		"arrow_down": "arrow_down.png",
+		"cursor": "cursor.png",
+		"emblem": "emblem.png",
+		"logo": "logo.png",
+		"rule": {
+			"texture": "rule.png",
+			"margins": [1, 0, 1, 0]
+		}
+	},
+	"layout": {
+		"title": "flank",
+		"logo": "center",
+		"briefing": "bottom_right",
+		"action_menu": "dock_left",
+		"menu_align": "center",
+		"screen_border": {
+			"texture": "screen.png",
+			"margins": [100, 100, 100, 100],
+			"expand": [0, 0, 0, 0],
+			"edges": "stretch",
+			"content": [28, 36, 28, 36]
+		},
+		"margin": 26
+	}
+}

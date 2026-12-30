@@ -1140,9 +1140,8 @@ func _test_turn_2_danger_zone_and_threat_tiles(t: TestContext) -> void:
 				"Threat attack_tiles must be sorted (y, x)"
 			)
 
-	var weapon_inst: ItemInstance = enemy.get_equipped_weapon()
-	t.assert_not_null(weapon_inst)
-	var weapon_def: ItemDef = reg.get_item_def(weapon_inst.item_id)
+	# The brigand holds an iron axe, but can switch for free to the hand axe in its bag.
+	var weapon_def: ItemDef = reg.get_item_def("hand_axe")
 	var expected_all_attack: Array[Vector2i] = Pathfinder.get_attackable_tiles_from_positions(
 		state.grid,
 		move_tiles,

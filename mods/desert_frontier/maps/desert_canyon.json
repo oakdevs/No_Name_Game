@@ -1409,7 +1409,7 @@
     },
     {
       "unit_id": "player_4",
-      "character_id": "cavalier_1",
+      "character_id": "aldric_lancer",
       "faction": "player",
       "x": 12,
       "y": 12,
@@ -1417,11 +1417,18 @@
     },
     {
       "unit_id": "player_5",
-      "character_id": "archer_1",
+      "character_id": "talia",
       "faction": "player",
       "x": 8,
       "y": 14,
       "display_name": "Talia"
+    },
+    {
+      "unit_id": "player_6",
+      "character_id": "samira",
+      "faction": "player",
+      "x": 9,
+      "y": 13
     },
     {
       "unit_id": "enemy_1",
@@ -1447,11 +1454,10 @@
     },
     {
       "unit_id": "enemy_4",
-      "character_id": "brigand_1",
+      "character_id": "torgal",
       "faction": "enemy",
       "x": 14,
-      "y": 9,
-      "display_name": "Canyon Marauder"
+      "y": 9
     },
     {
       "unit_id": "enemy_5",
@@ -1483,7 +1489,8 @@
       "faction": "enemy",
       "x": 10,
       "y": 4,
-      "display_name": "Sand Bruiser"
+      "display_name": "Sand Bruiser",
+      "ai_profile": "aggressive"
     }
   ],
   "objective": {
@@ -1506,11 +1513,11 @@
         },
         {
           "unit_id": "desert_reinf_2",
-          "character_id": "brigand_1",
+          "character_id": "cavalier_1",
           "faction": "enemy",
           "x": 2,
           "y": 9,
-          "display_name": "Dune Raider"
+          "display_name": "Dune Rider"
         }
       ]
     }
@@ -1535,9 +1542,25 @@
     {
       "kind": "dialogue",
       "speaker": "Grommash the Confused",
-      "portrait_id": "portrait_brigand",
+      "portrait_id": "portrait_grommash",
       "side": "right",
       "text": "Grommash smash shiny travelers! Canyon belong to Grommash now!",
+      "background": "desert_canyon"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Samira",
+      "portrait_id": "portrait_samira",
+      "side": "left",
+      "text": "I've danced at every well on this road, and he was never invited. Stay close to me and you'll have struck twice before he counts to one.",
+      "background": "desert_canyon"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Torgal",
+      "portrait_id": "portrait_torgal",
+      "side": "right",
+      "text": "She hasn't eaten since the last well. Stand still, and it'll be quick.",
       "background": "desert_canyon"
     },
     {
@@ -1580,7 +1603,7 @@
     {
       "kind": "dialogue",
       "speaker": "Grommash the Confused",
-      "portrait_id": "portrait_brigand",
+      "portrait_id": "portrait_grommash",
       "side": "right",
       "text": "Grommash win! Canyon stay Grommash's!",
       "background": "desert_canyon"

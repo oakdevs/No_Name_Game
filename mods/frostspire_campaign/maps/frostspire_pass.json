@@ -1,6 +1,7 @@
 {
   "id": "frostspire_pass",
   "name": "Frostspire Pass",
+  "order": 1,
   "width": 22,
   "height": 18,
   "default_terrain": "snow",
@@ -1784,11 +1785,10 @@
     },
     {
       "unit_id": "enemy_6",
-      "character_id": "archer_1",
+      "character_id": "vargan",
       "faction": "enemy",
-      "x": 14,
-      "y": 4,
-      "display_name": "Ridge Marksman"
+      "x": 17,
+      "y": 7
     },
     {
       "unit_id": "enemy_7",
@@ -1908,6 +1908,14 @@
       "portrait_id": "portrait_maren",
       "side": "right",
       "text": "His crown drinks the cold itself. Strike him down before his rime-greatsword finds your heart.",
+      "background": "frostspire_pass"
+    },
+    {
+      "kind": "dialogue",
+      "speaker": "Vargan",
+      "portrait_id": "portrait_vargan",
+      "side": "right",
+      "text": "The ridge is mine. Look up once, wardens, so you know who killed you.",
       "background": "frostspire_pass"
     },
     {

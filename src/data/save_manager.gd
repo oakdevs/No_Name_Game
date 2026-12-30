@@ -3,6 +3,7 @@ extends RefCounted
 ## Persistence helper for mid-battle Suspend Saves and deterministic Replay logs.
 ## Pure RefCounted data-layer service with zero scene-tree dependencies.
 
+const SafeFile := preload("res://src/data/safe_file.gd")
 const SCHEMA_VERSION: int = 1
 const DEFAULT_SUSPEND_PATH: String = "user://saves/suspend_save.json"
 const DEFAULT_REPLAY_DIR: String = "user://saves/replays"
@@ -28,6 +29,7 @@ static func save_suspend(
 static func has_suspend_save(path: String = DEFAULT_SUSPEND_PATH) -> bool:
 	if path.strip_edges() == "":
 		return false
+	SafeFile.recover(path)
 	return FileAccess.file_exists(path)
 
 
@@ -137,10 +139,8 @@ static func load_suspend(path: String = DEFAULT_SUSPEND_PATH) -> Dictionary:
 static func delete_suspend_save(path: String = DEFAULT_SUSPEND_PATH) -> Error:
 	if path.strip_edges() == "":
 		return ERR_INVALID_PARAMETER
-	if not FileAccess.file_exists(path):
-		return OK
-	var abs_path: String = ProjectSettings.globalize_path(path)
-	return DirAccess.remove_absolute(abs_path)
+	SafeFile.remove(path + SafeFile.TMP_SUFFIX)
+	return SafeFile.remove(path)
 
 
 static func save_replay(
@@ -347,21 +347,13 @@ static func _write_json_file(path: String, data: Dictionary) -> Error:
 	if dir_err != OK:
 		return dir_err
 
-	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
-		return FileAccess.get_open_error()
-
-	var text: String = JSON.stringify(data, "  ")
-	var wrote: bool = file.store_string(text)
-	file.close()
-	if not wrote:
-		return ERR_FILE_CANT_WRITE
-	return OK
+	return SafeFile.write_text(path, JSON.stringify(data, "  "))
 
 
 static func _read_json_dict(path: String) -> Dictionary:
 	if path.strip_edges() == "":
 		return { "ok": false, "error": "Save path is empty.", "data": {} }
+	SafeFile.recover(path)
 	if not FileAccess.file_exists(path):
 		return { "ok": false, "error": "Save file not found: %s" % path, "data": {} }
 
@@ -394,6 +386,10 @@ static func _read_json_dict(path: String) -> Dictionary:
 		}
 
 	return { "ok": true, "error": "", "data": json.data as Dictionary }
+
+
+static func is_valid_snapshot(snap: Dictionary) -> bool:
+	return _validate_snapshot_structure(snap) == ""
 
 
 static func _validate_snapshot_structure(snap: Dictionary) -> String:

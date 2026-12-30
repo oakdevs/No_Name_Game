@@ -1,6 +1,7 @@
 {
   "id": "demo_skirmish",
   "name": "Border Crossing",
+  "order": 1,
   "width": 20,
   "height": 16,
   "default_terrain": "plains",
@@ -1271,7 +1272,7 @@
     },
     {
       "unit_id": "player_4",
-      "character_id": "cavalier_1",
+      "character_id": "aldric_lancer",
       "faction": "player",
       "x": 12,
       "y": 11,
@@ -1279,11 +1280,10 @@
     },
     {
       "unit_id": "player_5",
-      "character_id": "archer_1",
+      "character_id": "oswin",
       "faction": "player",
       "x": 6,
-      "y": 11,
-      "display_name": "Talia"
+      "y": 11
     },
     {
       "unit_id": "enemy_1",
@@ -1377,8 +1377,16 @@
     },
     {
       "kind": "dialogue",
+      "speaker": "Brother Oswin",
+      "portrait_id": "portrait_oswin",
+      "side": "left",
+      "text": "The abbey sent bandages, and I brought the mace as well. Stay beside me and you'll need fewer of the first.",
+      "background": "border_crossing"
+    },
+    {
+      "kind": "dialogue",
       "speaker": "Captain Vael",
-      "portrait_id": "portrait_knight_boss",
+      "portrait_id": "portrait_captain_vael",
       "side": "right",
       "text": "Let them come to the bridge. Every plank will be paid for in blood.",
       "background": "border_crossing"
@@ -1415,7 +1423,7 @@
     {
       "kind": "dialogue",
       "speaker": "Captain Vael",
-      "portrait_id": "portrait_knight_boss",
+      "portrait_id": "portrait_captain_vael",
       "side": "right",
       "text": "The border belongs to me now. Let the valley remember what resistance costs.",
       "background": "border_crossing"

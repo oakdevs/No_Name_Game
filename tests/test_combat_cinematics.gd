@@ -371,7 +371,8 @@ func _test_rig_dancer_spec(t: TestContext) -> void:
 		return
 	t.assert_true(CombatantRig.KNOWN_CLASSES.has("dancer"), "Dancer should be in CombatantRig.KNOWN_CLASSES")
 
-	var dancer_unit: UnitInstance = _spawn_unit(reg, "u_dancer", "", "player", "dancer")
+	# Neutral units keep the plain class palette; the other sides tint the cloth.
+	var dancer_unit: UnitInstance = _spawn_unit(reg, "u_dancer", "", "neutral", "dancer")
 	t.assert_not_null(dancer_unit, "Synthetic dancer unit should spawn")
 	if dancer_unit == null:
 		return
@@ -393,6 +394,15 @@ func _test_rig_dancer_spec(t: TestContext) -> void:
 		rig.primary_color.r > rig.primary_color.g and rig.primary_color.r > rig.primary_color.b,
 		"Dancer primary color should be crimson-dominant"
 	)
+	for side: String in ["player", "enemy"]:
+		var side_rig: CombatantRig = CombatantRig.new()
+		side_rig.configure(_spawn_unit(reg, "u_dancer_%s" % side, "", side, "dancer"), reg, side == "player")
+		var cloth: Color = side_rig.primary_color
+		if side == "player":
+			t.assert_true(cloth.b > cloth.r and cloth.b > cloth.g, "Player dancer cloth should be blue: %s" % cloth)
+		else:
+			t.assert_true(cloth.r > cloth.g and cloth.r > cloth.b, "Enemy dancer cloth should be red: %s" % cloth)
+		side_rig.free()
 	t.assert_true(
 		rig.secondary_color.r > rig.secondary_color.b and rig.secondary_color.g > rig.secondary_color.b,
 		"Dancer secondary color should be gold-dominant"
@@ -812,30 +822,27 @@ func _test_animation_prep_rigs_and_appearance(t: TestContext) -> void:
 	t.assert_false(screen._left_sprite.visible, "Legacy left sprite hidden while rig active")
 	t.assert_false(screen._right_sprite.visible, "Legacy right sprite hidden while rig active")
 
-	# Portrait medallions + class color trim in HUD cards.
-	t.assert_not_null(screen._left_portrait_medallion, "Left portrait medallion should exist")
-	t.assert_not_null(screen._right_portrait_medallion, "Right portrait medallion should exist")
-	t.assert_true(screen._left_portrait_medallion.visible, "Left portrait medallion should be visible")
-	t.assert_true(screen._right_portrait_medallion.visible, "Right portrait medallion should be visible")
+	# Portraits in the unit cards.
+	t.assert_not_null(screen._left_card.portrait_frame, "Left portrait medallion should exist")
+	t.assert_not_null(screen._right_card.portrait_frame, "Right portrait medallion should exist")
+	t.assert_true(screen._left_card.portrait_frame.visible, "Left portrait medallion should be visible")
+	t.assert_true(screen._right_card.portrait_frame.visible, "Right portrait medallion should be visible")
 	var rowan_portrait: Texture2D = CombatAnimationScreen._resolve_portrait_texture(p1.portrait_id)
 	if rowan_portrait != null:
-		t.assert_not_null(screen._left_portrait_texture.texture, "Left portrait medallion texture should populate")
-		t.assert_true(screen._left_portrait_texture.visible, "Left portrait texture should be visible when resolved")
-		t.assert_false(screen._left_portrait_fallback.visible, "Left monogram fallback hidden when portrait art exists")
+		t.assert_not_null(screen._left_card.portrait_rect.texture, "Left portrait medallion texture should populate")
+		t.assert_true(screen._left_card.portrait_rect.visible, "Left portrait texture should be visible when resolved")
+		t.assert_false(screen._left_card.monogram.visible, "Left monogram fallback hidden when portrait art exists")
 	else:
-		t.assert_true(screen._left_portrait_fallback.visible, "Portrait fallback monogram shows when portrait art missing")
-		t.assert_gt(float(screen._left_portrait_fallback.text.length()), 0.0, "Portrait fallback monogram should show initial")
-	t.assert_not_null(screen._left_class_swatch, "Left class color swatch should exist")
-	t.assert_eq(screen._left_class_swatch.color, left_rig.class_color, "HUD class swatch should use rig class color")
-	t.assert_eq(screen._right_class_swatch.color, right_rig.class_color, "Right HUD class swatch should use rig class color")
+		t.assert_true(screen._left_card.monogram.visible, "Portrait fallback monogram shows when portrait art missing")
+		t.assert_gt(float(screen._left_card.monogram.text.length()), 0.0, "Portrait fallback monogram should show initial")
 
-	# Missing portrait asset falls back to class-tinted monogram safely.
+	# Missing portrait asset falls back to the monogram.
 	var no_portrait_unit: UnitInstance = _spawn_unit(reg, "u_noportrait", "rowan", "player", "", "definitely_missing_portrait_asset")
 	if no_portrait_unit != null:
-		screen._populate_portrait_medallion(true, no_portrait_unit, left_rig.class_color)
-		t.assert_true(screen._left_portrait_fallback.visible, "Missing portrait should fall back to monogram")
-		t.assert_false(screen._left_portrait_texture.visible, "Missing portrait texture rect should hide")
-		t.assert_gt(float(screen._left_portrait_fallback.text.length()), 0.0, "Monogram fallback should show initial")
+		screen._populate_unit_card(true, no_portrait_unit, "", 0, false, {}, reg)
+		t.assert_true(screen._left_card.monogram.visible, "Missing portrait should fall back to monogram")
+		t.assert_false(screen._left_card.portrait_rect.visible, "Missing portrait texture rect should hide")
+		t.assert_gt(float(screen._left_card.monogram.text.length()), 0.0, "Monogram fallback should show initial")
 
 	# Different class matchup updates both rigs (archer vs mage/caster etc).
 	var p2_id: String = ""
@@ -1020,10 +1027,15 @@ func _test_animation_choreography_skip_and_reset(t: TestContext) -> void:
 	t.assert_true(screen._right_fighter_pivot.visible, "Non-skip defeat leaves collapsed rig visible on stage")
 	screen._play_finishing_beat(events_lethal, state, null)
 	t.assert_true(screen._outro_layer.visible, "Non-skip finishing beat presents outro overlay")
-	t.assert_eq(screen._outro_label.text, "VICTORY", "Player victory outro title")
+	t.assert_true(screen._outro_label.text.ends_with(" defeated"), "A kill names the fallen enemy, not VICTORY")
 	t.assert_eq(screen._left_rig.get_state(), "victory", "Winner rig holds victory pose")
 	t.assert_eq(screen._right_rig.get_state(), "ko", "Loser rig stays collapsed")
 	t.assert_false(screen._skip_requested, "Non-skip finishing beat should not mark skipped")
+	var events_fallen: Array[Dictionary] = [{"type": "unit_defeated", "unit_id": "player_1"}]
+	screen._reset_combat_state()
+	screen._prepare_duel_stage(events, state)
+	screen._play_finishing_beat(events_fallen, state, null)
+	t.assert_true(screen._outro_label.text.ends_with(" has fallen"), "A lost player unit is named, not DEFEAT")
 
 	screen._play_versus_intro(state)
 	t.assert_false(screen._versus_layer.visible, "Headless versus intro completes/hides promptly")

@@ -52,6 +52,12 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("combat_forecast_support_bond_pills_hidden_zero_and_nonzero_display", func() -> void:
 		_test_combat_forecast_support_bond_pills(t)
 	)
+	t.run_case("combat_forecast_says_who_comes_out_ahead", func() -> void:
+		_test_forecast_verdict(t)
+	)
+	t.run_case("battle_panels_keep_content_and_choices_when_the_skin_changes", func() -> void:
+		_test_panels_follow_skin(t)
+	)
 
 
 func _mount(node: Node, t: TestContext) -> Window:
@@ -265,19 +271,20 @@ func _test_action_menu_motion(t: TestContext) -> void:
 	]
 	menu.configure(options, MAIN_OPTIONS_ANCHOR)
 	t.assert_eq(menu._buttons.size(), 4, "ActionMenu should build one button per option")
-	t.assert_eq(menu._footer_hint_label.text, "Esc / RMB: Cancel", "Default footer hint cancels")
+	t.assert_eq(menu._footer_hint_label.text, "Esc / Right click Cancel", "Default footer hint cancels")
 	menu.configure(options, MAIN_OPTIONS_ANCHOR, true)
-	t.assert_eq(menu._footer_hint_label.text, "Esc / RMB: Undo Move", "can_undo_move footer hint mentions undo move")
+	t.assert_eq(menu._footer_hint_label.text, "Esc / Right click Undo move", "can_undo_move footer hint mentions undo move")
 	menu.set_undo_move_hint(false)
-	t.assert_eq(menu._footer_hint_label.text, "Esc / RMB: Cancel", "set_undo_move_hint(false) restores cancel footer")
+	t.assert_eq(menu._footer_hint_label.text, "Esc / Right click Cancel", "set_undo_move_hint(false) restores cancel footer")
 	menu.set_undo_move_hint(true)
-	t.assert_eq(menu._footer_hint_label.text, "Esc / RMB: Undo Move", "set_undo_move_hint(true) restores undo move footer")
+	t.assert_eq(menu._footer_hint_label.text, "Esc / Right click Undo move", "set_undo_move_hint(true) restores undo move footer")
 	menu.configure(options, MAIN_OPTIONS_ANCHOR)
-	t.assert_eq(menu._options_vbox.get_child_count(), 4, "ActionMenu options VBox child count matches options")
+	t.assert_eq(menu._options_box.get_child_count(), 4, "ActionMenu option rows count matches options")
 	t.assert_not_null(menu._marker, "ActionMenu should build selection marker")
 	t.assert_true(menu._marker.visible, "Selection marker should be visible for active option")
 	t.assert_eq(menu._marker.scale, Vector2.ONE, "Selection marker scale sane headless")
 	t.assert_eq(menu._marker.modulate.a, 1.0, "Selection marker alpha sane headless")
+	t.assert_eq(menu._marker.z_index, 0, "The marker must not show through a screen opened on top of the menu")
 	t.assert_true(menu._active_button == menu._buttons[0], "First enabled option should be active")
 	t.assert_true(is_finite(menu._marker.position.x) and is_finite(menu._marker.position.y), "Marker position finite")
 	var panel_right: float = menu._panel.position.x + maxf(menu._panel.size.x, ActionMenu.MENU_MIN_WIDTH)
@@ -328,7 +335,7 @@ func _test_action_menu_motion(t: TestContext) -> void:
 	for cycle: int in range(5):
 		menu.configure(options, MAIN_OPTIONS_ANCHOR)
 		menu._rebuild_options()
-		t.assert_eq(menu._options_vbox.get_child_count(), 4, "Cycle %d: option rows stable" % cycle)
+		t.assert_eq(menu._options_box.get_child_count(), 4, "Cycle %d: option rows stable" % cycle)
 		t.assert_eq(menu.get_child_count(), 1, "Cycle %d: single motion root direct child" % cycle)
 		t.assert_eq(menu._motion_root.get_child_count(), 2, "Cycle %d: motion root keeps panel+marker only" % cycle)
 		_assert_popup_sane(menu._panel, null, "ActionMenu cycle %d" % cycle, t)
@@ -357,25 +364,27 @@ func _test_pause_menu_row_navigation(t: TestContext) -> void:
 	menu.configure(router, true)
 	t.assert_eq(menu._get_current_focus(), menu._resume_btn, "Pause menu defaults focus to Resume")
 
-	# horizontal navigation stays within the battle action row
-	menu.handle_semantic_action("move_right")
-	t.assert_eq(menu._get_current_focus(), menu._end_turn_btn, "move_right moves Resume -> End Turn within row")
-	menu.handle_semantic_action("move_left")
-	t.assert_eq(menu._get_current_focus(), menu._resume_btn, "move_left moves End Turn -> Resume within row")
-
-	# vertical navigation jumps by row and preserves column, not sideways along ring
 	menu.handle_semantic_action("move_down")
-	t.assert_eq(menu._get_current_focus(), menu._reset_controls_btn, "move_down from Resume lands on first button of next row")
+	t.assert_eq(menu._get_current_focus(), menu._end_turn_btn, "move_down goes from Resume to End turn")
 	menu.handle_semantic_action("move_up")
-	t.assert_eq(menu._get_current_focus(), menu._resume_btn, "move_up returns to same column of previous row")
+	menu.handle_semantic_action("move_up")
+	t.assert_eq(menu._get_current_focus(), menu._quit_btn, "move_up from Resume wraps to Quit")
 
-	# single-button binding rows do not jump horizontally into adjacent rows
+	# The settings open from the column, and cancel leads back to the button that opened them.
+	menu._focus_control(menu._settings_btn)
+	menu.handle_semantic_action("confirm")
+	t.assert_true(menu._settings_panel.visible, "Settings open")
+	menu.handle_semantic_action("cancel")
+	t.assert_true(menu._pause_panel.visible, "Cancel goes back to the column")
+	t.assert_eq(menu._get_current_focus(), menu._settings_btn, "And to the button that opened the settings")
+
+	# On a key row left and right have nothing to change.
 	menu._focus_control(menu._rebind_buttons["confirm"] as Button)
 	var confirm_btn: Button = menu._rebind_buttons["confirm"] as Button
 	menu.handle_semantic_action("move_right")
-	t.assert_eq(menu._get_current_focus(), confirm_btn, "move_right on single-button row stays put")
+	t.assert_eq(menu._get_current_focus(), confirm_btn, "move_right on a key row stays put")
 	menu.handle_semantic_action("move_down")
-	t.assert_eq(menu._get_current_focus(), menu._rebind_buttons["cancel"] as Button, "move_down on binding rows moves one row")
+	t.assert_eq(menu._get_current_focus(), menu._rebind_buttons["cancel"] as Button, "move_down moves one key row")
 
 	router.free()
 	menu.free()
@@ -410,26 +419,26 @@ func _test_combat_forecast_high_ground_badges(t: TestContext) -> void:
 	t.assert_false(panel._atk_high_ground_panel.visible, "Flat ground hides attacker high-ground badge")
 	t.assert_false(panel._def_high_ground_panel.visible, "Flat ground hides defender high-ground badge")
 
-	# Attacker on high ground: golden HIGH GROUND badge on attacker side only.
+	# Attacker on high ground: High ground note on attacker side only.
 	var high_forecast: CombatForecast = state.get_combat_forecast(attacker.unit_id, defender.unit_id, override_pos)
 	_apply_forecast_elevation(high_forecast, 1.0)
 	panel.configure(high_forecast, attacker, defender, registry)
 	t.assert_true(panel._atk_high_ground_panel.visible, "elev_diff >= 0.5 shows attacker high-ground badge")
-	t.assert_eq(panel._atk_high_ground_label.text, "HIGH GROUND ▲", "Attacker high-ground badge text")
+	t.assert_eq(panel._atk_high_ground_label.text, "High ground ▲", "Attacker high-ground badge text")
 	t.assert_false(panel._def_high_ground_panel.visible, "Attacker high ground hides defender badge")
 	t.assert_true(
-		panel._atk_high_ground_label.get_theme_color("font_color") == CombatForecastPanel.COLOR_HIGH_GROUND_GOLD,
+		panel._atk_high_ground_label.get_theme_color("font_color") == TacticalUiTheme.GREEN,
 		"High-ground badge should use golden accent"
 	)
 
-	# Attacker attacking uphill: amber UPHILL on attacker + HIGH GROUND on defender.
+	# Attacker attacking uphill: Uphill on attacker + High ground on defender.
 	var uphill_forecast: CombatForecast = state.get_combat_forecast(attacker.unit_id, defender.unit_id, override_pos)
 	_apply_forecast_elevation(uphill_forecast, -1.0)
 	panel.configure(uphill_forecast, attacker, defender, registry)
 	t.assert_true(panel._atk_high_ground_panel.visible, "elev_diff <= -0.5 shows attacker uphill badge")
-	t.assert_eq(panel._atk_high_ground_label.text, "UPHILL ▼", "Attacker uphill badge text")
+	t.assert_eq(panel._atk_high_ground_label.text, "Uphill ▼", "Attacker uphill badge text")
 	t.assert_true(panel._def_high_ground_panel.visible, "Uphill attack shows defender high-ground badge")
-	t.assert_eq(panel._def_high_ground_label.text, "HIGH GROUND ▲", "Defender high-ground badge text")
+	t.assert_eq(panel._def_high_ground_label.text, "High ground ▲", "Defender high-ground badge text")
 
 	# Sub-threshold elevation (0.4) stays flat/hidden.
 	var subthreshold_forecast: CombatForecast = state.get_combat_forecast(attacker.unit_id, defender.unit_id, override_pos)
@@ -529,8 +538,8 @@ func _test_status_effect_pills_display(t: TestContext) -> void:
 		t.assert_true(hud_pill_texts.has(expected_short), "HUD unit card should show status pill '%s'" % expected_short)
 	t.assert_lte(
 		hud._unit_card_panel.get_combined_minimum_size().x,
-		BattleHud.UNIT_CARD_MAX_WIDTH + 0.01,
-		"HUD status pills must not overflow UNIT_CARD_MAX_WIDTH"
+		hud._left_width + 0.01,
+		"HUD status pills must not widen the unit card"
 	)
 
 	var inspect: UnitInspectPanel = UnitInspectPanel.new()
@@ -574,12 +583,6 @@ func _find_attackable_pair(state: BattleState, registry: DataRegistry) -> Dictio
 	return {}
 
 
-func _expected_hp_after(forecast: CombatForecast, hp_before: int, incoming_damage: int, incoming_strikes: int, can_be_hit: bool) -> int:
-	if not can_be_hit:
-		return hp_before
-	return maxi(0, hp_before - incoming_damage * incoming_strikes)
-
-
 func _test_combat_forecast_motion(t: TestContext) -> void:
 	var registry: DataRegistry = DataRegistry.new()
 	var errors: Array[String] = registry.load_all()
@@ -618,20 +621,9 @@ func _test_combat_forecast_motion(t: TestContext) -> void:
 	)
 	panel.configure(forecast, attacker, defender, registry)
 
-	var def_hp_after: int = _expected_hp_after(
-		forecast,
-		forecast.defender_hp_before,
-		forecast.attacker_damage,
-		forecast.attacker_strikes,
-		forecast.attacker_can_attack
-	)
-	var atk_hp_after: int = _expected_hp_after(
-		forecast,
-		forecast.attacker_hp_before,
-		forecast.defender_damage,
-		forecast.defender_strikes,
-		forecast.defender_can_counter
-	)
+	var projected: Vector2i = forecast.projected_hp()
+	var atk_hp_after: int = projected.x
+	var def_hp_after: int = projected.y
 	var def_max_hp: int = defender.get_max_hp(registry)
 	var atk_max_hp: int = attacker.get_max_hp(registry)
 	t.assert_eq(panel._def_hp_bar.value, float(def_hp_after), "Defender HP bar reaches projected value synchronously headless")
@@ -713,7 +705,7 @@ func _test_combat_forecast_motion(t: TestContext) -> void:
 		t.assert_eq(panel._def_hp_bar.value, float(def_hp_after), "Cycle %d: defender HP bar final value stable" % cycle)
 		t.assert_eq(panel._atk_hp_bar.value, float(atk_hp_after), "Cycle %d: attacker HP bar final value stable" % cycle)
 		_assert_popup_sane(panel._panel, panel._scrim, "CombatForecast cycle %d" % cycle, t)
-	# Low-durability attacker weapon shows a crisp BREAKS! warning badge.
+	# Low-durability attacker weapon shows a Breaks! warning.
 	var atk_equipped: ItemInstance = attacker.get_equipped_weapon()
 	if atk_equipped != null:
 		var atk_weapon_def: ItemDef = registry.get_item_def(atk_equipped.item_id)
@@ -734,8 +726,8 @@ func _test_combat_forecast_motion(t: TestContext) -> void:
 			var break_badge_texts: Array[String] = []
 			_collect_label_texts(panel._atk_badges_hbox, break_badge_texts)
 			t.assert_true(
-				break_badge_texts.has("BREAKS!"),
-				"Low-durability attacker weapon should show a BREAKS! warning tag"
+				break_badge_texts.has("Breaks"),
+				"Low-durability attacker weapon should show a Breaks! warning"
 			)
 
 	panel.on_revealed()
@@ -963,8 +955,8 @@ func _test_unit_inspect_motion(t: TestContext) -> void:
 	t.assert_not_null(panel._sprite_rect.texture, "Inspect portrait should resolve a texture for player_1")
 	t.assert_eq(
 		panel._sprite_rect.texture_filter,
-		CanvasItem.TEXTURE_FILTER_LINEAR,
-		"Inspect should render crisp linear-filtered portrait art rather than nearest sprite pixels"
+		CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS,
+		"Inspect should render smoothly scaled portrait art rather than nearest sprite pixels"
 	)
 	t.assert_not_null(panel._derived_stats_row, "Inspect should build a derived combat stats row")
 	t.assert_eq(
@@ -1078,7 +1070,7 @@ func _test_unit_inspect_motion(t: TestContext) -> void:
 
 	# Empty unit configure remains safe and keeps transforms sane.
 	panel.configure(null, registry, true)
-	t.assert_eq(panel._name_label.text, "No Unit Selected", "Empty configure updates title")
+	t.assert_eq(panel._name_label.text, "No unit selected", "Empty configure updates title")
 	t.assert_false(panel._class_change_panel.visible, "Empty configure hides class change panel")
 	_assert_popup_sane(panel._panel, panel._scrim, "Inspect empty", t)
 
@@ -1196,25 +1188,25 @@ func _test_combat_forecast_support_bond_pills(t: TestContext) -> void:
 	t.assert_true(panel._atk_support_panel.visible, "Attacker bond pill visible when bonuses > 0")
 	t.assert_eq(
 		panel.get_attacker_support_text(),
-		"BOND B  +10 HIT  +10 AVO  +5 CRIT",
+		"Bond B  +10 Hit  +10 Avo  +5 Crit",
 		"Attacker bond pill shows rank and non-zero stats"
 	)
 	t.assert_eq(
 		panel._atk_support_label.get_theme_color("font_color"),
-		Color("#ff8fb8"),
+		TacticalUiTheme.GREEN,
 		"Attacker bond pill uses rose-gold accent"
 	)
 	t.assert_true(panel._def_support_panel.visible, "Defender bond pill visible when hit > 0")
 	t.assert_eq(
 		panel.get_defender_support_text(),
-		"BOND  +5 HIT",
+		"Bond  +5 Hit",
 		"Defender bond pill omits empty rank and zero stats"
 	)
-	t.assert_false(panel.get_defender_support_text().contains("AVO"), "Zero avoid stat is omitted")
-	t.assert_false(panel.get_defender_support_text().contains("CRIT"), "Zero crit stat is omitted")
+	t.assert_false(panel.get_defender_support_text().contains("Avo"), "Zero avoid stat is omitted")
+	t.assert_false(panel.get_defender_support_text().contains("Crit"), "Zero crit stat is omitted")
 	t.assert_eq(
 		panel._def_support_label.get_theme_color("font_color"),
-		Color("#ff8fb8"),
+		TacticalUiTheme.GREEN,
 		"Defender bond pill uses rose-gold accent"
 	)
 
@@ -1235,3 +1227,115 @@ func _test_combat_forecast_support_bond_pills(t: TestContext) -> void:
 	t.assert_eq(panel.get_defender_support_text(), "", "Empty forecast defender bond text empty")
 	panel.free()
 
+
+func _test_forecast_verdict(t: TestContext) -> void:
+	var registry: DataRegistry = DataRegistry.new()
+	t.assert_empty(registry.load_all(), "Data packs should load")
+	var state: BattleState = BattleState.new()
+	state.setup(registry, "demo_skirmish")
+	var attacker: UnitInstance = state.get_unit("player_1")
+	var defender: UnitInstance = state.get_unit("enemy_1")
+	var panel: CombatForecastPanel = CombatForecastPanel.new()
+	_mount(panel, t)
+	# Attacker damage, defender damage, counter, in range -> what the headline says, in whose colour.
+	var cases: Array[Array] = [
+		[6, 2, true, true, "%s comes out ahead" % attacker.display_name, TacticalUiTheme.BLUE],
+		[2, 6, true, true, "%s comes out ahead" % defender.display_name, TacticalUiTheme.RED],
+		[4, 4, true, true, "An even exchange", TacticalUiTheme.BONE],
+		[99, 2, true, true, "%s defeats %s" % [attacker.display_name, defender.display_name], TacticalUiTheme.BLUE],
+		[2, 99, true, true, "%s defeats %s" % [defender.display_name, attacker.display_name], TacticalUiTheme.RED],
+		[0, 0, true, true, "Neither side takes damage", TacticalUiTheme.BONE],
+		[6, 9, false, true, "%s comes out ahead" % attacker.display_name, TacticalUiTheme.BLUE],
+		[6, 2, true, false, "%s is out of range" % defender.display_name, TacticalUiTheme.BONE],
+	]
+	for row: Array in cases:
+		var forecast: CombatForecast = CombatForecast.new()
+		forecast.attacker_id = attacker.unit_id
+		forecast.defender_id = defender.unit_id
+		forecast.attacker_hp_before = attacker.hp
+		forecast.defender_hp_before = defender.hp
+		forecast.attacker_damage = row[0]
+		forecast.defender_damage = row[1]
+		forecast.attacker_strikes = 1
+		forecast.defender_strikes = 1
+		forecast.defender_can_counter = row[2]
+		forecast.attacker_can_attack = row[3]
+		panel.configure(forecast, attacker, defender, registry)
+		t.assert_eq(panel._verdict_label.text, String(row[4]), "Headline for %s" % str(row.slice(0, 4)))
+		t.assert_eq(panel._verdict_label.get_theme_color("font_color"), row[5] as Color, "Colour of '%s'" % row[4])
+	_unmount(panel)
+
+
+func _test_panels_follow_skin(t: TestContext) -> void:
+	var registry: DataRegistry = DataRegistry.new()
+	t.assert_empty(registry.load_all(), "Data packs should load")
+	var skin_before: String = TacticalUiTheme.skin_id()
+	var state: BattleState = BattleState.new()
+	state.setup(registry, "demo_skirmish")
+	var unit: UnitInstance = state.get_unit("player_1")
+	var foe: UnitInstance = state.get_unit("enemy_1")
+	var ally: UnitInstance = state.get_unit("player_2")
+	unit.bag.append(ItemInstance.from_def(registry.get_item_def("steel_sword")))
+	ally.bag.append(ItemInstance.from_def(registry.get_item_def("vulnerary")))
+	var sent: Array[String] = []
+
+	var forecast_panel: CombatForecastPanel = CombatForecastPanel.new()
+	_mount(forecast_panel, t)
+	forecast_panel.configure(state.get_combat_forecast(unit.unit_id, foe.unit_id, foe.pos + Vector2i(1, 0)), unit, foe, registry)
+	forecast_panel.cancelled.connect(func() -> void: sent.append("cancelled"))
+	forecast_panel.weapon_swap_requested.connect(func(_bag_index: int) -> void: sent.append("swap"))
+	forecast_panel._focus_nav_control(forecast_panel._cancel_btn)
+
+	var trade_panel: InventoryPanel = InventoryPanel.new()
+	_mount(trade_panel, t)
+	trade_panel.configure_trade(unit, ally, registry, [ally] as Array[UnitInstance])
+	trade_panel._on_mark_give_pressed(0)
+	trade_panel._on_mark_take_pressed(0)
+	trade_panel.closed.connect(func() -> void: sent.append("closed"))
+	trade_panel.trade_requested.connect(func(_id: String, _give: int, _take: int) -> void: sent.append("trade"))
+
+	var inspect_panel: UnitInspectPanel = UnitInspectPanel.new()
+	_mount(inspect_panel, t)
+	inspect_panel.configure(unit, registry, true)
+	inspect_panel.set_support_bonds([{ "partner_id": "lyra", "points": 50, "rank": "B" }] as Array[Dictionary])
+	var mage: int = inspect_panel._class_ids.find("mage")
+	inspect_panel._class_option.select(mage)
+	inspect_panel._on_class_option_selected(mage)
+	inspect_panel.closed.connect(func() -> void: sent.append("closed"))
+	inspect_panel.class_change_requested.connect(func(_id: String, _class: String) -> void: sent.append("class"))
+
+	var panels: Array[UiScreen] = [forecast_panel, trade_panel, inspect_panel]
+	var texts_before: Array = panels.map(_visible_texts)
+	for skin_id: String in ["manuscript", "pixel_kingdom", "sun_legion", "royal_gilt"]:
+		TacticalUiTheme.apply_skin(registry.get_ui_skin(skin_id))
+		for i: int in range(panels.size()):
+			t.assert_eq(_visible_texts(panels[i]), texts_before[i], "Panel %d should read the same in %s" % [i, skin_id])
+			t.assert_eq(panels[i].get_child_count(), 2, "Panel %d should not keep its old controls in %s" % [i, skin_id])
+		t.assert_eq(
+			forecast_panel._get_current_focus_control(), forecast_panel._cancel_btn, "Cancel should stay chosen in %s" % skin_id
+		)
+		t.assert_false(trade_panel._trade_swap_btn.disabled, "Marked items should stay marked in %s" % skin_id)
+		t.assert_eq(inspect_panel.get_selected_class_id(), "mage", "The chosen class should stay chosen in %s" % skin_id)
+		t.assert_eq(
+			forecast_panel._verdict_label.get_theme_color("font_color"),
+			TacticalUiTheme.BLUE if forecast_panel._verdict_label.text.begins_with(unit.display_name) else TacticalUiTheme.RED,
+			"The headline should take the colours of %s" % skin_id
+		)
+		t.assert_eq(
+			trade_panel._close_btn.custom_minimum_size.x, trade_panel._trade_swap_btn.custom_minimum_size.x,
+			"Close and Swap should be equally wide in %s" % skin_id
+		)
+	t.assert_empty(sent, "Changing the skin should send no signals")
+
+	for panel: UiScreen in panels:
+		_unmount(panel)
+	TacticalUiTheme.apply_skin(registry.get_ui_skin(skin_before) if skin_before != "" else {})
+
+
+## Every text on a screen that is shown, in order.
+func _visible_texts(root: Node) -> PackedStringArray:
+	var texts: PackedStringArray = PackedStringArray()
+	for node: Node in root.find_children("*", "Control", true, false):
+		if (node as Control).visible and (node is Label or node is Button):
+			texts.append(String(node.get("text")))
+	return texts

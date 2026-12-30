@@ -5,6 +5,11 @@ extends CombatPresenter
 ## reactions, weapon break & class mastery popups, healing reactions, and defeats
 ## directly on the 2.5D BoardView without ever mutating BattleState or UnitInstance.
 
+## The show has come to this unit: the next to be struck, healed or hurt. hp is what its bar shows.
+signal unit_presented(unit_id: String, hp: int)
+## A bar on the board starts to run to a new value.
+signal health_presented(unit_id: String, hp: int)
+
 const COLOR_GOLD_POPUP: Color = Color("#fbbf24")
 const COLOR_EMBER_POPUP: Color = Color("#fb923c")
 const COLOR_XP_POPUP: Color = Color("#fde047")
@@ -22,7 +27,9 @@ const COLOR_ASSIST_RALLY_POPUP: Color = Color("#fbbf24")
 const COLOR_ASSIST_ALLY_POPUP: Color = Color("#fde047")
 const COLOR_ASSIST_REFRESH_POPUP: Color = Color("#f0abfc")
 const ASSIST_SLIDE_DURATION: float = 0.26
-const COMBAT_FOCUS_PAUSE: float = 0.08
+const COMBAT_FOCUS_PAUSE: float = 0.12
+## A camera that follows a walk takes at least this long.
+const MIN_FOLLOW_TIME: float = 0.34
 const STRIKE_BEAT_PAUSE: float = 0.05
 const POPUP_BEAT_PAUSE: float = 0.14
 const SKILL_BANNER_PAUSE: float = 0.12
@@ -37,6 +44,12 @@ const PROJECTILE_CHEST_HEIGHT: float = 0.58
 var speed_scale: float = 1.0:
 	set(value):
 		speed_scale = clampf(value, 0.25, 4.0)
+
+## The camera goes along with every walk and ends over its last tile. Turned off while others
+## move: whoever directs them shows the whole action before it begins.
+var follow_walks: bool = true
+## Tiles the next walk has to end in view of, instead of its last tile alone. Used once.
+var next_walk_view: Array[Vector2i] = []
 
 var _active_combat_distance: int = 1
 
@@ -61,6 +74,9 @@ func play_events(
 	_active_combat_distance = 1
 
 	for event: Dictionary in events:
+		# Skipped half-way: the sync below shows how it ends.
+		if fast_mode:
+			break
 		var ev_type: String = String(event.get("type", ""))
 		match ev_type:
 			"unit_moved":
@@ -181,9 +197,7 @@ func _handle_reinforcements_arrived(
 	var first_id: String = arrival_ids[0]
 	var first_unit: UnitInstance = state.get_unit(first_id)
 	var first_view: UnitView = board.get_unit_view(first_id)
-	var cam: TacticalCamera = board.get_camera()
-	if cam != null:
-		cam.focus_world_pos(_get_unit_world_pos(first_view, first_unit, board), false)
+	await _show_points(board, [_get_unit_world_pos(first_view, first_unit, board)])
 
 	if sfx != null and sfx.has_sfx("reinforcements"):
 		_play_sfx(sfx, "reinforcements", 0.02)
@@ -224,26 +238,23 @@ func _handle_unit_moved(
 	if tile_path.is_empty():
 		return
 
+	var end_tile: Vector2i = tile_path[-1]
+	var walk_view: Array[Vector2i] = next_walk_view
+	next_walk_view = []
+	var fog_state: BattleState = state if state != null else _bound_state
+	var walker: UnitInstance = fog_state.get_unit(unit_id) if fog_state != null else null
+	if walker != null:
+		tile_path = ActionStaging.get_path_in_sight(fog_state, walker, tile_path)
+	if tile_path.is_empty():
+		_advance_hidden_unit_view(uv, end_tile, board.get_tile_surface_world_pos(end_tile))
+		return
+	# Comes out of the fog at the first tile in sight.
+	uv.set_fog_hidden(false)
+	_present_unit(uv)
+
 	var world_points: Array[Vector3] = []
 	for tile: Vector2i in tile_path:
 		world_points.append(board.get_tile_surface_world_pos(tile))
-
-	var fog_state: BattleState = state if state != null else _bound_state
-	if fog_state != null and fog_state.is_fog_enabled():
-		var from_tile: Vector2i = tile_path[0]
-		var to_tile: Vector2i = tile_path[tile_path.size() - 1]
-		var unit_visible: bool = fog_state.is_unit_visible_to_player(unit_id)
-		var tiles_visible: bool = (
-			fog_state.is_tile_visible(from_tile, "player")
-			or fog_state.is_tile_visible(to_tile, "player")
-		)
-		if not unit_visible and not tiles_visible:
-			_advance_hidden_unit_view(
-				uv,
-				to_tile,
-				world_points[world_points.size() - 1]
-			)
-			return
 
 	var cam: TacticalCamera = board.get_camera()
 	var cam3d: Camera3D = cam.get_camera() if cam != null else null
@@ -259,20 +270,46 @@ func _handle_unit_moved(
 	if step_count > 0 and sfx != null:
 		_schedule_move_step_sfx(timing, sfx)
 
-	# Smooth camera tracking: short moves glide to the destination; longer marches
-	# frame the midpoint during the stride, then settle on the final tile after arrival.
-	var use_midpoint_track: bool = world_points.size() >= 4
-	if cam != null and not world_points.is_empty():
-		if use_midpoint_track:
-			var mid_idx: int = clampi(world_points.size() / 2, 0, world_points.size() - 1)
-			cam.focus_world_pos(world_points[mid_idx], false)
-		else:
-			cam.focus_world_pos(world_points[world_points.size() - 1], false)
+	# One camera move per walk. It knows its end from the start and arrives with the unit.
+	if cam != null:
+		var walk_time: float = maxf(float(timing.get("duration", 0.0)), _scaled(MIN_FOLLOW_TIME))
+		if follow_walks:
+			var goal: Vector3 = world_points[-1]
+			if not walk_view.is_empty():
+				goal = Vector3.ZERO
+				for tile: Vector2i in walk_view:
+					goal += board.get_tile_surface_world_pos(tile) / float(walk_view.size())
+			cam.glide_to(goal, walk_time)
+		elif not walk_view.is_empty():
+			board.show_tiles(walk_view, _clamped_speed_scale())
 
 	await uv.animate_move_path(world_points)
+	if tile_path[-1] != end_tile:
+		_advance_hidden_unit_view(uv, end_tile, board.get_tile_surface_world_pos(end_tile))
+	# What comes next, such as a menu beside the unit, needs a camera that stands still.
+	if cam != null and is_inside_tree():
+		await _wait_real_seconds(cam.get_glide_time_left())
 
-	if cam != null and use_midpoint_track and not world_points.is_empty():
-		cam.focus_world_pos(world_points[world_points.size() - 1], false)
+
+## Brings the points into view first if they are not, and waits until the camera stands still.
+func _show_points(board: BoardView, points: Array[Vector3]) -> void:
+	var cam: TacticalCamera = board.get_camera()
+	if cam == null or fast_mode:
+		return
+	var shown: Array[Vector3] = []
+	for point: Vector3 in points:
+		shown.append(point)
+		shown.append(point + Vector3.UP * BoardView.UNIT_VIEW_HEIGHT)
+	await _wait_real_seconds(cam.show_points(shown, _clamped_speed_scale()))
+
+
+func _is_shown(uv: UnitView) -> bool:
+	return uv != null and not uv.is_fog_hidden()
+
+
+func _present_unit(uv: UnitView) -> void:
+	if _is_shown(uv):
+		unit_presented.emit(uv.unit_id, uv.get_display_hp())
 
 
 func _advance_hidden_unit_view(
@@ -310,13 +347,13 @@ func _handle_combat_started(event: Dictionary, state: BattleState, board: BoardV
 	# individual combat_strike / unit_defeated events resolve visually.
 	if atk_view != null and atk_unit != null:
 		var atk_hp_before: int = int(event.get("attacker_hp_before", atk_unit.hp))
-		if atk_hp_before > 0:
+		if atk_hp_before > 0 and _is_shown(atk_view):
 			atk_view.visible = true
 		_set_unit_visual_hp(atk_view, atk_unit, state.registry, atk_hp_before)
 
 	if def_view != null and def_unit != null:
 		var def_hp_before: int = int(event.get("defender_hp_before", def_unit.hp))
-		if def_hp_before > 0:
+		if def_hp_before > 0 and _is_shown(def_view):
 			def_view.visible = true
 		_set_unit_visual_hp(def_view, def_unit, state.registry, def_hp_before)
 
@@ -330,10 +367,14 @@ func _handle_combat_started(event: Dictionary, state: BattleState, board: BoardV
 	if def_view != null:
 		def_view.face_toward_world_pos(atk_pos, cam3d)
 
-	if cam != null:
-		var midpoint: Vector3 = (atk_pos + def_pos) * 0.5
-		cam.focus_world_pos(midpoint, false)
-
+	var in_sight: Array[Vector3] = []
+	if _is_shown(atk_view):
+		in_sight.append(atk_pos)
+	if _is_shown(def_view):
+		in_sight.append(def_pos)
+	if in_sight.is_empty():
+		return
+	await _show_points(board, in_sight)
 	await _wait_seconds(COMBAT_FOCUS_PAUSE)
 
 
@@ -360,6 +401,12 @@ func _handle_combat_strike(
 		board.sync_units(state, true)
 	var striker_view: UnitView = board.get_unit_view(striker_id)
 	var target_view: UnitView = board.get_unit_view(target_id)
+	if target_view != null and target_unit != null and not _is_shown(striker_view) and not _is_shown(target_view):
+		_set_unit_visual_hp(
+			target_view, target_unit, state.registry, int(event.get("target_hp_after", target_unit.hp))
+		)
+		return
+	_present_unit(target_view)
 	if striker_view != null:
 		striker_view.animation_speed_scale = speed_scale
 	if target_view != null:
@@ -463,7 +510,7 @@ func _handle_unit_defeated(
 	var unit_id: String = String(event.get("unit_id", ""))
 	var unit: UnitInstance = state.get_unit(unit_id)
 	var uv: UnitView = board.get_unit_view(unit_id)
-	if uv == null:
+	if not _is_shown(uv):
 		return
 	_play_sfx(sfx, "unit_fall", 0.04)
 	if unit != null:
@@ -486,11 +533,12 @@ func _handle_terrain_heal(
 	var uv: UnitView = board.get_unit_view(unit_id)
 	if uv == null:
 		return
+	if not _is_shown(uv):
+		_set_unit_visual_hp(uv, unit, state.registry, int(event.get("hp_after", unit.hp if unit != null else 0)))
+		return
 
-	var cam: TacticalCamera = board.get_camera()
-	if cam != null:
-		cam.focus_world_pos(_get_unit_world_pos(uv, unit, board), false)
-
+	await _show_points(board, [_get_unit_world_pos(uv, unit, board)])
+	_present_unit(uv)
 	if sfx != null:
 		sfx.play("heal", 0.03)
 	if unit != null:
@@ -503,6 +551,13 @@ func _is_visible_for_presentation(state: BattleState, unit_id: String) -> bool:
 	if state == null or unit_id == "":
 		return false
 	return state.is_unit_visible_to_player(unit_id)
+
+
+## True when the player can see the acting unit or the tile it acts on.
+func _is_action_visible_for_presentation(state: BattleState, unit_id: String, tile: Vector2i) -> bool:
+	if state == null or not state.is_fog_enabled():
+		return true
+	return state.is_tile_visible(tile, "player") or _is_visible_for_presentation(state, unit_id)
 
 
 static func _status_accent_color(status_id: String) -> Color:
@@ -574,12 +629,10 @@ func _handle_unit_healed(
 	var target_pos: Vector3 = _get_unit_world_pos(target_view, target_unit, board)
 	var cam: TacticalCamera = board.get_camera()
 	var cam3d: Camera3D = cam.get_camera() if cam != null else null
-	if cam != null:
-		if caster_view != null:
-			var caster_pos: Vector3 = _get_unit_world_pos(caster_view, caster_unit, board)
-			cam.focus_world_pos((caster_pos + target_pos) * 0.5, false)
-		else:
-			cam.focus_world_pos(target_pos, false)
+	var in_sight: Array[Vector3] = [target_pos]
+	if caster_view != null:
+		in_sight.append(_get_unit_world_pos(caster_view, caster_unit, board))
+	await _show_points(board, in_sight)
 
 	if caster_view != null:
 		caster_view.animation_speed_scale = speed_scale
@@ -587,6 +640,7 @@ func _handle_unit_healed(
 		await caster_view.play_attack_style(target_pos, "tome", cam3d)
 
 	target_view.animation_speed_scale = speed_scale
+	_present_unit(target_view)
 	if target_unit != null:
 		var hp_after: int = int(event.get("hp_after", target_unit.hp))
 		_set_unit_visual_hp(target_view, target_unit, state.registry, hp_after)
@@ -704,8 +758,7 @@ func _present_displacement_assist(
 
 	var cam: TacticalCamera = board.get_camera()
 	var cam3d: Camera3D = cam.get_camera() if cam != null else null
-	if cam != null:
-		cam.focus_world_pos(target_world, false)
+	await _show_points(board, [target_world])
 	if actor_view != null and actor_visible:
 		actor_view.animation_speed_scale = speed_scale
 		actor_view.face_toward_world_pos(target_world, cam3d)
@@ -756,9 +809,8 @@ func _present_rally_assist(
 	if not actor_visible and visible_affected.is_empty():
 		return
 
-	var cam: TacticalCamera = board.get_camera()
-	if actor_visible and actor_view != null and cam != null:
-		cam.focus_world_pos(_get_unit_world_pos(actor_view, actor_unit, board), false)
+	if actor_visible and actor_view != null:
+		await _show_points(board, [_get_unit_world_pos(actor_view, actor_unit, board)])
 
 	if actor_visible:
 		_play_sfx(sfx, "heal", 0.03)
@@ -809,8 +861,7 @@ func _present_dance_assist(
 		var cam: TacticalCamera = board.get_camera()
 		var cam3d: Camera3D = cam.get_camera() if cam != null else null
 		var target_pos: Vector3 = _get_unit_world_pos(target_view, target_unit, board)
-		if cam != null:
-			cam.focus_world_pos(target_pos, false)
+		await _show_points(board, [target_pos])
 		if actor_view != null and actor_visible and actor_id != target_id:
 			actor_view.animation_speed_scale = speed_scale
 			actor_view.face_toward_world_pos(target_pos, cam3d)
@@ -918,9 +969,7 @@ func _handle_status_cured(
 	if not _is_visible_for_presentation(state, target_id):
 		return
 
-	var cam: TacticalCamera = board.get_camera()
-	if cam != null:
-		cam.focus_world_pos(_get_unit_world_pos(target_view, target_unit, board), false)
+	await _show_points(board, [_get_unit_world_pos(target_view, target_unit, board)])
 	_play_sfx(sfx, "heal", 0.03)
 	target_view.animation_speed_scale = speed_scale
 	target_view.play_popup_text("CURED!", COLOR_STATUS_CURED_POPUP)
@@ -950,6 +999,7 @@ func _handle_status_tick(
 	if uv == null:
 		return
 
+	_present_unit(uv)
 	if delta < 0:
 		uv.play_popup_text("-%d PSN" % absi(delta), COLOR_STATUS_DAMAGE_POPUP)
 	else:
@@ -982,10 +1032,14 @@ func _handle_terrain_damage(
 	var uv: UnitView = board.get_unit_view(unit_id)
 	if uv == null:
 		return
+	if unit != null and not _is_action_visible_for_presentation(state, unit_id, unit.pos):
+		_set_unit_visual_hp(uv, unit, state.registry, int(event.get("hp_after", unit.hp)))
+		return
 
 	var cam: TacticalCamera = board.get_camera()
+	await _show_points(board, [_get_unit_world_pos(uv, unit, board)])
+	_present_unit(uv)
 	if cam != null:
-		cam.focus_world_pos(_get_unit_world_pos(uv, unit, board), false)
 		cam.trigger_shake(HIT_SHAKE_INTENSITY, HIT_SHAKE_DURATION)
 
 	if sfx != null:
@@ -1007,6 +1061,8 @@ func _handle_terrain_attacked(
 	var attacker_id: String = String(event.get("attacker_id", event.get("unit_id", "")))
 	var target_pos: Vector2i = _extract_tile_pos(event, PackedStringArray(["target_pos", "pos", "tile", "tile_pos"]))
 	if target_pos == BoardView.INVALID_TILE:
+		return
+	if not _is_action_visible_for_presentation(state, attacker_id, target_pos):
 		return
 
 	var dmg: int = int(event.get("damage", event.get("amount", 0)))
@@ -1031,8 +1087,10 @@ func _handle_terrain_attacked(
 	var cam: TacticalCamera = board.get_camera()
 	var cam3d: Camera3D = cam.get_camera() if cam != null else null
 
-	if cam != null:
-		cam.focus_world_pos((atk_world_pos + target_world_pos) * 0.5, false)
+	var in_sight: Array[Vector3] = [target_world_pos]
+	if _is_shown(atk_view):
+		in_sight.append(atk_world_pos)
+	await _show_points(board, in_sight)
 	if atk_view != null:
 		atk_view.face_toward_world_pos(target_world_pos, cam3d)
 
@@ -1089,6 +1147,8 @@ func _handle_terrain_changed(
 		to_terrain = state.grid.get_terrain_id(pos)
 
 	board.rebuild_tile(pos, state)
+	if not _is_action_visible_for_presentation(state, String(event.get("actor_id", "")), pos):
+		return
 
 	var is_fire: bool = (to_terrain == "burning_forest" or to_terrain == "scorched_earth")
 	if sfx != null:
@@ -1140,13 +1200,10 @@ func _handle_unit_leveled_up(
 	var new_level: int = int(event.get("new_level", event.get("level", 2)))
 	var unit: UnitInstance = state.get_unit(unit_id)
 	var uv: UnitView = board.get_unit_view(unit_id)
-	if uv == null:
+	if not _is_shown(uv):
 		return
 
-	var cam: TacticalCamera = board.get_camera()
-	if cam != null:
-		cam.focus_world_pos(_get_unit_world_pos(uv, unit, board), false)
-
+	await _show_points(board, [_get_unit_world_pos(uv, unit, board)])
 	if sfx != null:
 		if sfx.has_sfx("level_up"):
 			sfx.play("level_up", 0.02)
@@ -1176,13 +1233,11 @@ func _handle_item_used(
 		target_id = String(event.get("unit_id", ""))
 	var target_unit: UnitInstance = state.get_unit(target_id)
 	var target_view: UnitView = board.get_unit_view(target_id)
-	if target_view == null:
+	if not _is_shown(target_view):
 		return
 
-	var cam: TacticalCamera = board.get_camera()
-	if cam != null:
-		cam.focus_world_pos(_get_unit_world_pos(target_view, target_unit, board), false)
-
+	await _show_points(board, [_get_unit_world_pos(target_view, target_unit, board)])
+	_present_unit(target_view)
 	if sfx != null:
 		sfx.play("heal", 0.03)
 	if target_unit != null:
@@ -1228,12 +1283,7 @@ func _handle_bond_gained(
 
 	if bool(event.get("ranked_up", false)):
 		if visible_a:
-			var cam: TacticalCamera = board.get_camera()
-			if cam != null:
-				cam.focus_world_pos(
-					_get_unit_world_pos(view_a, state.get_unit(unit_a), board),
-					false
-				)
+			await _show_points(board, [_get_unit_world_pos(view_a, state.get_unit(unit_a), board)])
 		if sfx != null and sfx.has_sfx("level_up"):
 			sfx.play("level_up", 0.02)
 		else:
@@ -1698,10 +1748,15 @@ func _wait_seconds(seconds: float) -> void:
 	var scaled_seconds: float = _scaled(seconds)
 	if scaled_seconds <= 0.0 or not is_inside_tree():
 		return
-	var tree: SceneTree = get_tree()
-	if tree == null:
-		return
-	await tree.create_timer(scaled_seconds).timeout
+	await _wait_real_seconds(scaled_seconds)
+
+
+## Waits whatever the animation speed is. Ends at once when the player skips.
+func _wait_real_seconds(seconds: float) -> void:
+	var left: float = seconds
+	while left > 0.0 and not fast_mode and is_inside_tree():
+		await get_tree().process_frame
+		left -= get_process_delta_time()
 
 
 func _is_ranged_strike(
@@ -1741,6 +1796,8 @@ func _set_unit_visual_hp(
 		return
 	var max_hp: int = unit.get_max_hp(registry) if registry != null else maxi(1, display_hp)
 	uv.set_display_hp(display_hp, max_hp)
+	if _is_shown(uv):
+		health_presented.emit(unit.unit_id, uv.get_display_hp())
 
 
 func _get_unit_world_pos(uv: UnitView, unit: UnitInstance, board: BoardView) -> Vector3:
