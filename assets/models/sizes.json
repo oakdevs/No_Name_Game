@@ -1,11 +1,12 @@
 {
-	"_about": "How tall a figure stands against the size it was modelled in, where a grown human has about 1.15 m. duel: written into duel_<key>.glb and arrow_<key>.glb by tools/duel_rig, board: applied to mini_<key>.glb by UnitView. Whoever is not listed is 1.",
+	"_about": "How tall a figure stands against the size it was modelled in, where a grown human has about 1.15 m. duel: written into duel_<key>.glb and arrow_<key>.glb by tools/duel_rig, board: applied to mini_<key>.glb by UnitView. beast: applied to beast_<name>.glb by DuelMount, the rider keeps his size. Whoever is not listed is 1.",
 	"duel": {
 		"archer_1": 0.68, "goblin_raider": 0.70, "zogzog": 0.76, "fizzik": 0.78,
 		"dolgrim": 0.86, "thrain": 0.86,
 		"brigand_1": 1.17, "armory_reaver": 1.17, "trial_reaver": 1.17, "brug_chieftain": 1.19, "orc_warlord": 1.22,
 		"krex": 1.22, "highland_scaleblade": 1.34, "ice_king": 1.50
 	},
+	"beast": {"wyvern_vexis": 1.50, "wyvern_teal": 1.50},
 	"board": {
 		"alchemist": 0.76, "archer_1": 0.72, "goblin_raider": 0.74, "goblin_shaman": 0.76, "zogzog": 0.74, "ironbreaker": 0.86, "siege_engineer": 0.84, "thrain": 0.86,
 		"armory_reaver": 1.18, "berserker": 1.16, "brigand": 1.16, "brigand_1": 1.18, "brug_chieftain": 1.20, "trial_reaver": 1.18, "orc_warlord": 1.20,
