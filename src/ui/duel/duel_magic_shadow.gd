@@ -1,6 +1,5 @@
 extends RefCounted
-## Four kinds of night. A closed mesh can swell into a cloud, bend into a claw or curl all the way
-## round into a hoop. All share the plume batch, so the usual draw clears them even on a miss.
+## Shadow spells share the plume batch. Miasma uses soft sheets in place of closed skins.
 
 enum { HEART, INK, VEIL, STREAM, HOOK, MIST, PEARL, LAMP, FLAME, HOOP, EYE, POOL, FLAKE }
 const UP: Vector3 = Vector3.UP
@@ -11,6 +10,11 @@ const SKIN: Shader = preload("duel_magic_skin.gdshader")
 
 
 static func setup(m: DuelMagic) -> void:
+	if m.spell["form"] == "fog":
+		var sheet: QuadMesh = QuadMesh.new()
+		sheet.size = Vector2.ONE * 2.0
+		m._plume_mm = m._many(sheet, DuelMagicSprites._material(SKIN, m.spell, 1), LIMIT)
+		return
 	var ball: SphereMesh = SphereMesh.new()
 	ball.radius = 1.0
 	ball.height = 2.0
@@ -168,36 +172,30 @@ static func creeping(m: DuelMagic, _delta: float, grown: float) -> void:
 	_eye(m, p, r, 1.0 - fold, 1.0 - 0.56 * fold)
 
 
-static func _mist(m: DuelMagic, p: Vector3, r: float, seed: float, strength: float) -> void:
-	_skin(m, MIST, p, Vector3(1.29, 0.91, 1.0) * r, seed, Basis(UP, seed + m.clock * 2.1), strength)
+static func _mist(m: DuelMagic, p: Vector3, r: float, seed: float, strength: float, spread: float = 1.35, violet: float = 0.0) -> void:
+	_skin(m, MIST, p, Vector3(spread, 1.0, 1.0) * r, seed, Basis.IDENTITY, strength, violet)
 
 
-static func _bubble(m: DuelMagic, p: Vector3, r: float) -> void:
-	_skin(m, HEART, p, Vector3.ONE * r * 0.76)
-	_skin(m, PEARL, p, Vector3.ONE * r, 1.1, Basis(UP, m.clock * 3.0))
+static func _bubble(m: DuelMagic, p: Vector3, r: float, age: float) -> void:
+	var grow: float = smoothstep(0.0, 0.66, age) + 0.32 * smoothstep(0.75, 1.0, age)
+	_skin(m, PEARL, p, Vector3.ONE * r * grow, age, Basis.IDENTITY, 1.0 - smoothstep(0.76, 1.0, age))
 
 
-## The pores roll inside the bank. After each breaks a small vortex folds over it.
+## The wake thins and spreads close to the floor as the leading billows roll over it.
 static func _bank(m: DuelMagic, p: Vector3, r: float, flight: float, rise: float, guard: bool) -> void:
 	var way: Vector3 = m.actor.facing()
-	var count: int = 5 if guard else 10
-	for i: int in range(count):
-		var t: float = float(i) / float(count - 1)
-		var a: float = i * 2.4 + m.clock * 6.4
-		var off: Vector3 = Vector3(cos(a), 0.56 * sin(a), sin(a * 1.2)) * 0.75
-		var center: Vector3 = p + (off - way * t * flight * 5.1) * r
-		center.y += rise * (1.0 - t)
-		_mist(m, center, r * (1.47 - t * 0.73), i * 3.7, (1.0 - t * 0.34) * (0.52 + 0.46 * flight))
-	for i: int in range(2 if guard else 3):
-		var a: float = i * 2.4 + m.clock * 6.1
-		var bubble: Vector3 = p + Vector3(cos(a) * 0.55, sin(a) * 0.53, 0.58) * r - way * flight * r * i
-		bubble.y = maxf(bubble.y + rise * (1.0 - 0.31 * i), 0.09)
-		var age: float = fmod(0.31 * i + m.clock * 1.84, 1.0)
-		var grow: float = smoothstep(0.0, 0.48, age) * (1.0 - smoothstep(0.67, 0.78, age))
-		_bubble(m, bubble, r * (0.28 - 0.04 * i) * grow)
-		_mist(m, bubble + FRONT * r * 0.53, r * (0.56 + age * 0.36), a, 0.36 + 0.58 * smoothstep(0.63, 0.92, age))
-	var fold: Vector3 = p + FRONT * r * 0.92 + UP * rise * 0.63
-	_skin(m, MIST, fold, Vector3(1.29, 0.93, 0.72) * r, 3.6, Basis(FRONT, m.clock * 5.4), 0.94, 2.0)
+	for i: int in range(8):
+		var t: float = i / 7.0
+		var a: float = i * 2.4 + m.clock * 5.2
+		var center: Vector3 = p - way * t * flight * r * 6.1
+		center += Vector3(cos(a), 0.55 * sin(a), sin(a)) * r * 0.56
+		center.y += rise * (1.0 - t) - t * flight * r * 0.48
+		var width: float = 1.15 + flight * (0.28 + t * 1.35)
+		_mist(m, center, r * (1.71 - 0.78 * t), i * 3.7, 0.96 - t * 0.29, width, 0.89 if i % 3 == 1 else 0.16)
+	for i: int in range(2 if guard else 4):
+		var age: float = fmod(i * 0.27 + m.clock * 1.8, 1.0)
+		var off: Vector3 = Vector3(sin(i * 4.0 + age), age * 1.8 - 0.5, 0.72)
+		_bubble(m, p + off * r - way * flight * r * i * 1.4 + UP * rise, r * (0.34 - i * 0.046), age)
 
 
 static func fog(m: DuelMagic, _delta: float, grown: float) -> void:
@@ -207,12 +205,12 @@ static func fog(m: DuelMagic, _delta: float, grown: float) -> void:
 	var t: float = m._progress()
 	var p: Vector3 = m.place()
 	if m._state != DuelMagic.GATHERING:
-		p.y = lerpf(0.85, r * 1.16, smoothstep(0.0, 0.29, t))
+		p.y = lerpf(0.85, r * 0.98, smoothstep(0.0, 0.23, t))
 	else:
 		r *= 0.73
 	var rush: float = smoothstep(0.77, 1.0, t) if m._plan.outcome == "hit" else 0.0
 	m._at = p + UP * rush * 0.1
-	_bank(m, p, r, smoothstep(0.0, 0.43, t), rush * 0.21, false)
+	_bank(m, p, r, smoothstep(0.0, 0.43, t), rush * 0.12, false)
 
 
 static func _lantern(m: DuelMagic, p: Vector3, r: float, seed: float, yaw: float = 0.0) -> void:
@@ -284,7 +282,7 @@ static func strike(m: DuelMagic, b: Dictionary) -> void:
 		for i: int in range(22):
 			var off: Vector3 = m.anywhere().normalized() * m.rng.randf_range(0.32, 0.59)
 			m.puff(m.SPARK, (b["hit"] as Vector3) + off, -off * 6.5, 0.015, 0.15, {"long": 5.0})
-	else:
+	elif form != "fog":
 		m._sparks(b, 23 if crit else 13)
 
 
@@ -405,65 +403,42 @@ static func tendrils(m: DuelMagic, b: Dictionary, u: float, _delta: float) -> vo
 	_eye(m, ground - (b["way"] as Vector3) * 0.15 + UP * rise * 0.62 + FRONT * 0.25, 0.164 * s * rise * (1.0 - blink * 0.91), 1.0 + blink * 1.7)
 
 
-## Two low banks wind into a spout. The top outruns the base, then the column tears open.
-static func _spout(m: DuelMagic, ground: Vector3, u: float, way: Vector3) -> void:
-	var rush: float = smoothstep(-0.059, 0.12, u)
-	var split: float = smoothstep(0.14, 0.45, u)
-	for i: int in range(14):
-		var t: float = float(i >> 1) / 6.0
-		var a: float = PI * (i % 2) + t * 3.7 - u * 11.0
-		var out: Vector3 = Vector3(cos(a), 0, sin(a))
-		var span: float = (0.48 - 0.34 * rush) * (1.0 - t * 0.62) + split * (0.21 + 0.19 * sin(i * 4.1))
-		var lift: float = 0.11 + t * (0.34 + 0.79 * rush) + split * 0.26
-		var at: Vector3 = ground + out * span + UP * lift - FRONT * t * 0.23 - way * 0.11
-		_mist(m, at, 0.253 - 0.067 * t, i * 3.5, 1.0 - smoothstep(0.19 + t * 0.12, 0.54 + sin(a) * 0.09, u))
-	for i: int in range(3):
-		var a: float = TAU * i / 3.0 + u * 8.0
-		var root: Vector3 = ground + Vector3(cos(a), 0.08, sin(a)) * (0.42 - rush * 0.32)
-		var tip: Vector3 = ground + UP * (0.41 + rush * 0.79) - way * 0.14
-		_curl(m, FLAME, root.lerp(tip, split), tip, 0.085 * (1.0 - split), a, 1.84, 0.43 * (1.0 - split))
-
-
+## Leave a low pool behind as the outer edge winds up around the moving target.
 static func swamp(m: DuelMagic, b: Dictionary, u: float, _delta: float) -> void:
 	var ground: Vector3 = b["at"]
+	var who: DuelActor = b["who"]
 	var crit: bool = b["crit"]
-	var miss: bool = b["who"] == null and not crit
-	var s: float = 0.57 if miss else 1.0
-	var lift: float = 0.37 + 0.45 * smoothstep(0.0, 0.27, u) + u * 0.21
-	var fade: float = 1.0 - smoothstep(0.27, 0.55 if miss else 0.68, u)
-	var cap: Vector3 = ground + UP * lift * s - FRONT * 0.28 - (b["way"] as Vector3) * 0.09
-	if crit:
-		_spout(m, ground, u, b["way"])
-	else:
-		for i: int in range(4):
-			var a: float = u * 6.5 + i * 2.4
-			var stem: Vector3 = Vector3(cos(a) * 0.082, 0.14 + i * lift * 0.19, sin(a) * 0.11)
-			_mist(m, ground + stem * s, (0.245 - i * 0.023) * s, i * 4.2, fade)
-		for i: int in range(8):
-			var a: float = i * 2.4 + u * 2.4
-			var off: Vector3 = Vector3(cos(a) * (0.14 + u * 0.48), 0.11 * sin(i * 4.0), sin(a) * 0.22)
-			_mist(m, cap + off * s, (0.33 + sin(a) * 0.054) * s, i * 3.1, fade * (0.76 - 0.18 * sin(a)))
-		if u < 0.48:
-			for i: int in range(4):
-				var a: float = i * 2.4 + u * 6.2
-				var pore: Vector3 = cap + Vector3(cos(a) * 0.33, -0.12 + 0.11 * sin(i * 5.1 + 6.0 * u), 0.12 + sin(a) * 0.31) * s
-				_bubble(m, pore, (0.045 + 0.018 * sin(a)) * s * fade * (1.0 - smoothstep(0.34, 0.48, u)))
-	if crit and u > 0.052 and not b.has("boil"):
-		b["boil"] = true
-		m._flash(cap, 0.58, 0.16)
-		for i: int in range(18):
-			var out: Vector3 = Vector3(cos(i * 2.4), 0, sin(i * 2.4))
-			var velocity: Vector3 = out * m.rng.randf_range(0.33, 1.46) + UP * m.rng.randf_range(1.8, 4.6)
-			m.puff(m.SPARK, cap + out * 0.12, velocity, 0.015, 0.36, {"long": 5.3, "rise": -11.0})
-	if not miss and not crit and u > 0.48:
-		for i: int in range(4):
-			var pop: float = clampf((u - 0.48) / (0.24 + 0.09 * i), 0.0, 1.0)
-			var p: Vector3 = ground + Vector3(cos(i * 2.4) * 0.52, 0.074, sin(i * 2.4) * 0.38)
-			if pop > 0.90 and not b.has(i):
-				b[i] = true
-				for j: int in range(4):
-					m.puff(m.SPARK, p, UP * 0.89 + m.anywhere() * 0.82, 0.009, 0.15, {"rise": -6.5, "long": 2.1})
-			_bubble(m, p, 0.062 * smoothstep(0.0, 0.56, pop) * (1.0 - smoothstep(0.87, 1.0, pop)))
+	var miss: bool = who == null and not crit
+	var way: Vector3 = b["way"]
+	var fade: float = 1.0 - smoothstep(0.21, 0.58 if miss else 0.97, u)
+	var rise: float = smoothstep(0.0, 0.46, u)
+	for i: int in range(5):
+		var t: float = i * 0.25
+		var foot: Vector3 = ground - way * (t * 1.04 - u * 0.53)
+		foot += Vector3(0, 0.095 + 0.04 * sin(i * 4.3 + u * 5.0), cos(i * 4.1) * 0.24)
+		_mist(m, foot, 0.21 - t * 0.062, i * 3.2, fade * (0.94 - t * 0.28), 2.15 + u, 0.84 if i % 2 else 0.1)
+	if miss:
+		return
+	var hips: Vector3 = who.bone("hips") if who != null else ground + UP * 0.48
+	var lift: float = (0.84 if crit else 0.66) * rise + 0.18
+	for i: int in range(8):
+		var t: float = i / 7.0
+		var a: float = t * 7.2 - u * 6.2 + 0.53
+		var axis: Vector3 = ground.lerp(Vector3(hips.x, 0, hips.z), t * rise)
+		var out: Vector3 = Vector3(cos(a), 0, sin(a))
+		var at: Vector3 = axis + out * (0.33 + 0.14 * u) + UP * (0.15 + t * lift)
+		var thin: float = 1.0 - smoothstep(0.27, 0.79, u)
+		_mist(m, at, 0.28 + 0.038 * sin(i * 3.7) + u * 0.13, i * 2.7, thin * (0.75 - 0.29 * out.z), 1.45, 0.16 + 0.63 * t)
+	for i: int in range(4):
+		var age: float = clampf((u - i * 0.053) * 1.78, 0.0, 1.0)
+		var off: Vector3 = Vector3(cos(i * 2.4 + age) * 0.43, 0.16 + age * (0.52 + i * 0.12), 0.26)
+		_bubble(m, ground + off, 0.064 - 0.006 * i, age)
+	if crit and who != null:
+		var mouth: Vector3 = who.bone("head") - way * 0.19 + FRONT * 0.24 + UP * 0.06
+		for i: int in range(3):
+			var age: float = clampf((u - 0.11 - i * 0.077) * 2.25, 0.0, 1.0)
+			var breath: Vector3 = mouth - way * age * 0.64 + UP * age * age * 0.31
+			_mist(m, breath, 0.057 + age * 0.15, i * 4.7, sin(PI * age), 1.53, 0.035)
 
 
 ## Three streams meet at the star. The fire rises behind the shoulders and tears into wisps.

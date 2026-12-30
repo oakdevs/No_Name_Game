@@ -22,8 +22,14 @@ void vertex(){
 	float h = 0.5 + asin(clamp(p.y,-1.0,1.0))/3.14159;
 	height = h;
 	float f = swell(p*3.4 + vec3(phase,t*1.7,-t));
-	float rough = k==5 ? 0.085 : (k==2 || k==8 || k==11 ? 0.22 : 0.055);
-	VERTEX *= 1.0 + f*rough;
+	float rough = (k==2 || k==8 || k==11 ? 0.22 : 0.055);
+	if(k==5 || k==6){
+		// Face the viewer while keeping the instance centre at its actual depth.
+		MODELVIEW_MATRIX[0].xyz = vec3(length(MODEL_MATRIX[0].xyz),0.0,0.0);
+		MODELVIEW_MATRIX[1].xyz = vec3(0.0,length(MODEL_MATRIX[1].xyz),0.0);
+	} else {
+		VERTEX *= 1.0 + f*rough;
+	}
 	elevation = (MODEL_MATRIX * vec4(VERTEX,1.0)).y;
 	if(k==3 || k==4 || k==8){
 		float a = phase + h*4.65 - t*6.0;
@@ -45,7 +51,7 @@ void fragment(){
 	int k = int(data.x+0.5);
 	vec3 q = p*3.7 + vec3(data.z,data.y*1.7,-data.y);
 	float f = swell(q) + 0.42*swell(q*2.31);
-	vec3 n = normalize(NORMAL + (k==5 ? 0.38 : 0.09)*sin(q.yzx+f*2.2));
+	vec3 n = normalize(NORMAL + 0.09*sin(q.yzx+f*2.2));
 	float d = max(0.0,dot(n,VIEW));
 	float sun = max(0.0,dot(n,vec3(-0.53,0.73,0.43)));
 	float shine = pow(sun,19.0);
@@ -64,20 +70,27 @@ void fragment(){
 		c = mix(deep*0.43,main,hot*hot*1.12)+core*shine*0.49;
 		if(k==11) a = smoothstep(-0.12,0.46,d+f*0.35);
 	} else if(k==5){
-		float fold = smoothstep(0.24,0.82,0.34+0.43*f+0.28*sun-0.21*n.y);
-		c = mix(deep*0.72,main,0.18*sun + 0.66*fold*fold) + core*0.29*pow(fold,5.0);
-		if(data.w > 1.5){
-			float curl = 1.0 - smoothstep(0.07,0.48,abs(p.y + 0.38*p.x + f*0.23));
-			c = mix(deep,core,curl*(0.57+0.36*fold));
-		}
-		// Fade with the undisturbed normal. A bent normal can point at us even at the silhouette.
-		float depth = max(0.0,dot(normalize(NORMAL),VIEW));
-		a = smoothstep(0.31,0.93,depth)*smoothstep(0.0,0.135,elevation)
-			*clamp(0.60+0.31*f+0.18*d,0.0,0.96);
+		// Curl the inner flow faster than its rim and advect smaller folds with it.
+		float r = length(p.xy);
+		float spin = (1.0-r)*(1.17+0.56*sin(data.z)) + data.y*1.24 + data.z;
+		vec2 v = mat2(vec2(cos(spin),sin(spin)),vec2(-sin(spin),cos(spin))) * p.xy;
+		vec3 flow = vec3(v*4.2 + vec2(data.z,-data.y*0.84),data.z+data.y*1.25);
+		float billow = swell(flow);
+		float folds = billow + 0.54*swell(flow*2.3+billow*1.6) + 0.29*swell(flow*5.3+billow*2.0);
+		float distance_out = r + folds*0.23;
+		float veil = 1.0-smoothstep(0.23,1.0,distance_out);
+		float light = smoothstep(0.26,0.69,distance_out+0.11*p.y);
+		vec3 lime = mix(vec3(0.55,0.83,0.015),core*1.09,light);
+		vec3 violet = mix(vec3(0.32,0.09,0.53),vec3(1.05,0.83,1.32),light);
+		c = mix(lime,violet,smoothstep(0.31,0.74,data.w+folds*0.38));
+		a = veil*(0.27+0.49*smoothstep(-0.58,0.25,folds))*(1.0-smoothstep(0.73,1.0,r));
+		a *= smoothstep(0.0,0.085,elevation);
 	} else if(k==6){
-		c = mix(deep,main,0.26*d+0.56*max(0.0,-n.y))+core*(shine+0.6*pow(1.0-d,2.0));
-		c += core*(0.65*pow(sun,7.0)+0.5*max(0.0,-n.y));
-		a = (0.91-0.36*d)*smoothstep(0.23,0.59,d);
+		float r = length(p.xy);
+		float rim = 1.0-smoothstep(0.0,0.21,abs(r-0.74));
+		float glint = 1.0-smoothstep(0.0,0.27,length(p.xy-vec2(-0.32,0.45)));
+		c = mix(vec3(0.58,0.29,0.83),core,0.5+0.5*p.y)+glint;
+		a = rim*0.68 + glint + 0.17*(1.0-smoothstep(0.43,0.79,r));
 	} else if(k==7){
 		vec2 eye = vec2(abs(p.x)-0.31,p.y+0.09);
 		float face = smoothstep(0.11,0.16,length(eye*vec2(1.0,0.55)));
