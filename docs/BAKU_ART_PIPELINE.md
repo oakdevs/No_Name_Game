@@ -61,6 +61,8 @@ Props are instantiated by `TerrainProps` (`src/view/terrain_props.gd`) inside ea
 ### Character-Specific Minis & Class Coverage
 `UnitView._resolve_mini_key()` prefers the unit's own figure, `mini_<key>.glb`, while the unit is in its starting class (key = `model_id` of the map spawn, else `model_id` of the character, else the character id; see DATA_SCHEMAS.md), then `mini_<active_class_id>.glb`, then the `MINI_CLASS_FALLBACKS` table, and finally the 2D billboard. All 37 roster/named characters have character-specific minis (`tools/baku/build_chars_*.js`), and all 20 classes have a class mini (the 4 previously-missing classes — `berserker`, `ironbreaker`, `goblin_shaman`, `frost_warden` — are built by `build_chars_trials_classes.js`). Character minis follow the same budgets/grounding/facing contract as class minis; the generic class scripts remain the fallback for class changes.
 
+All 76 miniatures are now built in plain Python with the parts kit `tools/mini_mesh/kit.py`, one script `tools/mini_mesh/build_<name>.py` per figure (the eight classes of the new recruits share the script of their character). `build_wyvern_rider.py` takes the wyvern from the present `.glb` and builds the rider. The scripts in the tables below made the former figures; running them would overwrite the present ones.
+
 | Script | Minis |
 | :--- | :--- |
 | `build_hero_minis.js` | class minis: `vanguard`, `archer`, `mage`, `cleric`, `dancer` (+ `class_cleric.png`, `class_dancer.png`) |
