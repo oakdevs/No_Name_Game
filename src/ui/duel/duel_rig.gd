@@ -27,7 +27,7 @@ const FULL_DRAW: float = 0.33
 ## Where an arrow lies on the bow: beside the grip on the near side, above the fist.
 const ARROW_REST: Vector3 = Vector3(-0.018, 0.05, 0.0)
 const WIDER: Vector3 = Vector3(0.42, 0.48, 0.0)
-const OUTLINE: Array[String] = ["weapon", "weapon_l", "shield", "head", "chest", "hand_l", "hand_r", "foot_l", "foot_r", "mount"]
+const OUTLINE: Array[String] = ["weapon", "weapon_l", "shield", "head", "chest", "hips", "hand_l", "hand_r", "foot_l", "foot_r", "mount"]
 ## How far a head on the ground can be pushed towards the chest, in radians.
 const MAX_NOD: float = 0.6
 ## How far a broad back may prop up the trunk of a lying body, in radians. Beyond that it would look half seated.
