@@ -11,7 +11,7 @@ SKELETON = {
     "shoulder": (.092, .798, -.003), "elbow": (.149, .671, -.024), "hand": (.219, .524, .009),
     "neck": (0, .907, -.014), "waist": .640,
     "weapon": {"hand": "r", "way": (0, 0.10, 1), "edge": (0, -1, 0), "tip": 0.560, "base": 0.120},
-    "cape": [(.083, .812, -.078), (.144, .573, -.132), (.152, .309, -.135)],
+    "cape": [(.083, .812, -.078), (.137, .573, -.099), (.148, .309, -.114)],
     "chains": {"hairbraid0": ("head", 4, [(0.070, 0.945, 0.005), (0.072, 0.880, 0.040), (0.072, 0.790, 0.090)])},
 }
 F = Fighter("leona", SKELETON, {
@@ -76,23 +76,36 @@ for s in (1, -1):
     skirt(F, s)
     # Staggered, pointed steel lames on the outside of each thigh.
     for layer in range(3):
-        a=np.linspace(0,1,6)
+        # Roll the last third back toward the thigh, with a shallow
+        # diagonal end that tucks inside the layer above it.
+        a=np.linspace(0,1,11)
         g=[]
-        for v in (0,1):
+        for v in (0.,.48,1.):
+            drop=layer*.037+.055*v
+            curl=smoothstep(.58,1.,a)
+            theta=np.radians(19+112*a-curl*(21+4*v))
             r=.063+.013*v-.004*layer
-            theta=np.radians(19+112*a)
-            drop=(layer*.037+.055*v)
-            y=.633-drop-.032*np.sin(a*np.pi)*(.3+.7*v)
-            g.append(np.stack([s*(.048+r*np.sin(theta)+.10*drop), y,
-                               (.093+.014*v-.006*layer)*np.cos(theta)-.011],-1))
+            x=.048+r*np.sin(theta)+.10*drop-(.022+.012*v)*curl
+            y=.633-drop-.032*np.sin(a*np.pi)*(.3+.7*v)+(.027*v-.005)*curl
+            z=(.093+.014*v-.006*layer)*np.cos(theta)-.011+.007*curl
+            g.append(np.stack([s*x,y,z],-1))
         F.plate("hip_guard","tasset",np.array(g),"Steel" if layer==1 else "Green",
-                (.054*s,.55,0),.005,trim=("Gold","lb",.007,.0035),side=TAG[s],back=True)
-    # An angled sword belt is separate from the tassets.
-    a=np.linspace(0,180,11)*s
-    y=.663+.014*np.sin(np.radians(a))
-    p,n=F.T.on(y,np.radians(a),.009)
-    F.add("sword_belt","torso","Leather",*sweep(p,half_round(.030,.008,5),n))
-F.gem("buckle","torso","Green",v3(0,.662,.078),v3(0,0,1),v3(0,1,0),.020,.019,.007,setting="Gold",setting_w=.006)
+                (.054*s,.55,0),.005,trim=("Gold","lbr",.006,.003),side=TAG[s],back=True)
+
+# The flat strap follows the trunk at both edges. The buckle sits on a
+# solid leather backing that sinks into the strap even when the torso twists.
+a=np.linspace(-np.pi,np.pi,37)
+y=.661+.006*np.sin(a)
+g=np.array([F.T.on(y+h,a,d)[0] for h,d in
+            ((.015,.003),(.014,.0095),(.012,.011),(-.012,.011),(-.014,.0095),(-.015,.003))])
+F.plate("sword_belt","torso",g,"Leather",(0,.66,0),.004,back=True,crease=36)
+mount=v3(0,.661,.070)
+nn=unit(v3(0,.22,1))
+up=unit(v3(0,1,-.22))
+rim=np.array([.024*up,v3(.026,0,0),-.024*up,v3(-.026,0,0),.024*up])
+pad=np.array([mount+rim*scale+nn*d for scale,d in ((.85,-.014),(1.,-.002),(.93,.002))])
+F.plate("buckle_base","torso",pad,"Leather",mount-.018*nn,.002,back=True,crease=28)
+F.gem("buckle","torso","Green",mount+.002*nn,nn,up,.017,.016,.006,setting="Gold",setting_w=.005)
 collar(F, [(.046,.046,.061,.899,-.004), (.044,.045,.060,.880,-.004),
            (.047,.048,.061,.857,-.004), (.054,.056,.063,.835,-.004)],
        "Green", slit=3, count=21, trim=("Gold",.006,.003))
@@ -111,8 +124,8 @@ c, nn = v3(.040,.845,.079), unit(v3(.40,.28,1))
 F.disc("clasp", "capelet", "Gold", c, nn, 0.022, 0.0080, ring="Gold")
 for turn, ln in ((0, .030), (42, .026), (-42, .026)):
     small_leaf(F, c + nn * 0.0100 - v3(0, 0.012, 0), rot(nn, turn) @ v3(0, 1, 0), nn, ln, 0.0062)
-G = F.cape("Cloak", width=(.071,.144,.152), wrap=(57,64,67,72), depth=(.035,.058,.077,.088),
-           z=(-.041,-.072,-.079,-.064), hem=.305, top=.818, folds=5, fold=.012, wave=-.016, nu=25, nv=12, shade=.35)
+G = F.cape("Cloak", width=(.071,.137,.148), wrap=(57,68,72,72), depth=(.035,.047,.055,.069),
+           z=(-.041,-.054,-.048,-.051), hem=.305, top=.818, folds=5, fold=.012, wave=-.016, nu=25, nv=12, shade=.35)
 field_texture(F.picture("drawn/lion_leona.png"), F.picture("leona_lion.png"), "#5a2c1c", [(24, 0), (18, 80), (17, 120), (22, 190), (52, 245), (82, 280), (178, 280), (198, 240), (206, 200), (206, 125), (204, 108), (198, 88), (182, 62), (178, 0)], light=1.02)
 lion_field(F, G)
 
