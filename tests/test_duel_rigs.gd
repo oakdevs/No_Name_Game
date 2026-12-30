@@ -336,8 +336,8 @@ class _Play:
 						shot.lowest_part[i] = part
 				shot.flat[i][part] = Geometry2D.convex_hull(on_picture)
 			shot.shoulder[i] = actor.bone("uarm_l").y
-			shot.stuck[i] = actor.transform * (actor.rig._xf[actor.rig._id["weapon"]] * actor._pose.plant_on)
-			shot.hole[i] = actor.transform * actor._pose.plant_at
+			shot.stuck[i] = actor.transform * (actor.rig._xf[actor.rig._id["weapon"]] * (actor._pose.plant_on * actor.rig.size))
+			shot.hole[i] = actor.transform * (actor._pose.plant_at * actor.rig.size)
 			shot.weapon_tip[i] = actor.bone("weapon_tip")
 			shot.blade[i] = theatre._camera.picture_position(actor.bone("weapon_tip").lerp(actor.bone("weapon_base"), 0.5)) * PICTURE
 			shot.beyond[i] = theatre._camera._eye.distance_to(actor.bone("weapon_tip").lerp(actor.bone("weapon_base"), 0.5)) > theatre._camera._eye.distance_to(actor.bone("chest")) + 0.05 and actor.rig.weapon_side == "l"
@@ -573,7 +573,7 @@ func _keys() -> Array[String]:
 
 func _actor(key: String, style: String, left: bool) -> DuelActor:
 	var a: DuelActor = DuelActor.new()
-	a.setup(key, "player" if left else "enemy", style, left, DuelTheatre.HOME)
+	a.setup(key, "player" if left else "enemy", style, left, DuelMount.home(key, DuelTheatre.HOME))
 	return a
 
 
@@ -641,6 +641,7 @@ func _test_framing(t: TestContext) -> void:
 		var least: float = INF
 		var over_cards: float = INF
 		var shown: int = 0
+		var giant: bool = maxf(FigureSizes.duel(String(_duels()[d][0]).get_slice(":", 0)), FigureSizes.duel(String(_duels()[d][1]).get_slice(":", 0))) > 1.0
 		for shot: _Shot in _plays()[d].shots:
 			if shot.beat < 0:
 				continue
@@ -650,7 +651,8 @@ func _test_framing(t: TestContext) -> void:
 					continue
 				for part: String in shot.flat[i]:
 					for q: Vector2 in shot.flat[i][part]:
-						least = minf(least, minf(q.y, minf(q.x, PICTURE.x - q.x) * PICTURE.y / PICTURE.x) / PICTURE.y)
+						# What a giant swings over his head may leave the picture at the top for a moment, see DuelTheatre.BRIM.
+						least = minf(least, minf(q.y + (0.10 * PICTURE.y if giant and part == "weapon" else 0.0), minf(q.x, PICTURE.x - q.x) * PICTURE.y / PICTURE.x) / PICTURE.y)
 						over_cards = minf(over_cards, CARDS_TOP - q.y)
 		t.assert_true(shown > 60, "Duel %d was played (%d frames)" % [d, shown])
 		t.assert_true(least > 0.045, "Duel %d: everything stays inside the picture, the closest to its edge by %.1f %%" % [d, least * 100.0])

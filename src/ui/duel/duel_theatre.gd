@@ -18,6 +18,10 @@ const WIDE_TIGHTNESS: float = 6.0
 const CRITICAL: Dictionary = {"azimuth": -34.0, "elevation": 3.0, "distance": 2.95, "target": Vector3(-0.30, 0.52, 0.0), "fov": 34.0}
 ## How far ahead of the action the camera makes room.
 const LOOK_AHEAD: float = 0.48
+## In a fight with somebody taller than usual everything up to this height in metres stays in the picture, or up to so far
+## above their heads.
+const BRIM: float = 1.75
+const ABOVE_HEADS: float = 0.08
 ## For looking ahead: the length of a picture, in seconds.
 const FRAME: float = 1.0 / 60.0
 ## How far a reaction has gone when time stops at the impact.
@@ -281,7 +285,18 @@ static func ordinary_reach(left: DuelActor, right: DuelActor) -> PackedVector3Ar
 		for at: float in times:
 			from.solve_clip(plan.attack, at)
 			out.append_array(from.outline(["weapon", "head", "mount"]))
-	return out
+	return below_the_brim(out, left, right)
+
+
+## The camera does not back off for the tip of a giant's sword: that may leave the picture for a moment.
+static func below_the_brim(points: PackedVector3Array, left: DuelActor, right: DuelActor) -> PackedVector3Array:
+	if maxf(left.rig.size, right.rig.size) <= 1.0 or left.rig.mount != null or right.rig.mount != null:
+		return points
+	var brim: float = maxf(BRIM, maxf(left.crown, right.crown) + ABOVE_HEADS)
+	for i: int in range(points.size()):
+		if points[i].y > brim:
+			points[i].y = brim
+	return points
 
 
 ## Everything that is in the picture at this moment.
@@ -290,8 +305,8 @@ func _live() -> PackedVector3Array:
 		if not _exchange.wide:
 			return _exchange.in_view(_exchange.time())
 		if _real_clock < _wide_from + WIDENING:
-			return _exchange.target.outline(DuelRig.OUTLINE)
-	return _actors[0].outline(DuelRig.OUTLINE) + _actors[1].outline(DuelRig.OUTLINE)
+			return below_the_brim(_exchange.target.outline(DuelRig.OUTLINE), _actors[0], _actors[1])
+	return below_the_brim(_actors[0].outline(DuelRig.OUTLINE) + _actors[1].outline(DuelRig.OUTLINE), _actors[0], _actors[1])
 
 
 ## Arrows in the hands follow them, the one in the air follows its line, and the others do what became of them.
@@ -377,7 +392,13 @@ func _end_flight(plan: DuelExchange) -> void:
 
 func _mind_the_cards() -> void:
 	if cards != null and cards.is_visible_in_tree() and size.y > 1.0:
-		_camera.floor_line = clampf((cards.global_position.y - global_position.y) / size.y, 0.5, 1.0)
+		_camera.floor_line = floor_under((cards.global_position.y - global_position.y) / size.y)
+
+
+## Before the first picture the cards are not in their place yet. Believing that they cover half the picture would plan
+## every camera much too far away.
+static func floor_under(cards_begin: float) -> float:
+	return minf(cards_begin, 1.0) if cards_begin > 0.6 else DuelCamera.USUAL_FLOOR
 
 
 func _place_rings() -> void:

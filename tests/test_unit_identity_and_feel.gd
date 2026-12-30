@@ -56,6 +56,7 @@ func run_tests(t: TestContext) -> void:
 	t.run_case("unit_view_3d_mini_loader_class_swap_fog_and_fallback", func() -> void:
 		_test_unit_view_3d_mini_loader(t)
 	)
+	t.run_case("board_figures_have_their_size_and_bars_sit_above_them", func() -> void: _test_board_sizes(t))
 	t.run_case("every_face_exists_and_every_speaker_has_their_own", func() -> void:
 		_test_portraits(t)
 	)
@@ -1771,3 +1772,33 @@ func _test_portraits(t: TestContext) -> void:
 func _check_portrait(t: TestContext, portrait_id: String, owner: String) -> void:
 	if portrait_id != "":
 		t.assert_true(ResourceLoader.exists("res://assets/portraits/%s.png" % portrait_id), "%s: %s exists" % [owner, portrait_id])
+
+
+## A goblin is short and an orc tall on the board as well, and the life bar follows the head.
+func _test_board_sizes(t: TestContext) -> void:
+	var reg: DataRegistry = _load_registry(t)
+	var tree: SceneTree = _get_tree(t)
+	var state: BattleState = BattleState.new()
+	state.setup(reg, "demo_skirmish", 1337)
+	var unit: UnitInstance = state.get_unit("player_1")
+	var mini: PackedScene = _make_synthetic_mini_scene()
+	UnitView.clear_mini_cache()
+	for key: String in ["goblin_raider", "rowan", "ice_king"]:
+		UnitView._mini_scene_cache[key] = mini
+	var bars: Array[float] = []
+	var view: UnitView = UnitView.new()
+	tree.root.add_child(view)
+	for key: String in ["goblin_raider", "rowan", "ice_king"]:
+		unit.model_id = key
+		view.setup(unit, reg, Vector3.ZERO)
+		view.sync_from_unit(unit, reg, Vector3.ZERO, true)
+		t.assert_eq(view.get_resolved_mini_key(), key)
+		if view._model_node != null:
+			t.assert_true(is_equal_approx(view._model_node.scale.x, FigureSizes.board(key)), "%s has its size" % key)
+		bars.append(view._hp_bar_sprite.position.y)
+		t.assert_true(is_equal_approx(view._class_emblem_sprite.position.y, bars[-1]), "the badge stays beside the bar")
+	t.assert_lt(bars[0], bars[1], "lower above a goblin")
+	t.assert_true(is_equal_approx(bars[1], UnitView.HP_BAR_HEIGHT_OFFSET), "as ever above a human")
+	t.assert_gt(bars[2], bars[1], "higher above the Ice King")
+	view.free()
+	UnitView.clear_mini_cache()

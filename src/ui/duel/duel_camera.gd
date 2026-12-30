@@ -12,9 +12,10 @@ const BORDER: float = 0.055
 const LAST_BORDER: float = 0.05
 ## Free space above the unit cards, as a share of the picture height.
 const CARD_GAP: float = 0.028
+const USUAL_FLOOR: float = 0.78
 
 ## Where the unit cards begin, from the top of the picture (0 to 1).
-var floor_line: float = 0.78
+var floor_line: float = USUAL_FLOOR
 
 var _shot: Dictionary = {"azimuth": 0.0, "elevation": 8.0, "distance": 4.3, "target": Vector3(0, 0.5, 0), "fov": 28.0}
 ## Angles and lens now, on their way to the shot's.

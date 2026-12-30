@@ -35,6 +35,8 @@ var rig: DuelRig = null
 var style: String = DuelClips.SWORD
 var speed: float = 1.0
 var dying: bool = false
+## The highest point of the head in the guard.
+var crown: float = 0.0
 var fallen: bool = false
 
 ## Ordinary blows struck so far, and whether the coming one is the other ordinary attack of the style.
@@ -88,7 +90,7 @@ func setup(key: String, faction: String, weapon_style: String, on_left: bool, x:
 		_probe = rig.mount.new_pose()
 	elif DuelStyles.is_pole(style):
 		rig.long_shaft = true
-		rig.grip = DuelPoleClips.BUTT - rig.butt
+		rig.grip = DuelPoleClips.BUTT * rig.size - rig.butt
 	elif DuelStyles.is_magic(style):
 		rig.long_shaft = style == DuelStyles.STAFF
 		# A book is no shield.
@@ -109,6 +111,8 @@ func setup(key: String, faction: String, weapon_style: String, on_left: bool, x:
 	DuelClips.guard(style, _time, _guard)
 	_pose.copy_from(_guard)
 	rig.settle(_pose)
+	for q: Vector3 in outline(["head"]):
+		crown = maxf(crown, q.y)
 	return true
 
 
@@ -216,12 +220,12 @@ func fitted_attack(crit: bool, stop: Vector3, point_first: bool = false, through
 			for q: Vector3 in outline(["weapon"]):
 				mark = maxf(mark, q.x * side)
 		var short: float = stop.x * side - mark
-		_approach += short
+		_approach += short / rig.size
 		if DuelStyles.is_pole(style):
 			var fist: Vector3 = bone("hand_" + rig.weapon_side)
 			rise = clampf(rise + (stop.y - tip.y) / maxf(absf(tip.x - fist.x), 0.3), -MAX_RISE, STEEP if upward else MAX_RISE)
 			if beside != 0.0:
-				leap = clampf(leap + (stop.y - tip.y) * 0.5, 0.0, MAX_LEAP)
+				leap = clampf(leap + (stop.y - tip.y) * 0.5 / rig.size, 0.0, MAX_LEAP)
 			if (clip.thrust or beside != 0.0) and not DuelStyles.is_mounted(style):
 				var most: float = MAX_SWERVE if beside == 0.0 else MAX_ASIDE
 				swerve = clampf(swerve + rad_to_deg((transform.basis.inverse() * (stop - tip)).x / maxf(absf(tip.x - fist.x), 0.3)), -most, most)
@@ -233,7 +237,7 @@ func fitted_attack(crit: bool, stop: Vector3, point_first: bool = false, through
 				tilt = clampf(tilt + rad_to_deg(off / reach), -MAX_TILT, MAX_TILT)
 			else:
 				# Up to the rider, across to him, and level: else the point would be in the horse's back.
-				leap = clampf(leap + stop.y - edge.y, 0.0, MAX_LEAP)
+				leap = clampf(leap + (stop.y - edge.y) / rig.size, 0.0, MAX_LEAP)
 				var blade: Vector3 = tip - bone("weapon_base")
 				tilt = clampf(tilt - maxf(0.0, (UPWARD if clip.thrust else LEVEL) - rad_to_deg(asin(blade.y / maxf(blade.length(), 0.01)))), -MAX_LEVEL, 0.0)
 				var wide: Vector3 = transform.basis.inverse() * (stop - edge)
@@ -257,7 +261,7 @@ func _attack(crit: bool, rise: float) -> DuelClip:
 	clip.approach = _approach
 	if beside == 0.0:
 		return clip
-	clip.beside(beside, _approach)
+	clip.beside(beside / rig.size, _approach)
 	if not DuelStyles.is_pole(style) or not clip.thrust:
 		clip.sample(clip.time_of(&"contact"), _pose, _guard, _probe)
 		clip.glance_off(_probe)
@@ -281,7 +285,7 @@ func _plant_blade(clip: DuelClip) -> void:
 	if time >= lift:
 		return
 	var low: Array[Vector3] = rig.weapon_low_point()
-	clip.key(time, {&"plant": 1.0, &"plant_at": low[0] * Vector3(1, 0, 1), &"plant_on": low[1]}, DuelClip.HOLD)
+	clip.key(time, {&"plant": 1.0, &"plant_at": low[0] * Vector3(1, 0, 1) / rig.size, &"plant_on": low[1] / rig.size}, DuelClip.HOLD)
 	clip.key(lift, {&"plant": 1.0}, DuelClip.LINEAR)
 	clip.key(lift + 0.09, {&"plant": 0.0}, DuelClip.SMOOTH)
 	clip.at(&"bite", time)
@@ -334,12 +338,12 @@ func focus() -> Vector3:
 		return bone("weapon_tip")
 	var other: String = "l" if rig.weapon_side == "r" else "r"
 	var hand: Vector3 = bone("hand_" + other)
-	return hand + (hand - bone("farm_" + other)).normalized() * PALM
+	return hand + (hand - bone("farm_" + other)).normalized() * PALM * rig.size
 
 
 ## What the attacker does when this blow is stopped.
 func rebound(from: DuelClip) -> DuelClip:
-	return DuelClips.rebound(style, from.approach).beside(beside, from.approach)
+	return DuelClips.rebound(style, from.approach).beside(beside / rig.size, from.approach)
 
 
 ## Outermost points of the named parts (all solid parts if none are named), in stage space.
@@ -356,7 +360,7 @@ func guard_mark() -> Vector3:
 		var ahead: float = maxf((focus().x - bone("chest").x) * facing().x + 0.06, rig.body_radius + 0.16)
 		return Vector3(bone("chest").x + facing().x * ahead, bone("chest").y, 0.0)
 	var fist: Vector3 = bone("hand_" + rig.weapon_side)
-	return fist + (bone("weapon_tip") - bone("weapon_base")).normalized() * GUARD_ABOVE_FIST
+	return fist + (bone("weapon_tip") - bone("weapon_base")).normalized() * GUARD_ABOVE_FIST * rig.size
 
 
 func bone(bone_name: String) -> Vector3:

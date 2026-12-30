@@ -55,7 +55,7 @@ const GROUNDS: Dictionary = {
 ## Half the width of a prop where heads and weapons are (0.7 to 1.9 m above the ground), and its height, at scale 1.
 const SHAPES: Dictionary = {
 	"oak": Vector2(0.62, 3.1), "oak_burned": Vector2(0.95, 3.1), "fir": Vector2(0.95, 3.05), "fir_burned": Vector2(0.95, 3.05), "bush": Vector2(0.45, 0.60), "boulder": Vector2(0.45, 0.62), "fence": Vector2(0.60, 0.62), "fence_burned": Vector2(0.60, 0.62),
-	"fern": Vector2(0.30, 0.42), "fern_burned": Vector2(0.30, 0.42), "embers": Vector2(0.22, 0.17), "wall": Vector2(1.39, 1.52), "tower": Vector2(0.92, 3.23), "ruin": Vector2(0.75, 1.41), "rubble": Vector2(0.50, 0.42), "banner": Vector2(0.40, 1.40), "banner_wall": Vector2(0.40, 0.9),
+	"fern": Vector2(0.30, 0.42), "fern_burned": Vector2(0.30, 0.42), "embers": Vector2(0.22, 0.17), "wall": Vector2(1.39, 1.52), "tower": Vector2(0.92, 3.23), "ruin": Vector2(0.75, 1.41), "rubble": Vector2(0.50, 0.42), "banner": Vector2(0.58, 1.40), "banner_wall": Vector2(0.40, 0.9),
 	"brazier": Vector2(0.30, 0.95), "spire": Vector2(0.95, 3.2), "sandstone": Vector2(0.55, 1.11), "sandrock": Vector2(0.36, 0.33), "cactus": Vector2(0.42, 1.28), "dry_bush": Vector2(0.32, 0.38), "palm": Vector2(0.45, 1.75),
 	"snow_fir": Vector2(1.05, 3.05), "snow_boulder": Vector2(0.55, 0.55), "ice": Vector2(0.38, 0.91), "frozen_tree": Vector2(0.85, 1.70), "slab": Vector2(0.36, 0.05), "pebble": Vector2(0.1, 0.08),
 }

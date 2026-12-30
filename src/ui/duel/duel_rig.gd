@@ -59,6 +59,10 @@ var long_shaft: bool = false
 var butt: float = 0.1
 var grip: float = 0.0
 var height: float = 1.0
+## How much taller or shorter than usual this figure is. Poses are made for usual ones, so that steps, crouches and the
+## place of the feet grow and shrink with it.
+var size: float = 1.0
+var _fitted: DuelPose = null
 var body_radius: float = 0.16
 ## Widest side of the striking end of the weapon.
 var blade_width: float = 0.08
@@ -206,7 +210,8 @@ func setup(model_key: String, faction: String) -> bool:
 	has_string = _id.has("weapon") and _id.has("weapon_string")
 	other_hand_full = other >= 0 and _parent.has(other)
 	height = _mesh.get_aabb().end.y
-	body_radius = clampf(absf(_rest[_id["uarm_l"]].origin.x) * 0.62, 0.11, 0.19)
+	size = FigureSizes.duel(key)
+	body_radius = clampf(absf(_rest[_id["uarm_l"]].origin.x) * 0.62, 0.11 * minf(size, 1.0), 0.19 * maxf(size, 1.0))
 	_measure(key)
 	_build_chains()
 	return true
@@ -464,7 +469,7 @@ func weapon_low_point() -> Array[Vector3]:
 ## How far the hand is from the grip it should hold (0 unless the arm cannot reach a planted weapon).
 func grip_gap(p: DuelPose) -> float:
 	var w: Transform3D = _xf[_id["weapon"]]
-	return (w.origin - w.basis.y * (p.slide - grip)).distance_to(_xf[_parent[_id["weapon"]]].origin)
+	return (w.origin - w.basis.y * (p.slide * size - grip)).distance_to(_xf[_parent[_id["weapon"]]].origin)
 
 
 ## How far a part would be under the ground at `xf`.
@@ -496,11 +501,13 @@ func rest_position(bone_name: String) -> Vector3:
 func solve(p: DuelPose) -> void:
 	if mount != null:
 		p = mount.seat(p)
+	elif size != 1.0:
+		p = _sized(p)
 	var chest: int = _id["chest"]
 	var hips_b: Basis = _euler(p.hips_rot)
 	var chest_b: Basis = hips_b * _euler(p.chest)
 	_solve_trunk(p, hips_b, chest_b, 0.0)
-	if chest_b.y.y < 0.75 or p.hips.y < -0.10 or _under(_id["hips"], _xf[_id["hips"]]) > 0.0:
+	if chest_b.y.y < 0.75 or p.hips.y < -0.10 * size or _under(_id["hips"], _xf[_id["hips"]]) > 0.0:
 		# A falling body comes to rest on the ground, never in it. Thick hair or a helmet pushes the chin to the chest,
 		# and on a broad back the trunk slopes, so that the seat lies on the ground as well.
 		var down: float = smoothstep(0.55, 0.15, chest_b.y.y)
@@ -551,6 +558,21 @@ func solve(p: DuelPose) -> void:
 	_solve_arms(p, chest, chest_b)
 	_solve_leg("l", p.foot_l, p.foot_l_rot, hips_b, p.hips_rot.y)
 	_solve_leg("r", p.foot_r, p.foot_r_rot, hips_b, p.hips_rot.y)
+
+
+## Channels of a pose that are measured in metres.
+func _lengths() -> Array[StringName]:
+	return [&"hips", &"foot_l", &"foot_r", &"slide", &"apart", &"draw", &"plant_at", &"plant_on"]
+
+
+## The same pose for a figure of this size.
+func _sized(p: DuelPose) -> DuelPose:
+	if _fitted == null:
+		_fitted = DuelPose.new()
+	_fitted.copy_from(p)
+	for channel: StringName in _lengths():
+		_fitted.set(channel, p.get(channel) * size)
+	return _fitted
 
 
 func _solve_arms(p: DuelPose, chest: int, chest_b: Basis) -> void:
@@ -631,7 +653,7 @@ func _bend_bow(p: DuelPose) -> void:
 	var si: int = _id["weapon_string"]
 	var hand: Vector3 = _xf[_id["hand_l" if weapon_side == "r" else "hand_r"]].origin
 	var at: Vector3 = _pulled_string(p.draw).lerp(hand, smoothstep(0.9, 1.0, p.two_hand))
-	var bent: float = clampf(p.draw / FULL_DRAW, 0.0, 1.0)
+	var bent: float = clampf(p.draw / (FULL_DRAW * size), 0.0, 1.0)
 	_xf[wi].basis = _xf[wi].basis * Basis.from_scale(Vector3(1.0, 1.0 - 0.07 * bent, 1.0 + 0.35 * bent))
 	for tag: String in ["weapon_tip", "weapon_base"]:
 		_xf[_id[tag]] = _xf[wi] * (_rest[wi].affine_inverse() * _rest[_id[tag]])
@@ -643,8 +665,8 @@ func _bend_bow(p: DuelPose) -> void:
 func arrow(on_string: float, length: float) -> Transform3D:
 	var hand: Transform3D = _xf[_id["hand_l" if weapon_side == "r" else "hand_r"]]
 	# On its way to the string it stays between the fingers.
-	var nock: Vector3 = hand.origin + ((_xf[_id["weapon_string"]].origin - hand.origin) * on_string).limit_length(IN_FINGERS)
-	var rest: Vector3 = _xf[_id["weapon"]].origin + _xf[_id["weapon"]].basis.orthonormalized() * ARROW_REST
+	var nock: Vector3 = hand.origin + ((_xf[_id["weapon_string"]].origin - hand.origin) * on_string).limit_length(IN_FINGERS * size)
+	var rest: Vector3 = _xf[_id["weapon"]].origin + _xf[_id["weapon"]].basis.orthonormalized() * ARROW_REST * size
 	var hang: Vector3 = Vector3(-0.25, -0.90, -0.35).normalized()
 	var way: Vector3 = hang.slerp((rest - nock).normalized(), smoothstep(0.0, 1.0, on_string))
 	# The point stays above the ground: the lower the hand, the flatter the arrow.
@@ -682,7 +704,7 @@ func _on_shaft(side: String, chest: int, from: Vector3, way: Vector3, apart: flo
 	var span: float = sqrt(maxf(arm * arm - (from + way * nearest).distance_squared_to(shoulder), 0.0))
 	var at: float = clampf(apart, nearest - span, nearest + span)
 	# Two fists need two places.
-	at = maxf(at, FIST) if apart > 0.0 else minf(at, -FIST)
+	at = maxf(at, FIST * size) if apart > 0.0 else minf(at, -FIST * size)
 	return from + way * at
 
 
@@ -798,13 +820,13 @@ static func knee_turn(foot: Vector3, hips_yaw: float) -> float:
 ## touches the ground stays where it is. `offset` is where the ankle would be with the foot turned as in the guard.
 func _foot_transform(side: String, offset: Vector3, rot: Vector3) -> Transform3D:
 	var rest: Vector3 = _rest[_id["foot_" + side]].origin
-	var ball: Vector3 = Vector3(0.0, -rest.y, 0.09)
-	var pivot: Vector3 = ball if rot.x > 0.0 else Vector3(0.0, -rest.y, -0.05)
+	var ball: Vector3 = Vector3(0.0, -rest.y, 0.09 * size)
+	var pivot: Vector3 = ball if rot.x > 0.0 else Vector3(0.0, -rest.y, -0.05 * size)
 	var stance: Basis = Basis(Vector3.UP, deg_to_rad(6.0 if side == "l" else -40.0))
 	var yaw: Basis = Basis(Vector3.UP, deg_to_rad(rot.y))
 	var b: Basis = yaw * Basis(Vector3.RIGHT, deg_to_rad(rot.x))
 	# Beyond the ball the boot rolls on over its toe cap.
-	var roll: Vector3 = yaw.z * TOE_CAP * (1.0 - cos(deg_to_rad(maxf(rot.x, 0.0))))
+	var roll: Vector3 = yaw.z * TOE_CAP * size * (1.0 - cos(deg_to_rad(maxf(rot.x, 0.0))))
 	return Transform3D(b, rest + offset + stance * ball - yaw * ball + yaw * pivot - b * pivot + roll)
 
 
@@ -821,7 +843,7 @@ func _drop_to_reach(p: DuelPose, hips_p: Vector3, hips_b: Basis) -> float:
 		var flat: float = Vector2(hip.x - foot.x, hip.z - foot.z).length()
 		var rise: float = sqrt(maxf(leg * leg * 0.985 - flat * flat, 0.0))
 		drop = maxf(drop, hip.y - foot.y - rise)
-	return clampf(drop, 0.0, 0.14)
+	return clampf(drop, 0.0, 0.14 * size)
 
 
 ## Two-bone solve. Returns the middle joint and the end; the chain may stretch a little for fast reaches.

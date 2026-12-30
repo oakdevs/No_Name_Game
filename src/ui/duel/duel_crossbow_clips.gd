@@ -25,6 +25,10 @@ class StockRig extends DuelRig:
 	# since the GLB bakes the gear and nose into one rigid mesh.
 	var fittings: Array[MeshInstance3D] = []
 
+	## The hands are in metres here, and `apart` and `plant_on` are not.
+	func _lengths() -> Array[StringName]:
+		return [&"hips", &"foot_l", &"foot_r", &"slide", &"draw", &"plant_at", &"hand_r", &"hand_l"]
+
 	func setup(model_key: String, faction: String) -> bool:
 		if not super.setup(model_key, faction):
 			return false
@@ -43,6 +47,9 @@ class StockRig extends DuelRig:
 		return true
 
 	func _bar(i: int, a: Vector3, b: Vector3, width: float) -> void:
+		a *= size
+		b *= size
+		width *= size
 		var dir: Vector3 = b - a
 		var axis: Basis = Basis(DuelPose.aim(dir, Vector3.FORWARD))
 		axis.x *= width
@@ -118,6 +125,8 @@ class StockRig extends DuelRig:
 	# squats as well as the deep falls covered by the base rig.
 	func solve(p: DuelPose) -> void:
 		super.solve(p)
+		if size != 1.0:
+			p = _fitted
 		# Raise the seat just enough to clear the hem, re-solving the legs
 		# around the planted feet. Leave the base rig's fall slope intact.
 		for pass_index: int in 9:
@@ -162,7 +171,7 @@ class StockRig extends DuelRig:
 		var p: DuelPose = _stock_pose
 		var stock: Transform3D = bone_transform("weapon")
 		if has_string:
-			_xf[_id["weapon_string"]].origin = stock * Vector3(0, 0.330 - p.draw, -0.024)
+			_xf[_id["weapon_string"]].origin = stock * Vector3(0, 0.330 * size - p.draw, -0.024 * size)
 		# Left hand in stock coordinates. 'apart' frees it to go to the belt.
 		var chest: int = _id["chest"]
 		var b: Basis = _xf[chest].basis.orthonormalized()
@@ -172,7 +181,7 @@ class StockRig extends DuelRig:
 
 	func arrow(on_string: float, length: float) -> Transform3D:
 		var stock: Transform3D = bone_transform("weapon")
-		var rail: Vector3 = stock * Vector3(0, 0.330 - _stock_pose.draw, -0.04)
+		var rail: Vector3 = stock * Vector3(0, 0.330 * size - _stock_pose.draw, -0.04 * size)
 		var way: Vector3 = stock.basis.y
 		if on_string >= 0.9999:
 			return Transform3D(Basis(DuelPose.aim(way, -stock.basis.z)), rail)
@@ -182,7 +191,7 @@ class StockRig extends DuelRig:
 		var up: Vector3 = Vector3(-0.36, 0.93, -0.05).normalized()
 		var dir: Vector3 = up.slerp(way, smoothstep(0.10, 0.68, on_string))
 		var exposed: float = lerpf(0.16, 1.0, travel)
-		var behind: float = lerpf(0.045, 0.17, travel)
+		var behind: float = lerpf(0.045, 0.17, travel) * size
 		var nock: Vector3 = (bone_position("hand_r") - dir * behind).lerp(rail, seat)
 		var axis: Basis = Basis(DuelPose.aim(dir, -stock.basis.z))
 		axis.y *= exposed

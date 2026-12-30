@@ -14,6 +14,7 @@ func run_tests(ctx: TestContext) -> void:
 	ctx.run_case("all pictures and models are there", func() -> void: _test_files(ctx))
 	ctx.run_case("the land is known from its mood", func() -> void: _test_lands(ctx))
 	ctx.run_case("sight lines planned before the cards are in place", func() -> void: _test_early_plan(ctx))
+	ctx.run_case("low and wide shots are told apart", func() -> void: _test_kinds_of_shots(ctx))
 	ctx.run_case("every terrain in every land", func() -> void: _test_sets(ctx))
 	ctx.run_case("the set stands still throughout a fight", func() -> void: _test_still(ctx))
 
@@ -53,14 +54,22 @@ func _test_lands(ctx: TestContext) -> void:
 	board.free()
 
 
-## In the game the lines are drawn before the cards have found their place. The stage still has to tell which shot is which.
+## In the game the set is planned before the cards have found their place.
 func _test_early_plan(ctx: TestContext) -> void:
-	var right: Array[PackedVector3Array] = _sight_lines()
-	var early: Array[PackedVector3Array] = DuelStage._as_seen(_sight_lines(0.5))
-	ctx.assert_eq(DuelStage._as_seen(right), right, "A good plan stays as it is")
-	for i: int in range(right.size()):
-		ctx.assert_eq(DuelStage._view_of(early[i]), DuelStage._view_of(right[i]), "Kind of shot %d" % i)
-		ctx.assert_true(early[i][0].distance_to(right[i][0]) < 0.9, "Camera of shot %d: %s instead of %s" % [i, early[i][0], right[i][0]])
+	ctx.assert_eq(DuelTheatre.floor_under(0.0), DuelCamera.USUAL_FLOOR, "cards that lie at the top are not in their place yet")
+	ctx.assert_eq(DuelTheatre.floor_under(0.74), 0.74, "cards in their place count")
+	ctx.assert_eq(DuelTheatre.floor_under(1.3), 1.0, "cards below the picture leave all of it")
+
+
+## A tall fighter sends every camera further back; the stage still has to tell the low shots from the wide ones.
+func _test_kinds_of_shots(ctx: TestContext) -> void:
+	for foe: String in ["rowan", "brigand_1", "ice_king"]:
+		var lines: Array[PackedVector3Array] = _sight_lines(foe)
+		var close: float = DuelStage._close_shot(lines)
+		var kinds: Dictionary = {-1: 0, 0: 0, 1: 0}
+		for line: PackedVector3Array in lines:
+			kinds[DuelStage._view_of(line, close)] += 1
+		ctx.assert_eq(kinds, {-1: 5, 0: 10, 1: 5}, "Shots against %s" % foe)
 
 
 func _test_sets(ctx: TestContext) -> void:
@@ -72,20 +81,22 @@ func _test_sets(ctx: TestContext) -> void:
 			# On its own at home, next to every other terrain somewhere.
 			var other: String = terrains[i] if biome == "plains" else terrains[(i + 1 + LANDS.find(biome)) % terrains.size()]
 			_check_set(ctx, terrains[i], other, biome, board._get_biome_mood(biome), lines)
+	# The biggest one stands among the crowns of the trees.
+	var among_crowns: Array[PackedVector3Array] = _sight_lines("ice_king")
+	for i: int in range(terrains.size()):
+		_check_set(ctx, terrains[i], terrains[(i + 7) % terrains.size()], "frost", board._get_biome_mood("frost"), among_crowns)
 	board.free()
 
 
 ## The real ones: from every place the camera of a duel goes to, past both heads.
-## `floor_line`: where the unit cards begin, as DuelCamera has it.
-func _sight_lines(floor_line: float = 0.78) -> Array[PackedVector3Array]:
+func _sight_lines(foe: String = "brigand_1") -> Array[PackedVector3Array]:
 	var theatre: DuelTheatre = DuelTheatre.new()
 	theatre.size = Vector2(1920, 1080)
 	var fighters: Array[Dictionary] = [
 		{"model": "rowan", "faction": "player", "style": DuelClips.SWORD, "terrain": "road"},
-		{"model": "brigand_1", "faction": "enemy", "style": DuelClips.AXE, "terrain": "road"},
+		{"model": foe, "faction": "enemy", "style": DuelClips.AXE, "terrain": "road"},
 	]
 	theatre.set_up(fighters, DuelCasting.PLAIN_MOOD, 1.0)
-	theatre._camera.floor_line = floor_line
 	var lines: Array[PackedVector3Array] = theatre._sight_lines()
 	theatre.close()
 	theatre.free()
@@ -105,11 +116,12 @@ func _check_set(ctx: TestContext, left: String, right: String, biome: String, mo
 			triangles += _triangles((node as MeshInstance3D).mesh)
 	ctx.assert_true(stage._movers.size() >= 4, "%s has %d props" % [name, stage._movers.size()])
 	ctx.assert_true(triangles < MOST_TRIANGLES, "%s has %d triangles" % [name, triangles])
+	var close: float = DuelStage._close_shot(lines)
 	for view: int in [0, -1, 1]:
 		if view != 0:
 			stage.cut_to(view)
 		for line: PackedVector3Array in lines:
-			if DuelStage._view_of(line) in [0, view]:
+			if DuelStage._view_of(line, close) in [0, view]:
 				_check_view(ctx, stage, line, name)
 	stage.free()
 

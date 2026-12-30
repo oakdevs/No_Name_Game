@@ -812,8 +812,15 @@ def bake_ao(pieces, cell=0.0125):
 
 # ---------------------------------------------------------------- writing
 
+def size_of(name):
+    """How tall the figure `name` ("duel_<key>") stands against the size it was modelled in: assets/models/sizes.json."""
+    with open(os.path.join(DST, "..", "sizes.json")) as f:
+        return json.load(f)["duel"].get(name.removeprefix("duel_"), 1.0)
+
+
 def write_glb(path, name, prims, pieces, rig, cloth):
     blob, views, accs, images = bytearray(), [], [], []
+    size = size_of(name)
 
     def put(arr, ctype, atype, target=None, minmax=False):
         while len(blob) % 4:
@@ -853,7 +860,7 @@ def write_glb(path, name, prims, pieces, rig, cloth):
         if base_name(m["name"]) in cloth:
             m["name"] = base_name(m["name"]) + "_cloth"
         mats.append(m)
-        P = np.concatenate([p.pts for p in ps]).astype(np.float32)
+        P = (np.concatenate([p.pts for p in ps]) * size).astype(np.float32)
         N = np.concatenate([p.nrm.reshape(-1, 3) for p in ps])
         N = (N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6)).astype(np.float32)
         ao = np.concatenate([p.ao for p in ps])
@@ -881,12 +888,12 @@ def write_glb(path, name, prims, pieces, rig, cloth):
     nodes, ibm = [], []
     for i, n in enumerate(rig.names):
         G = np.eye(4)
-        G[:3, :3], G[:3, 3] = rig.rot[i], rig.pos[i]
+        G[:3, :3], G[:3, 3] = rig.rot[i], rig.pos[i] * size
         ibm.append(np.linalg.inv(G).T)
         L = G
         if rig.parent[i] >= 0:
             Q = np.eye(4)
-            Q[:3, :3], Q[:3, 3] = rig.rot[rig.parent[i]], rig.pos[rig.parent[i]]
+            Q[:3, :3], Q[:3, 3] = rig.rot[rig.parent[i]], rig.pos[rig.parent[i]] * size
             L = np.linalg.inv(Q) @ G
         node = {"name": n, "matrix": [float(x) for x in L.T.ravel()]}
         kids = [k for k, q in enumerate(rig.parent) if q == i]

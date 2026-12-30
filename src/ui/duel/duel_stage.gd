@@ -12,13 +12,14 @@ const DUST: Dictionary = {
 
 ## Render layer of the fighters, so that some lights can shape them without washing out the ground.
 const FIGURE_LAYER: int = 2
-## A camera planned nearer than this to the fighters' line is in one of the low shots of a critical blow.
+## A camera planned nearer than this to the fighters' line is in one of the low shots of a critical blow. Tall fighters
+## send every camera further back, so it is also a share of the furthest one.
 const CLOSE_SHOT: float = 4.5
-## Where the camera of the wide shots stands, how high a camera stands per metre of distance, and from where on a plan
-## cannot be right.
+const CLOSE_SHARE: float = 0.87
+## About where the camera of the wide shots stands.
 const WIDE_SHOT: float = 5.2
-const EYE_HEIGHT: float = 0.2
-const FAR_OFF: float = 6.0
+## Above this height a head is among the crowns of the trees.
+const GIANT_HEAD: float = 1.40
 ## How often a thing may step aside to look for a place before the duel begins.
 const STEPS_ASIDE: int = 80
 
@@ -86,8 +87,9 @@ static var _next_shelf: Dictionary = {}
 ## `sight_lines`: [eye, head] pairs that scenery keeps clear of.
 func build(left_terrain: String, right_terrain: String, mood: Dictionary, seed_value: int, sight_lines: Array[PackedVector3Array] = []) -> void:
 	_rng.seed = seed_value
-	for line: PackedVector3Array in _as_seen(sight_lines):
-		match _view_of(line):
+	var close: float = _close_shot(sight_lines)
+	for line: PackedVector3Array in sight_lines:
+		match _view_of(line, close):
 			-1: _left.append(line)
 			1: _right.append(line)
 			_: _wide.append(line)
@@ -316,6 +318,9 @@ func _ends_at_lip(side: int) -> bool:
 # ---------------------------------------------------------------------------
 
 func _build_scenery(terrain: String, side: int, corner: Node3D) -> void:
+	var giant: bool = false
+	for line: PackedVector3Array in _wide:
+		giant = giant or line[1].y > GIANT_HEAD
 	for place: String in ["right", "far", "front_right"] if side > 0 else ["left", "far", "front"]:
 		for item: Array in DuelLand.props_of(terrain, place, _distance):
 			var spot: Vector2 = Vector2(side * float(item[1]), item[2])
@@ -332,19 +337,23 @@ func _build_scenery(terrain: String, side: int, corner: Node3D) -> void:
 			if item[0] == "palm":
 				shape.x = 1.4 * float(item[4])
 			var broad: bool = item[0] in DuelLand.CALM
+			# A giant's head is as high as the crowns of the trees, not beside their trunks.
+			var wide_shape: Vector2 = shape
+			if giant:
+				wide_shape.x = maxf(shape.x * 1.15, _mesh_of(item[0]).get_aabb().size.x * 0.5 * float(item[4]))
 			if not broad:
-				spot = _clear_place(spot, shape, [])
+				spot = _clear_place(spot, wide_shape, [])
 			var node: Node3D = _place(item[0], spot, turn, item[4], self)
 			_movers.append(node)
 			var places: PackedVector3Array = []
 			# From below an oak's crown can be as close to a head as the trunk.
-			var low_shape: Vector2 = shape
+			var low_shape: Vector2 = wide_shape
 			if item[0] in ["oak", "oak_burned"]:
 				low_shape.x = _mesh_of(item[0]).get_aabb().size.x * 0.55 * float(item[4])
 			elif item[0] == "tower":
 				low_shape.x *= 1.5
 			for lines: Array[PackedVector3Array] in [_left, _right]:
-				var low: Vector2 = spot if broad else _clear_place(spot, shape, lines, low_shape)
+				var low: Vector2 = spot if broad else _clear_place(spot, wide_shape, lines, low_shape)
 				places.append(node.position if low == spot else Vector3(low.x, _floor(low.x, low.y) - 0.02 * float(item[4]), low.y))
 			_places.append(places)
 
@@ -355,25 +364,17 @@ func cut_to(view: int) -> void:
 		_movers[i].position = _places[i][0 if view < 0 else 1]
 
 
-## Before the first picture the unit cards are not in their place yet, and the camera is planned much too far away and too
-## low. Brings such lines to where the camera will really stand.
-static func _as_seen(lines: Array[PackedVector3Array]) -> Array[PackedVector3Array]:
+static func _close_shot(lines: Array[PackedVector3Array]) -> float:
 	var farthest: float = 0.0
 	for line: PackedVector3Array in lines:
 		farthest = maxf(farthest, line[0].z)
-	if farthest < FAR_OFF:
-		return lines
-	var out: Array[PackedVector3Array] = []
-	for line: PackedVector3Array in lines:
-		var eye: Vector3 = line[0] * (WIDE_SHOT / farthest)
-		out.append(PackedVector3Array([Vector3(eye.x, eye.z * EYE_HEIGHT, eye.z), line[1]]))
-	return out
+	return maxf(CLOSE_SHOT, farthest * CLOSE_SHARE)
 
 
 ## A blow from the left is watched from the left. When it lands the camera stands nearly in the middle and only the one
 ## who is struck is in its way.
-static func _view_of(line: PackedVector3Array) -> int:
-	if line[0].z > CLOSE_SHOT:
+static func _view_of(line: PackedVector3Array, close: float) -> int:
+	if line[0].z > close:
 		return 0
 	return int(signf(line[0].x if absf(line[0].x) > 0.5 else -line[1].x))
 

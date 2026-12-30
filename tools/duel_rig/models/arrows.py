@@ -74,8 +74,12 @@ def write(path, name, mats, soup):
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
     folder = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "..", "..", "..", "assets", "models", "duel")
+    with open(os.path.join(here, "..", "..", "..", "assets", "models", "sizes.json")) as f:
+        sizes = json.load(f)["duel"]
     for key, a in ARROWS.items():
         soup = []
         arrow(lambda name, m, P, N: soup.append((m, P, N)), (0, 0, 0), (0, 1, 0), (0, 0, 1), a["length"], fletch=a["fletch"], size=a["size"], ring=a["ring"], head=a["head"], back=0.014, shaft_=("Wood", a.get("shaft", 0.0042)))
+        # As small or tall as the archer.
+        soup = [(m, np.asarray(P) * sizes.get(key, 1.0), N) for m, P, N in soup]
         write(os.path.join(folder, f"arrow_{key}.glb"), f"arrow_{key}", a["mats"], soup)
         print(f"arrow_{key}: {sum(len(P) for _, P, _ in soup)} triangles, {a['length'] + a['head'][1]:.3f} m")

@@ -238,6 +238,8 @@ var _sprite_holder: Node3D = null
 var _sprite: Sprite3D = null
 var _model_node: Node3D = null
 var _resolved_mini_key: String = ""
+## How much higher or lower than usual everything above the head is, because the figure is tall or short.
+var _overhead: float = 0.0
 var _mini_retired_nodes: Array[Node] = []
 var _mini_facing_tween: Tween = null
 var _hp_bar_sprite: Sprite3D = null
@@ -1339,12 +1341,23 @@ func _sync_3d_mini(unit: UnitInstance, registry: DataRegistry) -> void:
 					node.name = "MiniModel"
 					node.position = Vector3(0.0, PEDESTAL_HEIGHT, 0.0)
 					node.rotation = Vector3.ZERO
+					node.scale = Vector3.ONE * FigureSizes.board(resolved_key)
 					_enable_mini_mesh_shadows(node)
 					_sprite_holder.add_child(node)
 					_model_node = node
 				else:
 					node.free()
+		_lift_what_is_overhead()
 	_refresh_3d_mini_state()
+
+
+func _lift_what_is_overhead() -> void:
+	_overhead = (FigureSizes.board(_resolved_mini_key) - 1.0) * TARGET_SPRITE_HEIGHT if _model_node != null else 0.0
+	if _hp_bar_sprite != null:
+		_hp_bar_sprite.position.y = HP_BAR_HEIGHT_OFFSET + _overhead
+	if _boss_marker_sprite != null:
+		_boss_marker_sprite.position.y = HP_BAR_HEIGHT_OFFSET + BOSS_MARKER_Y_OFFSET + _overhead
+	_update_camera_locked_offsets()
 
 
 func _refresh_3d_mini_state() -> void:
@@ -1602,17 +1615,17 @@ func _update_camera_locked_offsets(camera: Camera3D = null) -> void:
 	if not _built:
 		return
 	var right_flat: Vector3 = _get_active_camera_right(camera)
-	var emblem_anchor: Vector3 = right_flat * CLASS_EMBLEM_RIGHT_RADIUS + Vector3(0.0, HP_BAR_HEIGHT_OFFSET, 0.0)
+	var emblem_anchor: Vector3 = right_flat * CLASS_EMBLEM_RIGHT_RADIUS + Vector3(0.0, HP_BAR_HEIGHT_OFFSET + _overhead, 0.0)
 	if _class_emblem_backing != null:
 		_class_emblem_backing.position = emblem_anchor
 	if _class_emblem_sprite != null:
 		_class_emblem_sprite.position = emblem_anchor
 	if _glint_sprite != null:
-		_glint_sprite.position = right_flat * GLINT_RIGHT_RADIUS + Vector3(0.0, GLINT_HEIGHT_OFFSET, 0.0)
+		_glint_sprite.position = right_flat * GLINT_RIGHT_RADIUS + Vector3(0.0, GLINT_HEIGHT_OFFSET + _overhead, 0.0)
 	if _status_badge_sprite != null:
 		_status_badge_sprite.position = (
 			-right_flat * STATUS_BADGE_SIDE_OFFSET
-			+ Vector3(0.0, HP_BAR_HEIGHT_OFFSET, 0.0)
+			+ Vector3(0.0, HP_BAR_HEIGHT_OFFSET + _overhead, 0.0)
 		)
 
 
@@ -3123,7 +3136,7 @@ func _play_bond_aura_pulse() -> void:
 		pulse.tween_property(ring_mat, "albedo_color", fade_ring, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		pulse.tween_property(ring_mat, "emission_energy_multiplier", 0.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	if glint != null and glint_mat != null:
-		pulse.tween_property(glint, "position", Vector3(0.0, POPUP_HEIGHT_OFFSET + 0.34, 0.0), duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		pulse.tween_property(glint, "position", Vector3(0.0, POPUP_HEIGHT_OFFSET + _overhead + 0.34, 0.0), duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 		pulse.tween_property(glint, "scale", Vector3(1.12, 1.12, 1.12), duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		pulse.tween_property(glint_mat, "albedo_color", fade_glint, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		pulse.tween_property(glint_mat, "emission_energy_multiplier", 0.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -3175,7 +3188,7 @@ func _build_bond_aura_node() -> Node3D:
 	glint.mesh = glint_quad
 	glint.material_override = glint_mat
 	glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	glint.position = Vector3(0.0, POPUP_HEIGHT_OFFSET + 0.10, 0.0)
+	glint.position = Vector3(0.0, POPUP_HEIGHT_OFFSET + _overhead + 0.10, 0.0)
 	glint.scale = Vector3(0.72, 0.72, 0.72)
 	aura_root.add_child(glint)
 	return aura_root
@@ -3978,7 +3991,7 @@ func _spawn_popup(
 	_active_popup_count += 1
 	var start_pos: Vector3 = Vector3(
 		float((stagger_idx % 3) - 1) * 0.08,
-		POPUP_HEIGHT_OFFSET + float(stagger_idx) * 0.16,
+		POPUP_HEIGHT_OFFSET + _overhead + float(stagger_idx) * 0.16,
 		0.0
 	)
 	label.position = start_pos

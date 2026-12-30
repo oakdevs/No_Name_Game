@@ -21,6 +21,9 @@ const WITH_SWORD: String = "_sword"
 const LANCE: float = 0.70
 ## Further from the middle of the stage than a fighter on foot: room for the animal and for a run-up.
 const HOME: float = 1.70
+## Giants need room for their arms: from this size on they stand further back, by this share of what is above it.
+const GIANT: float = 1.22
+const ELBOW_ROOM: float = 0.9
 ## Metres covered by one stride, and by the body while one hoof is on the ground.
 const STRIDE: float = 1.46
 const STANCE: float = 0.50
@@ -107,7 +110,7 @@ static func all_hooves_home(now: DuelPose, guard: DuelPose) -> bool:
 
 
 static func home(key: String, on_foot: float) -> float:
-	return HOME if beast_of(key) != "" else on_foot
+	return HOME if beast_of(key) != "" else on_foot + maxf(FigureSizes.duel(key) - GIANT, 0.0) * ELBOW_ROOM
 
 
 func setup(key: String, rider: DuelRig) -> bool:

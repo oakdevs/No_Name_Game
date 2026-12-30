@@ -106,11 +106,11 @@ func _measure(t: TestContext, a: DuelActor, label: String, c: DuelClip) -> void:
 			soles[foot] = now
 		var w: Transform3D = a.rig.bone_transform("weapon")
 		if p.apart < 0.001:
-			reach_error = maxf(reach_error, (w * p.hand_l).distance_to(a.rig.bone_position("hand_l")))
+			reach_error = maxf(reach_error, (w * (p.hand_l * a.rig.size)).distance_to(a.rig.bone_position("hand_l")))
 		if p.plant > 0.999:
-			pin_error = maxf(pin_error, w.origin.distance_to(p.plant_at))
+			pin_error = maxf(pin_error, w.origin.distance_to(p.plant_at * a.rig.size))
 		for j: int in range(-3, 12):
-			var pos: Vector3 = w * Vector3(0, j * 0.04, 0)
+			var pos: Vector3 = w * Vector3(0, j * 0.04 * a.rig.size, 0)
 			for body: String in ["head", "chest", "hips"]:
 				var d: float = a.rig.distance_to(body, pos)
 				if d < gap:
@@ -186,7 +186,7 @@ func _exchanges(t: TestContext) -> void:
 	for n: Node in model.find_children("*", "MeshInstance3D", true, false):
 		bolt = maxf(bolt, ((n as MeshInstance3D).transform * (n as MeshInstance3D).get_aabb()).end.y)
 	model.free()
-	t.assert_lt(absf(bolt - 0.25), 0.01, "a bolt is half as long as an arrow")
+	t.assert_lt(absf(bolt - 0.25 * FigureSizes.duel("dolgrim")), 0.01, "a bolt is half as long as an arrow")
 	for left: bool in [true, false]:
 		for key: String in ["goblin_raider", "orc_warlord"]:
 			var a: DuelActor = DuelActor.new()
@@ -249,13 +249,13 @@ func _hardware(t: TestContext) -> void:
 		if time >= clip.time_of(&"wind") and time <= clip.time_of(&"catch"):
 			var handle: Vector3 = stock.fittings[5].position
 			var hand: Vector3 = stock.bone_position("hand_r")
-			var hub: Vector3 = stock.bone_transform("weapon") * Vector3(-0.121, 0.186, 0.044)
+			var hub: Vector3 = stock.bone_transform("weapon") * (Vector3(-0.121, 0.186, 0.044) * stock.size)
 			wheel_error = maxf(wheel_error, handle.distance_to(hand))
 			if last.is_finite():
 				turn += (last - hub).signed_angle_to(hand - hub, Vector3.RIGHT)
 			last = hand
-			var nose: Vector3 = stock.bone_transform("weapon") * Vector3(0, 0.464, 0)
-			furthest = maxf(furthest, nose.distance_to(Vector3(0.065, 0.001, 0.405)))
+			var nose: Vector3 = stock.bone_transform("weapon") * (Vector3(0, 0.464, 0) * stock.size)
+			furthest = maxf(furthest, nose.distance_to(Vector3(0.065, 0.001, 0.405) * stock.size))
 	print("Windlass floor %.5f grip %.5f nose %.5f arc %.1f degrees" % [floor_y, wheel_error, furthest, rad_to_deg(turn)])
 	t.assert_gte(floor_y, -0.001)
 	t.assert_lt(wheel_error, 0.01)

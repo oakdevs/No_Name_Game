@@ -43,6 +43,8 @@ const BEFORE_THE_SHAFT: float = 0.24
 const LANDED: float = 0.30
 const WAIT_WITH_THE_SHAFT: float = 0.12
 const GIVES_WAY: float = 0.06
+## The broad blade of a giant that only grazes seems to stop short, seen from the side.
+const INTO_THE_SMALL: float = 0.06
 ## When a rider with a sword is past the other horse's head, after the blow.
 const GONE_BY: float = 0.60
 ## The same for a wyvern, which then flies over to the side where nobody lies.
@@ -498,6 +500,8 @@ func _follow_the_recoil() -> void:
 		var along: float = _along_the_blade()
 		# An edge only has to land, a point has to go in; from or up to the saddle all goes faster and lands deeper.
 		var depth: float = TOUCH if attack.thrust or DuelStyles.is_mounted(attacker.style) else -0.005
+		if attacker.rig.size > DuelMount.GIANT:
+			depth = maxf(depth, INTO_THE_SMALL)
 		if DuelStyles.is_mounted(target.style):
 			depth = INTO_THE_SADDLE
 		var over: float = minf(gap + depth, _room_behind())
