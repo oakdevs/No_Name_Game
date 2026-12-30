@@ -36,6 +36,9 @@ static func _usable_weapon(unit: UnitInstance, registry: DataRegistry) -> ItemDe
 	if item == null or item.is_broken():
 		return null
 	var weapon: ItemDef = registry.get_item_def(item.item_id)
-	if weapon == null or not weapon.is_weapon() or not unit.can_equip_item(weapon, "weapon", registry):
+	# A staff is held like a weapon, but nobody can attack with it.
+	if weapon == null or not weapon.is_weapon() or weapon.is_staff():
+		return null
+	if not unit.can_equip_item(weapon, "weapon", registry):
 		return null
 	return weapon

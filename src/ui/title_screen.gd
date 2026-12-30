@@ -245,6 +245,16 @@ func get_selected_map_id() -> String:
 	return _selected_map_id
 
 
+## Shows this map as the chosen one. An unknown map changes nothing.
+func select_map(map_id: String) -> void:
+	_ensure_ui_built()
+	var index: int = _map_ids.find(map_id)
+	if index < 0:
+		return
+	_map_selector.select(index)
+	_update_map_info(index)
+
+
 static func compute_backdrop_cover_rect(view_size: Vector2, tex_size: Vector2) -> Rect2:
 	return _TitleBackdrop.compute_cover_rect(view_size, tex_size)
 
@@ -254,8 +264,12 @@ func on_pushed() -> void:
 	_focus_default_button()
 
 
+## Back from a screen above: the command that opened it is still the chosen one.
 func on_revealed() -> void:
-	_focus_default_button()
+	if _active_ctrl != null and _active_ctrl.visible:
+		UiScreen.focus_deferred(_active_ctrl)
+	else:
+		_focus_default_button()
 
 
 func handle_semantic_action(action: String) -> bool:
@@ -796,9 +810,11 @@ func _refresh_from_registry() -> void:
 		var mdef: MapDef = _registry.get_map_def(mid)
 		_map_ids.append(mid)
 		_map_names.append(mdef.name if mdef != null and mdef.name != "" else mid)
-	var default_idx: int = maxi(0, _map_ids.find(DEFAULT_MAP_ID))
-	_fill_map_selector(default_idx)
-	_update_map_info(default_idx)
+	var chosen_idx: int = _map_ids.find(_selected_map_id)
+	if chosen_idx < 0:
+		chosen_idx = maxi(0, _map_ids.find(DEFAULT_MAP_ID))
+	_fill_map_selector(chosen_idx)
+	_update_map_info(chosen_idx)
 
 
 func _fill_map_selector(selected: int) -> void:

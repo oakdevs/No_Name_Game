@@ -6,6 +6,7 @@ const PROBE_SCRIPT: String = "res://tests/hud_title_skins_probe.gd"
 const CASES: Array[String] = [
 	"hud_fits_every_skin_and_window",
 	"unit_names_fit_the_unit_card_in_every_skin",
+	"terrain_names_fit_the_terrain_card_in_every_skin",
 	"title_fits_every_skin_and_window",
 	"title_navigation_follows_the_layout",
 	"title_keeps_map_and_command_when_the_skin_changes",

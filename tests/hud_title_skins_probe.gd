@@ -21,6 +21,7 @@ func _run() -> void:
 	_registry.load_all()
 	_run_case("hud_fits_every_skin_and_window", _test_hud_fits)
 	_run_case("unit_names_fit_the_unit_card_in_every_skin", _test_unit_names)
+	_run_case("terrain_names_fit_the_terrain_card_in_every_skin", _test_terrain_names)
 	_run_case("title_fits_every_skin_and_window", _test_title_fits)
 	_run_case("title_navigation_follows_the_layout", _test_title_navigation)
 	_run_case("title_keeps_map_and_command_when_the_skin_changes", _test_title_switch)
@@ -213,6 +214,21 @@ func _test_unit_names(t: TestContext) -> void:
 			if needed > free:
 				t.assert_lte(needed, free, "%s: '%s' should fit the unit card" % [id, unit_name])
 		t.assert_true(hud._unit_portrait_frame.visible, "%s: measured with a portrait" % id)
+		view.free()
+
+
+func _test_terrain_names(t: TestContext) -> void:
+	var state: BattleState = BattleState.new()
+	state.setup(_registry, "demo_skirmish")
+	for id: String in _registry.get_ui_skin_ids():
+		_use_skin(id)
+		var view: SubViewport = _open_window(WINDOWS[0])
+		var hud: BattleHud = _make_hud(view, state)
+		for terrain_id: String in _registry.list_ids("terrains"):
+			var terrain: TerrainDef = _registry.get_terrain(terrain_id)
+			hud.update_terrain_card(terrain, 0.0, Vector2i(20, 14), 0, 0, {}, "infantry")
+			var needed: float = TacticalUiTheme.text_width(terrain.name, hud._terrain_name_label.theme_type_variation)
+			t.assert_lte(needed, hud._terrain_name_width(), "%s: '%s' should fit the terrain card" % [id, terrain.name])
 		view.free()
 
 

@@ -13,6 +13,8 @@ var _replays_before: Array[String] = []
 func run_tests(t: TestContext) -> void:
 	for case_def: Array in [
 		["undo_after_victory_does_not_pay_rewards_twice", _test_undo_after_victory],
+		["title_offers_the_map_played_last", _test_title_offers_last_map],
+		["title_keeps_the_command_when_a_screen_closes", _test_title_keeps_command],
 		["other_battle_keeps_suspend_save", _test_other_battle_keeps_suspend_save],
 		["finished_resumed_battle_clears_suspend_save", _test_resumed_battle_clears_suspend_save],
 		["campaign_replay_reproduces_battle", _test_campaign_replay],
@@ -27,6 +29,7 @@ func run_tests(t: TestContext) -> void:
 		["leaving_a_battle_asks_first", _test_leave_battle_asks],
 		["campaign_reset_asks_first", _test_campaign_reset_asks],
 		["defeat_says_who_fell_and_what_was_left", _test_defeat_summary],
+		["victory_says_the_objective_and_the_turns", _test_victory_summary],
 		["hud_blocks_player_buttons_outside_player_phase", _test_hud_phase_buttons],
 	]:
 		_backup_user_files()
@@ -309,6 +312,33 @@ func _test_replay_cannot_suspend(t: TestContext) -> void:
 	_unmount_main(main)
 
 
+func _test_title_offers_last_map(t: TestContext) -> void:
+	var main: MainScript = _mount_main(t)
+	if main == null:
+		return
+	main._start_battle("ember_vale", true)
+	main._open_title_screen()
+	t.assert_eq(main._active_title_screen.get_selected_map_id(), "ember_vale", "The map just played stays chosen")
+	main._active_title_screen.select_map("no_such_map")
+	t.assert_eq(main._active_title_screen.get_selected_map_id(), "ember_vale", "An unknown map changes nothing")
+	_unmount_main(main)
+
+
+func _test_title_keeps_command(t: TestContext) -> void:
+	var main: MainScript = _mount_main(t)
+	if main == null:
+		return
+	main._open_title_screen()
+	var title: TitleScreen = main._active_title_screen
+	title._focus_control(title._controls_button)
+	main._on_title_controls_requested()
+	t.assert_true(main._active_pause_menu != null, "The settings are open")
+	main._active_pause_menu.handle_semantic_action("cancel")
+	t.assert_eq(main._ui_stack.top_screen(), title, "Back on the title")
+	t.assert_eq(title._active_ctrl, title._controls_button, "The settings command is still chosen")
+	_unmount_main(main)
+
+
 func _test_leave_battle_asks(t: TestContext) -> void:
 	var main: MainScript = _mount_main(t)
 	if main == null:
@@ -348,6 +378,21 @@ func _test_defeat_summary(t: TestContext) -> void:
 	var text: String = main._build_battle_result_summary(false)
 	t.assert_true(text.contains("Rowan"), "Names the fallen unit: %s" % text)
 	t.assert_true(text.contains("Objective:"), "Names the objective: %s" % text)
+	_unmount_main(main)
+
+
+func _test_victory_summary(t: TestContext) -> void:
+	var main: MainScript = _mount_main(t)
+	if main == null:
+		return
+	main._start_battle("demo_skirmish", true)
+	t.assert_eq(main._build_battle_result_summary(true), "Rout all enemy forces — won in 1 turn.", "One turn")
+	main._state.scheduler._turn_number = 13
+	t.assert_eq(main._build_battle_result_summary(true), "Rout all enemy forces — won in 13 turns.", "Many turns")
+	main._start_battle("ember_vale", true)
+	main._state.battle_over = true
+	main._state.winner_faction = "player"
+	t.assert_eq(main._build_battle_result_summary(true), "Defeat Captain Vael — Boss defeated in 1 turn.", "A deed is told")
 	_unmount_main(main)
 
 

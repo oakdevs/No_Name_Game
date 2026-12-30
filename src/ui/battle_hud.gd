@@ -597,6 +597,7 @@ func update_terrain_card(
 	_terrain_color_mark.color = terrain.get_color()
 	_terrain_name_label.text = terrain.name if terrain.name != "" else terrain.id
 	_terrain_pos_label.text = "%d, %d" % [tile_pos.x, tile_pos.y]
+	_fit_terrain_name()
 	_terrain_avoid_label.text = "%+d" % terrain.avoid
 	_terrain_def_label.text = "%+d" % terrain.def
 	_terrain_res_label.text = "%+d" % terrain.res
@@ -2001,6 +2002,31 @@ func _fit_unit_name() -> void:
 	_unit_mark_slot.visible = (
 		TacticalUiTheme.text_width(_unit_name_label.text, TacticalUiTheme.TEXT_STRONG) + mark <= free
 	)
+
+
+## Like a long unit name, a long terrain name uses the text font, and at last the place of the
+## colour mark as well.
+func _fit_terrain_name() -> void:
+	_terrain_color_mark.visible = true
+	for variation: StringName in [
+		TacticalUiTheme.TEXT_SUBHEADING, TacticalUiTheme.TEXT_STRONG, TacticalUiTheme.TEXT_BODY,
+	] as Array[StringName]:
+		_terrain_name_label.theme_type_variation = variation
+		if TacticalUiTheme.text_width(_terrain_name_label.text, variation) <= _terrain_name_width():
+			return
+	_terrain_color_mark.visible = false
+
+
+## Width left for the name between the colour mark and the position.
+func _terrain_name_width() -> float:
+	var pad: Vector4 = TacticalUiTheme.box_padding("card")
+	var free: float = (
+		_right_width - pad.x - pad.z - TacticalUiTheme.SPACE_S
+		- TacticalUiTheme.text_width(_terrain_pos_label.text, TacticalUiTheme.TEXT_CAPTION)
+	)
+	if _terrain_color_mark.visible:
+		free -= _terrain_color_mark.get_combined_minimum_size().x + TacticalUiTheme.SPACE_S
+	return free
 
 
 ## Takes the free width of its row and ends in an ellipsis when the text is longer.

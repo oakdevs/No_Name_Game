@@ -26,6 +26,7 @@ func run_tests(t: TestContext) -> void:
 	TacticalUiTheme.apply_skin({})
 	t.run_case("a_weapon_that_cannot_reach_promises_nothing", func() -> void: _test_out_of_range(t))
 	t.run_case("weapon_comparison_leaves_the_unit_alone", func() -> void: _test_comparison(t))
+	t.run_case("a_staff_promises_no_attack", func() -> void: _test_staff_numbers(t))
 	t.run_case("packs_know_what_they_add", func() -> void: _test_pack_content(t))
 	t.run_case("a_new_speaker_fades_in_over_the_old_one", func() -> void: _test_speaker_change(t))
 	t.run_case("no_bare_backdrop_between_two_beats", func() -> void: _test_no_bare_beat(t))
@@ -190,6 +191,25 @@ func _test_comparison(t: TestContext) -> void:
 	t.assert_true(bool(unit.swap_weapon_from_bag(0, _registry).get("ok", false)), "The sword can be taken")
 	t.assert_eq(UnitNumbers.in_battle(unit, _registry), then, "The shown numbers are those after the swap")
 	t.assert_ne(int(now["atk"]), int(then["atk"]), "Steel hits harder than iron")
+
+
+func _test_staff_numbers(t: TestContext) -> void:
+	var state: BattleState = BattleState.new()
+	state.setup(_registry, "demo_skirmish")
+	var healer: UnitInstance = null
+	for unit: UnitInstance in state.get_faction_units("player", true):
+		if unit.character_id == "maren":
+			healer = unit
+	t.assert_true(healer != null, "Maren is on the map")
+	if healer == null:
+		return
+	healer.bag.clear()
+	healer.bag.append(ItemInstance.from_def(_registry.get_item_def("heal_staff")))
+	var now: Dictionary = UnitNumbers.in_battle(healer, _registry)
+	var then: Dictionary = UnitNumbers.with_bag_weapon(healer, 0, _registry)
+	t.assert_true(now["weapon"] != null, "She attacks with her tome")
+	t.assert_true(then["weapon"] == null, "The staff is no weapon to attack with")
+	t.assert_lt(float(then["atk"]), float(now["atk"]), "So the comparison shows no gain in attack")
 
 
 func _test_pack_content(t: TestContext) -> void:

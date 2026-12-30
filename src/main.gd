@@ -341,6 +341,7 @@ func _open_title_screen() -> void:
 	_active_title_screen = TitleScreen.new()
 	_active_title_screen.fills_screen = true
 	_active_title_screen.configure(_registry, _progress)
+	_active_title_screen.select_map(_current_map_id)
 	if _settings != null and _active_title_screen.has_method("set_difficulty_display"):
 		_active_title_screen.set_difficulty_display(_settings.difficulty_id)
 	if _campaign != null and _active_title_screen.has_method("set_campaign_summary"):
@@ -3432,12 +3433,13 @@ func _build_battle_result_summary(player_won: bool) -> String:
 		return _build_defeat_summary(turns)
 	var objective: Dictionary = _state.get_objective_summary()
 	var label: String = String(objective.get("label", "")).strip_edges()
-	var progress: String = String(objective.get("progress", "")).strip_edges()
 	if label == "":
 		label = "Objective complete"
-	if progress != "" and progress != label:
-		return "%s — %s in %d turn(s)." % [label, progress, turns]
-	return "%s in %d turn(s)." % [label, turns]
+	# A deed is worth telling; the counters of a finished rout or stand are not.
+	var deed: String = "won"
+	if String(objective.get("type", "")) in ["defeat_boss", "seize"]:
+		deed = String(objective.get("progress", "won"))
+	return "%s — %s in %d %s." % [label, deed, turns, "turn" if turns == 1 else "turns"]
 
 
 ## Says who was lost and what was still left to do, so a defeat explains itself.
