@@ -26,6 +26,15 @@ const PAW: Vector3 = Vector3(0.186, 0.0, -0.415)
 ## Outside of the thigh, and how much further back the paws stand then.
 const THIGH: float = 0.262
 const BEHIND: float = 0.060
+## How much higher the rider flies for a wyvern of twice the size.
+const RISES: float = 0.55
+## How much higher it draws up its paws, and how much flatter it strokes its wings close to the ground.
+const DRAWN_IN: float = 0.14
+const FLATTER: float = 0.90
+## In the air claws and wings keep this far off the ground.
+const CLEAR: float = 0.012
+## Bones of a wing that can meet the ground.
+const LOW_ONES: Array[String] = ["whand_%s", "finger_%s_00", "finger_%s_01", "finger_%s_10", "finger_%s_11", "finger_%s_20", "finger_%s_21"]
 
 ## Metres the skin bulges and degrees the finger tips bend for every metre per second of the hand of the wing.
 const SKIN_LAG: float = 0.020
@@ -36,8 +45,12 @@ const FOLLOWS: float = 0.045
 const TAIL_BEND: float = 15.0
 ## The tail is kept this far above the ground.
 const TAIL_FLOOR: float = 0.075
+## Its root is thicker.
+const TAIL_ROOT: float = 0.120
 
 var _wing: DuelWingPose = null
+## Degrees the wings are held higher than their pose because the ground is in the way, left and right.
+var _raised: Dictionary = {"l": 0.0, "r": 0.0}
 ## Way from the wrist to the tip of its claw in the resting model.
 const _thumb: Vector3 = Vector3(0.64, 0.0, 0.78)
 ## Speed of the hand of the wing against the air, upwards, as the skin feels it, and where hand and trunk were before.
@@ -105,7 +118,7 @@ func _solve_animal(p: DuelRidePose) -> void:
 	var yaw: Basis = Basis(Vector3.UP, deg_to_rad(p.ride_rot.y))
 	var tipped: Vector3 = Vector3(p.ride_rot.x, 0.0, p.ride_rot.z)
 	var pivot: Vector3 = (LOINS if tipped.x < 0.0 else WITHERS).lerp(MIDDLE, _wing.air)
-	var whole: Transform3D = Transform3D(yaw, p.ride) * _about(pivot, _basis(tipped))
+	var whole: Transform3D = Transform3D(yaw, _fitted(p.ride)) * _about(pivot, _basis(tipped))
 	var marks: Dictionary = {}
 	for _pass: int in range(2):
 		_solve_trunk(whole, p.loin)
@@ -124,6 +137,21 @@ func _solve_animal(p: DuelRidePose) -> void:
 	for leg: String in PAWS:
 		_solve_hind(leg, marks[leg])
 	_solve_wings()
+
+
+## The clips say where the rider flies; a bigger wyvern hangs lower under the same rider, as far as its paws allow.
+func _fitted(ride: Vector3) -> Vector3:
+	if size == 1.0:
+		return ride
+	var high: float = (seat_at.y + ride.y + (size - 1.0) * RISES) / size - seat_at.y
+	return Vector3(ride.x / size, lerpf(ride.y, high, _wing.air), ride.z / size)
+
+
+## The same way for a paw or a wrist whose `place` on the ground is given: see stance(). How far it turns with the trunk grows
+## with the animal, how far it goes does not.
+func _under_trunk(own: Vector3, place: Vector3) -> Vector3:
+	var turned: Vector3 = Basis(Vector3.UP, deg_to_rad(_now.ride_rot.y)) * place - place
+	return turned + (own - turned) * Vector3(1.0 / size, 1.0, 1.0 / size)
 
 
 func _solve_trunk(whole: Transform3D, round_: float) -> void:
@@ -151,6 +179,8 @@ func _paw(leg: String, yaw: Basis, whole: Transform3D) -> Dictionary:
 	var rest: Vector3 = _rest[_hoof_bone(leg)].origin
 	var toe: Vector3 = _rest[_id["%stoe_%s" % [leg[0], leg[1]]]].origin - rest
 	var own: Vector3 = _wing.get(StringName("hoof_" + leg))
+	if size != 1.0:
+		own = _under_trunk(own, PAW * Vector3(1.0 if leg[1] == "l" else -1.0, 1, 1)).lerp(own + Vector3.UP * (size - 1.0) * DRAWN_IN, _wing.air)
 	var fold: float = clampf(own.y * 420.0, 0.0, 48.0)
 	rest.z -= BEHIND * _wing.lean
 	var above: float = maxf(own.y, 0.0)
@@ -161,11 +191,22 @@ func _paw(leg: String, yaw: Basis, whole: Transform3D) -> Dictionary:
 	if _wing.air > 0.0:
 		var out: float = 1.0 if leg[1] == "l" else -1.0
 		var up: Vector3 = whole * (DRAWN * Vector3(out, 1, 1) + own)
-		var hang: Basis = whole.basis * _basis(Vector3(HANGS - own.z * 220.0, 0, 0))
+		var hang: Basis = whole.basis * _basis(Vector3(maxf(-26.0, HANGS - own.z * 220.0), 0, 0))
 		at = at.lerp(up, _wing.air)
 		toes = toes.slerp(hang * _basis(Vector3(16.0, 0, 0)), _wing.air)
 		sole = sole.slerp(hang, _wing.air)
+		if size > 1.0:
+			var low: float = _lowest(_hoof_bone(leg), Transform3D(sole, at))
+			low = minf(low, _lowest(_id["%stoe_%s" % [leg[0], leg[1]]], Transform3D(toes, at + sole * toe)))
+			at.y += maxf(CLEAR - low, 0.0) * smoothstep(0.0, 0.25, _wing.air)
 	return {"at": at, "sole": sole, "toes": toes, "down": own.y < 0.004 and _wing.air < 0.02}
+
+
+func _lowest(b: int, at: Transform3D) -> float:
+	var low: float = INF
+	for q: Vector3 in _hulls.get(b, PackedVector3Array()):
+		low = minf(low, (at * q).y)
+	return low
 
 
 func _short_of(leg: String, paw: Dictionary) -> float:
@@ -180,7 +221,7 @@ func _short_of(leg: String, paw: Dictionary) -> float:
 func _arm_short(side: String) -> float:
 	var out: Vector3 = Vector3(1, 1, 1) if side == "l" else Vector3(-1, 1, 1)
 	var from: Vector3 = _xf[_id["chest"]] * (_rest[_id["chest"]].affine_inverse() * _rest[_id["wing_" + side]].origin)
-	var to: Vector3 = WRIST * out + (_wing.wrist_l if side == "l" else _wing.wrist_r)
+	var to: Vector3 = WRIST * out + _under_trunk(_wing.wrist_l if side == "l" else _wing.wrist_r, WRIST * out)
 	var full: float = (_span("wing_", "wfore_", side) + _span("wfore_", "whand_", side)) * 0.992
 	return maxf(0.0, from.y - to.y - sqrt(maxf(full * full - Vector2(from.x - to.x, from.z - to.z).length_squared(), 0.0)))
 
@@ -220,7 +261,7 @@ func _solve_reins() -> void:
 	var head: Transform3D = _xf[_id["head"]] * _rest[_id["head"]].affine_inverse()
 	var body: Transform3D = _xf[_id["body"]] * _rest[_id["body"]].affine_inverse()
 	var hand: String = "hand_l" if _rider.weapon_side == "r" else "hand_r"
-	var end: Vector3 = (body * Vector3(0.0, 0.870, 0.125)).lerp(_rider.bone_position(hand), smoothstep(0.80, 1.0, _seated))
+	var end: Vector3 = (body * Vector3(0.0, 0.870, 0.125)).lerp(_rider.bone_position(hand) / size, smoothstep(0.80, 1.0, _seated))
 	var neck: Vector3 = _xf[_id["neck_1"]].origin
 	for side: String in ["l", "r"]:
 		var out: Vector3 = body.basis.x * (1.0 if side == "l" else -1.0)
@@ -259,7 +300,7 @@ func settle() -> void:
 
 ## How far the animal is above the ground it would stand on.
 func lift() -> float:
-	return maxf(0.0, _xf[_id["body"]].origin.y - _rest[_id["body"]].origin.y) * 0.45
+	return maxf(0.0, _xf[_id["body"]].origin.y - _rest[_id["body"]].origin.y) * 0.45 * size
 
 
 ## The tail follows the trunk through the air, every piece later than the one before it. `tip` curls its end upwards.
@@ -297,10 +338,11 @@ func _swing(s: _Strand, dt: float) -> void:
 		var bent: float = straight.angle_to(next - from)
 		if bent > deg_to_rad(TAIL_BEND):
 			next = from + straight.normalized().slerp((next - from).normalized(), deg_to_rad(TAIL_BEND) / bent) * s.offsets[i].length()
-		if next.y < TAIL_FLOOR and from.y > TAIL_FLOOR:
+		var ground: float = lerpf(TAIL_ROOT, TAIL_FLOOR, minf(float(i) / 4.0, 1.0)) if size > 1.0 else TAIL_FLOOR
+		if next.y < ground and (from.y > ground or size > 1.0):
 			# It glides along the ground and keeps its length.
 			var flat: Vector3 = (next - from) * Vector3(1, 0, 1)
-			var down: float = from.y - TAIL_FLOOR
+			var down: float = clampf(from.y - ground, -s.offsets[i].length() * 0.8, INF)
 			next = from + Vector3.DOWN * down + flat.normalized() * sqrt(maxf(s.offsets[i].length_squared() - down * down, 0.0))
 		s.last[i] = now
 		s.points[i] = next
@@ -345,6 +387,25 @@ func _solve_wings() -> void:
 		_solve_wing(["r"])
 	else:
 		_solve_wing(["l", "r"])
+	if size == 1.0 or _wing.lean > 0.99:
+		return
+	# A wing that would strike the ground is held higher, each side for itself.
+	for side: String in ["l", "r"]:
+		for _pass: int in range(4):
+			var shoulder: Vector3 = _xf[_id["wing_" + side]].origin
+			var deep: float = 0.0
+			var far: float = 1.0
+			for bone_name: String in LOW_ONES:
+				var b: int = _id[bone_name % side]
+				var below: float = CLEAR - _lowest(b, _xf[b])
+				if below > deep:
+					deep = below
+					far = maxf(Vector2(_xf[b].origin.x - shoulder.x, _xf[b].origin.z - shoulder.z).length(), 0.35)
+			if deep < 0.002:
+				break
+			_raised[side] = minf(_raised[side] + rad_to_deg(atan2(deep, far)) * 1.1, 75.0)
+			_solve_wing([side])
+		_raised[side] = 0.0
 
 
 ## Direction of a bone as the pose gives it: degrees up and back, with the turn about its length left as it is.
@@ -373,6 +434,16 @@ func _solve_wing(sides: Array[String]) -> void:
 		fore = fore.lerp(Vector3(now.y, fore.y, 0.0), strokes)
 		hand = hand.lerp(Vector3(now.z, hand.y + 0.45 * (78.0 - now.w), 0.0), strokes)
 		fan = lerpf(fan, now.w, strokes)
+	if size > 1.0:
+		var over: float = _xf[_id["body"]].origin.y - _rest[_id["body"]].origin.y
+		var flat: float = 1.0 - (size - 1.0) * FLATTER * smoothstep(0.45, 0.05, over) * (1.0 - p.lean)
+		arm.x = maxf(arm.x, arm.x * flat)
+		fore.x = maxf(fore.x, fore.x * flat)
+		hand.x = maxf(hand.x, hand.x * flat)
+	var higher: float = float(_raised[sides[0]]) * (1.0 - p.lean)
+	arm.x += higher
+	fore.x += higher
+	hand.x += higher
 	# The air holds against the stroke: the skin bulges and the finger tips come later.
 	billow += clampf(-SKIN_LAG * _stroke, -0.05, 0.075)
 	curl += clampf(TIP_LAG * _stroke, -17.0, 17.0)
@@ -382,7 +453,7 @@ func _solve_wing(sides: Array[String]) -> void:
 	var thumb: Basis = Basis.IDENTITY
 	if p.lean > 0.0:
 		var out: Vector3 = Vector3(1, 1, 1) if sides[0] == "l" else Vector3(-1, 1, 1)
-		var own: Vector3 = p.wrist_l if sides[0] == "l" else p.wrist_r
+		var own: Vector3 = _under_trunk(p.wrist_l if sides[0] == "l" else p.wrist_r, WRIST * (Vector3.ONE if sides[0] == "l" else Vector3(-1, 1, 1)))
 		var yaw: Basis = Basis(Vector3.UP, deg_to_rad(p.ride_rot.y))
 		var spot: Vector3 = (chest.affine_inverse() * (WRIST * out + own)) * out
 		var bent: Array[Vector3] = DuelRig._bend(s, spot, (e - s).length(), (w - e).length(), Vector3(0.45, 0.15, -1.0), 1.0)

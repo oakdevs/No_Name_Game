@@ -20,6 +20,8 @@ var faces: Array[Array] = []
 var step_height: Dictionary = {}
 ## The blow goes in with its point and not with its edge.
 var thrust: bool = false
+## Direction of the blow for the receiving pose and the spray at contact.
+var impact: StringName = &""
 ## An attack that may start before the feet are back in the guard: the hips wait for them until the steps are done.
 var catches_up: bool = false
 ## Degrees the arms and the blade are tipped forward (or back) around the contact, for low and for tall opponents.
@@ -32,6 +34,8 @@ var leap: float = 0.0
 var stay_up: float = 0.0
 ## How far this attack goes to meet its target.
 var approach: float = 0.0
+## A decisive hit holds the last grounded pose until the victory clip takes over.
+var keep_ground: bool = false
 
 
 func key(time: float, values: Dictionary, easing: int = SMOOTH) -> DuelClip:
@@ -145,6 +149,8 @@ func time_of(moment: StringName, fallback: float = 0.0) -> float:
 
 ## Writes the pose at `time` into `out`. `start` is the pose the clip began from, `guard` the live idle pose.
 func sample(time: float, start: DuelPose, guard: DuelPose, out: DuelPose) -> void:
+	if keep_ground:
+		time = minf(time, time_of(&"withdraw"))
 	for channel: StringName in out.channels():
 		var home: Variant = guard.get(channel)
 		if not tracks.has(channel):

@@ -112,6 +112,7 @@ func clear() -> void:
 	_trail.clear()
 	_bits.clear()
 	for l: Dictionary in _lights:
+		(l["node"] as OmniLight3D).hide()
 		(l["node"] as Node).queue_free()
 	_lights.clear()
 	advance(0.0)
@@ -147,11 +148,13 @@ func _spread(dir: Vector3, amount: float) -> Vector3:
 
 
 ## Steel on steel: thin hot streaks that fly off along the blow.
-func sparks(pos: Vector3, dir: Vector3, count: int, power: float) -> void:
+func sparks(pos: Vector3, dir: Vector3, count: int, power: float, along_only: bool = false) -> void:
 	for i: int in range(count):
 		var heat: float = _rng.randf()
-		_bit(0, pos, _spread(dir, 0.75) * _rng.randf_range(1.2, 4.2) * power, _rng.randf_range(0.006, 0.012), _rng.randf_range(0.14, 0.34),
+		_bit(0, pos, _spread(dir, 0.75) * _rng.randf_range(1.2, 4.2) * power, _rng.randf_range(0.006, 0.012) * (0.54 if along_only else 1.0), _rng.randf_range(0.14, 0.34),
 			Color(1.0, 0.62 + 0.36 * heat, 0.22 + 0.6 * heat), 7.0, 2.2)
+	if along_only: # Critical show: the fan follows the blade.
+		return
 	# The first instant is the brightest: a short star of long streaks.
 	for i: int in range(5):
 		var out: Vector3 = Vector3(cos(TAU * (float(i) + 0.3) / 5.0), sin(TAU * (float(i) + 0.3) / 5.0), 0.15)
@@ -175,6 +178,8 @@ func dust(pos: Vector3, dir: Vector3, count: int, size: float, color: Color) -> 
 
 
 func flash_light(pos: Vector3, color: Color, energy: float, reach: float, life: float) -> void:
+	if DuelCritShow.calm:
+		return
 	var l: OmniLight3D = OmniLight3D.new()
 	l.position = pos
 	l.light_color = color

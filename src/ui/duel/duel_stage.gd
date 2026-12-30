@@ -24,7 +24,7 @@ const GIANT_HEAD: float = 1.40
 const STEPS_ASIDE: int = 80
 
 const GROUND_SHADER: Shader = preload("res://assets/models/duel/scenery/ground.gdshader")
-const PROP_SHADER: Shader = preload("res://assets/models/duel/scenery/scenery.gdshader")
+const PROP_SHADER: Shader = preload("res://src/ui/duel/duel_crit_scenery.gdshader")
 const SKY_SHADER: Shader = preload("res://assets/models/duel/scenery/sky.gdshader")
 const FLAME_SHADER: Shader = preload("res://assets/models/duel/scenery/flame.gdshader")
 const RING_SHADER: String = "
@@ -73,6 +73,13 @@ var _strip: Texture2D = null
 var _noise: Texture2D = null
 var _materials: Dictionary = {}
 var _shade: ShaderMaterial = null
+# Critical show: save daylight for the return from the wind-up.
+var _sun: DirectionalLight3D
+var _day: float
+var _gather: float = 0.0
+var _air: Environment
+var _ambient: float
+var _rim: DirectionalLight3D = null
 ## How much further out than usual the fighters stand, left and right; the corners in front make room for them.
 var further: Vector2 = Vector2.ZERO
 ## Places behind the fight for each cut to a low camera, first from the left and then the right.
@@ -169,6 +176,8 @@ func _build_light(mood: Dictionary) -> void:
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
 	sun.light_color = (mood["sun_color"] as Color).lerp(_land["key"], 0.25 if _night > 0.0 else 0.6)
 	sun.light_energy = float(mood["sun_energy"]) * (0.80 if _night > 0.0 else 1.05)
+	_sun = sun
+	_day = sun.light_energy
 	sun.light_specular = 0.7
 	sun.rotation_degrees = Vector3(-41.0, -56.0, 0.0)
 	sun.shadow_enabled = true
@@ -193,7 +202,11 @@ func _build_light(mood: Dictionary) -> void:
 	rim.light_specular = 0.9
 	rim.rotation_degrees = Vector3(-28.0, 158.0, 0.0)
 	rim.light_cull_mask = FIGURE_LAYER
+	rim.layers |= FIGURE_LAYER
+	fill.layers |= FIGURE_LAYER
+	sun.layers |= FIGURE_LAYER
 	add_child(rim)
+	_rim = rim
 
 	var sky_mat: ShaderMaterial = ShaderMaterial.new()
 	sky_mat.shader = SKY_SHADER
@@ -216,6 +229,8 @@ func _build_light(mood: Dictionary) -> void:
 	env.adjustment_contrast = float(mood["adjust_contrast"])
 	env.adjustment_saturation = float(mood["adjust_saturation"])
 	var node: WorldEnvironment = WorldEnvironment.new()
+	_air = env
+	_ambient = env.ambient_light_energy
 	node.environment = env
 	add_child(node)
 
@@ -247,7 +262,8 @@ func _build_ground() -> void:
 		lip = 0.0
 	var rows: PackedFloat32Array = PackedFloat32Array()
 	var last: float = lip if lip != 0.0 else -15.0
-	var z: float = 5.0
+	# Far enough towards the camera for the shots of the biggest figures.
+	var z: float = 9.0
 	while z > last + 0.2:
 		rows.append(z)
 		z -= 0.45 if z > -5.0 else 1.1
@@ -348,7 +364,10 @@ func _build_scenery(terrain: String, side: int, corner: Node3D) -> void:
 			var places: PackedVector3Array = []
 			# From below an oak's crown can be as close to a head as the trunk.
 			var low_shape: Vector2 = wide_shape
-			if item[0] in ["oak", "oak_burned"]:
+			if item[0] == "snow_fir":
+				# The loaded lower branches reach towards the lens as well as sideways.
+				low_shape.x += _mesh_of(item[0]).get_aabb().size.z * 0.42 * float(item[4])
+			elif item[0] in ["oak", "oak_burned"]:
 				low_shape.x = _mesh_of(item[0]).get_aabb().size.x * 0.55 * float(item[4])
 			elif item[0] == "frozen_tree":
 				# From the side the branches nearest the camera stand well clear of the trunk.
@@ -437,6 +456,7 @@ func _material_of(prop: String) -> ShaderMaterial:
 		return _materials[picture]
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = PROP_SHADER
+	mat.set_shader_parameter("tuft", prop in ["grass", "flower", "fern"])
 	_set_strip(mat)
 	mat.set_shader_parameter("haze", _haze)
 	if ResourceLoader.exists(picture):
@@ -633,3 +653,16 @@ func move_ring(index: int, under: Vector3, lift: float, wide: float = 1.0) -> vo
 	node.position = Vector3(under.x, 0.006 + index * 0.001, under.z)
 	node.scale = Vector3(wide, 1.0, wide)
 	(node.material_override as ShaderMaterial).set_shader_parameter("strength", clampf(1.0 - lift * 2.2, 0.15, 1.0))
+
+
+## Critical show: on release the original map light and breeze return exactly.
+func breathe(amount: float) -> void:
+	if amount == _gather:
+		return
+	_gather = amount
+	_rim.light_energy = 0.75 + 1.85 * amount
+	_sun.light_energy = _day * (1.0 - 0.83 * amount)
+	_air.ambient_light_energy = _ambient * (1.0 - 0.65 * amount)
+	(_air.sky.sky_material as ShaderMaterial).set_shader_parameter("strip_light", (1.0 - 0.84 * amount) / _exposure)
+	for mat: ShaderMaterial in _materials.values():
+		mat.set_shader_parameter("wind", 0.02 * (1.0 - amount))

@@ -150,7 +150,7 @@ func play(clip: DuelClip) -> void:
 
 
 func is_idle() -> bool:
-	return _clip == null
+	return _clip == null or (_clip.keep_ground and _clip_time >= _clip.length)
 
 
 func is_playing(clip: DuelClip) -> bool:
@@ -175,9 +175,10 @@ func advance(delta: float, cloth: float = -1.0) -> void:
 					has_arrow = m == &"take" and not throws
 					empty_handed = m == &"release" and throws
 				moment.emit(self, m)
-		if _clip != null and _clip_time >= _clip.length:
+		if _clip != null and _clip_time >= _clip.length and not _clip.keep_ground:
 			_clip = null
-	else:
+	elif not _fired.has(&"salute"):
+		# A pole victory lasts through the result banner, until play() starts another clip.
 		_pose.copy_from(_guard)
 	rig.set_face(_face())
 	rig.weapon_gone = empty_handed
@@ -244,6 +245,14 @@ func fitted_attack(crit: bool, stop: Vector3, point_first: bool = false, through
 				# A long haft is held in both fists and can only tip a little.
 				var limit: float = 8.0 if DuelStyles.is_pole(style) else MAX_TILT
 				tilt = clampf(tilt + rad_to_deg(off / reach), -limit, limit)
+				# A broad shield can leave the axe outside a narrow opponent. Turn the shoulder
+				# towards the mark as well, before working out where the blade will bite.
+				var blunt: bool = clip.moments.has(&"blunt")
+				if crit and (style == DuelStyles.AXE or blunt) and through and is_finite(leeway):
+					var across: float = (transform.basis.inverse() * (stop - edge)).x
+					var margin: float = 0.035 if blunt else 0.105
+					var excess: float = across - clampf(across, -margin, margin)
+					swerve = clampf(swerve + rad_to_deg(excess / reach), -MAX_SWERVE, MAX_SWERVE)
 			else:
 				# Up to the rider, across to him, and level: else the point would be in the horse's back.
 				leap = clampf(leap + (stop.y - edge.y) / rig.size, 0.0, MAX_LEAP)
@@ -266,7 +275,7 @@ func fitted_attack(crit: bool, stop: Vector3, point_first: bool = false, through
 
 ## The attack as it stands so far. Against a rider it leads past the horse.
 func _attack(crit: bool, rise: float) -> DuelClip:
-	var clip: DuelClip = DuelClips.attack(style, crit, _approach, rise, other_way)
+	var clip: DuelClip = DuelClips.attack(style, crit, _approach, rise, other_way, rig.key, beside != 0.0)
 	clip.approach = _approach
 	if beside == 0.0:
 		return clip
@@ -279,7 +288,12 @@ func _attack(crit: bool, rise: float) -> DuelClip:
 
 ## The part of the weapon that is meant to land, in the last solved pose.
 func strike_mark(clip: DuelClip) -> Vector3:
-	return bone("weapon_tip").lerp(bone("weapon_base"), 0.0 if clip.thrust else 0.22)
+	var back: float = 0.0 if clip.thrust else 0.22
+	if clip.impact == &"chop" and style == DuelClips.SWORD:
+		back = 0.14
+	elif clip.moments.has(&"blunt"):
+		back = 0.10
+	return bone("weapon_tip").lerp(bone("weapon_base"), back)
 
 
 ## Finds the moment the swing reaches the ground and pins the lowest point of the blade there until "lift".

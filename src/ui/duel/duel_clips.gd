@@ -20,11 +20,6 @@ static func _aim(x: float, y: float, z: float, ex: float, ey: float, ez: float) 
 	return DuelPose.aim(Vector3(x, y, z), Vector3(ex, ey, ez))
 
 
-## Carried against the right shoulder with the head up, by a body turned `yaw` degrees to the left.
-static func _shouldered(yaw: float) -> Quaternion:
-	return Quaternion(Vector3.UP, deg_to_rad(yaw)) * _aim(-0.38, 0.88, -0.22, 0.0, 0.25, 1.0)
-
-
 # ---------------------------------------------------------------------------
 # Guard stances
 # ---------------------------------------------------------------------------
@@ -100,20 +95,21 @@ static func guard(style: String, time: float, p: DuelPose) -> void:
 
 ## `rise`: how much steeper a long weapon has to point to meet this opponent.
 ## `other`: the second ordinary attack of the style, for whoever strikes again.
-static func attack(style: String, crit: bool, a: float, rise: float = 0.0, other: bool = false) -> DuelClip:
+static func attack(style: String, crit: bool, a: float, rise: float = 0.0, other: bool = false, fighter: String = "", past_mount: bool = false) -> DuelClip:
 	if style == DuelStyles.WYVERN:
-		return DuelWingClips.attack(style, crit, a, rise)
+		return DuelWingClips.attack(style, crit, a, rise, fighter) # Wyvern signature.
 	if DuelStyles.is_mounted(style):
-		return DuelMountClips.attack(style, crit, a, rise)
+		# Horse critical: the same rider leads every fitting pass.
+		return DuelMountClips.attack(style, crit, a, rise, fighter, other)
 	var c: DuelClip = null
 	if DuelStyles.is_pole(style):
-		c = DuelPoleClips.attack(style, crit, a, rise, other)
+		c = DuelPoleClips.attack(style, crit, a, rise, other, fighter) # Pole signature.
 	elif DuelStyles.is_far(style):
 		c = shot(style, crit, 0.2, Vector2(0.0, rise), other, false)
 	elif style == GREATAXE or style == AXE:
-		c = _axe_crit(style, a) if crit else (_axe_rise(style, a) if other else _axe_chop(style, a))
+		c = _axe_crit(style, a, fighter == "oswin") if crit else (_axe_rise(style, a) if other else _axe_chop(style, a))
 	else:
-		c = _sword_crit(a) if crit else (_sword_lunge(a) if other else _sword_slash(a))
+		c = _sword_crit(a, fighter, past_mount) if crit else (_sword_lunge(a) if other else _sword_slash(a))
 	c.catches_up = true
 	return c
 
@@ -124,11 +120,12 @@ static func throw(style: String, crit: bool, flight: float, aim: Vector2) -> Due
 
 
 ## A shot that arrives `flight` seconds after it has left, at a slope of `aim`. See DuelBowClips.attack().
-static func shot(style: String, crit: bool, flight: float, aim: Vector2, other: bool, near: bool) -> DuelClip:
+## Caster finish: pass the outcome through both kinds of spell flight.
+static func shot(style: String, crit: bool, flight: float, aim: Vector2, other: bool, near: bool, lethal: bool = false, spell: String = "", fighter: String = "") -> DuelClip:
 	if style == DuelStyles.CROSSBOW:
 		return DuelCrossbowClips.shot(crit, flight, aim, other, near)
 	if DuelStyles.is_magic(style):
-		return DuelMagicClips.attack(style, crit, flight, aim, other)
+		return DuelMagicClips.attack(style, crit, flight, aim, other, lethal, spell, fighter)
 	return DuelBowClips.attack(style, crit, flight, aim, other, near)
 
 
@@ -238,47 +235,98 @@ static func _hop_home(c: DuelClip, t: float, a: float) -> void:
 	c.key(t + 0.54, {&"hips": null, &"chest": null, &"stretch": null}, DuelClip.SMOOTH)
 
 
-## Gathers low, then a leaping full turn that lands with the whole body behind an overhead cut.
-static func _sword_crit(a: float) -> DuelClip:
+## Push off the lead boot. The rear heel catches the weight while the front leg is still long.
+static func _withdraw(c: DuelClip, t: float, a: float) -> void:
+	c.at(&"withdraw", t)
+	c.key(t, {&"hips": &"stay", &"chest": &"stay", &"hips_rot": &"stay", &"weapon": &"stay", &"hand_r": &"stay"}, DuelClip.HOLD)
+	c.step(&"foot_r", t + 0.045, t + 0.253, null, 0.082)
+	c.step(&"foot_l", t + 0.092, t + 0.300, null, 0.081)
+	c.key(t + 0.02, {&"foot_r_rot": &"stay", &"foot_l_rot": &"stay"}, DuelClip.HOLD)
+	c.key(t + 0.19, {&"foot_r_rot": null, &"foot_l_rot": _v(18, 5, 0)})
+	c.key(t + 0.31, {&"foot_l_rot": null})
+	c.key(t + 0.105, {&"hips": _v(0, -0.095, a * 0.83), &"hips_rot": _v(13, 0, 0), &"chest": _v(12, 1, 0)})
+	c.key(t + 0.18, {&"hips": _v(0, -0.052, a * 0.42), &"stretch": 1.01}, DuelClip.LINEAR)
+	c.key(t + 0.265, {&"hips": _v(0, -0.075, 0.025), &"hips_rot": null, &"stretch": 0.97}, DuelClip.OUT)
+	c.key(t + 0.36, {&"hand_r": null, &"hand_l": null, &"shield": null, &"slide": null, &"head": null, &"weapon": null, &"two_hand": null, &"apart": null})
+	c.key(t + 0.46, {&"hips": null, &"chest": null, &"stretch": null})
+
+
+static func leads_with_point(fighter: String) -> bool:
+	return fighter in ["samira", "ishiro", "corvin", "rattlebones"]
+
+
+static func greatsword(fighter: String) -> bool:
+	return fighter in ["leona", "ice_king"]
+
+
+## The same two steps carry the point straight ahead or the edge up from below.
+static func _sword_crit(a: float, fighter: String, past_mount: bool) -> DuelClip:
+	if greatsword(fighter):
+		return _greatsword_crit(a)
+	var point: bool = leads_with_point(fighter)
 	var c: DuelClip = DuelClip.new()
-	c.face(&"effort").face(&"normal", 1.12)
-	c.key(0.26, {&"hips": _v(-0.03, -0.13, -0.09), &"hips_rot": _v(20, -62, 0)}, DuelClip.OUT_HARD)
-	c.key(0.29, {&"chest": _v(14, -34, 6), &"head": _v(-8, 46, 0), &"stretch": 0.92}, DuelClip.OUT_HARD)
-	c.key(0.30, {
-		&"hand_r": _v(-0.70, -0.42, -0.62), &"weapon": _aim(-0.30, -0.22, -0.92, -0.5, -0.8, 0.3),
-		&"hand_l": _v(-0.10, -0.05, 0.98), &"shield": DuelPose.face(_v(0.1, 0.1, 1)),
-	}, DuelClip.OUT_HARD)
-	c.key(0.41, {&"hips": _v(-0.03, -0.14, -0.10), &"chest": _v(16, -38, 6), &"weapon": _aim(-0.24, -0.28, -0.92, -0.5, -0.8, 0.3)}, DuelClip.SMOOTH)
-	# Up and around: one full turn to the left.
-	c.step(&"foot_r", 0.44, 0.80, _v(-0.05, 0.0, a - 0.16), 0.30, DuelClip.LINEAR)
-	c.step(&"foot_l", 0.42, 0.765, _v(0.03, 0.0, a + 0.18), 0.34, DuelClip.LINEAR)
-	c.key(0.46, {&"foot_l_rot": _v(40, 0, 0), &"foot_r_rot": _v(60, -40, 0)}, DuelClip.IN)
-	c.key(0.60, {&"foot_l_rot": _v(35, 180, 0), &"foot_r_rot": _v(65, 170, 0)}, DuelClip.LINEAR)
-	c.key(0.75, {&"foot_l_rot": _v(-10, 360, 0), &"foot_r_rot": _v(30, 325, 0)}, DuelClip.LINEAR)
-	c.key(0.78, {&"foot_l_rot": _v(0, 364, 0)}, DuelClip.LINEAR)
-	c.key(0.47, {&"hips": _v(0, 0.06, a * 0.14), &"hips_rot": _v(6, -10, 0), &"stretch": 1.12}, DuelClip.IN)
-	c.key(0.60, {&"hips": _v(0, 0.36, a * 0.56), &"hips_rot": _v(4, 190, 0), &"stretch": 1.04}, DuelClip.OUT)
-	c.key(0.70, {&"hips": _v(0, 0.27, a * 0.86), &"hips_rot": _v(2, 344, 0)}, DuelClip.IN)
-	c.key(0.775, {&"hips": _v(0, -0.12, a + 0.02), &"hips_rot": _v(24, 372, 0), &"stretch": 0.90}, DuelClip.IN)
-	c.key(0.56, {&"chest": _v(4, -20, 0), &"head": _v(0, 0, 0)}, DuelClip.SMOOTH)
-	c.key(0.70, {&"chest": _v(-16, -12, 4), &"head": _v(6, 6, 0)}, DuelClip.SMOOTH)
-	c.key(0.78, {&"chest": _v(18, 14, -4), &"head": _v(-6, -10, 0)}, DuelClip.IN)
-	# The blade trails the turn, rises overhead and comes down with the landing.
-	c.key(0.48, {&"hand_r": _v(-0.95, -0.15, -0.25), &"weapon": _aim(-0.80, 0.05, -0.60, 0.4, -0.2, 0.9)}, DuelClip.IN)
-	c.key(0.58, {&"hand_r": _v(-0.90, 0.35, 0.15), &"weapon": _aim(0.55, 0.45, 0.70, -0.8, 0.2, 0.5)}, DuelClip.LINEAR)
-	c.key(0.69, {&"hand_r": _v(-0.28, 0.98, -0.12), &"weapon": _aim(-0.05, 0.62, -0.78, 0.1, 0.8, 0.6)}, DuelClip.OUT)
-	c.key(0.735, {&"hand_r": _v(-0.10, 0.92, 0.42), &"weapon": _aim(-0.02, 0.96, 0.28, 0.1, -0.2, 1.0)}, DuelClip.IN)
-	c.key(0.775, {&"hand_r": _v(0.06, 0.42, 1.02), &"weapon": _aim(0.02, 0.50, 0.86, 0.1, -0.86, 0.5)}, DuelClip.LINEAR)
-	c.key(0.82, {&"hand_r": _v(0.24, -0.62, 0.86), &"weapon": _aim(0.12, -0.66, 0.74, 0.1, -0.7, -0.6)}, DuelClip.LINEAR)
-	c.key(0.90, {
-		&"hand_r": _v(0.34, -0.80, 0.50), &"weapon": _aim(0.24, -0.86, 0.42, 0.1, -0.4, -0.9),
+	c.thrust = point
+	c.impact = &"pierce" if point else &"rise"
+	c.face(&"effort").face(&"normal", 1.25)
+	c.key(0.23, {&"hips": _v(-0.02, -0.13, -0.08), &"hips_rot": _v(14, -46, 0), &"stretch": 0.91}, DuelClip.OUT_HARD)
+	c.key(0.29, {&"chest": _v(14, -26, 6), &"head": _v(-6, 38, 0), &"hand_l": _v(-0.02, -0.14, 0.98), &"shield": DuelPose.face(_v(0.1, 0.05, 1))}, DuelClip.OUT)
+	c.key(0.54, {&"hips": _v(-0.02, -0.15, -0.10), &"hips_rot": _v(16, -50, 0)}, DuelClip.SMOOTH)
+	c.step(&"foot_l", 0.54, 0.733, _v(0.025, 0.0, a + (0.24 if point else 0.17)), 0.084)
+	c.step(&"foot_r", 0.651, 0.812, _v(-0.04, 0.0, a - (0.21 if point else 0.16)), 0.074)
+	c.key(0.54, {&"foot_l_rot": &"stay", &"foot_r_rot": &"stay"}, DuelClip.HOLD)
+	c.key(0.66, {&"foot_l_rot": _v(-18, 0, 0), &"foot_r_rot": _v(42, -40, 0)}, DuelClip.OUT)
+	c.key(0.733, {&"foot_l_rot": _v(0, 4, 0), &"foot_r_rot": _v(30, -38, 0)}, DuelClip.IN)
+	c.key(0.68, {&"hips": _v(0, -0.115 if point else -0.085, a * 0.49), &"hips_rot": _v(14, -28, 0), &"stretch": 1.04}, DuelClip.IN)
+	c.key(0.68, {&"chest": _v(12, -22, 3)}, DuelClip.LINEAR)
+	c.key(0.78, {&"hand_l": _v(0.78, -0.32, -0.20), &"shield": DuelPose.face(_v(0.95, 0.05, 0.1))})
+	if point:
+		# Sight along the blade, then drive the shoulder after the point.
+		c.key(0.28, {&"hand_r": _v(-1.04, -0.04, 0.12), &"weapon": _aim(-0.50, 0.94, 0.36, 0, 0.38, -1)}, DuelClip.OUT)
+		c.key(0.49, {&"weapon": &"stay"}, DuelClip.HOLD)
+		c.key(0.703, {&"hand_r": _v(-0.89, -0.29, -0.54), &"weapon": _aim(-0.28, 0.10, 1, 0, 1, -0.06)})
+		c.key(0.76, {&"hips": _v(0, -0.13, a + 0.01), &"hips_rot": _v(18, 16, 0), &"chest": _v(14, 22, -5), &"head": _v(-8, -22, 0), &"hand_r": _v(-0.22, 0.10, 1.10), &"weapon": _aim(0.02, 0.03, 1, 0, 1, -0.03)}, DuelClip.LINEAR)
+		c.key(0.878, {&"hips": _v(0, -0.115, a - 0.075), &"chest": _v(6, -10, 1), &"stretch": 0.94}, DuelClip.OUT)
+		c.key(0.834, {&"hand_r": _v(-0.78, -0.35, -0.13), &"weapon": _aim(-0.42, -0.25, 1, 0, 1, 0.13)}, DuelClip.OUT)
+		c.key(1.14, {&"hips_rot": _v(7, -22, 0), &"chest": _v(4, -8, 1), &"head": _v(3, 21, 0), &"hand_r": _v(-0.81, -0.30, -0.07), &"weapon": _aim(-0.61, 0.22, 1, 0, 1, -0.30)})
+	else:
+		c.key(0.30, {&"hand_r": _v(-0.70, -0.48, -0.46), &"weapon": _aim(-0.50, -0.06, -0.86, 0, -1, 0.1)}, DuelClip.OUT)
+		c.key(0.56, {&"weapon": _aim(-0.46, -0.12, -0.88, 0, -1, 0.1), &"hand_r": &"stay"})
+		# Beside a mount keep the edge back until it has cleared the stirrup.
+		c.key(0.71 if past_mount else 0.704, {&"hand_r": _v(-0.62, -0.56, 0.20), &"weapon": _aim(-0.62, -0.18, -0.10, 0, -0.2, 1)}, DuelClip.IN)
+		c.key(0.76, {&"hips": _v(0, -0.09, a), &"hips_rot": _v(8, 6, 0), &"chest": _v(4, 14, -4), &"head": _v(0, -14, 0), &"hand_r": _v(-0.1, -0.1, 1.02), &"weapon": _aim(-0.16, 0.20, 0.96, 0.4, 0.88, -0.1)}, DuelClip.LINEAR)
+		c.key(0.84, {&"hand_r": _v(0.10, 0.72, 0.86), &"weapon": _aim(0.24, 0.86, 0.44, 0.3, 0.3, -0.9), &"chest": _v(-10, 24, -4), &"hips": _v(0, -0.02, a + 0.03)}, DuelClip.OUT)
+		c.key(1.18, {&"hand_r": _v(0.10, 0.80, 0.72), &"weapon": _aim(0.32, 0.92, 0.24, 0.2, 0.3, -0.9), &"chest": _v(-6, 20, -2)})
+	_withdraw(c, 1.27, a)
+	c.at(&"gather", 0.0).at(&"push", 0.54).at(&"swing", 0.64).at(&"land", 0.733).at(&"contact", 0.76).at(&"free", 1.61)
+	return c
+
+
+## Leona raises the point first. The back bends under the blade before the front foot goes.
+static func _greatsword_crit(a: float) -> DuelClip:
+	var c: DuelClip = DuelClip.new()
+	c.impact = &"chop"
+	c.key(0.34, {&"two_hand": 1.0, &"apart": -0.10})
+	c.key(0.96, {&"two_hand": &"stay", &"apart": &"stay"})
+	c.face(&"effort").face(&"normal", 1.38)
+	c.key(0.18, {&"hips": _v(0, -0.10, -0.05), &"hips_rot": _v(12, -32, 0), &"hand_r": _v(-0.62, 0.12, 0.60), &"weapon": _aim(-0.36, 0.92, 0.2, 0, 0, 1)}, DuelClip.OUT)
+	c.key(0.43, {&"hips": _v(0, -0.03, -0.08), &"hips_rot": _v(-3, -16, 0), &"chest": _v(-10, -6, 0), &"head": _v(14, 24, 0), &"hand_r": _v(0.54, 0.97, 0.06), &"weapon": _aim(-0.24, 0.60, -0.76, 0, 0.78, 0.60)})
+	c.key(0.63, {&"hips": _v(0, -0.09, -0.09), &"hand_r": _v(0.55, 0.99, 0.02), &"weapon": _aim(-0.2, 0.35, -0.9, 0, 0.9, 0.35)})
+	c.step(&"foot_l", 0.58, 0.809, _v(0.06, 0, a + 0.21), 0.095)
+	c.step(&"foot_r", 0.717, 0.914, _v(-0.08, 0, a - 0.23), 0.078)
+	c.key(0.68, {&"foot_r_rot": &"stay", &"foot_l_rot": &"stay"}, DuelClip.HOLD)
+	c.key(0.85, {&"foot_l_rot": _v(0, 4, 0), &"foot_r_rot": _v(30, -35, 0)})
+	c.key(0.78, {&"hips": _v(0, -0.048, a * 0.60), &"hips_rot": _v(2, -16, 0), &"chest": _v(3, -10, 4), &"head": _v(6, 6, 0), &"hand_r": _v(0.24, 1.02, 0.16), &"weapon": _aim(-0.05, 0.62, -0.78, 0.1, 0.8, 0.6)}, DuelClip.IN)
+	c.key(0.865, {&"hips": _v(0, -0.12, a + 0.02), &"hips_rot": _v(24, 12, 0), &"stretch": 0.90, &"chest": _v(18, 14, -4), &"head": _v(-6, -10, 0)}, DuelClip.IN)
+	c.key(0.825, {&"hand_r": _v(-0.10, 0.92, 0.42), &"weapon": _aim(-0.02, 0.96, 0.28, 0.1, -0.2, 1.0)}, DuelClip.IN)
+	c.key(0.865, {&"hand_r": _v(-0.03, 0.22, 1.12), &"weapon": _aim(-0.06, 0.25, 0.97, 0.1, -0.86, 0.5)}, DuelClip.LINEAR)
+	c.key(0.92, {&"hand_r": _v(0.24, -0.62, 0.86), &"weapon": _aim(0.12, -0.66, 0.74, 0.1, -0.7, -0.6)}, DuelClip.LINEAR)
+	c.key(1.01, {
+		&"hand_r": _v(0.16, -0.64, 0.86), &"weapon": _aim(0.24, -0.72, 0.68, 0.1, -0.4, -0.9),
 		&"chest": _v(30, 20, -6), &"hips": _v(0, -0.14, a + 0.05), &"hand_l": _v(0.75, -0.25, -0.35), &"shield": DuelPose.face(_v(1, 0.1, -0.1)),
 	}, DuelClip.OUT_HARD)
-	c.key(1.10, {&"chest": _v(27, 18, -5), &"hips": _v(0, -0.13, a + 0.05), &"weapon": _aim(0.24, -0.84, 0.46, 0.1, -0.4, -0.9), &"stretch": 0.97}, DuelClip.SMOOTH)
-	# One full turn is the same as none.
-	c.key(1.101, {&"hips_rot": _v(24, 12, 0), &"foot_l_rot": _v(0, 4, 0), &"foot_r_rot": _v(30, -35, 0)}, DuelClip.HOLD)
-	_hop_home(c, 1.12, a)
-	c.at(&"gather", 0.0).at(&"push", 0.43).at(&"swing", 0.70).at(&"land", 0.765).at(&"contact", 0.775).at(&"free", 1.36)
+	c.key(1.32, {&"hips_rot": _v(6, 8, 0), &"hand_r": _v(0.12, -0.41, 0.86), &"chest": _v(5, 14, -5), &"hips": _v(0, -0.07, a + 0.01), &"weapon": _aim(0.30, -0.21, 0.94, 0.1, -0.98, -0.2), &"stretch": 0.97}, DuelClip.SMOOTH)
+	_withdraw(c, 1.38, a)
+	c.at(&"gather", 0.0).at(&"push", 0.64).at(&"swing", 0.76).at(&"land", 0.809).at(&"contact", 0.865).at(&"free", 1.72)
 	return c
 
 
@@ -370,50 +418,44 @@ static func _trudge_home(c: DuelClip, t: float, a: float) -> void:
 	c.key(t + 0.60, {&"hips": null, &"chest": null, &"stretch": null}, DuelClip.SMOOTH)
 
 
-## Turns once on the spot with the axe tucked against the shoulder to build speed, then brings it down in a leap.
-## Until the leap neither body nor blade goes near the opponent: only the last swing may look like a blow.
-static func _axe_crit(style: String, a: float) -> DuelClip:
+## Drop under the head, heave it past the ear and hang there before driving down.
+static func _axe_crit(style: String, a: float, mace: bool) -> DuelClip:
 	var both: float = 1.0 if style == GREATAXE else 0.0
 	var c: DuelClip = DuelClip.new()
+	c.impact = &"chop"
 	c.face(&"effort").face(&"normal", 1.30)
-	c.key(0.22, {&"hips": _v(0.02, -0.11, -0.06), &"hips_rot": _v(14, -58, 4), &"stretch": 0.93, &"slide": 0.24}, DuelClip.OUT_HARD)
-	c.key(0.25, {&"chest": _v(10, -36, 6), &"head": _v(0, 50, 0)}, DuelClip.OUT_HARD)
-	c.key(0.26, {&"hand_r": _v(-0.55, -0.45, 0.10), &"weapon": _aim(-0.42, 0.02, -0.90, -0.9, 0.0, 0.42), &"two_hand": both * 0.9}, DuelClip.OUT_HARD)
-	c.key(0.37, {&"hips": _v(0.02, -0.12, -0.07), &"chest": _v(11, -40, 6), &"weapon": _aim(-0.36, -0.04, -0.93, -0.9, 0.0, 0.36)}, DuelClip.SMOOTH)
-	# First turn, feet stepping round.
-	c.step(&"foot_r", 0.36, 0.52, _v(0.15, 0.0, a * 0.04 - 0.05), 0.07)
-	c.step(&"foot_l", 0.48, 0.62, _v(-0.03, 0.0, a * 0.06 - 0.05), 0.06)
-	c.key(0.36, {&"foot_r_rot": &"stay"}, DuelClip.HOLD)
-	c.key(0.48, {&"foot_l_rot": &"stay"}, DuelClip.HOLD)
-	c.key(0.52, {&"foot_r_rot": _v(0, 150, 0)}, DuelClip.SMOOTH)
-	c.key(0.62, {&"foot_l_rot": _v(0, 330, 0)}, DuelClip.SMOOTH)
-	c.key(0.62, {&"foot_r_rot": &"stay"}, DuelClip.HOLD)
-	c.key(0.65, {&"foot_l_rot": &"stay"}, DuelClip.HOLD)
-	c.key(0.46, {&"hips": _v(0.02, -0.07, a * 0.02), &"hips_rot": _v(8, 40, -6), &"slide": 0.08}, DuelClip.IN)
-	c.key(0.60, {&"hips": _v(0.01, -0.08, a * 0.06), &"hips_rot": _v(4, 300, 0), &"stretch": 0.95, &"slide": 0.10}, DuelClip.LINEAR)
-	c.key(0.48, {&"chest": _v(6, 14, 0), &"head": _v(0, 0, 0)}, DuelClip.IN)
-	c.key(0.46, {&"hand_r": _v(-0.12, -0.42, 0.62), &"weapon": _shouldered(54.0)}, DuelClip.IN)
-	c.key(0.53, {&"hand_r": _v(-0.08, -0.36, 0.64), &"weapon": _shouldered(178.0)}, DuelClip.LINEAR)
-	c.key(0.60, {&"hand_r": _v(-0.10, 0.05, 0.70), &"weapon": _shouldered(300.0)}, DuelClip.LINEAR)
-	# Up.
-	c.key(0.71, {&"hips": _v(0, 0.25, a * 0.62), &"hips_rot": _v(-14, 346, 0), &"stretch": 1.10, &"slide": 0.30}, DuelClip.OUT)
-	c.key(0.71, {&"chest": _v(-26, -8, 0), &"head": _v(18, 8, 0)}, DuelClip.OUT)
+	c.key(0.17, {&"hips": _v(0.02, -0.13, -0.06), &"hips_rot": _v(18, -48, 4), &"stretch": 0.91, &"slide": 0.18, &"hand_r": _v(-0.48, -0.62, 0.38), &"weapon": _aim(-0.75, 0.55, 0.3, 0.2, 0, 1)}, DuelClip.OUT)
+	c.key(0.32, {&"hand_r": _v(-0.36, 0.55, 0.55), &"weapon": _aim(-0.36, 0.94, -0.05, 0.1, 0.05, 1)})
+	c.key(0.44, {&"hips": _v(0, -0.04, -0.08), &"hips_rot": _v(-3, -29, 0), &"chest": _v(-10, -14, 0), &"head": _v(12, 28, 0), &"hand_r": _v(0.33, 1.02, -0.05), &"weapon": _aim(-0.12, 0.30, -0.95, 0, 0.95, 0.3), &"two_hand": both})
+	c.key(0.60, {&"hips": _v(0, -0.11, -0.09), &"hand_r": _v(0.36, 0.98, -0.14), &"weapon": _aim(-0.14, 0.15, -0.98, 0, 0.98, 0.15)})
+	c.key(0.695 if mace else 0.62, {&"foot_r_rot": &"stay", &"foot_l_rot": &"stay"}, DuelClip.HOLD)
+	# Drive from the back boot. The front sole catches the weight before the edge turns over.
+	c.key(0.71, {&"hips": _v(0, -0.055, a * 0.39), &"hips_rot": _v(7, -14, 0), &"stretch": 1.01, &"slide": 0.30}, DuelClip.OUT)
+	c.key(0.71, {&"chest": _v(2, -8, 0), &"head": _v(3, 8, 0)}, DuelClip.OUT)
 	c.key(0.71, {&"hand_r": _v(-0.02, 1.08, 0.0), &"weapon": _aim(-0.08, 0.25, -0.96, 0.0, 0.96, 0.25), &"two_hand": both}, DuelClip.OUT)
-	c.step(&"foot_r", 0.62, 0.84, _v(-0.07, 0.0, a - 0.17), 0.20, DuelClip.LINEAR)
-	c.step(&"foot_l", 0.65, 0.81, _v(0.05, 0.0, a + 0.17), 0.24, DuelClip.LINEAR)
-	c.key(0.80, {&"foot_l_rot": _v(0, 366, 0), &"foot_r_rot": _v(34, 326, 0)}, DuelClip.LINEAR)
+	c.step(&"foot_r", 0.695 if mace else 0.634, 0.84, _v(-0.015 if mace else -0.07, 0.0, a - (0.095 if mace else 0.17)), 0.085)
+	c.step(&"foot_l", 0.565, 0.78, _v(0.05, 0.0, a + (0.11 if style == AXE else 0.17)), 0.105)
+	c.key(0.80, {&"foot_l_rot": _v(0, 6, 0), &"foot_r_rot": _v(4, -14, 0) if mace else _v(34, -34, 0)}, DuelClip.LINEAR)
 	# Down.
-	c.key(0.76, {&"hips": _v(0, 0.22, a * 0.86), &"hand_r": _v(0.0, 1.10, 0.10), &"weapon": _aim(-0.06, 0.45, -0.89, 0.0, 0.89, 0.45)}, DuelClip.IN)
+	c.key(0.76, {&"hips": _v(0, -0.05, a * 0.72), &"hand_r": _v(0.0, 1.10, 0.10), &"weapon": _aim(-0.06, 0.45, -0.89, 0.0, 0.89, 0.45)}, DuelClip.IN)
 	c.key(0.805, {&"hand_r": _v(0.04, 0.96, 0.55), &"weapon": _aim(-0.04, 0.98, 0.10, 0.0, -0.10, 0.98)}, DuelClip.IN)
-	c.key(0.835, {&"hips": _v(0, -0.12, a + 0.01), &"hips_rot": _v(28, 364, 0), &"stretch": 0.86}, DuelClip.IN)
+	c.key(0.835, {&"hips": _v(0, -0.055 if mace else -0.12, a + 0.01), &"hips_rot": _v(12 if mace else 28, 4, 0), &"stretch": 0.86}, DuelClip.IN)
 	c.key(0.84, {&"chest": _v(20, 6, 0), &"head": _v(-12, -4, 0)}, DuelClip.IN)
 	c.key(0.835, {&"hand_r": _v(0.08, 0.56, 1.0), &"weapon": _aim(0.0, 0.48, 0.88, 0.0, -0.88, 0.48)}, DuelClip.LINEAR)
-	c.key(0.88, {&"hand_r": _v(0.12, -0.40, 0.98), &"weapon": _aim(-0.04, -0.42, 0.90, 0.0, -0.90, -0.42)}, DuelClip.LINEAR)
+	if mace:
+		# The ball checks at the shoulder and kicks the wrists back. No edge to bury.
+		c.at(&"blunt", 0.835)
+		c.key(0.89, {&"hand_r": _v(0.02, 0.13, 0.98), &"weapon": _aim(-0.05, 0.11, 1, 0, -1, 0.11)}, DuelClip.OUT)
+		c.key(1.01, {&"chest": _v(6, -12, 0), &"hips_rot": _v(4, -6, 0), &"hips": _v(0, -0.045, a), &"hand_r": _v(-0.25, 0.31, 0.75), &"weapon": _aim(-0.22, 0.67, 0.71, 0, -0.71, 0.67), &"stretch": 1.0}, DuelClip.OUT)
+		_withdraw(c, 1.35, a)
+		c.at(&"gather", 0.0).at(&"push", 0.64).at(&"swing", 0.76).at(&"land", 0.78).at(&"contact", 0.835).at(&"free", 1.69)
+		return c
+	c.key(0.88, {&"hand_r": _v(0.12, -0.35, 0.98), &"weapon": _aim(-0.04, -0.42, 0.90, 0.0, -0.90, -0.42)}, DuelClip.LINEAR)
 	c.key(0.94, {&"hand_r": _v(0.10, -0.63, 0.92), &"weapon": _aim(-0.06, -0.42, 0.90, 0.0, -0.90, -0.42), &"chest": _v(33, 6, 0), &"hips": _v(0, -0.14, a + 0.04)}, DuelClip.OUT_HARD)
-	c.key(1.20, {&"chest": _v(31, 6, 0), &"hips": _v(0, -0.13, a + 0.04), &"stretch": 0.97}, DuelClip.SMOOTH)
-	c.key(1.201, {&"hips_rot": _v(28, 4, 0), &"foot_l_rot": _v(0, 6, 0), &"foot_r_rot": _v(34, -34, 0)}, DuelClip.HOLD)
-	_trudge_home(c, 1.22, a)
-	c.at(&"gather", 0.0).at(&"push", 0.64).at(&"whirl", 0.42).at(&"swing", 0.76).at(&"land", 0.81).at(&"contact", 0.835).at(&"lift", 1.20).at(&"free", 1.44)
+	c.key(0.976, {&"hips_rot": &"stay", &"chest": &"stay", &"hips": &"stay"}, DuelClip.HOLD)
+	c.key(1.235, {&"hips_rot": _v(5, -12, 0), &"chest": _v(1, -8, 0), &"head": _v(3, 15, 0), &"hips": _v(0, -0.055, a), &"hand_r": _v(-0.38, -0.26, 0.66), &"weapon": _aim(-0.25, 0.45, 0.86, 0, -0.86, 0.45), &"stretch": 1.01}, DuelClip.OUT)
+	_withdraw(c, 1.35, a)
+	c.at(&"gather", 0.0).at(&"push", 0.64).at(&"swing", 0.76).at(&"land", 0.78).at(&"contact", 0.835).at(&"lift", 0.975).at(&"free", 1.69)
 	return c
 
 
@@ -470,7 +512,7 @@ static func caught_lead(style: String) -> float:
 
 ## Too late to parry. A shield is still low and outside when the blow arrives; a two-handed axe has only just begun to
 ## come up, and it is the blow that throws it aside.
-static func caught(style: String) -> DuelClip:
+static func caught(style: String, resist: bool = false, blunt: bool = false) -> DuelClip:
 	if style == DuelStyles.CROSSBOW:
 		return DuelCrossbowClips.caught()
 	if style == DuelStyles.WYVERN:
@@ -486,7 +528,12 @@ static func caught(style: String) -> DuelClip:
 	var c: DuelClip = DuelClip.new()
 	if style == GREATAXE:
 		c.key(0.09, {&"hips": _v(-0.01, -0.05, -0.02), &"hips_rot": _v(1, -20, 0), &"chest": _v(0, 0, 1), &"head": _v(-2, -10, 0)}, DuelClip.SMOOTH)
-		c.key(0.09, {&"hand_r": _v(-0.46, -0.16, 0.52), &"weapon": _aim(-0.34, 0.80, -0.50, 0.1, 0.5, 0.8), &"slide": 0.22, &"two_hand": 1.0}, DuelClip.SMOOTH)
+		# A club beats the guard down and out, exposing the shoulder behind it.
+		var held: Quaternion = _aim(-0.65, 0.32, -0.75, 0.1, 0.9, 0.3) if blunt else _aim(-0.34, 0.80, -0.50, 0.1, 0.5, 0.8)
+		c.key(0.09, {&"hand_r": _v(-0.44, -0.45, 0.32) if blunt else _v(-0.46, -0.16, 0.52), &"weapon": held, &"slide": 0.22, &"two_hand": 1.0}, DuelClip.SMOOTH)
+		return stand_still(c, caught_lead(style) + 0.05)
+	if resist:
+		c.key(0.14, {&"hand_l": _v(0.26, -0.18, 0.72), &"shield": DuelPose.face(_v(0.52, 0.16, 0.85)), &"hand_r": _v(-0.64, -0.35, 0.44), &"weapon": _aim(-0.55, 0.78, 0.40, 0, -0.4, 0.8)})
 		return stand_still(c, caught_lead(style) + 0.05)
 	c.key(0.16, {&"hips": _v(0.0, -0.06, -0.03), &"hips_rot": _v(-2, -14, 0), &"chest": _v(-5, 10, 2), &"head": _v(-4, -6, 0), &"stretch": 0.98}, DuelClip.SMOOTH)
 	c.key(0.16, {
@@ -544,8 +591,16 @@ static func flinch(style: String) -> DuelClip:
 	return c
 
 
-## Thrown back by a critical: off the ground, a hard landing on the back foot, a second catch step.
-static func heavy_hit(style: String = SWORD) -> DuelClip:
+## A point takes the belt back before the shoulders. A chop takes one shoulder down first.
+static func _buckle(c: DuelClip, impact: StringName) -> void:
+	if impact == &"pierce":
+		c.key(0.092, {&"hips": _v(0, -0.115, -0.32), &"hips_rot": _v(-9, -10, 0), &"chest": _v(40, -8, 8), &"head": _v(16, 6, 0), &"stretch": 0.92}, DuelClip.OUT)
+	else:
+		c.key(0.075, {&"hips": _v(-0.045, -0.165, -0.13), &"hips_rot": _v(6, 5, 9), &"chest": _v(11, 18, 18), &"head": _v(8, 19, 18), &"stretch": 0.90}, DuelClip.OUT)
+
+
+## Rising cuts lift. A descending edge or a point breaks the stance instead.
+static func heavy_hit(style: String = SWORD, impact: StringName = &"") -> DuelClip:
 	if style == DuelStyles.CROSSBOW:
 		return DuelCrossbowClips.heavy_hit()
 	if style == DuelStyles.WYVERN:
@@ -553,35 +608,73 @@ static func heavy_hit(style: String = SWORD) -> DuelClip:
 	if DuelStyles.is_mounted(style):
 		return DuelMountClips.heavy_hit(style)
 	if DuelStyles.is_pole(style):
-		return DuelPoleClips.heavy_hit(style)
-	if DuelStyles.is_bow(style):
-		return DuelBowClips.heavy_hit(style)
-	if DuelStyles.is_magic(style):
-		return DuelMagicClips.heavy_hit(style)
+		var pole: DuelClip = DuelPoleClips.heavy_hit(style)
+		if impact == &"chop" or impact == &"pierce":
+			# Keep the long shaft's own catch and clearance, but take the weight on the knee.
+			var body: DuelClip = heavy_hit(SWORD, impact).without(DuelPoleClips.HANDS)
+			pole.without([&"foot_l_rot", &"foot_r_rot"])
+			pole.pause(DuelExchange.LANDED, DuelExchange.WAIT_WITH_THE_SHAFT)
+			pole.tracks.merge(body.tracks, true)
+			pole.at(&"land", body.time_of(&"land"))
+		return pole
+	if DuelStyles.is_bow(style) or DuelStyles.is_magic(style):
+		var struck: DuelClip = DuelBowClips.heavy_hit(style) if DuelStyles.is_bow(style) else DuelMagicClips.heavy_hit(style)
+		return _take_weight(struck, impact, false)
 	var c: DuelClip = DuelClip.new()
 	c.face(&"hurt").face(&"normal", 0.80)
-	c.key(0.06, {&"hips": _v(0.0, 0.03, -0.12), &"hips_rot": _v(-20, 0, 0), &"chest": _v(-32, 22, -10), &"head": _v(-30, -28, -10), &"stretch": 1.05}, DuelClip.OUT)
-	if style == GREATAXE:
-		c.key(0.10, {&"hand_r": _v(-0.95, 0.15, 0.40), &"weapon": _aim(-0.80, 0.30, -0.30, 0.0, -0.4, 0.8)}, DuelClip.OUT)
+	var down: bool = impact == &"chop" or impact == &"pierce"
+	if down:
+		_buckle(c, impact)
+	else:
+		c.key(0.06, {&"hips": _v(0.0, 0.03, -0.12), &"hips_rot": _v(-20, 0, 0), &"chest": _v(-32, 22, -10), &"head": _v(-30, -28, -10), &"stretch": 1.05}, DuelClip.OUT)
+	if style == GREATAXE and impact == &"rise":
+		# The edge takes the chin up. The heavy head lags behind the wrist.
+		c.key(0.10, {&"hand_r": _v(-0.94, -0.22, 0.14), &"weapon": _aim(-0.80, -0.22, -0.53, 0, -0.4, 0.8)}, DuelClip.OUT)
+	elif style == GREATAXE:
+		c.key(0.10, {&"hand_r": _v(-0.88, 0.24, 0.40), &"weapon": _aim(-0.80, 0.48, -0.30, 0.0, -0.4, 0.8)}, DuelClip.OUT)
 	else:
 		# A one-handed weapon trails low, clear of the face.
 		c.key(0.10, {&"hand_r": _v(-0.92, -0.40, -0.12), &"weapon": _aim(-0.62, -0.30, -0.55, 0.0, -0.5, 0.8)}, DuelClip.OUT)
 	c.key(0.10, {&"hand_l": _v(0.70, -0.62, -0.48), &"shield": DuelPose.face(_v(0.80, 0.15, -0.55)), &"two_hand": 0.0}, DuelClip.OUT)
-	c.step(&"foot_r", 0.02, 0.24, _v(-0.06, 0.0, -0.52), 0.12, DuelClip.OUT)
-	c.step(&"foot_l", 0.05, 0.29, _v(0.05, 0.0, -0.26), 0.14, DuelClip.OUT)
-	c.key(0.05, {&"foot_l_rot": &"stay"}, DuelClip.HOLD)
-	c.key(0.14, {&"foot_l_rot": _v(-28, 0, 0), &"foot_r_rot": _v(20, -40, 0)}, DuelClip.OUT)
-	c.key(0.29, {&"foot_l_rot": _v(0, 6, 0), &"foot_r_rot": _v(0, -42, 0)}, DuelClip.IN)
-	c.key(0.26, {&"hips": _v(0, -0.12, -0.42), &"hips_rot": _v(4, -18, 0), &"stretch": 0.88}, DuelClip.LINEAR)
-	c.key(0.32, {&"chest": _v(26, 6, 4), &"head": _v(16, 0, 0)}, DuelClip.SMOOTH)
-	c.key(0.36, {&"hand_r": _v(-0.55, -0.70, 0.35), &"hand_l": _v(0.45, -0.60, 0.55), &"weapon": _aim(-0.50, 0.05, 0.85, 0.0, -0.9, 0.2)}, DuelClip.SMOOTH)
-	c.key(0.62, {&"hips": _v(0, -0.105, -0.40), &"chest": _v(22, 2, 2), &"stretch": 0.96}, DuelClip.SMOOTH)
-	c.step(&"foot_l", 0.66, 0.84, null, 0.05)
-	c.step(&"foot_r", 0.74, 0.94, null, 0.05)
+	if down:
+		c.step(&"foot_r", 0.005, 0.113, _v(-0.04, 0, -0.53), 0.075)
+		c.step(&"foot_l", 0.045, 0.232, _v(0.04, 0, -0.31), 0.085)
+		c.key(0.205, {&"hips": _v(-0.08, -0.237, -0.46), &"hips_rot": _v(10, 12, 10), &"stretch": 0.88}, DuelClip.OUT)
+		c.key(0.28, {&"chest": _v(32, 15, 13), &"head": _v(18, -12, 0)})
+	else:
+		c.step(&"foot_r", 0.02, 0.24, _v(-0.06, 0.0, -0.52), 0.12, DuelClip.OUT)
+		c.step(&"foot_l", 0.05, 0.29, _v(0.05, 0.0, -0.26), 0.14, DuelClip.OUT)
+		c.key(0.05, {&"foot_l_rot": &"stay"}, DuelClip.HOLD)
+		c.key(0.14, {&"foot_l_rot": _v(-28, 0, 0), &"foot_r_rot": _v(20, -40, 0)}, DuelClip.OUT)
+		c.key(0.29, {&"foot_l_rot": _v(0, 6, 0), &"foot_r_rot": _v(0, -42, 0)}, DuelClip.IN)
+		c.key(0.26, {&"hips": _v(0, -0.12, -0.42), &"hips_rot": _v(4, -18, 0), &"stretch": 0.88}, DuelClip.LINEAR)
+		c.key(0.32, {&"chest": _v(26, 6, 4), &"head": _v(16, 0, 0)}, DuelClip.SMOOTH)
+	c.key(0.36, {&"hand_r": _v(-0.55, -0.40 if down else -0.70, 0.35), &"hand_l": _v(0.45, -0.60, 0.55), &"weapon": _aim(-0.50, 0.05, 0.85, 0.0, -0.9, 0.2)}, DuelClip.SMOOTH)
+	c.key(0.62, {&"hips": _v(0, -0.165 if down else -0.105, -0.40), &"chest": _v(29, -8, 6) if down else _v(22, 2, 2), &"stretch": 0.96}, DuelClip.SMOOTH)
+	c.step(&"foot_l", 0.66, 0.84, null, 0.078 if down else 0.05)
+	c.step(&"foot_r", 0.74, 0.94, null, 0.078 if down else 0.05)
 	c.key(0.92, {&"hips": null, &"hips_rot": null, &"hand_r": null, &"hand_l": null, &"weapon": null, &"shield": null, &"two_hand": null}, DuelClip.SMOOTH)
 	c.key(1.0, {&"chest": null, &"head": null, &"stretch": null}, DuelClip.SMOOTH)
-	c.at(&"land", 0.25)
+	c.at(&"land", 0.113 if down else 0.25)
 	return c
+
+
+## Keep the hands on the book or bow as the knee gives way under a chop.
+static func _take_weight(struck: DuelClip, impact: StringName, lethal: bool) -> DuelClip:
+	if impact != &"chop" and impact != &"pierce":
+		return struck
+	var body: DuelClip = death(true, SWORD, impact) if lethal else heavy_hit(SWORD, impact)
+	body.without(DuelBowClips.HANDS)
+	if lethal:
+		# The shoulder comes down sooner. Let the grip roll with it.
+		for channel: StringName in [&"hand_l", &"hand_r", &"weapon"]:
+			for key: Array in struck.tracks[channel]:
+				key[0] *= 0.82
+	struck.without([&"foot_l_rot", &"foot_r_rot"])
+	struck.tracks.merge(body.tracks, true)
+	struck.moments.erase(&"seat")
+	struck.moments.merge(body.moments, true)
+	return struck
 
 
 ## Meets the blow on the shield, or on the weapon held across, and gives a little ground. `up` is how much higher
@@ -697,7 +790,7 @@ static func duck(style: String) -> DuelClip:
 
 ## The blow lifts the body off its feet and turns it. It lands, the rear knee gives, the seat hits the ground, then the shoulders,
 ## and the weapon last. Heights are only wishes: DuelRig lets the body rest on the ground, whatever its size.
-static func death(hard: bool, style: String = SWORD) -> DuelClip:
+static func death(hard: bool, style: String = SWORD, impact: StringName = &"") -> DuelClip:
 	if style == DuelStyles.CROSSBOW:
 		return DuelCrossbowClips.death(hard)
 	if style == DuelStyles.WYVERN:
@@ -705,13 +798,20 @@ static func death(hard: bool, style: String = SWORD) -> DuelClip:
 	if DuelStyles.is_mounted(style):
 		return DuelMountClips.death(hard, style)
 	if DuelStyles.is_pole(style):
+		if hard and impact != &"":
+			var fall: DuelClip = death(true, SWORD, impact).without([&"weapon"])
+			fall.key(0.12, {&"weapon": _aim(-0.90, -0.16, -0.24, 0, 1, 0.2)}, DuelClip.OUT)
+			fall.key(0.30, {&"weapon": _aim(-0.78, 0, -0.48, 0, 1, 0.3)})
+			fall.key(0.47, {&"weapon": _aim(-0.32, 0, -0.94, 0.94, 0, -0.32)})
+			return fall
 		return DuelPoleClips.death(hard, style)
-	if DuelStyles.is_bow(style):
-		return DuelBowClips.death(hard, style)
-	if DuelStyles.is_magic(style):
-		return DuelMagicClips.death(hard, style)
+	if DuelStyles.is_bow(style) or DuelStyles.is_magic(style):
+		var struck: DuelClip = DuelBowClips.death(hard, style) if DuelStyles.is_bow(style) else DuelMagicClips.death(hard, style)
+		return _take_weight(struck, impact, true) if hard else struck
 	var c: DuelClip = DuelClip.new()
 	c.face(&"hurt").face(&"closed", 0.62)
+	if hard and impact != &"":
+		return _collapse(c, style, impact)
 	var far: float = DEATH_FAR.y if hard else DEATH_FAR.x
 	c.key(0.06, {&"hips": _v(0.0, 0.03, -0.14), &"hips_rot": _v(-18, 2, 0), &"chest": _v(-32, 22, -12), &"head": _v(-28, -26, -10), &"two_hand": 0.0, &"stretch": 1.04}, DuelClip.OUT)
 	# The arms fly open. The weapon goes out and back, on the near side, and from here on only sinks to the ground.
@@ -767,4 +867,34 @@ static func victory(style: String) -> DuelClip:
 	else:
 		c.key(0.38, {&"hand_r": _v(-0.63, 0.85, 0.32), &"weapon": _aim(-0.10, 0.99, 0.12, 0, 0, 1), &"hand_l": _v(0.25, -0.55, 0.60)}, DuelClip.OVERSHOOT)
 	c.key(30.0, {&"hips": _v(0, 0.0, 0.02)}, DuelClip.LINEAR)
+	return c
+
+
+## One continuous fall. The hip turns under the shoulder before it touches down.
+static func _collapse(c: DuelClip, style: String, impact: StringName) -> DuelClip:
+	var rising: bool = impact == &"rise"
+	if rising:
+		c.key(0.105, {&"hips": _v(0, 0.18, -0.26), &"hips_rot": _v(-22, 2, 0), &"chest": _v(-28, 23, -12), &"head": _v(-24, -20, -8), &"stretch": 1.04}, DuelClip.OUT)
+		c.key(0.17, {&"hips": _v(-0.03, 0.01, -0.31), &"hips_rot": _v(-31, 4, 8), &"chest": _v(-14, 18, 0)}, DuelClip.LINEAR)
+		c.step(&"foot_l", 0.008, 0.42, _v(0.055, 0, -0.41), 0.19, DuelClip.OUT)
+		c.step(&"foot_r", 0.01, 0.285, _v(-0.08, 0, -0.60), 0.21)
+	else:
+		_buckle(c, impact)
+		c.step(&"foot_r", 0.005, 0.113, _v(-0.04, 0, -0.53), 0.075)
+		c.step(&"foot_l", 0.039, 0.433, _v(0.07, 0, -0.47), 0.085, DuelClip.OUT)
+	c.key(0.10, {&"two_hand": 0.0, &"hand_r": _v(-0.94, -0.24, -0.18), &"weapon": _aim(-0.86, -0.24, -0.20, 0.3, 0.8, 0), &"slide": 0.22 if style == GREATAXE else 0.0, &"hand_l": _v(0.88, -0.45, -0.10), &"shield": DuelPose.face(_v(0.95, 0.20, 0))}, DuelClip.OUT)
+	c.key(0.23, {&"hips": _v(-0.055, -0.181, -0.49), &"hips_rot": _v(-27, 4, 14) if rising else _v(-10, -21, 31), &"chest": _v(-6, 20, 12) if rising else _v(7, -8, 18), &"head": _v(-4, -12, -4), &"stretch": 0.96}, DuelClip.LINEAR)
+	c.key(0.21, {&"hand_r": _v(-0.88, -0.05, -0.35), &"hand_l": _v(0.82, -0.35, 0.10), &"weapon": _aim(-0.45, -0.26, -0.82, 0.3, 0.8, 0)})
+	c.key(0.35, {&"hips": _v(-0.05, -0.33, -0.72), &"hips_rot": _v(-62, -6, 8) if rising else _v(-49, -22, 35), &"chest": _v(-6, 6, 5) if rising else _v(-7, -6, 17), &"head": _v(4, 4, -4), &"gaze": 0.0}, DuelClip.LINEAR)
+	c.step(&"foot_r", 0.30, 0.49, _v(-0.08, 0, -0.44), 0.07 if rising else 0.04)
+	c.key(0.30, {&"foot_r_rot": &"stay"}, DuelClip.HOLD)
+	c.key(0.405, {&"foot_l_rot": _v(-58, 20, 0), &"foot_r_rot": _v(-10, -30, 0)}, DuelClip.IN)
+	c.key(0.425, {&"hips": _v(-0.02, -0.49, -0.84), &"hips_rot": _v(-85, -6, 0) if rising else _v(-84, -12, 9), &"chest": _v(-3, 2, 0) if rising else _v(-3, 2, 3), &"head": _v(-10, 8, 0)}, DuelClip.LINEAR)
+	c.key(0.36, {&"hand_r": _v(-0.82, 0.35, -0.25), &"hand_l": _v(0.90, 0.05, 0.05), &"weapon": _aim(-0.72, -0.09, -0.68, 0.6, -0.55, -0.6), &"limp": 0.35})
+	c.key(0.47, {&"hand_r": _v(-0.98, 0.08, -0.40), &"hand_l": _v(0.98, 0.05, -0.40), &"shield": DuelPose.face(_v(0.15, 1, 0.05), Vector3.FORWARD), &"weapon": _aim(-0.87, 0, -0.49, 0.49, 0.25, -0.87), &"limp": 1.0}, DuelClip.IN)
+	c.key(0.488, {&"weapon": _aim(-0.87, 0.062, -0.49, 0.49, 0.19, -0.87), &"limp": 0.90}, DuelClip.OUT)
+	c.key(0.508, {&"weapon": _aim(-0.87, 0, -0.49, 0.49, 0.25, -0.87), &"limp": 1.0}, DuelClip.IN)
+	c.key(0.56, {&"head": _v(3, 20, 0)})
+	c.key(30.0, {&"head": &"stay"}, DuelClip.HOLD)
+	c.at(&"fall", 0.425).at(&"still", 0.78)
 	return c

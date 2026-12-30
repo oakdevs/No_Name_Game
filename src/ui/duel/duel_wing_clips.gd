@@ -217,37 +217,248 @@ static func _give_back(c: DuelClip, t: float, channels: Array[StringName]) -> vo
 # Attack
 # ---------------------------------------------------------------------------
 
-static func attack(_style: String, crit: bool, a: float, rise: float = 0.0) -> DuelClip:
-	return _dive(a, rise, crit)
+## Vexis holds the lance aloft before dropping almost vertically. The lighter animal
+## banks away, sights down the shaft and comes back low across the ground.
+## Both meet the same fitted point so that a parry can take over on that frame.
+static func _stoop(a: float, rise: float, royal: bool, taller: float = 0.0) -> DuelClip:
+	var c: DuelClip = DuelClip.new()
+	c.thrust = true
+	var hit: float = 1.26 if royal else 1.225
+	var push: float = hit - (0.29 if royal else 0.26)
+	var high: float = 1.26 if royal else 1.00
+	var low: float = lerpf(-0.02, 0.12, smoothstep(1.7, 2.3, a))
+	# Keep room below the saddle for a descending point, even over a small shield.
+	if royal:
+		low += maxf(0.42 - 1.35 * taller * (1.0 - smoothstep(1.70, 2.10, a)), 0.0)
+	var slope: float = (-0.72 if royal else -0.16) + rise
+	# At saddle distance the other rider slips to the far side.
+	var saddle: float = smoothstep(1.70, 2.10, a)
+	var across: float = 0.27 + 0.11 * saddle
+	# Feed the shaft forward on a long pass so the two mounts never meet.
+	c.key(0.62, {&"slide": -0.04 if royal else 0.20})
+	c.key(hit - (0.29 if royal else 0.18), {&"slide": &"stay"})
+	c.key(hit - (0.11 if royal else 0.035), {&"slide": (-0.07 if royal else -0.12) + 0.16 * saddle})
+	c.key(hit, {&"slide": 0.14 + 0.13 * saddle if royal else 0.23 * saddle}, DuelClip.LINEAR)
+	c.face(&"effort").face(&"normal", hit + 0.42)
+	c.at(&"gather", 0.0).at(&"whirl", 0.18).at(&"push", push).at(&"swing", hit - 0.19).at(&"contact", hit)
+	# Drop under the first stroke. The claws trail on the way up, then reach for prey.
+	var crown: Vector3 = _v(0, high, -0.20) if royal else _v(0.35, high, -0.34)
+	var poised: Vector3 = _v(-14, 0, 0) if royal else _v(5, -14, -19)
+	_line(c, &"ride", [
+		[0.16, _v(0, 0.13, -0.13)], [0.35, _v(0, 0.68, -0.22)],
+		[0.61, crown], [push - 0.08, crown + _v(0, 0.02, 0.03)],
+		[push, crown + _v(-0.02, -0.02, 0.08)],
+		[hit - 0.11, _v(-0.04 if royal else 0.16, low + (0.49 if royal else 0.25), a * (0.42 if royal else 0.22))],
+		[hit - 0.04, _v(-0.04, low + (0.12 if royal else 0.04), a * (0.78 if royal else 0.66))], [hit, _v(-0.04, low, a)]])
+	_line(c, &"ride_rot", [
+		[0.16, _v(1, 8, 0)], [0.38, _v(-33, 4, 0)], [0.63, poised],
+		[push - 0.05, poised + _v(3, 0, 0)], [hit - 0.13, _v(27 if royal else 22, -4, 1 if royal else -23)],
+		[hit - 0.04, _v(24 if royal else 17, -3, 0 if royal else -28)], [hit, _v(20 if royal else 11, -3, 0 if royal else -32)]])
+	_strokes(c, [[0.15, 0.97], [0.37, 1.0 + DOWN], [0.62, 1.92]])
+	c.key(0.15, _open_wings(42))
+	c.key(0.15, {&"flap": 0.80})
+	c.key(0.37, {&"flap": 0.94})
+	c.key(0.63, {&"flap": 0.0})
+	c.key(0.63, _open_wings(42) if royal else _spread())
+	c.key(push - 0.04, _open_wings(42) if royal else _spread())
+	c.key(hit - 0.12, _dive_wings())
+	c.key(hit, _dive_wings() if royal else _banked())
+	_line(c, &"neck", [[0.16, _v(20, 0, 0)], [0.39, _v(-8, 2, 0)], [0.66, _v(32 if royal else 12, 5, 0)], [push, _v(28, 3, 0)], [hit - 0.11, _v(-8, 20, 0)], [hit, _v(-10, 42, 0)]])
+	_line(c, &"poll", [[0.35, _v(12, 0, 0)], [push, _v(6, 0, 0)], [hit, _v(-4, 0, 0)]])
+	_line(c, &"jaw", [[0.16, 2.0], [0.45, 29.0], [0.70, 3.0], [push, 2.0], [hit, 30.0]])
+	_line(c, &"tail", [[0.17, _v(0, 0, 0)], [0.44, _v(-10, 0, 0)], [push, _v(12, 0 if royal else 26, 0)], [hit, _v(-4, 0, 0)]])
+	_line(c, &"tip", [[0.17, 40.0], [push, 26.0], [hit, 10.0]])
+	_paws(c, 0.15, 0.04)
+	_paws(c, 0.37, -0.03, -0.06)
+	_paws(c, 0.65, 0.02, 0.19)
+	_paws(c, push, 0.01, 0.22)
+	_paws(c, hit - 0.14, 0.075)
+	if royal:
+		_paws(c, hit - 0.03, 0.08, 0.30)
+	else:
+		# The near foot hooks forward while the other leg trails the turn.
+		c.key(hit, {&"hoof_hr": _v(-0.055, -0.115, 0.62), &"hoof_hl": _v(0, 0.15, 0.12)})
+	c.key(0.16, {&"hips_rot": _v(12, -4, 0), &"chest": _v(18, -4, 0), &"head": _v(-6, 0, 0), &"hand_l": _v(-0.06, -0.62, 0.52), &"hand_r": _v(-0.68, -0.44, 0.58), &"weapon": _held(8)})
+	c.key(0.39, {&"hips_rot": _v(17, -4, 0), &"chest": _v(10, -8, 0), &"head": _v(5, 0, 0), &"hand_r": _v(-0.54, -0.12, 0.80), &"weapon": _aim(-0.24, 1, 0.16)})
+	var cocked: Vector3 = _v(-0.36, 0.97, 0.37) if royal else _v(-0.62, 0.06, 0.80)
+	c.key(0.64, {&"hand_r": cocked, &"weapon": _aim(-0.08, 0.42, 1) if royal else _aim(-0.10, -0.32, 1), &"hips_rot": _v(9, -8, 0), &"chest": _v(0, 6, 0) if royal else _v(23, 8, 10), &"head": _v(22 if royal else 12, 2, 0)})
+	c.key(push, {&"hand_r": cocked + _v(0, 0, -0.03), &"weapon": _aim(-0.03, 0.50 if royal else -0.30, 1), &"chest": &"stay", &"hips_rot": &"stay"})
+	c.key(hit - 0.10, {&"hips": _v(0, 0.026, 0.03), &"hips_rot": _v(12, -2, 0), &"chest": _v(18, 0, 0), &"head": _v(-10, -4, 0), &"hand_l": _v(-0.02, -0.52, 0.66), &"weapon": _aim(0.04, slope + (0.40 if royal else -0.14), 1), &"hand_r": _v(-0.61, 0.24, 0.57) if royal else _v(-0.74, -0.10, 0.32)}, DuelClip.IN if royal else DuelClip.SMOOTH)
+	c.key(hit, {&"weapon": _aim(across, slope, 1), &"hand_r": _v(-0.34 if royal else -0.39, -0.42, 0.64), &"chest": _v(20, 20, 0), &"hips_rot": _v(16, 4, 0), &"head": _v(-14, -18, 0), &"hips": _v(0, 0.030, 0.045)}, DuelClip.LINEAR if royal else DuelClip.IN)
+	_brake(c, hit, a, low, false)
+	return c
 
 
-## One stroke up, or two and a roar at the top for a critical, then down along a slope with folded wings: the lance arrives
-## with the weight of the whole fall.
-static func _dive(a: float, rise: float, crit: bool) -> DuelClip:
+## The leading edges stay swept until the shaft is clear.
+static func _banked() -> Dictionary:
+	return {&"wing_arm": _v(13, 65, 0), &"wing_fore": _v(5, 58, 0), &"wing_hand": _v(-10, 36, 0), &"fan": 62.0}
+
+
+static func _spread() -> Dictionary:
+	return {&"wing_arm": _v(14, 66, 0), &"wing_fore": _v(6, 52, 0), &"wing_hand": _v(-14, 16, 0), &"fan": 78.0}
+
+
+## Once the final fit is known, replace only the part after the hit.
+static func finish(c: DuelClip) -> void:
+	var hit: float = c.time_of(&"contact")
+	for channel: StringName in c.tracks:
+		var keys: Array = c.tracks[channel]
+		while not keys.is_empty() and float(keys.back()[0]) > hit + 0.0001:
+			keys.pop_back()
+	_brake(c, hit, c.approach, c.tracks[&"ride"].back()[1].y, true)
+
+
+## The wings take the weight. Pull the point straight back before raising it.
+## On a kill the downstroke carries it up into a rear. Keep that shape until victory takes over.
+static func _brake(c: DuelClip, t: float, a: float, low: float, kills: bool) -> void:
+	# Clear the opposing mount's brow as its rider falls away.
+	var strike: Quaternion = c.tracks[&"weapon"].back()[1]
+	var clear: Quaternion = Quaternion(Vector3.RIGHT, -0.34 * smoothstep(1.70, 2.10, a)) * strike
+	var bank: bool = c.tracks[&"ride_rot"].back()[1].z < -5.0
+	var side: float = -0.34 if bank else 0.0
+	var hold: float = t + 0.14
+	var back: float = t + (0.395 if kills else 0.49)
+	var home: float = t + 0.70
+	var perch: Vector3 = _v(0, 0.48, 0.04)
+	var rear: Vector3 = _v(-9 if bank else -14, 13, -12 if bank else 7)
+	# End both splines at rest before looking down.
+	var flight: Array = [
+		[t + 0.06, _v(-0.05 + side * 0.26, low + (0.06 if bank else -0.12), a + 0.045)],
+		[hold, _v(-0.06 + side * 0.6, low + (0.17 if bank else -0.18), a - 0.06)],
+		[t + 0.29, _v(side, 0.44, a * (0.32 if kills else 0.73))],
+		[back, perch if kills else _v(side, 0.42, a * 0.43)]]
+	var turn: Array = [
+		[t + 0.07, _v(-5, -8 if bank else 0, -36 if bank else 0)],
+		[hold, _v(-12, -12 if bank else 3, -30 if bank else 0)],
+		[back, rear if kills else _v(-19, 8, 0)]]
+	if not kills:
+		flight.append([home, _v(0, HOVER, 0)])
+		turn.append([home, _v(-9, YAW, 0)])
+	_join(c, &"ride", t, _v(side * 4, 0, 2.2), flight)
+	_join(c, &"ride_rot", t, _v(-80, 0, 0), turn)
+	if kills:
+		c.key(home, {&"ride": perch, &"ride_rot": rear}, DuelClip.HOLD)
+	c.key(t + 0.075, _spread() if bank else _open_wings(43), DuelClip.OUT)
+	c.key(hold, _open_wings(48) if not bank else _banked())
+	var mantle: Dictionary = {&"wing_arm": _v(60, 48, 0), &"wing_fore": _v(69, 37, 0), &"wing_hand": _v(49, 24, 0), &"fan": 86.0}
+	c.key(back, mantle if kills else _open_wings(38))
+	c.key(t + 0.07, {&"neck": _v(-4, 36, 0), &"poll": _v(3, 0, 0), &"jaw": 24.0, &"tail": _v(-12, 0, 0), &"tip": 30.0})
+	c.key(hold, {&"neck": _v(19, 18, 0), &"jaw": 4.0})
+	c.key(back, {&"neck": _v(29 if kills else 12, -6, 0), &"jaw": 32.0 if kills else 7.0, &"tail": _v(-6, 0, 0)})
+	if bank:
+		c.key(t + 0.09, {&"hoof_hr": _v(-0.055, -0.11, 0.675), &"hoof_hl": _v(0, 0.08, 0.26)})
+	else:
+		_paws(c, t + 0.07, 0.05, 0.36)
+	_paws(c, back, 0.02, 0.18 if kills else 0.05)
+	c.key(t + 0.055, {&"hand_r": _v(-0.75, -0.24, 0.34), &"weapon": clear, &"chest": _v(12, 6, 0)}, DuelClip.OUT)
+	c.key(hold, {&"hand_r": _v(-0.61, -0.06, 0.81), &"weapon": _aim(-0.04, 0.02, 1), &"chest": _v(7, -4, 0)})
+	c.key(hold + 0.10, {&"hand_r": _v(-0.57, 0.09, 0.79), &"weapon": _aim(-0.22, 0.36, 1), &"hips": Vector3.ZERO, &"hips_rot": _v(10, -4, 0), &"chest": _v(6, -6, 0), &"head": _v(-2, 0, 0)})
+	c.key(t + 0.10, {&"slide": 0.09})
+	c.key(back, {&"slide": 0.17 if kills else 0.04})
+	c.key(home, {&"slide": 0.15 if kills else null})
+	c.at(&"wake", t - 0.085).at(&"buffet", t + 0.085).at(&"free", home)
+	if kills:
+		c.key(back, {&"hand_r": _v(-0.32, 0.60, 0.89), &"weapon": _aim(-0.16, 1, 0.81 if bank else 0.40), &"hips_rot": _v(18, -4, 0), &"head": _v(14, -5, 0)})
+		c.key(home, {&"hand_r": &"stay", &"weapon": &"stay", &"hips_rot": &"stay", &"head": _v(26, -6, 0), &"jaw": 8.0, &"neck": _v(36, -6, 0)})
+		c.key(home, mantle)
+		_strokes(c, [[hold, 0.0], [t + 0.28, DOWN], [back, 0.99]])
+		c.key(hold, {&"flap": 0.46 if bank else 0.66})
+		c.key(back, {&"flap": 0.0})
+		c.key(home + 0.145, {&"hand_r": _v(-0.49, 0.04, 0.91), &"weapon": _held(12)})
+		c.key(home + 0.21, {&"slide": 0.20})
+		c.key(home + 0.25, {&"slide": null})
+		_give_back(c, home + 0.25, FLIGHT + RIDER)
+	else:
+		c.key(t + 0.40, {&"hand_r": _v(-0.52, 0.12, 0.84), &"weapon": _aim(-0.25, 0.83, 0.55)}, DuelClip.LINEAR)
+		c.key(back + 0.03, {&"hand_r": _v(-0.66, -0.12, 0.79), &"weapon": _held(8)})
+		_recover(c, hold, home + 0.17, 0.0, 0.46 if bank else 0.78)
+
+
+## Keep the weapon-specific arm work. The point catches the chest first. On the
+## slanting pass it takes one shoulder with it and the far boot has to follow.
+static func struck(c: DuelClip, style: String, lethal: bool, bank: bool) -> void:
+	if style not in [DuelStyles.SWORD, DuelStyles.AXE, DuelStyles.GREATAXE]:
+		return
+	var twist: float = 1.0 if bank else 0.0
+	if lethal:
+		c.without([&"hips", &"hips_rot", &"chest", &"head", &"foot_l", &"foot_r", &"foot_l_rot", &"foot_r_rot", &"gaze"])
+	else:
+		for channel: StringName in [&"hips", &"hips_rot", &"chest", &"head"]:
+			var first: Array = c.tracks[channel][0]
+			first[0] = 0.059
+			first[2] = DuelClip.LINEAR
+		c.tracks[&"chest"][0][1] = _v(-27, 68, -31) if bank else _v(14, 12, -8)
+		c.tracks[&"hips"][0][1] = _v(-0.14, 0.09, -0.19) if bank else _v(0, -0.19, -0.13)
+		if not bank:
+			# Drive the knees down first. The rear boot catches the shove.
+			c.tracks[&"hips_rot"][0][1] = _v(6, -12, 0)
+			c.tracks[&"head"][0][1] = _v(23, -7, 0)
+			c.without([&"foot_r", &"foot_l", &"foot_l_rot", &"foot_r_rot"])
+			c.key(0.14, {&"foot_l_rot": &"stay", &"foot_r_rot": _v(14, -40, 0)})
+			c.key(0.21, {&"foot_l_rot": _v(-15, 0, 0), &"foot_r_rot": _v(0, -42, 0)})
+			c.key(0.29, {&"foot_l_rot": _v(0, 6, 0)})
+			c.key(0.66, {&"foot_l_rot": &"stay", &"foot_r_rot": &"stay"})
+			c.key(0.92, {&"foot_l_rot": null, &"foot_r_rot": null})
+			c.step(&"foot_r", 0.035, 0.21, _v(-0.06, 0, -0.52), 0.075, DuelClip.OUT)
+			c.step(&"foot_l", 0.14, 0.29, _v(0.05, 0, -0.26), 0.05)
+			c.step(&"foot_l", 0.66, 0.84, null, 0.05)
+			c.step(&"foot_r", 0.74, 0.94, null, 0.05)
+		for channel: StringName in [&"hips", &"foot_l", &"foot_r"]:
+			for k: Array in c.tracks[channel]:
+				if k[1] is Vector3 and k[0] > 0.20:
+					k[1] += _v(-0.29 * twist, 0, -0.17)
+	var jolt: Dictionary = {&"hips": _v(0, 0.01, -0.035), &"hips_rot": _v(-6, 3, 0), &"chest": _v(-19, 10 + twist * 12, -7), &"head": _v(-21, -10, -5)}
+	if not bank:
+		jolt[&"hips"] = _v(0, -0.049, -0.03)
+		jolt[&"chest"] = _v(-5, 8, -6)
+	for channel: StringName in jolt:
+		if not c.tracks.has(channel):
+			c.tracks[channel] = []
+		(c.tracks[channel] as Array).push_front([DuelExchange.HELD, jolt[channel], DuelClip.OUT])
+	if not lethal:
+		return
+	# Roll onto the back in mid-air. The heels are still up when the shoulders land.
+	c.key(0.070, {&"hips": _v(-0.09 * twist, 0.13, -0.37), &"hips_rot": _v(-30, 8 * twist, 0), &"chest": _v(-32, 14 + 26 * twist, -9), &"head": _v(-12, -15, -5)}, DuelClip.LINEAR)
+	c.key(0.13, {&"hips": _v(-0.14 * twist, 0.17, -0.66), &"hips_rot": _v(-62, 6 * twist, 5), &"chest": _v(-15, 15, -6), &"head": _v(6, -7, 0)}, DuelClip.LINEAR)
+	c.key(0.225, {&"hips": _v(-0.05, -0.035, -0.96), &"hips_rot": _v(-84, -5, 0), &"chest": _v(-1, 6, 0), &"head": _v(10, 2, 0), &"gaze": 0.0}, DuelClip.LINEAR)
+	c.key(0.315, {&"hips": _v(-0.02, -0.47, -1.13), &"hips_rot": _v(-86, -6, 0), &"chest": _v(-4, 2, 0), &"head": _v(-10, 8, 0)}, DuelClip.LINEAR)
+	c.key(0.36, {&"hips": _v(-0.02, -0.39, -1.16), &"chest": _v(5, 2, 0), &"head": _v(10, 12, 0)}, DuelClip.OUT)
+	c.key(0.45, {&"hips": _v(-0.02, -0.50, -1.17), &"chest": _v(-2, 2, 0), &"head": _v(4, 14, 0)}, DuelClip.IN)
+	c.key(0.85, {&"head": _v(2, 26, 0)})
+	c.key(30.0, {&"head": &"stay"})
+	c.key(0.024, {&"foot_l": &"stay", &"foot_r": &"stay"}, DuelClip.HOLD)
+	c.key(0.16, {&"foot_l": _v(0.06, 0.37, -0.18), &"foot_r": _v(-0.09, 0.21, -0.36), &"foot_l_rot": _v(-35, 10, 0), &"foot_r_rot": _v(-12, -22, 0)})
+	c.key(0.30, {&"foot_l": _v(0.09, 0.53, -0.52), &"foot_r": _v(-0.08, 0.32, -0.68)})
+	c.key(0.415, {&"foot_r": _v(-0.08, 0, -0.77), &"foot_r_rot": _v(-10, -30, 0)}, DuelClip.IN)
+	c.key(0.49, {&"foot_l": _v(0.09, 0, -0.55), &"foot_l_rot": _v(-58, 20, 0)}, DuelClip.IN)
+	c.at(&"seat", 0.31).at(&"fall", 0.315).at(&"still", 0.85)
+
+
+static func attack(_style: String, crit: bool, a: float, rise: float = 0.0, fighter: String = "") -> DuelClip:
+	if crit:
+		return _stoop(a, rise, fighter == "vexis", (FigureSizes.beast(DuelMount.beast_of(fighter)) - 1.0) * DuelWyvern.RISES)
+	return _dive(a, rise)
+
+
+## An ordinary pass continues past the opponent.
+static func _dive(a: float, rise: float) -> DuelClip:
 	var c: DuelClip = DuelClip.new()
 	c.thrust = true
 	c.face(&"effort")
-	var top: float = 1.02 if crit else 0.50
-	var high: float = HOVER + (0.82 if crit else 0.40)
-	var tc: float = top + (0.30 if crit else 0.24) + 0.055 * maxf(a, 0.5)
+	var top: float = 0.50
+	var high: float = HOVER + 0.40
+	var tc: float = top + 0.24 + 0.055 * maxf(a, 0.5)
 	# Someone in a saddle is met higher up.
 	var low: float = lerpf(-0.02, 0.12, smoothstep(1.7, 2.3, a))
 	# Gathers low with the wings high, is thrown up by the stroke, tips over at the top and falls.
 	var way: Array = [[0.15, _v(0.0, HOVER - 0.09, -0.07)], [0.33, _v(0.0, HOVER + 0.19, -0.02)]]
 	var turn: Array = [[0.15, _v(-6, 7, 0)], [0.33, _v(-27, 3, 0)]]
-	if crit:
-		way.append_array([[0.50, _v(0.0, HOVER + 0.36, -0.10)], [0.70, _v(-0.01, HOVER + 0.68, -0.12)]])
-		turn.append_array([[0.50, _v(-20, 2, 0)], [0.72, _v(-36, 0, 0)]])
-	way.append_array([[top, _v(-0.03, high, 0.17 + 0.05 * a)], [lerpf(top, tc, 0.45), _v(-0.04, lerpf(high, low, 0.36), 0.17 + (0.21 if crit else 0.27) * a)], [tc, _v(-0.04, low, a)]])
-	turn.append_array([[top, _v(-4, 0, 3)], [lerpf(top, tc, 0.42), _v(38 if crit else 29, -2, 3)], [tc - 0.03, _v(15, -3, 0)], [tc, _v(11, -3, 0)]])
+	way.append_array([[top, _v(-0.03, high, 0.17 + 0.05 * a)], [lerpf(top, tc, 0.45), _v(-0.04, lerpf(high, low, 0.36), 0.17 + 0.27 * a)], [tc, _v(-0.04, low, a)]])
+	turn.append_array([[top, _v(-4, 0, 3)], [lerpf(top, tc, 0.42), _v(29, -2, 3)], [tc - 0.03, _v(15, -3, 0)], [tc, _v(11, -3, 0)]])
 	_line(c, &"ride", way)
 	_line(c, &"ride_rot", turn)
 	c.at(&"push", 0.17)
-	if crit:
-		_strokes(c, [[0.15, 0.96], [0.33, 1.0 + DOWN], [0.50, 2.0], [0.70, 2.0 + DOWN], [top, 2.95]])
-		c.at(&"whirl", 0.54)
-	else:
-		_strokes(c, [[0.15, 0.96], [0.33, 1.0 + DOWN], [top, 1.92]])
+	_strokes(c, [[0.15, 0.96], [0.33, 1.0 + DOWN], [top, 1.92]])
 	c.key(0.15, {&"flap": 0.80}, DuelClip.SMOOTH)
 	c.key(0.36, {&"flap": 0.80}, DuelClip.LINEAR)
 	c.key(top - 0.10, {&"flap": 1.0}, DuelClip.LINEAR)
@@ -256,12 +467,9 @@ static func _dive(a: float, rise: float, crit: bool) -> DuelClip:
 	c.key(top + 0.08, _dive_wings(), DuelClip.SMOOTH)
 	c.key(tc - 0.02, _dive_wings(), DuelClip.LINEAR)
 	# The neck draws back like a spring and shoots out in the dive.
-	_line(c, &"neck", [[0.17, _v(-14, -2, 0)], [top - 0.14, _v(-10, 0, 0)], [top + 0.04, _v(16, 0, 0)], [tc - 0.05, _v(15, 8, 0)], [tc, _v(9, 12, 0)]])
-	_line(c, &"poll", [[0.17, _v(12, 0, 0)], [top - 0.14, _v(-6 if crit else 4, 0, 0)], [top + 0.04, _v(4, 0, 0)], [tc, _v(-4, 0, 0)]])
-	if crit:
-		_line(c, &"jaw", [[0.17, 2.0], [0.48, 4.0], [0.66, 30.0], [0.86, 26.0], [top + 0.04, 6.0], [tc, 25.0]])
-	else:
-		_line(c, &"jaw", [[0.17, 2.0], [0.40, 4.0], [tc - 0.12, 12.0], [tc, 25.0]])
+	_line(c, &"neck", [[0.17, _v(-14, -2, 0)], [top - 0.14, _v(-10, 0, 0)], [top + 0.04, _v(10, 8, 0)], [tc - 0.05, _v(-14, 34, 0)], [tc, _v(-20, 40, 0)]])
+	_line(c, &"poll", [[0.17, _v(12, 0, 0)], [top - 0.14, _v(4, 0, 0)], [top + 0.04, _v(4, 0, 0)], [tc, _v(10, -22, 0)]])
+	_line(c, &"jaw", [[0.17, 2.0], [0.40, 4.0], [tc - 0.12, 12.0], [tc, 25.0]])
 	_line(c, &"tail", [[0.17, _v(2, 0, 0)], [top - 0.14, _v(-8, 0, 0)], [top + 0.06, _v(-8, 0, 0)], [tc, _v(-4, 0, 0)]])
 	_line(c, &"tip", [[0.17, 40.0], [top - 0.10, 14.0], [tc, 10.0]])
 	_paws(c, 0.17, 0.02)
@@ -273,16 +481,13 @@ static func _dive(a: float, rise: float, crit: bool) -> DuelClip:
 	c.key(0.34, {&"hips": _v(0, 0.012, 0.0), &"hips_rot": _v(16, -4, 0), &"chest": _v(8, -8, 0), &"head": _v(2, 0, 0)}, DuelClip.SMOOTH)
 	c.key(0.20, {&"hand_r": _v(-0.64, -0.46, 0.62), &"weapon": _held(7.0)}, DuelClip.SMOOTH)
 	c.key(0.38, {&"hand_r": _v(-0.64, -0.32, 0.62), &"weapon": _aim(-0.28, 0.92, 0.22)}, DuelClip.SMOOTH)
-	if crit:
-		c.key(0.70, {&"hand_r": _v(-0.62, 0.44, 0.16), &"weapon": _aim(-0.10, 0.80, 0.60), &"chest": _v(2, -12, 0), &"head": _v(-4, 0, 0)}, DuelClip.SMOOTH)
-		c.key(0.88, {&"hand_r": _v(-0.62, 0.46, 0.10), &"weapon": _aim(-0.08, 0.70, 0.70)}, DuelClip.SMOOTH)
 	var slope: float = -0.16 + rise
 	c.key(top + 0.10, {&"weapon": _aim(0.02, slope - 0.06, 1.0), &"hand_r": _v(-0.46, -0.46, 0.10)}, DuelClip.SMOOTH)
 	c.key(top + 0.08, {&"hips": _v(0, 0.026, 0.03), &"hips_rot": _v(12, -2, 0), &"chest": _v(20, 4, 0), &"head": _v(-10, -4, 0), &"hand_l": _v(0.30, -0.40, 0.56)}, DuelClip.SMOOTH)
 	c.key(tc - 0.08, {&"weapon": _aim(0.16, slope, 1.0), &"hand_r": _v(-0.46, -0.48, -0.46), &"chest": _v(18, -2, 0), &"hips_rot": _v(14, 0, 0)}, DuelClip.SMOOTH)
 	c.key(tc, {&"weapon": _aim(0.21, slope, 1.0), &"hand_r": _v(-0.34, -0.42, 0.64), &"chest": _v(20, 20, 0), &"hips_rot": _v(16, 4, 0), &"head": _v(-14, -18, 0), &"hips": _v(0, 0.030, 0.045)}, DuelClip.IN_HARD)
 	c.at(&"swing", tc - 0.16).at(&"contact", tc)
-	_past(c, tc, a, crit)
+	_past(c, tc, a)
 	return c
 
 
@@ -292,7 +497,7 @@ static func _paws(c: DuelClip, t: float, up: float, ahead: float = 0.0) -> void:
 
 
 ## After the contact: the wings snap open, it is carried past the target on the near side, turns there and flies home.
-static func _past(c: DuelClip, tc: float, a: float, crit: bool) -> void:
+static func _past(c: DuelClip, tc: float, a: float) -> void:
 	var low: float = c.tracks[&"ride"].back()[1].y
 	var home: float = tc + 0.70 + 0.10 * a
 	var there: float = home + 0.30
@@ -302,10 +507,10 @@ static func _past(c: DuelClip, tc: float, a: float, crit: bool) -> void:
 	assert(absf(from - tc) < 0.001)
 	# Start back before the downstroke. At the near edge of the turn even a wing well in front of
 	# the other fighter can sweep across the face in the picture.
-	var back: float = 0.0 if crit else minf(0.90, a * 0.48)
+	var back: float = minf(0.90, a * 0.48)
 	_join(c, &"ride", tc, _v(-0.60, 0.3, 3.2), [
 		[tc + 0.12, _v(-0.32, 0.24 + low, a + 0.14)], [tc + 0.27, _v(-0.84, 0.62 + low, a + 0.06 - 0.36 * back)],
-		[tc + 0.42, _v(-1.02, 0.70 + low * 0.5, a - 0.12 - back)], [tc + 0.58, _v(-0.86, 0.58, a * 0.72 - 0.16 - 0.64 * back)],
+		[tc + 0.42, _v(-1.02, 0.70 + low * 0.5, a - 0.17 - back)], [tc + 0.58, _v(-0.86, 0.58, a * 0.72 - 0.16 - 0.64 * back)],
 		[home, _v(-0.16, HOVER + 0.10, 0.02)], [there, _v(0.0, HOVER, 0.0)],
 	])
 	_join(c, &"ride_rot", tc, _v(-60, -30, 0), [
@@ -355,6 +560,8 @@ static func _join(c: DuelClip, channel: StringName, t: float, speed: Variant, po
 		c.key(t + span * u, {channel: last * (2.0 * u3 - 3.0 * u2 + 1.0) + speed * (span * (u3 - 2.0 * u2 + u)) + points[0][1] * (3.0 * u2 - 2.0 * u3) + next * (span * (u3 - u2))}, DuelClip.LINEAR)
 	var rest: DuelClip = DuelClip.new()
 	_line_from(rest, channel, points, next)
+	# The last sample above already gave the first point of the rest.
+	(rest.tracks[channel] as Array).pop_front()
 	(c.tracks[channel] as Array).append_array(rest.tracks[channel])
 	c.length = maxf(c.length, rest.length)
 
@@ -379,6 +586,8 @@ static func _line_from(c: DuelClip, channel: StringName, points: Array, speed: V
 
 ## How far it moves to its left, away from who comes by on its right.
 const ASIDE: float = 0.19
+## Degrees the neck bends away for an animal of twice the size.
+const NECK_AWAY: float = 56.0
 
 const FLIGHT: Array[StringName] = [&"ride", &"ride_rot", &"loin", &"neck", &"poll", &"jaw", &"tail", &"tip", &"flap", &"beat", &"wing_arm", &"wing_fore", &"wing_hand", &"fan", &"hoof_hl", &"hoof_hr"]
 const RIDER: Array[StringName] = [&"hips", &"hips_rot", &"chest", &"head", &"hand_r", &"hand_l", &"weapon", &"shield"]
@@ -396,14 +605,16 @@ static func _recover(c: DuelClip, t: float, end: float, beat: float, hard: float
 
 
 ## The lance is stopped: wings open against the air, it is thrown up and back and flies home backwards, eyes on the opponent.
-static func rebound(_style: String, a: float) -> DuelClip:
+static func rebound(_style: String, a: float, strike: DuelWingPose = null) -> DuelClip:
 	var c: DuelClip = DuelClip.new()
 	c.face(&"effort").face(&"normal", 0.34)
 	var low: float = lerpf(-0.02, 0.12, smoothstep(1.7, 2.3, a))
 	var home: float = 0.62 + 0.10 * a
-	c.key(0.0, {&"ride": &"stay", &"ride_rot": &"stay"}, DuelClip.HOLD)
-	_line(c, &"ride", [[0.0, _v(-0.04, low, a)], [0.10, _v(-0.07, low + 0.07, a - 0.02)], [0.28, _v(-0.09, HOVER + 0.24, a - 0.30)], [lerpf(0.28, home, 0.5), _v(-0.05, HOVER + 0.26, a * 0.42 - 0.10)], [home, _v(0.0, HOVER + 0.03, -0.03)]])
-	_line(c, &"ride_rot", [[0.0, _v(11, -3, 0)], [0.13, _v(-26, 0, -4)], [0.30, _v(-32, 6, 3)], [home, _v(-14, YAW, 0)]])
+	# Start where the shield stopped the point, even on a high or banked pass.
+	var start: Vector3 = strike.ride if strike != null else _v(-0.04, low, a)
+	var angle: Vector3 = strike.ride_rot if strike != null else _v(11, -3, 0)
+	_line(c, &"ride", [[0.0, start], [0.10, _v(-0.07, start.y + 0.07, a - 0.02)], [0.28, _v(-0.09, HOVER + 0.24, a - 0.30)], [lerpf(0.28, home, 0.5), _v(-0.05, HOVER + 0.26, a * 0.42 - 0.10)], [home, _v(0.0, HOVER + 0.03, -0.03)]])
+	_line(c, &"ride_rot", [[0.0, angle], [0.13, _v(-26, 0, -4)], [0.30, _v(-32, 6, 3)], [home, _v(-14, YAW, 0)]])
 	c.key(0.16, _open_wings(), DuelClip.OUT)
 	c.key(0.10, {&"neck": _v(-16, 6, 0), &"poll": _v(-10, 0, 0), &"jaw": 24.0}, DuelClip.OUT)
 	c.key(0.36, {&"neck": _v(4, 0, 0), &"poll": _v(8, 0, 0), &"jaw": 6.0}, DuelClip.SMOOTH)
@@ -608,8 +819,29 @@ static func victory(_style: String) -> DuelClip:
 	return c
 
 
+## A horse cutting over its own neck passes on the near side. Keep the wyvern off
+## that line through the turn, then let it settle over the landing marks.
+static func clear_pass(c: DuelClip, size: float) -> void:
+	if c.moments.has(&"fall"):
+		# Pull the elbow back as the other horse passes beneath the falling lance.
+		c.tracks[&"hand_r"][0][1].z -= 0.35
+		for key: Array in c.tracks[&"weapon"]:
+			if key[0] <= 0.30:
+				key[1] = Quaternion(Vector3.UP, 0.30) * key[1]
+	for k: Array in c.tracks[&"ride"]:
+		if k[1] is Vector3:
+			k[1].x += (0.12 + 0.20 * (size - 1.0)) * (1.0 - smoothstep(0.34, 0.70, k[0]))
+
+
 ## The same with the other side of the animal: mirrored about the line it stands on in guard. Its head goes down under the level
 ## cut of a rider with a sword. `until`: later keys stay as they are.
+## The long neck of a big one bends away from who comes by, `side` 1 to its left, and `down` degrees under a head as long as its own.
+static func bend_away(c: DuelClip, size: float, side: float, down: float = 0.0) -> void:
+	for k: Array in c.tracks.get(&"neck", []):
+		if k[1] is Vector3:
+			k[1] += _v(down, side * NECK_AWAY, 0.0) * (size - 1.0) * (1.0 - smoothstep(0.40, 0.75, float(k[0])))
+
+
 static func other_side(c: DuelClip, until: float = INF) -> void:
 	var across: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(YAW))
 	# The lance is aimed on the stage: it turns by as much as the animal under it.
@@ -629,3 +861,26 @@ static func other_side(c: DuelClip, until: float = INF) -> void:
 				k[1] = v.bounce(across)
 			else:
 				k[1] = _v(v.x + (36.0 if channel == &"neck" else 0.0), (2.0 * YAW if channel == &"ride_rot" else 0.0) - v.y, -v.z)
+
+
+## Air rolls out along the ground and lifts both capes. The same clock as the
+## wings keeps it still in hit-stop and lets it die away before the next blow.
+static func downwash(plan: DuelExchange) -> void:
+	var t: float = plan.time()
+	var lift: float = smoothstep(0.14, 0.32, t) * (1.0 - smoothstep(0.32, 0.64, t))
+	var gust: float = t - plan.attack.time_of(&"buffet")
+	var force: float = smoothstep(-0.24, -0.085, gust) * (1.0 - smoothstep(0.0, 0.32, gust))
+	plan.attacker.rig.updraft = maxf(lift, force * 0.7)
+	plan.target.rig.updraft = force * 1.8
+	var rush: float = smoothstep(-0.41, -0.19, gust) * (1.0 - smoothstep(-0.06, 0.08, gust))
+	plan.attacker.rig.wing_wind = rush * 96.0
+	# Once launched backwards, the falling fighter outruns the gust.
+	var trail: float = smoothstep(-0.083, -0.025, gust) * (1.0 - smoothstep(0.16, 0.23, gust)) if plan.lethal else 0.0
+	plan.target.rig.wing_wind = force * 85.0 - trail * 350.0
+
+
+## A shallow line of grit under the belly, before the wings open.
+static func wake(fx: DuelFx, actor: DuelActor, ground: Color) -> void:
+	var at: Vector3 = actor.bone("hips") * Vector3(1, 0, 1)
+	for i: int in range(-2, 7):
+		fx.dust(at + actor.facing() * i * 0.15, actor.facing() * i * 0.56, 6, 0.043, ground.darkened(0.40))

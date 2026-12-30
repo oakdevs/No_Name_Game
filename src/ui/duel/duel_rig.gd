@@ -26,6 +26,7 @@ const CLOTH_ROOM: float = 0.06
 const FULL_DRAW: float = 0.33
 ## Where an arrow lies on the bow: beside the grip on the near side, above the fist.
 const ARROW_REST: Vector3 = Vector3(-0.018, 0.05, 0.0)
+const WIDER: Vector3 = Vector3(0.42, 0.48, 0.0)
 const OUTLINE: Array[String] = ["weapon", "weapon_l", "shield", "head", "chest", "hand_l", "hand_r", "foot_l", "foot_r", "mount"]
 ## How far a head on the ground can be pushed towards the chest, in radians.
 const MAX_NOD: float = 0.6
@@ -80,9 +81,12 @@ var materials: Array[StandardMaterial3D] = []
 var mount: DuelMount = null
 ## 0 to 1: how much a draught from the ground lifts hair and cloth.
 var updraft: float = 0.0
+## Air pushed back along the cape by a braking wyvern.
+var wing_wind: float = 0.0
 
 var _skel: Skeleton3D = null
 var _mesh: MeshInstance3D = null
+var _thrown_mesh: ArrayMesh
 var _id: Dictionary = {}
 var _rest: Array[Transform3D] = []
 var _parent: PackedInt32Array = PackedInt32Array()
@@ -271,6 +275,18 @@ func _measure(key: String) -> void:
 
 ## The weapon alone, as it is held: +Y to the tip, +Z to the edge, the origin at its lower end.
 func weapon_model() -> MeshInstance3D:
+	prepare_throw()
+	var shown: MeshInstance3D = MeshInstance3D.new()
+	shown.mesh = _thrown_mesh
+	shown.layers = 1 | DuelStage.FIGURE_LAYER
+	return shown
+
+
+## Extract the weapon once while the curtain is down. Each throw uses its own
+## transform but shares the same surfaces and the fighter's materials.
+func prepare_throw() -> void:
+	if _thrown_mesh != null:
+		return
 	var wi: int = _id["weapon"]
 	var home: Transform3D = Transform3D(Basis.IDENTITY, Vector3.UP * butt) * _rest[wi].affine_inverse()
 	var out: ArrayMesh = ArrayMesh.new()
@@ -328,10 +344,7 @@ func weapon_model() -> MeshInstance3D:
 			part[Mesh.ARRAY_TEX_UV] = uvs
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part)
 		out.surface_set_material(out.get_surface_count() - 1, _mesh.get_active_material(s))
-	var shown: MeshInstance3D = MeshInstance3D.new()
-	shown.mesh = out
-	shown.layers = 1 | DuelStage.FIGURE_LAYER
-	return shown
+	_thrown_mesh = out
 
 
 ## Solid outlines, cloth widths and groups of vertices with the same skin weights.
@@ -660,6 +673,9 @@ func _solve_arms(p: DuelPose, chest: int, chest_b: Basis) -> void:
 	var w: String = weapon_side
 	var o: String = "l" if w == "r" else "r"
 	var hand: Vector3 = p.hand_r if w == "r" else p.hand_l
+	if mount != null and mount.size > 1.0:
+		# On a broader animal the weapon is carried further out and higher.
+		hand += WIDER * Vector3(-1.0 if w == "r" else 1.0, 1.0, 1.0) * (mount.size - 1.0)
 	var held: Quaternion = p.weapon
 	_solve_arm(w, hand, chest, chest_b, Vector3.INF, held, true)
 	weapon_grounded = false
@@ -723,8 +739,9 @@ func _solve_arms(p: DuelPose, chest: int, chest_b: Basis) -> void:
 				_solve_arm(w, hand, chest, chest_b, pinned, held, true, 0.0 if pinned == Vector3.INF else 1.0)
 				_place_weapon(held, slide)
 		var lift: float = 0.0
-		for _pass: int in range(3):
-			var under: float = _under(wi, _xf[wi])
+		for _pass: int in range(6):
+			# Let the edge catch before the wrist rolls over. Leave a sliver of light above the paving.
+			var under: float = _depth(wi, _xf[wi]) + 0.009 * _limp
 			if under < 0.0005:
 				break
 			weapon_grounded = true
@@ -1132,7 +1149,8 @@ func _build_chains() -> void:
 			c.tilt = 0.18
 			c.radius = CLOTH_ROOM
 			c.carry = 0.55
-			c.swing = 0.95
+			# The shorter the drop, the less room the hem has to flare above the belt.
+			c.swing = 0.68 if size < 0.8 else 0.95
 			c.is_cape = true
 		elif tag.contains("hair"):
 			c.stiffness = 95.0
@@ -1357,6 +1375,12 @@ func _swing_chain(c: _Chain, dt: float) -> void:
 		# The free end answers a little later, which makes the cloth roll instead of turning like a board.
 		var hold: float = c.stiffness * lerpf(1.25, 0.8, float(i) / float(n - 1))
 		var pull: Vector3 = (c.points[0] + hang - here) * hold + (Vector3.DOWN * c.weight + UPDRAFT * updraft) * float(i) / float(n)
+		if c.is_cape and wing_wind != 0.0:
+			pull.z -= wing_wind * float(i) / float(n)
+			# The launched body outruns the hem. Keep it trailing below the back.
+			if wing_wind < 0.0:
+				var trail: Vector3 = Vector3(0, -0.42, 1).normalized() * hang.length()
+				pull += (c.points[0] + trail - here) * minf(-wing_wind, 240.0) * lying
 		c.last[i] = here
 		c.points[i] = here + vel.limit_length(0.04) + pull * dt * dt
 		var out: Vector3 = c.points[i] - c.points[0]

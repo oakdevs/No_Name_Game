@@ -18,6 +18,11 @@ static func duel(key: String) -> float:
 	return _of("duel", key)
 
 
+## How big the animal beast_<beast>.glb is against its model; see DuelMount.
+static func beast(key: String) -> float:
+	return _of("beast", key)
+
+
 static func _of(where: String, key: String) -> float:
 	if _tables.is_empty():
 		_tables = JSON.parse_string(FileAccess.get_file_as_string(PATH))

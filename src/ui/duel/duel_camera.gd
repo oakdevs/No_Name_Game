@@ -26,6 +26,14 @@ var _eye_vel: Vector3 = Vector3.ZERO
 ## Room the shot's points leave: see _widen.
 var _room: PackedFloat32Array = PackedFloat32Array()
 var _tightness: float = 9.0
+# Critical show: reserve the strip only in the live fit. Never accumulate it in the next shot.
+var strip: float = 0.0
+var punch: Vector2 = Vector2.ZERO
+var punch_limit: float = 0.0
+## Share of the way to the closest live fit to travel this frame, and the wound to aim at.
+var rush: float = 0.0
+var aim: Vector3 = Vector3.ZERO
+var _kicked_eye: Vector3 = Vector3.ZERO
 var _shake: float = 0.0
 var _shake_time: float = 0.0
 var _clock: float = 0.0
@@ -59,6 +67,26 @@ func include(points: PackedVector3Array) -> void:
 	_widen(_room, points, _shot, BORDER)
 
 
+## Critical show: lose the velocity of the approach at contact. Let the live fit
+## follow the recoil before the spring carries the frame back to the wide shot.
+func settle(live: PackedVector3Array) -> void:
+	_eye_vel = Vector3.ZERO
+	_vel.clear()
+	var shot: Dictionary = _now.duplicate()
+	var distance: float = _eye.z / maxf(0.5, basis.z.z)
+	shot["distance"] = distance
+	shot["target"] = _eye - basis.z * distance + Vector3.UP * 0.028 * distance
+	glide_to(shot, live, 3.8)
+
+
+## Losing a cut or skipping a blow must also release the displaced camera.
+func rest() -> void:
+	_shake = 0.0
+	punch_limit = 0.0
+	_kicked_eye = Vector3.ZERO
+	_place()
+
+
 func shake(amount: float) -> void:
 	_shake = maxf(_shake, amount)
 	_shake_time = 0.0
@@ -84,7 +112,26 @@ func advance(delta: float, live: PackedVector3Array = PackedVector3Array()) -> v
 	if not live.is_empty():
 		var room: PackedFloat32Array = _empty_room()
 		_widen(room, live, _now, LAST_BORDER)
+		if rush > 0.0:
+			# The weapons may move a long way across the stage during a wind-up. From the
+			# last step on, fit their present reach alone, keeping the wound near centre.
+			var close: Vector3 = _step_back(aim + _axes(_now).z * 1.5, room, _now, LAST_BORDER)
+			_eye = _eye.lerp(close, rush)
+			_eye_vel *= 1.0 - rush
 		_eye = _step_back(_eye, room, _now, LAST_BORDER)
+		if punch != Vector2.ZERO:
+			# Allow the kick to take a small step back too. The frame stays locked to
+			# the held pose, with only this one displacement winding down to zero.
+			var axes: Basis = _axes(_now)
+			var shift: Vector3 = axes.x * punch.x + axes.y * punch.y + axes.z * punch.length() * 1.6
+			_kicked_eye = _step_back(_eye + shift, room, _now, LAST_BORDER)
+			# A thrust must stay pinned to the armour even when the rider fills the shot.
+			if punch_limit > 0.0:
+				var held: Vector2 = picture_from({"shot": _now, "eye": _eye}, aim)
+				var kicked: Vector2 = picture_from({"shot": _now, "eye": _kicked_eye}, aim)
+				var travel: float = held.distance_to(kicked)
+				if travel > punch_limit:
+					_kicked_eye = _eye.lerp(_kicked_eye, punch_limit / travel)
 	_shake_time += delta
 	_shake = _shake * exp(-9.0 * delta)
 	_place()
@@ -93,12 +140,14 @@ func advance(delta: float, live: PackedVector3Array = PackedVector3Array()) -> v
 ## Where a point is in the picture: 0,0 is the top left corner and 1,1 the bottom right one.
 ## `settled`: when the camera has come to the end of its present way.
 func picture_position(point: Vector3, settled: bool = false) -> Vector2:
-	return picture_from(view(settled), point)
+	if settled:
+		return picture_from(view(true), point)
+	return picture_from({"shot": _now, "eye": _kicked_eye if punch != Vector2.ZERO else _eye}, point)
 
 
 ## The view of this moment, or the one at the end of the present way.
 func view(settled: bool = false) -> Dictionary:
-	return {"shot": _shot, "eye": _fitted_eye()} if settled else {"shot": _now.duplicate(), "eye": _eye}
+	return {"shot": _shot, "eye": _fitted_eye()} if settled else {"shot": _now.duplicate(), "eye": _kicked_eye if punch != Vector2.ZERO else _eye}
 
 
 ## Everything that moves the camera, to try out what is coming and then go back with recall().
@@ -173,7 +222,7 @@ func _slopes(shot: Dictionary) -> Vector2:
 ## Slopes of the usable part: sideways, above and below the middle.
 func _usable(shot: Dictionary, border: float) -> Vector3:
 	var slope: Vector2 = _slopes(shot)
-	return Vector3(slope.x * (1.0 - 2.0 * border), slope.y * (1.0 - 2.0 * border), slope.y * (2.0 * (floor_line - CARD_GAP * (border / BORDER)) - 1.0))
+	return Vector3(slope.x * (1.0 - 2.0 * border), slope.y * (1.0 - 2.0 * (maxf(strip, border) if border == LAST_BORDER else border)), slope.y * (2.0 * (floor_line - CARD_GAP * (border / BORDER)) - 1.0))
 
 
 static func _empty_room() -> PackedFloat32Array:
@@ -225,7 +274,15 @@ func _place() -> void:
 	position = _eye + Vector3(sin(_clock * 0.7), sin(_clock * 0.9 + 1.0), 0.0) * 0.006
 	position.y = maxf(position.y, 0.12)
 	fov = float(_now["fov"])
-	if _shake > 0.0005:
+	# Critical show: one impulse in camera space, independent of the cards.
+	if DuelCritShow.calm:
+		h_offset = 0.0
+		v_offset = 0.0
+	elif punch != Vector2.ZERO:
+		position = _kicked_eye
+		h_offset = 0.0
+		v_offset = 0.0
+	elif _shake > 0.0005:
 		h_offset = sin(_shake_time * 62.0) * _shake * 0.6
 		v_offset = cos(_shake_time * 71.0) * _shake
 	else:

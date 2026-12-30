@@ -167,16 +167,31 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 		attacker.restore()
 		target.restore()
 		return
+	# A pole critical breaks the guard at contact. Fit against that guard and the actual recoil.
+	var pole_hit: bool = crit and outcome == "hit" and DuelStyles.is_pole(attacker.style) and not DuelStyles.is_mounted(attacker.style)
+	# Horse critical: a parry or evasion needs the shorter stride and the old rebound phase.
+	var horse: bool = crit and attacker.style in [DuelStyles.RIDER, DuelStyles.RIDER_SWORD]
+	var other: bool = attacker.other_way
+	if horse:
+		attacker.other_way = outcome != "hit"
 	if outcome == "block":
 		_fit_block()
 	else:
-		brace = _giving_way(DuelClips.caught(target.style))
+		brace = _giving_way(DuelClips.caught(target.style, crit and attacker.style in [DuelClips.SWORD, DuelClips.AXE, DuelClips.GREATAXE], crit and attacker.rig.key == "oswin" and outcome == "hit"))
+		if pole_hit and not climbs:
+			DuelPoleClips.brace_for_point(brace, target.style)
+		# Horse critical: close the guard before fitting to the rider.
+		if horse and outcome == "hit" and target.style in [DuelStyles.RIDER, DuelStyles.RIDER_SWORD]:
+			brace = DuelMountClips.braced(attacker.style == DuelStyles.RIDER_SWORD and target.style == DuelStyles.RIDER_SWORD)
 		_fit_attack(_body_front(), ["head", "chest", "hips"], _leeway())
 	contact = attack.time_of(&"contact")
 	_attacker_line.add(0.0, attack)
 	match outcome:
 		"block":
-			rebound = attacker.rebound(attack)
+			if crit and attacker.style == DuelStyles.WYVERN:
+				rebound = DuelWingClips.rebound(attacker.style, attack.approach, _attacker_line.pose_at(contact) as DuelWingPose)
+			else:
+				rebound = attacker.rebound(attack)
 			_attacker_line.add(contact, rebound)
 			brace_at = contact - DuelClips.BLOCK_LEAD
 		"miss":
@@ -185,31 +200,59 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 			if crit and (DuelStyles.is_pole(attacker.style) or DuelStyles.is_pole(target.style)):
 				# A long weapon is slow to go: whoever got out of its way comes back when it does.
 				brace.pause(DuelClips.DODGED, attack.time_of(&"free") - contact - DODGED_LONG_ENOUGH)
+			elif attack.impact in [&"pierce", &"rise"] and not DuelStyles.is_mounted(target.style):
+				# The sword stays out through the finish. Wait for the rear boot to catch before stepping back in.
+				brace.pause(DuelClips.DODGED, 0.21)
 			elif DuelStyles.is_pole(target.style) and not DuelStyles.is_pole(attacker.style) and not DuelStyles.is_mounted(target.style):
 				brace.pause(DuelClips.DODGED, WAIT_WITH_THE_SHAFT)
 		_:
 			brace_at = contact - DuelClips.caught_lead(target.style)
 			if lethal:
-				reaction = DuelClips.death(crit, target.style)
+				reaction = DuelClips.death(crit, target.style, attack.impact)
 				if attacker.style == DuelStyles.RIDER_SWORD and target.style == DuelStyles.WYVERN:
-					DuelWingClips.other_side(reaction, FLOWN_BY)
+					if crit and outcome == "hit":
+						DuelWingClips.clear_pass(reaction, target.rig.mount.size)
+					else:
+						DuelWingClips.other_side(reaction, FLOWN_BY)
 				elif attacker.style == DuelStyles.RIDER_SWORD and DuelStyles.is_mounted(target.style):
 					DuelMountClips.duck(reaction, GONE_BY)
+				_bend_neck(reaction)
 			else:
-				reaction = _giving_way(DuelClips.heavy_hit(target.style) if crit else DuelClips.flinch(target.style))
+				reaction = _giving_way(DuelClips.heavy_hit(target.style, attack.impact) if crit else DuelClips.flinch(target.style))
 	if DuelStyles.is_pole(target.style) and not DuelStyles.is_pole(attacker.style) and not lethal and not DuelStyles.is_mounted(target.style):
 		# A long weapon would sweep whoever stands close: it comes back when the other one is away.
 		if outcome == "block":
 			brace.pause(DuelClips.BLOCK_LEAD + BEFORE_THE_SHAFT, WAIT_WITH_THE_SHAFT)
-		elif reaction != null:
-			reaction.pause(LANDED if crit else BEFORE_THE_SHAFT, WAIT_WITH_THE_SHAFT)
+		elif reaction != null and attack.impact not in [&"pierce", &"chop"]:
+			# On an uppercut the raised sword stays in the path of the returning shaft a little longer.
+			reaction.pause(LANDED if crit else BEFORE_THE_SHAFT, WAIT_WITH_THE_SHAFT + (0.08 if attack.impact == &"rise" else 0.0))
 	if target.beast != null and target.style in [DuelClips.AXE, DuelClips.GREATAXE] and outcome == "hit" and not crit:
 		DuelBeastClips.clear_axe(reaction, lethal)
+	if pole_hit and not climbs:
+		DuelPoleClips.drive_back(reaction, lethal, attack.moments.has(&"pin"), target.style)
+	# Horse critical: the force that clears the saddle comes from the attacking weapon.
+	if horse and reaction != null and target.style in [DuelStyles.RIDER, DuelStyles.RIDER_SWORD]:
+		reaction = DuelMountClips.struck(attacker.style == DuelStyles.RIDER_SWORD, lethal, attack.moments.has(&"plunge"))
+	if crit and attacker.style == DuelStyles.WYVERN and reaction != null:
+		DuelWingClips.struck(reaction, target.style, lethal, attacker.rig.key != "vexis") # Wyvern impact.
 	_target_line.add(brace_at, brace)
 	_target_line.add(contact, reaction)
 	if outcome == "hit":
 		_follow_the_recoil()
 		_turn_in()
+		attack.keep_ground = lethal and attack.moments.has(&"withdraw") and attacker.beside == 0.0
+		# Pole finish belongs to the last fit, after following the recoil.
+		if pole_hit:
+			if climbs:
+				DuelPoleClips.clear_saddle(attack)
+			if lethal:
+				DuelPoleClips.finish(attack, attacker.style)
+		# Horse critical: change the recovery only once the strike fits.
+		if horse and lethal:
+			DuelMountClips.finish(attack)
+		if crit and lethal and attacker.style == DuelStyles.WYVERN:
+			DuelWingClips.finish(attack)
+	attacker.other_way = other
 	attacker.restore()
 	target.restore()
 
@@ -217,11 +260,23 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 ## A horse steps out of the way of another one: a rider with a sword comes by on the far side, all others on the near one.
 func _giving_way(clip: DuelClip) -> DuelClip:
 	if attacker.style == DuelStyles.RIDER_SWORD and target.style == DuelStyles.WYVERN:
-		DuelWingClips.other_side(clip)
+		if crit and outcome == "hit":
+			DuelWingClips.clear_pass(clip, target.rig.mount.size)
+		else:
+			DuelWingClips.other_side(clip)
 	elif attacker.style == DuelStyles.RIDER_SWORD and DuelStyles.is_mounted(target.style):
 		DuelMountClips.other_side(clip)
 		DuelMountClips.duck(clip)
+	_bend_neck(clip)
 	return clip
+
+
+func _bend_neck(clip: DuelClip) -> void:
+	if target.style == DuelStyles.WYVERN and DuelStyles.is_mounted(attacker.style):
+		if attacker.style == DuelStyles.RIDER_SWORD and not (crit and outcome == "hit"):
+			DuelWingClips.bend_away(clip, target.rig.mount.size, -1.7, 40.0)
+		else:
+			DuelWingClips.bend_away(clip, target.rig.mount.size, 1.0, 60.0 if crit and attacker.style == DuelStyles.WYVERN else 0.0)
 
 
 ## A shot: nobody comes closer. The arrow is aimed at the body, the shield or the weapon that will be there when it
@@ -253,10 +308,16 @@ func _plan_shot() -> void:
 		_:
 			brace = DuelClips.caught(target.style)
 			lead = DuelClips.caught_lead(target.style)
+			# Physical criticals meet the guard. Only a rider has to make room before contact.
+			if crit and spell.is_empty():
+				brace = DuelArrow.brace_for(target, lead)
 			stop = _body_front()
 			if attacker.throws and target.rig.mount != null and target.style != DuelStyles.WYVERN:
 				# Past the neck of the horse, on the side of the arm that threw.
-				stop = _on_the_surface(stop + Vector3(0.0, 0.0, BESIDE_THE_NECK))
+				stop = _on_the_surface(stop + Vector3(0.0, 0.07 * target.rig.height if crit else 0.0, BESIDE_THE_NECK))
+			elif crit and spell.is_empty():
+				var rim: bool = target.rig.has_shield and target.style == DuelStyles.SWORD
+				stop = _on_the_surface(stop + (Vector3(0, 0.075, 0.115) * target.rig.size if rim else Vector3(0, 0.025, 0)))
 	var near: bool = absf(attacker.position.x - target.position.x) < 2.0
 	var time: float = maxf(absf(stop.x - attacker.position.x) - 0.6, 0.2) / speed()
 	var deep: float = DEEP if outcome == "hit" else (DEEP * 0.4 if outcome == "block" and target.rig.has_shield else 0.0)
@@ -267,7 +328,11 @@ func _plan_shot() -> void:
 	if not _flies():
 		time = _plan_detour(stop)
 	for _pass: int in range(5 if _flies() else 0):
-		attack = DuelClips.throw(attacker.style, crit, time, aim) if attacker.throws else DuelClips.shot(attacker.style, crit, time, aim, attacker.other_way, near)
+		# Physical criticals need the same fighter and ending on every fitting pass.
+		if crit and spell.is_empty():
+			attack = DuelArrow.critical(attacker, time, aim, near, lethal)
+		else:
+			attack = DuelClips.throw(attacker.style, crit, time, aim) if attacker.throws else DuelClips.shot(attacker.style, crit, time, aim, attacker.other_way, near, lethal, attacker.spell, attacker.rig.key)
 		release = attack.time_of(&"release")
 		attacker.solve_clip(attack, release)
 		var arrow: Transform3D = attacker.arrow_at(attacker.probed_pose()) if spell.is_empty() else Transform3D(Basis.IDENTITY, attacker.focus())
@@ -284,22 +349,29 @@ func _plan_shot() -> void:
 		aim += off
 	if not _flies():
 		aim = Vector2(0.0, 0.42 if spell["path"] == DuelSpells.SKY else -0.30)
-		attack = DuelClips.shot(attacker.style, crit, time, aim, attacker.other_way, near)
+		attack = DuelClips.shot(attacker.style, crit, time, aim, attacker.other_way, near, lethal, attacker.spell, attacker.rig.key)
 		release = attack.time_of(&"release")
 	contact = attack.time_of(&"contact")
 	_attacker_line.add(0.0, attack)
 	brace_at = maxf(contact - lead, 0.0)
-	if lethal and attacker.style == DuelStyles.SHORTBOW:
+	if lethal and attacker.style == DuelStyles.SHORTBOW and attack.moments.has(&"take"):
 		DuelBowClips.last_shot(attack)
 	if outcome == "hit":
 		reaction = DuelClips.death(crit, target.style) if lethal else (DuelClips.heavy_hit(target.style) if crit else DuelClips.flinch(target.style))
+		if crit and not spell.is_empty(): # Caster recoil.
+			DuelMagicClips.impact(reaction, attacker.spell, target.style, lethal)
 		if DuelStyles.is_pole(target.style) and not DuelStyles.is_mounted(target.style) and not lethal:
 			DuelPoleClips.from_afar(brace, reaction)
+		# The shaft drives a light body back, a heavy one takes the load on a knee.
+		if crit and spell.is_empty():
+			DuelArrow.receive(self)
 	_target_line.add(brace_at, brace)
 	_target_line.add(contact, reaction)
 	if outcome == "hit" and not spell.is_empty():
 		# It bursts on the body as the held picture shows it, already giving way.
 		solve(contact + HELD)
+		if crit and attacker.spell == DuelSpells.MIASMA: # Catch the rising mist at the belt.
+			struck = target.bone("hips") - attacker.facing() * target.rig.height * 0.18
 		struck = _on_the_surface(struck)
 		if spell["path"] != DuelSpells.GROUND:
 			flight[1].origin = struck
@@ -388,6 +460,8 @@ func arrow_at(time: float) -> Transform3D:
 		# Out of the hand it swings into the line of its flight.
 		var lies: Quaternion = _held.get_rotation_quaternion().slerp(flight[0].basis.get_rotation_quaternion(), clampf(way * 4.0, 0.0, 1.0))
 		return Transform3D(Basis(lies), flight[0].origin.lerp(flight[1].origin, way))
+	if crit and not spell.is_empty(): # Caster timing, also sampled by the camera.
+		return DuelMagicClips.travel(attacker.spell, flight[0], flight[1], way, struck, outcome == "hit")
 	return Transform3D(flight[0].basis, flight[0].origin.lerp(flight[1].origin, way))
 
 
@@ -609,6 +683,8 @@ func _leeway() -> float:
 	if attacker.beast != null and outcome == "hit" and not DuelStyles.is_mounted(target.style):
 		# The axe stays at shoulder height, clear of the animal.
 		return 0.0
+	if crit and outcome == "hit" and not DuelStyles.is_mounted(target.style) and (attacker.rig.key == "oswin" or DuelClips.greatsword(attacker.rig.key) or DuelClips.leads_with_point(attacker.rig.key)):
+		return 0.035 * target.rig.height
 	return (LEEWAY_MOUNTED if DuelStyles.is_mounted(target.style) and (outcome == "hit" or DuelStyles.is_mounted(attacker.style)) else LEEWAY) * target.rig.height
 
 
@@ -621,7 +697,18 @@ func _body_front() -> Vector3:
 		front = minf(front, q.x * forward)
 	# From saddle to saddle the sword goes for the shoulder, or the neck of the horse would hide it.
 	var up: float = 0.24 if attacker.style == DuelStyles.RIDER_SWORD and DuelStyles.is_mounted(target.style) else 0.10
-	return Vector3((front + DEPTH) * forward, target.bone("chest").y + up * target.rig.height, 0.0)
+	var depth: float = DEPTH
+	var near_side: float = 0.0
+	if crit and outcome == "hit" and not DuelStyles.is_mounted(target.style):
+		if attacker.rig.key == "oswin":
+			up = 0.065
+			near_side = 0.065
+			depth = 0.035
+		elif DuelClips.leads_with_point(attacker.rig.key):
+			up = -0.015
+		elif DuelClips.greatsword(attacker.rig.key):
+			depth = 0.065
+	return Vector3((front + depth) * forward, target.bone("chest").y + up * target.rig.height, near_side)
 
 
 ## The compass direction a blow is watched from, in degrees: more from behind the one who strikes.
@@ -673,6 +760,23 @@ func solve(time: float) -> void:
 	target.solve_pose(_target_line.pose_at(time))
 
 
+## The camera travels with the last step. A projectile takes the picture with it at release instead.
+func rush_at() -> float:
+	return attack.time_of(&"push", maxf(0.0, contact - 0.26))
+
+
+## During the return add one prepared outline at a time. Live fitting takes
+## care of any gaps when animation speed skips over a sample.
+func recovery() -> PackedVector3Array:
+	if _seen > time() + 0.30:
+		return PackedVector3Array()
+	var known: Array = _foreseen.get(_key(_seen), [])
+	_seen += SAMPLE
+	if known.is_empty():
+		return PackedVector3Array()
+	return (known[0] as PackedVector3Array) + (known[1] as PackedVector3Array)
+
+
 ## Outlines of both fighters at every moment up to `until` that has not been asked for yet.
 func coming(until: float) -> PackedVector3Array:
 	var out: PackedVector3Array = PackedVector3Array()
@@ -722,7 +826,10 @@ func expect(times: PackedFloat64Array) -> void:
 
 func prepare() -> void:
 	var frames: float = maxf((contact - time()) * 60.0 - 1.0, 1.0)
-	for _i: int in range(maxi(ceili(float(_expected.size()) / frames), 1)):
+	# The critical stamp is fitted live. Do not catch up a whole batch of
+	# optional camera samples in the last frame of a double-speed throw.
+	var count: int = 1 if crit and outcome == "hit" else maxi(ceili(float(_expected.size()) / frames), 1)
+	for _i: int in range(count):
 		if _expected.is_empty():
 			break
 		foresee(_expected[-1])
@@ -746,7 +853,9 @@ func _key(time: float) -> int:
 ## `known`: from foresee(), instead of the last solved poses.
 func in_view(time: float, known: Array = []) -> PackedVector3Array:
 	var out: PackedVector3Array = PackedVector3Array()
-	if not shot or wide or time <= release:
+	# At staff range keep the casting pose in the fit through the collapse.
+	var close_cast: bool = crit and attacker.spell == DuelSpells.DARK and absf(attacker.position.x - target.position.x) < 2.8
+	if not shot or wide or time <= release or close_cast:
 		out.append_array(attacker.outline(DuelRig.OUTLINE) if known.is_empty() else known[0])
 	if not spell.is_empty() and time <= release:
 		# The light above the hand too, however high it is held.

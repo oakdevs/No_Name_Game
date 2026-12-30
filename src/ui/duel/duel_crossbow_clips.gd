@@ -239,28 +239,25 @@ static func _home(c: DuelClip, t: float) -> DuelClip:
 	return c.key(t, reset)
 
 
-static func shot(crit: bool, flight: float, aim: Vector2, other: bool, near: bool) -> DuelClip:
+static func shot(crit: bool, flight: float, aim: Vector2, other: bool, near: bool, lethal: bool = false) -> DuelClip:
 	var c: DuelClip = DuelClip.new()
-	var t: float = 1.065 if crit else (0.43 if other else 0.87)
+	var t: float = 0.69 if crit else (0.43 if other else 0.87)
 	var line: Vector3 = Vector3(aim.x, aim.y, 1).normalized()
 	var sight: Quaternion = DuelPose.aim(line, Vector3.DOWN) * Quaternion(Vector3.UP, deg_to_rad(-38 if other and not crit else -4))
 	var grip: Vector3 = Vector3(-0.214, 0.297, 0.106)
 	c.at(&"gather", 0).at(&"release", t).at(&"contact", t + flight)
 	if crit:
-		# Port arms. Lift the whole rig overhead, stamp and drop behind it.
-		var stride: float = 0.135 if near else 0.155
-		c.face(&"effort").face(&"sight", 0.86)
-		c.key(0.14, {&"hips": Vector3(-0.012, -0.09, -0.035), &"chest": Vector3(15, -14, -2), &"head": Vector3(8, 9, 4)})
-		c.key(0.18, {&"hand_r": Vector3(-0.182, 0.061, 0.13), &"weapon": _barrel(-24, 7, -18)})
-		c.key(0.40, {&"hips": Vector3(-0.028, -0.025, -0.045), &"chest": Vector3(-14, -12, 6), &"head": Vector3(-12, 16, -7)}, DuelClip.OUT)
-		c.key(0.51, {&"hand_r": Vector3(-0.17, 0.292, 0.185), &"weapon": _barrel(72, 12, -12), &"hand_l": Vector3(0.057, 0.092, 0.012)})
-		c.step(&"foot_l", 0.36, 0.72, Vector3(0.026, 0, stride), 0.13)
-		c.key(0.58, {&"hips": Vector3(-0.045, -0.036, -0.026), &"head": Vector3(4, 12, 2)})
-		c.key(0.72, {&"hips": Vector3(0, -0.11, 0.046), &"chest": Vector3(14, -24, 0)}, DuelClip.IN)
-		c.key(0.79, {&"hips": Vector3(0, -0.144, 0.054), &"head": Vector3(3, 24, -2)}, DuelClip.OUT)
-		c.key(0.81, {&"hand_r": Vector3(-0.212, 0.156, 0.123), &"weapon": _barrel(-6, 3, -8), &"hand_l": FORE})
-		c.key(0.99, {&"hips": Vector3(0, -0.155, 0.056), &"chest": Vector3(13, -32, 4), &"weapon": sight, &"hand_r": grip})
-		c.at(&"land", 0.72)
+		grip.x = -0.226
+		# Drive the heel of the stock into the shoulder. The stirrup falls through the sight line
+		# as the front boot lands; the last correction is only a few degrees.
+		c.face(&"effort").face(&"sight", 0.39)
+		c.key(0.17, {&"hips": Vector3(-0.018, -0.041, -0.048), &"chest": Vector3(-11, -10, 6), &"head": Vector3(4, 12, -3)})
+		c.key(0.21, {&"hand_r": Vector3(-0.235, 0.23, 0.14), &"weapon": _barrel(46, 8, -22)})
+		c.step(&"foot_l", 0.14, 0.35, Vector3(0.026, 0, 0.15 if near else 0.19), 0.105)
+		c.at(&"land", 0.35)
+		c.key(0.36, {&"hips": Vector3(0, -0.174, 0.063), &"chest": Vector3(17, -27, 1), &"head": Vector3(3, 24, -2)}, DuelClip.IN)
+		c.key(0.41, {&"hand_r": grip, &"weapon": Quaternion(Vector3.RIGHT, 0.08) * sight}, DuelClip.OUT)
+		c.key(0.49, {&"hips": Vector3(0, -0.155, 0.056), &"chest": Vector3(13, -32, 4), &"weapon": sight})
 	elif other:
 		# Turn from the belt, cant the limbs and fire under the front arm.
 		grip = Vector3(-0.196, 0.092, 0.112)
@@ -283,7 +280,11 @@ static func shot(crit: bool, flight: float, aim: Vector2, other: bool, near: boo
 	c.key(t, {&"two_hand": 1.0, &"chest": &"stay", &"head": &"stay"}, DuelClip.HOLD)
 	c.key(t, {&"hips": Vector3(0, -0.161 if crit else (-0.093 if other else -0.059), 0.032), &"hand_r": grip, &"weapon": sight, &"draw": LOCK})
 	_recoil(c, t, grip, sight, crit, other)
-	_reload(c, t + (0.17 if crit else 0.0))
+	if crit:
+		_hand_span(c, t, lethal)
+		c.at(&"free", t + (1.10 if lethal else 1.20))
+	else:
+		_reload(c, t)
 	return c
 
 
@@ -291,8 +292,8 @@ static func _recoil(c: DuelClip, t: float, grip: Vector3, sight: Quaternion, cri
 	var kick: float = 0.56 if crit else (0.22 if other else 0.34)
 	c.key(t, {&"apart": 0.0, &"plant_on": Vector3(-0.34, -0.51, 0.67)})
 	c.key(t + 0.023, {&"draw": -0.008}, DuelClip.LINEAR)
-	c.key(t + 0.06, {&"draw": 0.0, &"weapon": Quaternion(Vector3.RIGHT, -kick) * sight, &"hand_r": grip + Vector3(-0.004, 0.036, -0.042)}, DuelClip.OUT)
-	c.key(t + 0.09, {&"chest": Vector3(-24 if crit else -13, -34, 0), &"head": Vector3(-14, 12, -3)}, DuelClip.OUT)
+	c.key(t + (0.08 if crit else 0.06), {&"draw": 0.0, &"weapon": Quaternion(Vector3.RIGHT, -kick) * sight, &"hand_r": grip + Vector3(-0.004, 0.036, -0.042)}, DuelClip.OUT)
+	c.key(t + (0.125 if crit else 0.09), {&"chest": Vector3(-24 if crit else -13, -34, 0), &"head": Vector3(-14, 12, -3)}, DuelClip.OUT)
 	c.key(t + 0.032, {&"hips": &"stay"}, DuelClip.HOLD)
 	c.key(t + 0.14, {&"hips": Vector3(-0.016, -0.091, -0.055 if crit else -0.052)}, DuelClip.OUT)
 	c.step(&"foot_r", t + 0.045, t + 0.19, Vector3(-0.035, 0, -0.215 if crit else -0.186), 0.036)
@@ -301,6 +302,28 @@ static func _recoil(c: DuelClip, t: float, grip: Vector3, sight: Quaternion, cri
 	c.step(&"foot_r", t + 0.24, t + 0.43, null, 0.05)
 	if crit:
 		c.step(&"foot_l", t + 0.44, t + 0.60, null, 0.056)
+
+
+## Keep the weight in the forward hand. Pull the string straight back and thumb a fresh bolt onto the rail.
+## On a kill the empty stock stays high instead, with the boot still braced.
+static func _hand_span(c: DuelClip, t: float, lethal: bool) -> void:
+	if lethal:
+		c.key(t + 0.48, {&"hips": Vector3(0, -0.04, -0.026), &"chest": Vector3(-11, -18, 4), &"head": Vector3(7, 16, -3), &"hand_r": Vector3(-0.21, 0.14, 0.16), &"weapon": _barrel(52, 8, -16)})
+		c.key(t + 1.17, {&"weapon": &"stay", &"hand_r": &"stay", &"chest": &"stay", &"head": &"stay"}, DuelClip.HOLD)
+		c.key(t + 1.42, {&"weapon": null, &"hand_r": null, &"chest": null, &"hips": null, &"head": null})
+		return
+	var at: Vector3 = Vector3(-0.20, 0.317, 0.145)
+	var rail: Quaternion = _barrel(8, 9, -19)
+	c.key(t + 0.23, {&"plant": 0.0, &"limp": 0.0, &"draw": 0.0, &"two_hand": 1.0})
+	c.key(t + 0.41, {&"plant": 1.0, &"plant_at": at, &"weapon": rail, &"limp": 1.0, &"shield": rail, &"hand_r": at + rail * Vector3(-0.03, 0.33, -0.04), &"chest": Vector3(12, 2, -6), &"head": Vector3(14, -6, 0)})
+	c.key(t + 0.60, {&"draw": LOCK, &"hand_r": at + rail * Vector3(-0.03, 0.052, -0.04), &"chest": Vector3(-8, -15, 4)}, DuelClip.IN)
+	c.at(&"catch", t + 0.60)
+	c.key(t + 0.74, {&"hand_r": Vector3(-0.29, 0.55, -0.18), &"shield": _barrel(68, -12), &"two_hand": 0.0})
+	c.at(&"take", t + 0.74)
+	c.key(t + 0.88, {&"hand_r": Vector3(-0.34, 0.55, 0.15), &"shield": _barrel(9), &"two_hand": 0.5})
+	c.key(t + 1.02, {&"hand_r": at + rail * Vector3(0, 0.08, -0.045), &"shield": rail, &"two_hand": 1.0, &"plant": 1.0, &"plant_at": at, &"limp": 1.0, &"weapon": rail})
+	c.key(t + 1.12, {&"plant": 0.0, &"limp": 0.0, &"hand_r": Vector3(-0.18, 0.085, 0.14)})
+	_home(c, t + 1.22)
 
 
 static func _reload(c: DuelClip, t: float) -> void:

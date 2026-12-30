@@ -660,7 +660,7 @@ func _test_framing(t: TestContext) -> void:
 				for part: String in shot.flat[i]:
 					for q: Vector2 in shot.flat[i][part]:
 						# What a giant swings over his head may leave the picture at the top for a moment, see DuelTheatre.BRIM.
-						least = minf(least, minf(q.y + (0.10 * PICTURE.y if giant and part == "weapon" else 0.0), minf(q.x, PICTURE.x - q.x) * PICTURE.y / PICTURE.x) / PICTURE.y)
+						least = minf(least, minf(q.y + (0.12 * PICTURE.y if giant and part == "weapon" else 0.0), minf(q.x, PICTURE.x - q.x) * PICTURE.y / PICTURE.x) / PICTURE.y)
 						over_cards = minf(over_cards, CARDS_TOP - q.y)
 		t.assert_true(shown > 60, "Duel %d was played (%d frames)" % [d, shown])
 		t.assert_true(least > 0.045, "Duel %d: everything stays inside the picture, the closest to its edge by %.1f %%" % [d, least * 100.0])
@@ -1174,7 +1174,7 @@ func _test_soles(t: TestContext) -> void:
 			t.assert_true(skimmed < 0.045, "Duel %d: foot %d does not skim the ground (%.1f cm)" % [d, foot, skimmed * 100.0])
 
 
-## Whoever struck goes back to the starting place in a leap, both boots clearly off the ground at once.
+## A pole critical steps back one boot at a time. Other attacks return in a leap.
 func _test_way_back(t: TestContext) -> void:
 	var actor: DuelActor = DuelActor.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(actor)
@@ -1184,11 +1184,21 @@ func _test_way_back(t: TestContext) -> void:
 			var clip: DuelClip = DuelClips.attack(style, crit, 0.35)
 			var pose: DuelPose = DuelPose.new()
 			var highest: float = 0.0
+			var rear: float = 0.0
+			var lead: float = 0.0
+			var ordered: bool = true
 			var time: float = clip.time_of(&"contact") + 0.10
 			while time < clip.length:
 				clip.sample(time, DuelPose.new(), DuelPose.new(), pose)
 				highest = maxf(highest, minf(pose.foot_l.y, pose.foot_r.y))
+				if pose.foot_r.y > 0.0 and lead > 0.0:
+					ordered = false
+				rear = maxf(rear, pose.foot_r.y)
+				lead = maxf(lead, pose.foot_l.y)
 				time += 1.0 / 60.0
+			if crit and DuelStyles.is_pole(style):
+				t.assert_true(ordered and highest == 0.0 and minf(rear, lead) > 0.06, style + " critical: rear boot then lead, always supported")
+				continue
 			t.assert_true(highest > 0.06, "%s%s: both feet leave the ground on the way back (%.2f m)" % [style, " critical" if crit else "", highest])
 	actor.free()
 

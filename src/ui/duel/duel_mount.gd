@@ -21,6 +21,8 @@ const WITH_SWORD: String = "_sword"
 const LANCE: float = 0.70
 ## Further from the middle of the stage than a fighter on foot: room for the animal and for a run-up.
 const HOME: float = 1.70
+## A big animal stands further back still, by this share of what it is above its model.
+const HEAD_ROOM: float = 0.50
 ## Giants need room for their arms: from this size on they stand further back, by this share of what is above it.
 const GIANT: float = 1.22
 const ELBOW_ROOM: float = 0.9
@@ -39,6 +41,8 @@ const NECK: float = 70.0
 const SEAT: Vector3 = Vector3(0.0, 0.845, 0.0)
 const TREAD: Vector3 = Vector3(0.240, 0.418, 0.030)
 const TREAD_DROP: float = 0.082
+## How high the hips of a rider are above the leather of the saddle: that does not grow with the animal.
+const ABOVE_SADDLE: float = 0.06
 ## The haunches the trunk rears on, the forehand it dips over, and the middle it rocks around.
 const HAUNCH: Vector3 = Vector3(0.0, 0.62, -0.20)
 const FOREHAND: Vector3 = Vector3(0.0, 0.60, 0.28)
@@ -53,6 +57,9 @@ signal stepped(at: Vector3, force: float)
 ## The seat and the stirrups of this animal.
 var seat_at: Vector3 = SEAT
 var tread_at: Vector3 = TREAD
+## How big the animal is against its model. It is posed in the measures of the model; the rider, and everybody who asks, gets
+## those of the stage.
+var size: float = 1.0
 
 var materials: Array[StandardMaterial3D] = []
 ## Which hooves carry weight in the last solved pose, and their marks on the ground.
@@ -75,6 +82,10 @@ var _hung: Array[_Strand] = []
 var _tail: _Strand = null
 var _time_left: float = 0.0
 var _in_air: Dictionary = {}
+## The camera samples future poses without swinging the tail, mane, reins or stirrups.
+## Carry their last live shapes with the trunk in those samples.
+var _carried: Dictionary = {}
+var _last_body: Transform3D = Transform3D.IDENTITY
 var _seated: float = 1.0
 static var _hull_cache: Dictionary = {}
 
@@ -110,11 +121,13 @@ static func all_hooves_home(now: DuelPose, guard: DuelPose) -> bool:
 
 
 static func home(key: String, on_foot: float) -> float:
-	return HOME if beast_of(key) != "" else on_foot + maxf(FigureSizes.duel(key) - GIANT, 0.0) * ELBOW_ROOM
+	return HOME + (FigureSizes.beast(beast_of(key)) - 1.0) * HEAD_ROOM if beast_of(key) != "" else on_foot + maxf(FigureSizes.duel(key) - GIANT, 0.0) * ELBOW_ROOM
 
 
 func setup(key: String, rider: DuelRig) -> bool:
 	var beast: String = beast_of(key)
+	size = FigureSizes.beast(beast)
+	scale = Vector3.ONE * size
 	var scene: PackedScene = DuelModels.fetch("beast_" + beast) if beast != "" else null
 	if scene == null:
 		return false
@@ -134,7 +147,10 @@ func setup(key: String, rider: DuelRig) -> bool:
 		_hull_cache[beast] = _find_hulls()
 	_hulls = _hull_cache[beast]
 	_prepare_materials()
-	_croup = rider.add_support(_hang())
+	var croup: PackedVector3Array = _hang()
+	for i: int in range(croup.size()):
+		croup[i] *= size
+	_croup = rider.add_support(croup)
 	return true
 
 
@@ -240,22 +256,34 @@ func _find_hulls() -> Dictionary:
 ## Outermost points of the animal in the last solved pose.
 func outline() -> PackedVector3Array:
 	var out: PackedVector3Array = PackedVector3Array()
+	var by: Transform3D = Transform3D.IDENTITY
+	if not _carried.is_empty():
+		by = _xf[_id["body"]] * _last_body.affine_inverse()
 	for b: int in _hulls:
-		out.append_array(_xf[b] * (_hulls[b] as PackedVector3Array))
+		var pose: Transform3D = by * _xf[b] if _carried.has(b) else _xf[b]
+		out.append_array(_grown(pose) * (_hulls[b] as PackedVector3Array))
+		if size > 1.0 and _carried.has(b):
+			# A long tail comes later than the trunk: both places have to be in the picture.
+			out.append_array(_grown(_xf[b]) * (_hulls[b] as PackedVector3Array))
 	return out
 
 
+## From the measures of the model to those of the stage.
+func _grown(at: Transform3D) -> Transform3D:
+	return at if size == 1.0 else Transform3D(at.basis * size, at.origin * size)
+
+
 func bone(bone_name: String) -> Vector3:
-	return _xf[_id[bone_name]].origin
+	return _xf[_id[bone_name]].origin * size
 
 
 func bone_transform(bone_name: String) -> Transform3D:
-	return _xf[_id[bone_name]]
+	return Transform3D(_xf[_id[bone_name]].basis, _xf[_id[bone_name]].origin * size)
 
 
 ## The point on the ground below the middle of the animal, for its ring.
 func shadow() -> Vector3:
-	return (_xf[_id["body"]].origin + _xf[_id["hips"]].origin) * Vector3(0.5, 0.0, 0.5)
+	return (_xf[_id["body"]].origin + _xf[_id["hips"]].origin) * Vector3(0.5, 0.0, 0.5) * size
 
 
 func set_face(face: StringName) -> void:
@@ -294,7 +322,8 @@ func seat(given: DuelPose) -> DuelPose:
 	# The rider's back gives way: the seat goes with the animal, the shoulders stay much more upright.
 	var hips: Basis = Basis.from_euler(Vector3(turn.x * 0.72, turn.y, turn.z * 0.7), EULER_ORDER_YXZ) * _basis(p.hips_rot)
 	var chest: Vector3 = p.chest - Vector3(rad_to_deg(turn.x) * 0.50, 0.0, rad_to_deg(turn.z) * 0.4)
-	var at: Vector3 = saddle * (seat_at + p.hips) - _rider.rest_position("hips")
+	var middle: Vector3 = saddle * seat_at * size - saddle.basis.y * ABOVE_SADDLE * (size - 1.0)
+	var at: Vector3 = middle + saddle.basis * p.hips - _rider.rest_position("hips")
 	var k: float = p.seat
 	_out.hips = p.hips.lerp(at, k)
 	_out.hips_rot = p.hips_rot.lerp(hips.get_euler(EULER_ORDER_YXZ) * (180.0 / PI), k)
@@ -303,7 +332,7 @@ func seat(given: DuelPose) -> DuelPose:
 		var out: float = 1.0 if side == "l" else -1.0
 		var foot: StringName = StringName("foot_" + side)
 		var rot: StringName = StringName("foot_%s_rot" % side)
-		var on: Vector3 = saddle * (tread_at * Vector3(out, 1.0, 1.0) + (p.get(foot) as Vector3))
+		var on: Vector3 = middle + saddle.basis * ((tread_at - seat_at) * _legs() * Vector3(out, 1.0, 1.0) + (p.get(foot) as Vector3))
 		on -= _rider.rest_position(foot) * Vector3(1, 0, 1)
 		var tip: Vector3 = p.get(rot)
 		var turned: Vector3 = tip.lerp(tip + Vector3(rad_to_deg(turn.x) * 0.5, rad_to_deg(turn.y), 0.0), k)
@@ -327,6 +356,11 @@ func _turn_head(p: DuelRidePose, k: float) -> void:
 	var head: Basis = Basis(plain.slerp(level.get_rotation_quaternion(), k)) * _basis(p.head)
 	_out.gaze = 0.0
 	_out.head = (chest.inverse() * head).get_euler(EULER_ORDER_YXZ) * (180.0 / PI)
+
+
+## How the legs of the rider go round a bigger animal: further apart and a little less far down.
+func _legs() -> Vector3:
+	return Vector3(size, 1.0 - (size - 1.0) * 0.30, 1.0)
 
 
 func _ankle_shift(side: String, rot: Vector3) -> Vector3:
@@ -609,12 +643,22 @@ func apply(delta: float) -> void:
 		_pose_strand(s)
 	_solve_stirrups()
 	_solve_reins()
-	_rider.place_support(_croup, _xf[_id["body"]] * _rest[_id["body"]].affine_inverse())
+	_last_body = _xf[_id["body"]]
+	if _carried.is_empty():
+		for strand: _Strand in _hung:
+			for bone_id: int in strand.bones:
+				_carried[bone_id] = true
+		for b: int in _hulls:
+			var part: String = _skel.get_bone_name(b)
+			if part.begins_with("rein") or part.begins_with("leather") or part.begins_with("stirrup"):
+				_carried[b] = true
+	var trunk: Transform3D = _xf[_id["body"]] * _rest[_id["body"]].affine_inverse()
+	_rider.place_support(_croup, Transform3D(trunk.basis, trunk.origin * size))
 	for i: int in range(_xf.size()):
 		_skel.set_bone_pose(i, _xf[i] if _parent[i] < 0 else _xf[_parent[i]].affine_inverse() * _xf[i])
 	for leg: String in LEGS:
 		if planted[leg] and bool(_in_air.get(leg, false)):
-			stepped.emit(_xf[_hoof_bone(leg)].origin * Vector3(1, 0, 1), clampf(0.35 + 0.65 * _now.gait, 0.0, 1.0))
+			stepped.emit(_xf[_hoof_bone(leg)].origin * Vector3(1, 0, 1) * size, clampf(0.35 + 0.65 * _now.gait, 0.0, 1.0))
 		_in_air[leg] = not planted[leg]
 
 
@@ -684,7 +728,7 @@ func _solve_stirrups() -> void:
 		var free: Vector3 = _xf[top].origin + (_xf[_id["body"]].basis * hang * Vector3(1, 0.4, 1) + Vector3(0.0, hang.y * 0.6, 0.0))
 		var foot: Transform3D = _rider.bone_transform("foot_" + side)
 		var sole: Vector3 = foot * Vector3(0.0, -_rider.rest_position("foot_" + side).y, 0.045)
-		var held: Vector3 = sole + foot.basis.y.normalized() * TREAD_DROP
+		var held: Vector3 = sole / size + foot.basis.y.normalized() * TREAD_DROP
 		var at: Vector3 = free.lerp(held, smoothstep(0.75, 1.0, _seated))
 		var b: Basis = _turned(hang, at - _xf[top].origin, _xf[_id["saddle"]].basis)
 		# The strap gives a little instead of coming off.
@@ -697,7 +741,7 @@ func _solve_reins() -> void:
 	var head: Transform3D = _xf[_id["head"]] * _rest[_id["head"]].affine_inverse()
 	var body: Transform3D = _xf[_id["chest"]] * _rest[_id["chest"]].affine_inverse()
 	var hand: String = "hand_l" if _rider.weapon_side == "r" else "hand_r"
-	var end: Vector3 = (body * Vector3(0.0, 0.865, 0.165)).lerp(_rider.bone_position(hand), smoothstep(0.80, 1.0, _seated))
+	var end: Vector3 = (body * Vector3(0.0, 0.865, 0.165)).lerp(_rider.bone_position(hand) / size, smoothstep(0.80, 1.0, _seated))
 	for side: String in ["l", "r"]:
 		var out: float = 1.0 if side == "l" else -1.0
 		var from: Vector3 = head * _rest[_id["rein_%s_0" % side]].origin
