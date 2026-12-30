@@ -118,6 +118,11 @@ static func attack(style: String, crit: bool, a: float, rise: float = 0.0, other
 	return c
 
 
+## The weapon itself flies, see DuelThrowClips. `flight` and `aim` as in shot().
+static func throw(style: String, crit: bool, flight: float, aim: Vector2) -> DuelClip:
+	return DuelThrowClips.attack(style, crit, flight, aim)
+
+
 ## A shot that arrives `flight` seconds after it has left, at a slope of `aim`. See DuelBowClips.attack().
 static func shot(style: String, crit: bool, flight: float, aim: Vector2, other: bool, near: bool) -> DuelClip:
 	if style == DuelStyles.CROSSBOW:

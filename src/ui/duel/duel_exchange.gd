@@ -50,6 +50,14 @@ const FLOWN_BY: float = 0.45
 ## Metres per second of an arrow: slow enough to be followed with the eyes.
 const SPEED: float = 11.0
 const SPEED_CRITICAL: float = 9.0
+## The same for a weapon that is thrown.
+const SPEED_THROWN: float = 7.5
+const SPEED_THROWN_CRITICAL: float = 6.8
+## How high up a weapon that turns over strikes, how high up its middle is, as shares of its length, and how deep it goes in.
+const HEAD_OF_IT: float = 0.86
+const MIDDLE_OF_IT: float = 0.62
+const EDGE_DEEP: float = 0.04
+const CLEAR_OF_THE_GROUND: float = 0.06
 ## Length of an arrow, and how deep it goes in.
 const ARROW: float = 0.515
 const DEEP: float = 0.07
@@ -88,6 +96,8 @@ var reaction: DuelClip = null
 var shot: bool = false
 var release: float = 0.0
 var flight: Array[Transform3D] = []
+## The attacker throws a weapon that turns over once on its way.
+var tumbles: bool = false
 ## What the attacker casts, see DuelSpells; empty for an arrow. `long`: from the origin of what flies to its point.
 var spell: Dictionary = {}
 var long: float = ARROW
@@ -97,6 +107,8 @@ var struck: Vector3 = Vector3.ZERO
 var wide: bool = false
 
 var _seen: float = 0.0
+## How a thrown weapon lies in the hand that lets it go.
+var _held: Basis = Basis.IDENTITY
 
 
 class _Line:
@@ -138,7 +150,8 @@ func _init(from: DuelActor, to: DuelActor, what: String, critical: bool, kills: 
 	var climbs: bool = DuelStyles.is_mounted(target.style) and not DuelStyles.is_mounted(attacker.style) and outcome == "hit"
 	attacker.beside = PAST_THE_HORSE if climbs else 0.0
 	attacker.upward = DuelStyles.is_mounted(target.style) and not DuelStyles.is_mounted(attacker.style)
-	shot = DuelStyles.is_far(attacker.style)
+	shot = attacker.shoots()
+	tumbles = attacker.throws and not DuelStyles.is_pole(attacker.style)
 	if shot:
 		_plan_shot()
 		attacker.restore()
@@ -235,14 +248,18 @@ func _plan_shot() -> void:
 	if not _flies():
 		time = _plan_detour(stop)
 	for _pass: int in range(5 if _flies() else 0):
-		attack = DuelClips.shot(attacker.style, crit, time, aim, attacker.other_way, near)
+		attack = DuelClips.throw(attacker.style, crit, time, aim) if attacker.throws else DuelClips.shot(attacker.style, crit, time, aim, attacker.other_way, near)
 		release = attack.time_of(&"release")
 		attacker.solve_clip(attack, release)
 		var arrow: Transform3D = attacker.arrow_at(attacker.probed_pose()) if spell.is_empty() else Transform3D(Basis.IDENTITY, attacker.focus())
+		if tumbles:
+			_plan_tumble(arrow, stop)
+			break
 		var way: Vector3 = (stop - arrow.origin).normalized()
 		flight = [Transform3D(Basis(DuelPose.aim(way, Vector3.UP)), arrow.origin)]
 		flight.append(Transform3D(flight[0].basis, stop - way * (long - deep)))
 		var off: Vector2 = _slope(way) - (_slope(arrow.basis.y) if spell.is_empty() else aim)
+		_held = arrow.basis
 		if off.length() < 0.004:
 			break
 		aim += off
@@ -263,6 +280,25 @@ func _plan_shot() -> void:
 		struck = _on_the_surface(struck)
 		if spell["path"] != DuelSpells.GROUND:
 			flight[1].origin = struck
+
+
+## A weapon that turns over: it leaves the hand as it is held and arrives with its edge at `stop`, or, if it is to miss,
+## passes above it with all of its length.
+func _plan_tumble(from: Transform3D, stop: Vector3) -> void:
+	var ahead: Vector3 = attacker.facing()
+	var lies: Basis = Basis(DuelPose.aim((Vector3.UP + ahead * 0.55).normalized(), ahead))
+	var edge: Vector3 = Vector3(0.0, long * HEAD_OF_IT, attacker.rig.blade_width * 0.5)
+	if outcome == "miss":
+		edge = Vector3(0.0, long * MIDDLE_OF_IT, 0.0)
+		stop.y += long * MIDDLE_OF_IT
+	elif outcome == "hit":
+		stop += ahead * EDGE_DEEP
+	# The lower the mark, the flatter it arrives: the handle stays above the ground.
+	var slope: float = 0.55
+	while (stop - lies * edge).y < CLEAR_OF_THE_GROUND and slope < 6.0:
+		slope += 0.15
+		lies = Basis(DuelPose.aim((Vector3.UP + ahead * slope).normalized(), ahead))
+	flight = [from, Transform3D(lies, stop - lies * edge)]
 
 
 ## Whether what is sent goes straight from the hand to the target.
@@ -301,6 +337,8 @@ func _on_the_surface(stop: Vector3) -> Vector3:
 
 ## Metres per second of what flies.
 func speed() -> float:
+	if attacker.throws:
+		return SPEED_THROWN_CRITICAL if crit else SPEED_THROWN
 	if spell.is_empty():
 		return SPEED_CRITICAL if crit else SPEED
 	return float(spell.get("speed_critical" if crit else "speed", SPEED))
@@ -315,7 +353,25 @@ func _slope(way: Vector3) -> Vector2:
 ## Where the arrow is `time` after the start of the attack; before the release and after the contact it keeps its line.
 func arrow_at(time: float) -> Transform3D:
 	var way: float = (time - release) / maxf(contact - release, 0.001)
+	if tumbles:
+		way = clampf(way, 0.0, 1.0)
+		var middle: Vector3 = Vector3(0.0, long * MIDDLE_OF_IT, 0.0)
+		var turned: Basis = Basis(Vector3.UP.cross(attacker.facing()), TAU * way) * Basis(flight[0].basis.get_rotation_quaternion().slerp(flight[1].basis.get_rotation_quaternion(), way))
+		var lower: Vector3 = (flight[0] * middle).lerp(flight[1] * middle, way) - turned * middle
+		# Neither end goes through the ground while it turns.
+		lower.y += maxf(0.0, CLEAR_OF_THE_GROUND * 0.5 - minf(lower.y, lower.y + turned.y.y * long))
+		return Transform3D(turned, lower)
+	if attacker.throws:
+		# Out of the hand it swings into the line of its flight.
+		var lies: Quaternion = _held.get_rotation_quaternion().slerp(flight[0].basis.get_rotation_quaternion(), clampf(way * 4.0, 0.0, 1.0))
+		return Transform3D(Basis(lies), flight[0].origin.lerp(flight[1].origin, way))
 	return Transform3D(flight[0].basis, flight[0].origin.lerp(flight[1].origin, way))
+
+
+## Which way it flies.
+func flies_to() -> Vector3:
+	var middle: Vector3 = Vector3(0.0, long * MIDDLE_OF_IT, 0.0)
+	return (flight[1] * middle - flight[0] * middle).normalized()
 
 
 ## Right above the highest point of someone who ducks.

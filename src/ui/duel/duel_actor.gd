@@ -48,6 +48,10 @@ var upward: bool = false
 var has_arrow: bool = false
 ## How long the arrows of this fighter are: a bolt is only half as long as an arrow.
 var arrow_long: float = DuelExchange.ARROW
+## Stands too far away for a blow and throws the weapon instead, which is then an arrow as long as all of it.
+var throws: bool = false
+## The weapon has been thrown and the next one is not in the hand yet.
+var empty_handed: bool = false
 ## What this one casts, a name in DuelSpells.
 var spell: String = DuelSpells.USUAL
 
@@ -108,6 +112,20 @@ func setup(key: String, faction: String, weapon_style: String, on_left: bool, x:
 	return true
 
 
+## From now on this one throws. False if there is nothing in the hand that could be thrown.
+func take_aim() -> bool:
+	if DuelStyles.is_far(style) or not rig.has_bone("weapon") or not rig.has_bone("weapon_tip"):
+		return false
+	throws = true
+	arrow_long = rig.reach + rig.butt
+	return true
+
+
+## Strikes across the stage with something that flies.
+func shoots() -> bool:
+	return throws or DuelStyles.is_far(style)
+
+
 func play(clip: DuelClip) -> void:
 	_start.copy_from(_pose)
 	# A full turn is the same as none.
@@ -120,6 +138,7 @@ func play(clip: DuelClip) -> void:
 	# Whoever is struck while reaching for the next arrow has it all the same.
 	has_arrow = (style == DuelStyles.CROSSBOW or DuelBowClips.carries_arrow(style)) and not dying
 	_fired.clear()
+	empty_handed = false
 
 
 func is_idle() -> bool:
@@ -145,13 +164,15 @@ func advance(delta: float, cloth: float = -1.0) -> void:
 			if not _fired.has(m) and _clip_time >= float(_clip.moments[m]):
 				_fired[m] = true
 				if m == &"take" or m == &"release":
-					has_arrow = m == &"take"
+					has_arrow = m == &"take" and not throws
+					empty_handed = m == &"release" and throws
 				moment.emit(self, m)
 		if _clip != null and _clip_time >= _clip.length:
 			_clip = null
 	else:
 		_pose.copy_from(_guard)
 	rig.set_face(_face())
+	rig.weapon_gone = empty_handed
 	rig.apply(_pose, delta if cloth < 0.0 else cloth)
 
 
@@ -295,8 +316,15 @@ func guard_pose() -> DuelPose:
 	return _guard
 
 
-## Where the arrow in the hand is, on the stage, in the last solved pose of `pose`.
+## Where the arrow in the hand is, on the stage, in the last solved pose of `pose`; the weapon itself for one who throws it.
 func arrow_at(pose: DuelPose) -> Transform3D:
+	if throws:
+		var held: Transform3D = transform * rig.bone_transform("weapon")
+		var lies: Basis = held.basis.orthonormalized()
+		# The fighter on the right is mirrored; what has left his hand turns like everything else.
+		if lies.determinant() < 0.0:
+			lies.x = -lies.x
+		return Transform3D(lies, held.origin - lies.y * rig.butt)
 	return transform * rig.arrow(pose.two_hand, arrow_long)
 
 

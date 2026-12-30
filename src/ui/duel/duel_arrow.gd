@@ -45,6 +45,14 @@ static func of(key: String) -> DuelArrow:
 	return arrow
 
 
+## The weapon of this fighter, for one who throws it.
+static func thrown_by(actor: DuelActor) -> DuelArrow:
+	var arrow: DuelArrow = DuelArrow.new()
+	arrow.add_child(actor.rig.weapon_model())
+	arrow.long = actor.arrow_long
+	return arrow
+
+
 func point() -> Vector3:
 	return transform * Vector3(0.0, long, 0.0)
 

@@ -109,7 +109,7 @@ func _init() -> void:
 
 ## fighters: left then right, each {"model": String, "faction": String, "style": String, "terrain": String}, and
 ## "strikes": true if this one attacks or answers, "spell": what it casts, a name in DuelSpells. `distance`: fields between the two on the board. Whoever strikes from
-## afar needs a style that can.
+## afar shoots, casts, or throws the weapon.
 func prepare(fighters: Array[Dictionary], mood: Dictionary, speed: float, distance: int = 1) -> bool:
 	_active = false
 	visible = false
@@ -152,7 +152,7 @@ func set_up(fighters: Array[Dictionary], mood: Dictionary, speed: float, distanc
 			_viewport.queue_free()
 			_viewport = null
 			return false
-		if distance > 1 and bool(f.get("strikes", false)) and not DuelStyles.is_far(actor.style):
+		if distance > 1 and bool(f.get("strikes", false)) and not DuelStyles.is_far(actor.style) and not actor.take_aim():
 			_viewport.queue_free()
 			_viewport = null
 			return false
@@ -303,6 +303,8 @@ func _move_arrows(delta: float) -> void:
 				var back: float = delta * float(i) / 4.0
 				if time - back >= _exchange.release:
 					var tail: Transform3D = _exchange.arrow_at(time - back)
+					if _exchange.attacker.throws:
+						tail = tail.translated_local(Vector3.UP * _exchange.long * 0.8)
 					_fx.add_trail_sample(PackedVector3Array([tail.origin + Vector3.UP * 0.014, tail.origin - Vector3.UP * 0.014]), back - delta)
 	for i: int in range(_spent.size() - 1, -1, -1):
 		if _spent[i].advance(delta):
@@ -311,7 +313,7 @@ func _move_arrows(delta: float) -> void:
 
 
 func _loose_arrow(actor: DuelActor) -> void:
-	_flying = DuelArrow.of(actor.rig.key)
+	_flying = DuelArrow.thrown_by(actor) if actor.throws else DuelArrow.of(actor.rig.key)
 	if _flying == null:
 		return
 	_world.add_child(_flying)
@@ -339,7 +341,16 @@ func _end_flight(plan: DuelExchange) -> void:
 	arrow.transform = plan.arrow_at(plan.contact)
 	_spent.append(arrow)
 	var way: Vector3 = arrow.transform.basis.y
-	var speed: float = DuelExchange.SPEED_CRITICAL if plan.crit else DuelExchange.SPEED
+	var speed: float = plan.speed()
+	if plan.attacker.throws:
+		# Too heavy to stay where it struck: it drops to the ground there.
+		way = plan.flies_to()
+		var turns: Vector3 = Vector3.UP.cross(way)
+		if plan.outcome == "miss":
+			arrow.let_loose(way * speed, turns * (9.0 if plan.tumbles else 0.3), 1.6)
+		else:
+			arrow.let_loose(Vector3(-way.x * 1.5, 0.2, 0.8), turns * (-5.0 if plan.tumbles else -2.5), 1.5)
+		return
 	if plan.outcome == "miss":
 		arrow.let_loose(way * speed, Vector3.ZERO, 1.6)
 	elif plan.outcome == "block" and not plan.target.rig.has_shield:
@@ -534,7 +545,7 @@ func _on_moment(actor: DuelActor, name: StringName) -> void:
 			_sound(["spell_cast", "attack_magic"])
 		&"release":
 			_loose_arrow(actor)
-			_sound(["bow_release", "attack_ranged"])
+			_sound(["bow_release", "attack_ranged"] if not actor.throws else ["swing_light", "attack_melee"])
 		&"whirl":
 			_sound(["swing_heavy", "attack_melee"])
 		&"swing":
@@ -596,7 +607,7 @@ func strike(left_attacks: bool, outcome: String, crit: bool, lethal: bool, damag
 	var target: DuelActor = _actors[1 if left_attacks else 0]
 	var side: float = 1.0 if left_attacks else -1.0
 	# Someone who is still stepping back finishes that first.
-	await _until(func() -> bool: return attacker.is_idle() or attacker.clip_time() > 0.30 and attacker.nearly_home() and not DuelStyles.is_far(attacker.style) and not _is_attacking(attacker))
+	await _until(func() -> bool: return attacker.is_idle() or attacker.clip_time() > 0.30 and attacker.nearly_home() and not attacker.shoots() and not _is_attacking(attacker))
 	if crit:
 		# The camera cuts to this one, so the other has to be back from a blow of his own as well.
 		await _until(func() -> bool: return not _is_attacking(target) or target.nearly_home())

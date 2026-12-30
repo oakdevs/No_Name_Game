@@ -28,7 +28,7 @@ static func fighter(unit: UnitInstance, registry: DataRegistry, category: String
 	var wish: String = _wished_style(unit, registry)
 	var style: String = DuelStyles.named(category, wish)
 	var now: ClassDef = registry.get_class_def(unit.active_class_id) if registry != null else null
-	var rides: bool = now != null and NOT_ON_FOOT.has(now.movement_type) and not DuelStyles.TABLE.has(wish)
+	var rides: bool = now != null and NOT_ON_FOOT.has(now.movement_type) and not DuelStyles.TABLE.has(wish) and not _stands_in(unit, registry, model)
 	if style != "" and DuelMount.beast_of(model) != "":
 		style = DuelStyles.RIDER
 		if category == "sword" and DuelRig.has_model(model + DuelMount.WITH_SWORD):
@@ -51,17 +51,29 @@ static func _wished_style(unit: UnitInstance, registry: DataRegistry) -> String:
 	return now.duel_style if now != null else ""
 
 
-## The board's rule: the unit's own model (UnitInstance.get_model_key) unless the class was changed, then the class, then a stand-in.
+## The class was changed to one without a figure, so the unit's own one plays on, on its own feet.
+static func _stands_in(unit: UnitInstance, registry: DataRegistry, model: String) -> bool:
+	return _has_changed(unit, registry) and model == unit.get_model_key(registry.get_character_def(unit.character_id))
+
+
+static func _has_changed(unit: UnitInstance, registry: DataRegistry) -> bool:
+	var character: CharacterDef = registry.get_character_def(unit.character_id) if registry != null else null
+	return character != null and character.starting_class_id != "" and unit.active_class_id != "" and unit.active_class_id != character.starting_class_id
+
+
+## The board's rule: the unit's own model (UnitInstance.get_model_key) unless the class was changed, then the class, then a
+## stand-in. If the new class has no figure at all, the unit keeps its own.
 static func model_key(unit: UnitInstance, registry: DataRegistry) -> String:
 	var active: String = unit.active_class_id.strip_edges().to_lower()
 	var character: CharacterDef = registry.get_character_def(unit.character_id) if registry != null else null
-	var first_class: String = character.starting_class_id if character != null else ""
-	var changed: bool = first_class != "" and unit.active_class_id != "" and unit.active_class_id != first_class
+	var changed: bool = _has_changed(unit, registry)
 	var wanted: Array[String] = []
 	if not changed:
 		wanted.append(unit.get_model_key(character))
 	wanted.append(active)
 	wanted.append(String(CLASS_FALLBACKS.get(active, "")))
+	if changed:
+		wanted.append(unit.get_model_key(character))
 	for key: String in wanted:
 		if key != "" and DuelRig.has_model(key):
 			return key

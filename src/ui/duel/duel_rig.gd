@@ -64,6 +64,8 @@ var body_radius: float = 0.16
 var blade_width: float = 0.08
 ## True when the last solved pose had to stop the weapon at the ground.
 var weapon_grounded: bool = false
+## The weapon has left the hand and is not shown.
+var weapon_gone: bool = false
 var materials: Array[StandardMaterial3D] = []
 ## The animal below, if this is a rider. It turns every pose into one on its back.
 var mount: DuelMount = null
@@ -227,6 +229,71 @@ func _measure(key: String) -> void:
 			butt = maxf(butt, -q.y)
 		if low.x <= high.x:
 			blade_width = clampf(maxf(high.x - low.x, high.z - low.z), 0.05, 0.40)
+
+
+## The weapon alone, as it is held: +Y to the tip, +Z to the edge, the origin at its lower end.
+func weapon_model() -> MeshInstance3D:
+	var wi: int = _id["weapon"]
+	var home: Transform3D = Transform3D(Basis.IDENTITY, Vector3.UP * butt) * _rest[wi].affine_inverse()
+	var out: ArrayMesh = ArrayMesh.new()
+	var binds: PackedInt32Array = PackedInt32Array()
+	for i: int in range(_mesh.skin.get_bind_count() if _mesh.skin != null else 0):
+		if (_id.get(String(_mesh.skin.get_bind_name(i)), _mesh.skin.get_bind_bone(i))) == wi:
+			binds.append(i)
+	for s: int in range(_mesh.mesh.get_surface_count()):
+		var arrays: Array = _mesh.mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var per: int = bones.size() / maxi(verts.size(), 1)
+		if per == 0:
+			continue
+		# Old number of a corner -> its number in the weapon, or -1.
+		var place: PackedInt32Array = PackedInt32Array()
+		place.resize(verts.size())
+		place.fill(-1)
+		var kept: PackedInt32Array = PackedInt32Array()
+		for i: int in range(verts.size()):
+			for k: int in range(i * per, i * per + per):
+				if weights[k] > 0.5 and binds.has(bones[k]):
+					place[i] = kept.size()
+					kept.append(i)
+		if kept.is_empty():
+			continue
+		var index: PackedInt32Array = PackedInt32Array()
+		var all: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i: int in range(0, all.size(), 3):
+			if place[all[i]] >= 0 and place[all[i + 1]] >= 0 and place[all[i + 2]] >= 0:
+				index.append_array(PackedInt32Array([place[all[i]], place[all[i + 1]], place[all[i + 2]]]))
+		if index.is_empty():
+			continue
+		var part: Array = []
+		part.resize(Mesh.ARRAY_MAX)
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var at: PackedVector3Array = PackedVector3Array()
+		var up: PackedVector3Array = PackedVector3Array()
+		var tints: PackedColorArray = PackedColorArray()
+		var uvs: PackedVector2Array = PackedVector2Array()
+		for i: int in kept:
+			at.append(home * verts[i])
+			up.append((home.basis * normals[i]).normalized())
+			if arrays[Mesh.ARRAY_COLOR] != null:
+				tints.append(arrays[Mesh.ARRAY_COLOR][i])
+			if arrays[Mesh.ARRAY_TEX_UV] != null:
+				uvs.append(arrays[Mesh.ARRAY_TEX_UV][i])
+		part[Mesh.ARRAY_VERTEX] = at
+		part[Mesh.ARRAY_NORMAL] = up
+		part[Mesh.ARRAY_INDEX] = index
+		if not tints.is_empty():
+			part[Mesh.ARRAY_COLOR] = tints
+		if not uvs.is_empty():
+			part[Mesh.ARRAY_TEX_UV] = uvs
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part)
+		out.surface_set_material(out.get_surface_count() - 1, _mesh.get_active_material(s))
+	var shown: MeshInstance3D = MeshInstance3D.new()
+	shown.mesh = out
+	shown.layers = 1 | DuelStage.FIGURE_LAYER
+	return shown
 
 
 ## Returns the outlines of the solid parts and the half width of the hanging ones.
@@ -797,6 +864,8 @@ func apply(p: DuelPose, delta: float) -> void:
 		_pose_chain(c)
 	for i: int in range(_xf.size()):
 		var local: Transform3D = _xf[i] if _parent[i] < 0 else _xf[_parent[i]].affine_inverse() * _xf[i]
+		if weapon_gone and i == _id.get("weapon", -1):
+			local = local.scaled_local(Vector3.ONE * 0.0001)
 		_skel.set_bone_pose(i, local)
 	if mount != null:
 		mount.apply(delta)
