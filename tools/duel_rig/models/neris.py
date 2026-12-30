@@ -1,5 +1,7 @@
 """Neris, the witch: tilted hat with raven's skull and herbs, sage-grey hair in two coils, green coat with golden leaves, lantern with a green flame."""
 from parts import *
+from parts_dancer import bare_arm
+from parts_bodice import bodice, drop_sleeve
 from parts_magic import open_hand
 from parts_robe import bell_sleeve, collar, gown_chains, leave_away
 from parts_witch import hanging_lantern, on_grid, ruffle, sprig
@@ -46,19 +48,19 @@ for piece in F.M.parts:
 
 back_waves(F)
 
-# Height, half width, front and rear of the closed bodice.
+# Height, half width, front and rear of the fitted bodice.
 F.trunk([(.585,.078,.062,.069), (.625,.065,.059,.061),
          (.696,.047,.050,.048), (.722,.054,.058,.050),
          (.757,.070,.079,.058), (.784,.075,.078,.063),
          (.812,.076,.055,.062), (.858,.042,.038,.046)], power=2.1)
-F.cuirass(.755,.856,"Lace",rows=5,count=20)
-F.cuirass(.595,.762,"Green",off=.003,rows=8,count=20)
-for s in (1, -1):  # heart-shaped upper edge and the seams beside the clasps
-    q = np.linspace(0, 1, 9)
-    p, m = F.T.on(np.interp(q, [0, .35, .75, 1], [0.738, 0.777, 0.787, 0.775]), np.radians(np.interp(q, [0, .35, .75, 1], [2, 14, 40, 62])) * s, 0.0060)
-    F.add("bodice_edge", "torso", "Gold", *sweep(p, half_round(0.0085, 0.0042, 4), m))
-    p, m = F.T.on(np.linspace(0.760, 0.666, 8), np.radians(np.linspace(20, 15, 8)) * s, 0.0036)
-    F.add("bodice_seam", "torso", "Gold", *sweep(p, half_round(0.0050, 0.0026, 3), m))
+bodice(F, "Green", .595, .856,
+       [(0,.740),(10,.748),(28,.765),(45,.773),(62,.775),(85,.767),(150,.78),(180,.79)],
+       .766, .026, .058, "Lace", .010, lace=True)
+for s in (1,-1):
+    p,m = F.T.on(np.linspace(.754,.666,13),np.radians(np.linspace(23,15,13))*s,.001)
+    F.add("bodice_seam", "torso", "Gold", *sweep(p,half_round(.004,.002,3),m))
+    p,m = F.T.on(np.linspace(.825,.774,12),np.radians(np.linspace(8,55,12))*s,.001)
+    F.add("lace_strap","torso","Lace",*sweep(p,half_round(.006,.002,4),m))
 
 
 def clasp(c, n, w=0.0160, h=0.0095, region="torso", flat=True):
@@ -66,7 +68,7 @@ def clasp(c, n, w=0.0160, h=0.0095, region="torso", flat=True):
     n = unit(n)
     x = unit(np.cross(v3(0, 1, 0), n))
     y = np.cross(n, x)
-    a = np.linspace(0, 2 * np.pi, 12, endpoint=False)[:, None]
+    a = np.linspace(0, 2 * np.pi, 10, endpoint=False)[:, None]
     F.add("clasp_frame", region, "Gold", *sweep(c + x * np.cos(a) * w + y * np.sin(a) * h + n * 0.002, round_profile(4) * 0.0032, n, closed=True, crease=80))
     G = np.array([c + (x * np.cos(a) * w + y * np.sin(a) * h) * q + n * z for q, z in ((0.96, 0.001), (0.62, 0.0062), (0.01, 0.0082))])
     P = facing(grid_tris(G, wrap_u=True), np.broadcast_to(n, grid_tris(G, wrap_u=True).shape))
@@ -83,11 +85,11 @@ for y in (0.720, 0.682):
     clasp(p[0], m[0])
 top = np.sin(np.radians(np.linspace(6, 354, 37)) * 13) * 0.0042
 R = collar(F, [(.043,.044,.043,.882,-.009), (.039,.040,.041,.857,-.009),
-               (.044,.048,.043,.839,-.008), (.056,.061,.056,.818,-.007)],
+               (.044,.048,.043,.839,-.008), (.050,.059,.055,.828,-.007)],
            "Lace", trim=None, slit=1.5, count=23)
 p = R[0]
 F.add("collar_lace", "chest", "Lace", *sweep(p + v3(0, 1, 0) * (np.abs(np.sin(np.linspace(0, 11 * np.pi, 23))) * 0.008)[:, None], round_profile(4) * [0.0055, 0.0040], unit(p - v3(0, 0.873, -0.024)), crease=80))
-clasp(v3(0, 0.819, 0.0575), v3(0, 0.35, 1), 0.0145, 0.0195, "chest", flat=False)
+clasp(v3(0, 0.824, 0.0565), v3(0, 0.42, 1), 0.0110, 0.0145, "chest", flat=False)
 
 # ---------------------------------------------------------------- skirts, from inside to outside
 
@@ -102,17 +104,17 @@ def front(q, G=G):
     return np.stack([0 * p[:, 0], p[:, 1], p[:, 2] + 0.002], 1), np.broadcast_to(unit(v3(0, 0.28, 1)), p.shape).copy()
 
 
-sprig(F, front, [(0, .969), (0, .920), (0, .868)], leaves=7, size=0.0350, w=0.0095, region="gown:skirt", spread=40, mat="Thread")
+sprig(F, front, [(0, .969), (0, .920), (0, .868)], leaves=5, size=0.0350, w=0.0095, region="gown:skirt", spread=40, mat="Thread")
 for a in (42, 128, 232, 318):
     s = 1 if a < 180 else -1
-    sprig(F, on, [(u(a - 12 * s), .959), (u(a), .943), (u(a + 11 * s), .904)], leaves=6, size=0.0280, w=0.0080, region="gown:skirt", mat="Thread")
+    sprig(F, on, [(u(a - 12 * s), .959), (u(a), .943), (u(a + 11 * s), .904)], leaves=5, size=0.0280, w=0.0080, region="gown:skirt", mat="Thread")
 # Coat: open in front, its hem falls in a step to the longer back.
-A = np.linspace(7, 353, 45)
+A = np.linspace(7, 353, 33)
 AA = (A + 180) % 360 - 180
 low = np.interp(np.abs(AA), [0, 8, 44, 62, 90, 140, 180], [0.527, 0.527, 0.487, 0.410, 0.365, 0.290, 0.267])
 low = np.where(abs(AA)>90, .267+.098*(1+np.cos(np.radians(AA))), low)
 G = []
-for v in np.linspace(0, 1, 7):
+for v in np.linspace(0, 1, 6):
     y = 0.673 + (low - 0.673) * v
     rx, rz = section(y, 0.006 + 0.023 * v)
     w = 0.006 * v * np.cos(np.radians(AA) * 8)
@@ -125,8 +127,8 @@ for s in (1, -1):
     k = lambda x: x if s > 0 else 1 - x
     sprig(F, on, [(k(.052), .18), (k(.046), .55), (k(.058), .84)], leaves=8, size=0.0234, w=0.0064, region="gown:skirt", tip=False, mat="Thread")
     sprig(F, on, [(k(.060), .86), (k(.105), .84), (k(.150), .76)], leaves=5, size=0.0222, w=0.0064, region="gown:skirt", mat="Thread")
-    sprig(F, on, [(k(.190), .84), (k(.250), .86), (k(.300), .74)], leaves=6, size=0.0247, w=0.0069, region="gown:skirt", mat="Thread")
-    sprig(F, on, [(k(.350), .84), (k(.410), .86), (k(.450), .70)], leaves=6, size=0.0250, w=0.0072, region="gown:skirt", mat="Thread")
+    sprig(F, on, [(k(.190), .84), (k(.250), .86), (k(.300), .74)], leaves=5, size=0.0247, w=0.0069, region="gown:skirt", mat="Thread")
+    sprig(F, on, [(k(.350), .84), (k(.410), .86), (k(.450), .70)], leaves=5, size=0.0250, w=0.0072, region="gown:skirt", mat="Thread")
 
 # Shoulder cape with a golden hem over a mauve ruffle.
 # The cape hangs from the chest with the outer arc lifting partway
@@ -137,11 +139,11 @@ for v,(width,front_depth,back_depth,h) in enumerate([
         (.128,.071,.074,.825),(.140,.072,.078,.795),(.146,.071,.080,.779),
         (.150,.069,.081,.769)]):
     t = v/6
-    a = np.radians(np.linspace(52+20*min(3*t,1),308-20*min(3*t,1),33))
+    a = np.radians(np.linspace(52+20*min(3*t,1),308-20*min(3*t,1),25))
     c = np.cos(a)
     side = np.sin(a)
 
-    y = h + t*t*(.028*c - .008*c*c)
+    y = h - .052*(1-t)**.7*side**2 + t*t*(.028*c - .008*c*c)
     fold = .0025*np.sin(3*np.pi*t+2*c)*np.sin(np.pi*t)
     G.append(np.stack([(width+fold)*side,y,
                        (np.where(c>0,front_depth,back_depth)+fold)*c-.009],-1))
@@ -150,19 +152,19 @@ F.cloth("mantle","capelet","Green",G,.005,80,(0,.735,-.009),("Gold","lbr",.010,.
 on = on_grid(G, (0, 0.72, -0.012))
 for s in (1, -1):
     k = lambda x: x if s > 0 else 1 - x
-    sprig(F, on, [(k(.025), .80), (k(.090), .86), (k(.150), .78)], leaves=6, size=0.019, w=0.005, spread=38, mat="Thread")
-    sprig(F, on, [(k(.340), .80), (k(.260), .86), (k(.185), .78)], leaves=7, size=0.020, w=0.005, spread=38, mat="Thread")
+    sprig(F, on, [(k(.025), .80), (k(.090), .86), (k(.150), .78)], leaves=5, size=0.019, w=0.005, spread=38, mat="Thread")
+    sprig(F, on, [(k(.340), .80), (k(.260), .86), (k(.185), .78)], leaves=5, size=0.020, w=0.005, spread=38, mat="Thread")
 def frill(a):
     c = np.cos(np.radians(a))
     return ((.140+0*c,.066-.012*c,.783+.025*c-.008*c*c),
             (.159+0*c,.075-.012*c,.737+.028*c-.008*c*c))
 
 ruffle(F, "ruffle_top", "capelet", "Mauve", 72, 288, frill,
-       waves=12, depth=.005, drop=.003, nu=49, nv=3, center=(0,.74,-.008))
+       waves=12, depth=.005, drop=.003, nu=37, nv=3, center=(0,.74,-.008))
 
 # ---------------------------------------------------------------- arms
 for s in (1, -1):
-    bell_sleeve(F, s, mat="Green", r=(0.020, 0.023, 0.031, 0.041), to=0.76, sag=0.012, cuff=("Gold", 0.010, 0.004), inner="Lace", lining=.065, tris=400)
+    bell_sleeve(F, s, mat="Green", r=(0.026, 0.025, 0.031, 0.041), to=0.76, sag=0.012, cuff=("Gold", 0.010, 0.004), inner="Lace", lining=.065, tris=302)
     F.arm(s, "Skin", r=(0.012, 0.013, 0.017, 0.016), wrinkles=0, tris=140, to=0.90, uv=0.004)
     el, wr, fa, out, side = F.forearm_frame(s)
     a = np.linspace(0, 2 * np.pi, 15, endpoint=False)[:, None]
@@ -186,7 +188,9 @@ for part in F.M.parts:
     if part["name"]=="sleeve" and part["mat"]=="Skin":
         part["name"]="inner_arm"
 leave_away(F,"inner_arm",lambda p:p[:,1]>.660)
-leave_away(F,"sleeve",lambda p:p[:,1]>.767)
+for s in (1,-1):
+    bare_arm(F,s,r=(.025,.015,.013,.011),neck=(.037,.820,-.008),slope=(.022,.016),to=.13,tris=232)
+    drop_sleeve(F,s,'Green','Gold',.042,.027)
 
 # The left hand is open, the right one holds the ring of the lantern.
 keep = F.bones["weapon"], F.table["weapon"]
@@ -194,7 +198,7 @@ el, wr, fa = F.forearm_frame(1)[:3]
 z = unit(fa + v3(-.42,0,0))
 y = unit(v3(-0.75, 0.1, 0.65) - z * (v3(-0.75, 0.1, 0.65) @ z))
 F.bones["weapon"] = (wr, np.stack([np.cross(y, z), y, z], 1))
-open_hand(F, 1, "Skin", 0.69, tris=640, nails="Dark")
+open_hand(F, 1, "Skin", 0.69, tris=498, nails="Dark")
 F.bones["weapon"] = keep[0]
 ring_hand(F)
 hanging_lantern(F, F.j("hand_r") + v3(0, 0.0, 0.0), axis=(1, 0, 0))

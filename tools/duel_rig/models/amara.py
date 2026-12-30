@@ -1,5 +1,7 @@
 """Amara, the sorceress of the stars: wine-red waves down to the hip, golden crescent, violet robe with a star panel, spell book, a star of light."""
 from parts import *
+from parts_dancer import bare_arm
+from parts_bodice import bodice, drop_sleeve
 from parts_magic import crescent, open_hand, scroll, spell_book, star8
 from parts_robe import gown_chains
 from parts_body_amara import gown, leg, sleeve, drape
@@ -9,7 +11,7 @@ SKELETON = {
     "shoulder": (0.090, 0.798, -0.005), "elbow": (0.158, 0.669, -0.048), "hand": (0.258, 0.543, 0.035),
     "elbow_r": (-0.142, 0.666, -0.027), "hand_r": (-0.247, 0.508, 0.034),
     "neck": (0, 0.928, -0.010), "waist": 0.665,
-    "skirt": {"follow": 1.0, "swing": 1.0},
+    "skirt": {"follow": 1.0, "swing": 0.32},
     # The light floats above the open right hand, the book is held at its edge by the left.
     "weapon": {"hand": "r", "way": (0.12, 0.97, 0.19), "edge": (-0.55, -0.10, 1), "tip": 0.095, "base": 0.045},
     "shield": {"hand": "l", "out": (0.10, 0, 1), "face": 0.020},
@@ -39,9 +41,18 @@ F.trunk([
     (.758,.072,.081,.058), (.778,.077,.087,.061), (.793,.080,.083,.063),
     (.813,.083,.067,.062), (.828,.079,.051,.056), (.850,.044,.035,.043)
 ], power=2.12)
-F.cuirass(.630, .850, "Robe", rows=16, count=20)
-p, n = F.T.on(np.linspace(0.826, 0.700, 17), np.zeros(17), 0.0016)
-F.add("piping", "torso", "Gold", *sweep(p, half_round(0.010, 0.0035, 5), n))
+bodice(F, "Robe", .630, .851,
+       [(0,.759),(10,.769),(21,.777),(36,.782),(55,.780),(75,.771),(115,.775),(180,.790)],
+       .776, .027, .058, "Gold", .008)
+# Gold scrolls rise from the waistband along the outer seams.
+for side in (-1,1):
+    for path in ([(34,.699),(44,.720),(50,.743),(45,.760),(33,.763),(27,.754),(30,.745)],
+                 [(12,.724),(14,.743),(20,.754),(27,.754)]):
+        a,y = spline(np.array(path),np.linspace(0,1,10)).T
+        p,n = F.T.on(y, np.radians(a)*side, .001)
+        F.add("scroll_front", "torso", "Gold", *sweep(p,half_round(.004,.0025,3),n))
+c,n = F.T.on(np.array([.737]), np.zeros(1), .004)
+star8(F, c[0], n[0], v3(0,1,0), .018, .74, .004, .32, wide=.84)
 # Rolled edges with a continuous, recessed channel.
 a = np.arange(32)*np.pi/16
 rings = [F.T.at(y, a) + off*np.stack([np.sin(a),0*a,np.cos(a)],1)
@@ -60,7 +71,7 @@ COL = np.array([np.stack([x * np.sin(a), y - t * near(34) ** 1.4 - b * near(62) 
                 for x, f, r, y, t, b, z in ((.044, .044, .042, .901, .009, 0, -.002),
                                             (.043, .044, .042, .877, .004, 0, -.002),
                                             (.049, .049, .047, .853, .002, .006, -.002),
-                                            (.069, .075, .060, .831, 0, .023, -.002))])
+                                            (.060, .068, .056, .839, 0, .017, -.002))])
 # Raise the nape and cut the front below the chin.
 COL[:3,:,1] -= np.array([.012,.007,.002])[:,None]*np.cos(a)
 F.cloth("collar", "chest", "Panel", COL, 0.005, 75, (0, 0.86, -0.02))
@@ -80,7 +91,7 @@ p, n = on_collar(np.array([[0.0, 0.53]]))
 star8(F, p[0], n[0], v3(0, 1, 0), 0.0210, 0.72, 0.0024, 0.32, region="chest", wide=0.9)
 for s in (1, -1):
     for path in (((14, .74), (26, .56), (40, .44), (54, .50), (55, .68), (46, .70), (44, .60)), ((22, .36), (34, .30), (40, .42), (33, .52)), ((62, .72), (76, .52), (92, .40), (104, .50), (100, .68), (92, .62)), ((70, .34), (82, .30), (90, .38))):
-        scroll(F, on_collar, [(x * s, y) for x, y in path], w=0.0056, h=0.0030, steps=8)
+        scroll(F, on_collar, [(x * s, y) for x, y in path], w=0.0056, h=0.0030, steps=7)
 
 on = gown(F)
 c, n = on(0, 0.445)
@@ -94,8 +105,10 @@ for s in (1, -1):  # two arcs that meet in the middle above the hem
 # ---------------------------------------------------------------- arms
 for s in (1, -1):
     sleeve(F, s)
-open_hand(F, -1, "Skin", 0.93, tris=1150, curl=.83)
-F.fist(1, "Skin", 0.82, uv=0.004, tris=800, tint=(0.72, 0.56, 0.50))
+    bare_arm(F,s,r=(.027,.022,.018,.012),neck=(.042,.817,-.008),slope=(.020,.016),to=.17,tris=244)
+    drop_sleeve(F,s,"Robe","Gold",.033,.034)
+open_hand(F, -1, "Skin", 0.93, tris=916, curl=.83)
+F.fist(1, "Skin", 0.82, uv=0.004, tris=676, tint=(0.72, 0.56, 0.50))
 star8(F, F.wp((0, 0.108, 0.054)), F.bones["weapon"][1][:, 0], F.bones["weapon"][1][:, 1], 0.050, 0.72, 0.0150, 0.30, "Light", "weapon", "light", both=True)
 star8(F, F.wp((0, 0.108, 0.054)), F.bones["weapon"][1][:, 2], F.bones["weapon"][1][:, 1], 0.044, 0.72, 0.0130, 0.30, "Light", "weapon", "light", both=True)
 _, S = F.bones["shield"]

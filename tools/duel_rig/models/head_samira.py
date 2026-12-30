@@ -58,7 +58,34 @@ def head(F, H):
     target = np.interp(lateral,[0,8,16,22,28,34,40,46,53],[108,109,113,116,121,128,137,148,161])
     mix = np.interp(height,[160,177,187,202,212],[0,.65,1,1,0])*np.clip((167-depth)/17,0,1)
     pos[...,2] += (depth-target)*scale*mix
-    face['N'] = corner_normals(pos,100)
+    # A broad, continuous cheek plane from lower lid to jaw. Retain
+    # the nose ridge, lips, silhouette and side profile.
+    x = pos[...,0]/scale
+    front = np.clip((168-depth)/23,0,1)
+    cheek = np.interp(height,[194,207,225,242,257,270],[0,.47,1,1,.74,0])
+    cheek *= np.interp(lateral,[0,8,16,24,36,49],[0,.06,.67,1,.79,0])
+    base = np.interp(height,[194,208,219,229,241,250,262,270],[110,108,106,105,104,106,110,112])
+    pos[...,2] += (depth-base-.018*x*x)*scale*front*cheek*.72
+    # Stylised diffuse normals avoid the cel terminator cutting across
+    # the smile and down the middle of the chin under side lighting.
+    normal = corner_normals(pos,100)
+    ny = np.interp(height,[150,190,210,230,252,267,275],[.17,.03,0,-.03,-.12,-.27,-.65])
+    soft = unit(np.stack((x/55,ny,np.ones_like(x)),axis=-1))
+    bridge = np.exp(-(x/8)**2-((height-221)/10)**2)
+    mix = front*np.interp(height,[144,176,205,224,240,259,275],[0,.64,.78,.82,.87,.88,.77])
+    width = np.interp(height,[200,220,230,241,251,262,268,274,275],[54,51,47,40,32,24,18,7,1])
+    mix *= np.interp(lateral/width,[0,.56,.82,1],[1,1,.86,.25])
+    face['N'] = unit(normal+(soft-normal)*(mix*(1-.44*bridge))[...,None])
+    # Ease the outer tilt of the eyes on the mesh across all four
+    # expressions, retaining the alignment at the nose and hairline.
+    eye = np.interp(height,[148,170,185,196,202,216],[0,.8,1,1,1,0])
+    tilt = np.interp(lateral,[0,10,19,27,38,45,55],[0,6,3,0,-4,-6,0])
+    face['uv'][...,1] += eye*front*tilt/1024
+    # Lift the inner brow line a little on the high forehead.
+    brow = np.interp(height,[138,162,179,188],[0,1,.62,0])
+    face['uv'][...,1] += brow*front*np.interp(lateral,[0,12,28,45],[0,3,0,-2])/1024
+    smile = np.interp(height,[227,236,245,252,265],[0,.8,1,1,0])
+    face['uv'][...,1] += smile*front*np.interp(x,[-30,-19,0,23,32],[0,-2,1.5,-.5,0])/1024
     # Remove the painted fringe where the solid curls meet the brow. On
     # the hurt tile the right brow is partly covered, borrow the left arch.
     y,x = np.mgrid[0:500,-192:192]

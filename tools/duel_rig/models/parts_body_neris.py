@@ -17,7 +17,7 @@ def depth_factor(a,y):
 
 def petticoat(F):
     # Continuous lined skirt. Cluster stations around the knee bend.
-    a = np.linspace(0,2*np.pi,49)
+    a = np.linspace(0,2*np.pi,33)
     rows = []
     for h in [.670,.592,.514,.448,.395,.342,.287,.232,.180,.126]:
         v = (.670-h)/.544
@@ -34,7 +34,7 @@ def petticoat(F):
                 (10,67,.444,.385),(46,109,.338,.293),
                 (86,148,.269,.236),(125,181,.222,.206)]):
             rows = []
-            u = np.linspace(0,1,8)
+            u = np.linspace(0,1,6)
             for v in np.linspace(0,1,4):
                 angle = start+(end-start)*u+v*(8-2*i)*(1-u)
                 y = (.592-.037*i)*(1-v)+v*(high+(low-high)*u**.65)
@@ -154,6 +154,6 @@ def ring_hand(F):
         bore = .0084-np.hypot(q[...,0],radial)
         return np.maximum(shape*scale,bore), creases
 
-    P,N = field_mesh(lambda p: field(p)[0], centre-.069, centre+.069, .0016, 1580)
+    P,N = field_mesh(lambda p: field(p)[0], centre-.069, centre+.069, .0016, 1120)
     color = 1-field(P)[1][...,None]*np.array([.28,.44,.50])
     F.add("fist","hand","Skin",P,N,np.full(P.shape[:2]+(2,),.004),color,side="r",ao=.9)

@@ -115,7 +115,7 @@ def gown(F):
     for h,w,f,b,p,d in rows:
         a0 = np.arcsin(p/w)
         # Six box pleats, folded back beneath their raised lips.
-        u = np.linspace(0,6,97)
+        u = np.linspace(0,6,61)
         phase = u % 1
         lip = np.interp(phase,[0,.125,.25,.5,.75,.875,1],[0,.02,.55,1,.55,.02,0])
         roll = np.interp(phase,[0,.125,.25,.375,.625,.75,.875,1],
@@ -128,7 +128,7 @@ def gown(F):
         z = (np.where(np.cos(a)>0,f,b)+d*lip)*np.sign(np.cos(a))*abs(np.cos(a))**exponent
         # The weight of the tome presses one fold in at the left hip.
         tuck = np.clip(1-abs(h-.455)/.12,0,1)*np.clip((x-.065)/.035,0,1)
-        x -= .031*tuck*np.clip((z+.048)/.055,0,1)*np.clip((.103-z)/.026,0,1)
+        x -= .018*tuck*np.clip((z+.048)/.055,0,1)*np.clip((.103-z)/.026,0,1)
         skirt.append(np.stack([x, h+rise, z],1))
         # Join the front to the exact same vertices as the side pleats.
         x = np.r_[-p, np.linspace(-p+.013,p-.013,9), p]

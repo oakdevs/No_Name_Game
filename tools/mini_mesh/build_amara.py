@@ -1,10 +1,12 @@
 """Board miniature of Amara, the sorceress: heavy wine-red curls, purple gown, star crystal and closed book."""
 from kit import *
+from bodice import bodice, sleeve
 
 PAINTS = {
-    "skin": ("Skin", "#dba986"), "lip": ("Skin", "#a04a52"),
-    "hair": ("Hair", "#a34a7c"), "hair_dark": ("Hair", "#803663"), "hair_light": ("Hair", "#bd6896"),
-    "violet": ("Cloth", "#9c5ca4"), "violet_dark": ("Cloth", "#7a4a8c"), "dark": ("Cloth", "#2c1636"),
+    "skin_shadow": ("Skin", "#985230"),
+    "skin": ("Skin", "#d88351"), "lip": ("Skin", "#a04a52"),
+    "hair": ("Hair", "#862b58"), "hair_dark": ("Hair", "#541639"), "hair_light": ("Hair", "#c05179"),
+    "violet": ("Cloth", "#803b91"), "violet_dark": ("Cloth", "#582568"), "dark": ("Cloth", "#2c1636"),
     "white": ("Cloth", "#ffffff"), "iris": ("Cloth", "#9a5ae0"), "paper": ("Cloth", "#f3e6c8"),
     "gold": ("Metal", "#f4cc68"),
 }
@@ -22,20 +24,25 @@ for outline in ([(0, 0.262), (0.009, 0.293), (0, 0.330), (-0.009, 0.293)], [(-0.
     f.decal("gown_star", "gold", outline, "gown", 0.007)
 moon = [(np.cos(a) * 0.024, np.sin(a) * 0.024) for a in np.radians(np.linspace(87, 327, 8))] + [(0.009 + np.cos(a) * 0.016, 0.0045 + np.sin(a) * 0.016) for a in np.radians(np.linspace(302, 112, 6))]
 f.emblem("gown_moon", "gold", [(x, 0.226 + y) for x, y in moon], "gown")
-f.rings("bodice", ["violet_dark", "violet_dark", "violet", "violet"], [
-    (0.490, 0.088, 0.076), (0.545, 0.100, 0.088), (0.600, 0.112, 0.092), (0.640, 0.108, 0.076), (0.672, 0.054, 0.048),
-], n=12, hide="ab")
-stripe(f, "gold", [(0, 0.505), (0, 0.545), (0, 0.600), (0, 0.640)], "bodice", 0.006)
+# Gold bound sweetheart neckline above a star-embroidered panel.
+bodice(f, (490, 88, 76), "violet", "violet_dark", "gold", [
+    (0, 577, 134), (12, 590, 149), (58, 609, 157), (103, 602, 131),
+    (124, 591, 63), (109, 593, -23), (75, 596, -66), (42, 596, -78), (0, 596, -85),
+])
 with f.both_sides():
-    f.decal("neckline", "gold", [(0.0, 0.628), (0.0, 0.612), (0.062, 0.655), (0.052, 0.663)], "bodice", 0.006)
-f.rings("collar", ["violet_dark", "gold"], [(0.652, 0.058, 0.052), (0.712, 0.062, 0.058), (0.728, 0.066, 0.062)], n=10, hide="ab")
-f.gem("collar_star", "gold", (0, 0.690, 0.056), (0, 1, 0), 0.014, 0.050, n=4)
-belt(f, "gold", y=0.500, rx=0.098, rz=0.086, high=0.030)
-for axis, tall in (((0, 1, 0), 0.112), ((1, 0, 0), 0.104), ((1, 1, 0), 0.070), ((-1, 1, 0), 0.070)):
-    f.gem("belt_star", "gold", (0, 0.500, 0.090), axis, 0.017, tall, n=4)
+    stripe(f, "gold", [(0.036, 0.505), (0.047, 0.540), (0.058, 0.555), (0.069, 0.566), (0.085, 0.590)], "bodice", 0.004, 0.008)
+    f.decal("leaf", "gold", [(0.029, 0.564), (0.038, 0.581), (0.061, 0.589), (0.052, 0.575)], "bodice", 0.007)
+for axis, h in (((0, 1, 0), 0.043), ((1, 0, 0), 0.041), ((1, 1, 0), 0.030), ((-1, 1, 0), 0.030)):
+    f.gem("bodice_star", "gold", (0, 0.558, 0.132), axis, 0.010, h, n=4)
+f.rings("collar", ["gold", "violet_dark", "gold"], [(0.661, 0.066, 0.084), (0.671, 0.062, 0.071), (0.714, 0.062, 0.058), (0.728, 0.066, 0.062)], n=10, hide="ab")
+for axis, h in (((0, 1, -0.3), 0.056), ((1, 0, 0), 0.045)):
+    f.gem("collar_star", "gold", (0, 0.687, 0.073), axis, 0.012, h, n=4)
+belt(f, "gold", y=0.500, rx=0.102, rz=0.095, high=0.030)
+for axis, tall in (((0, 1, 0), 0.086), ((1, 0, 0), 0.104), ((1, 1, 0), 0.070), ((-1, 1, 0), 0.070)):
+    f.gem("belt_star", "gold", (0, 0.500, 0.102), axis, 0.017, tall, n=4)
 
 # the star floats above the open right hand
-arm(f, "violet", [(-0.100, 0.622, 0.0), (-0.175, 0.545, 0.010), (-0.200, 0.530, 0.050)], [0.046, 0.048, 0.044])
+sleeve(f, (-0.100, 0.622, 0.0), (-0.175, 0.545, 0.010), (-0.200, 0.530, 0.050), "violet", "gold")
 bell_sleeve(f, "violet", "gold", (-0.184, 0.532, 0.015), (-0.228, 0.590, 0.110), 0.046, 0.066, 0.190, "violet_dark")
 arm(f, "skin", [(-0.212, 0.565, 0.080), (-0.240, 0.612, 0.134)], [0.026, 0.024], n=6)
 palm(f, "skin", (-0.250, 0.630, 0.160), (-0.45, 0.10, 0.75), side=-1)
@@ -44,7 +51,7 @@ with f.at((-0.272, 0.752, 0.185), turned(y=-18)):
         f.gem("star", "Star", (0, 0, 0), axis, thick, tall, n=4)
 
 # closed book under the left arm
-arm(f, "violet", [(0.100, 0.622, 0.0), (0.178, 0.520, -0.005), (0.196, 0.480, 0.030)], [0.046, 0.050, 0.046])
+sleeve(f, (0.100, 0.622, 0.0), (0.178, 0.520, -0.005), (0.196, 0.480, 0.030), "violet", "gold")
 bell_sleeve(f, "violet", "gold", (0.186, 0.505, -0.005), (0.206, 0.420, 0.085), 0.048, 0.066, 0.130, "violet_dark")
 fist(f, "skin", (0.204, 0.392, 0.112), (0.1, 0.3, 1), 1, 0.92, out=(0.4, -1, 0))
 with f.at((0.166, 0.480, 0.140), turned(x=-6, y=24, z=8)):

@@ -1,7 +1,8 @@
 """Samira, the sun dancer: plum curls with a tail of tied tufts, golden suns, a halter top and skirt panels with golden scrolls, sabre."""
 from parts import *
+from parts_bodice import bodice
 from parts_body_samira import leg, sleeve, sabre_hand
-from parts_dancer import RIDGE, bare_arm, coins, halter, print_on, printed_cloth, sabre, sun
+from parts_dancer import RIDGE, bare_arm, coins, print_on, printed_cloth, sabre, sun
 from parts_magic import open_hand
 from parts_robe import collar, gown_chains, panel
 from parts_witch import chain_of
@@ -62,13 +63,11 @@ F.trunk([
     (.673,.045,.044,.041), (.701,.046,.048,.044), (.731,.053,.058,.047),
     (.762,.061,.071,.051), (.783,.062,.062,.054), (.800,.060,.046,.052),
     (.818,.050,.034,.049), (.835,.032,.021,.041), (.855,.026,.016,.039)])
-F.cuirass(.731,.833,"Skin",rows=5,count=16)
-halter(F, front=((.831,.029),(.810,.040),(.780,.054),(.750,.066)),
-       back=((.831,.030),(.806,.043),(.778,.055),(.750,.066)), rows=7,nu=13)
-# Replace the two open halter edges with closed bindings on the shoulders.
-F.M.parts[:] = [p for p in F.M.parts if p["name"] != "top_trim"]
-for name in ("top","top_low"):
-    print_on(F,name,lambda p: maps["top"](p*[1.32,1.18]-[0,.145]),where=lambda c:c[:,2]>.005)
+bodice(F, "Cloth", .585, .837,
+       [(0,.730),(6,.744),(15,.765),(28,.788),(45,.810),(55,.818),(66,.793),(78,.755),
+        (95,.737),(116,.747),(138,.776),(165,.801),(180,.807)],
+       .761, .024, .053, "Gold", .006, rows=14, name="top")
+print_on(F,"top",lambda p: maps["top"](p*[1.32,1.18]-[0,.145]),where=lambda c:c[:,2]>.005)
 G = collar(F, [(0.033, 0.033, 0.033, 0.871, 0.001), (0.034, 0.034, 0.034, 0.851, 0.000), (0.041, 0.041, 0.041, 0.826, -0.005)], "Cloth", trim=("Gold", 0.0085, 0.0046), slit=2.5, count=27, deep=0.013)
 F.add("collar_foot", "chest", "Gold", *sweep(G[-1] + unit((G[-1] - G[-1].mean(0)) * [1, 0, 1]) * 0.0010, RIDGE * [0.0056, 0.0056], unit((G[-1] - G[-1].mean(0)) * [1, 0, 1])))
 for s in (1, -1):  # a curl on each side of the opening
@@ -76,7 +75,7 @@ for s in (1, -1):  # a curl on each side of the opening
     us = [0.035, 0.075, 0.105, 0.085, 0.060]
     p = np.array([m(u if s > 0 else 1 - u, v) for u, v in zip(us, (0.62, 0.64, 0.40, 0.22, 0.36))])
     F.add("collar_curl", "chest", "Gold", *sweep(spline(p, np.linspace(0, 1, 9)), half_round(0.0042, 0.0026, 3), unit((p.mean(0) - G.mean((0, 1))) * [1, 0, 1])))
-for x, y, w, h in ((0.0, 0.7920, 0.0074, 0.0115), (0.0210, 0.8010, 0.0055, 0.0080), (-0.0210, 0.8010, 0.0055, 0.0080)):
+for x, y, w, h in ((0.0, 0.7350, 0.0068, 0.0095), (0.0235, 0.8100, 0.0055, 0.0080), (-0.0235, 0.8100, 0.0055, 0.0080)):
     a = np.linspace(-1.2, 1.2, 60)
     p, nn = F.T.on(np.full(60, y), a, 0.0048)
     i = int(np.abs(p[:, 0] - x).argmin())
@@ -128,7 +127,7 @@ for z, nm in ((1,"panel"),(-1,"panel_back")):
 # ---------------------------------------------------------------- arms
 for s in (1, -1):
     # The deltoid fills the armhole independently of the rotating humerus.
-    a = np.arange(24)*np.pi/12
+    a = np.arange(18)*np.pi/9
     def ring(x,y,r,d,lean):
         return .001*np.stack([s*(x-lean*np.cos(a)), y+r*np.cos(a), -7+d*np.sin(a)],-1)
     cap = np.array([ring(*v) for v in [(32,786,52,45,9),(51,788,49,42,10),
@@ -138,9 +137,8 @@ for s in (1, -1):
     P = P[np.linalg.norm(np.cross(P[:,1]-P[:,0],P[:,2]-P[:,0]),axis=1)>1e-10]
     P = facing(P,P-v3(.050*s,.79,-.007))
     F.add("deltoid","chest","Skin",P,corner_normals(P,85),np.full(P.shape[:2]+(2,),.004))
-    rim = ring(54,788,51,45,10)
-    F.add("armhole","chest","Gold",*sweep(rim,round_profile(6)*.0048,
-          v3(s,0,0),closed=True,crease=80))
+    p,n = F.T.on(np.array([.811,.819,.827,.832]),np.radians([46,47,51,54])*s,.002)
+    F.add("halter_strap","chest","Gold",*sweep(p,half_round(.006,.003,3),n))
     bare_arm(F,s,r=(.025,.019,.021,.015),neck=(.080,.801,-.008),slope=(.012,.012),to=.82,tris=350)
     sleeve(F,s)
 sabre_hand(F)

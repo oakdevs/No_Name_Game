@@ -1,10 +1,12 @@
 """Board miniature of Neris, the witch: tilted green hat with a bird skull, looped hair, lantern with a green flame."""
 from kit import *
+from bodice import bodice, sleeve
 
 PAINTS = {
+    "skin_shadow": ("Skin", "#bc807b"),
     "skin": ("Skin", "#f3d6c4"), "lip": ("Skin", "#b8656a"),
     "hair": ("Hair", "#afc4c1"), "hair_dark": ("Hair", "#869f9f"), "hair_light": ("Hair", "#d6e2dd"),
-    "green": ("Cloth", "#48705a"), "green_dark": ("Cloth", "#335244"), "olive": ("Cloth", "#a9a644"), "lace": ("Cloth", "#7f6168"), "black": ("Cloth", "#3f373c"), "dark": ("Cloth", "#1c2024"),
+    "green": ("Cloth", "#405232"), "green_dark": ("Cloth", "#203b30"), "olive": ("Cloth", "#a9a644"), "lace": ("Cloth", "#684650"), "black": ("Cloth", "#372432"), "dark": ("Cloth", "#1c2024"),
     "white": ("Cloth", "#ffffff"), "iris": ("Cloth", "#5cc046"), "bone": ("Cloth", "#f1e8d0"), "leaf": ("Cloth", "#8ab84a"), "lavender": ("Cloth", "#a583d6"),
     "gold": ("Metal", "#ecca78"), "amber": ("Metal", "#ffb648"),
 }
@@ -28,15 +30,25 @@ f.decal("opening", "green_dark", [(-0.040, 0.292), (0.040, 0.292), (0.040, 0.325
 f.decal("opening", "green_dark", [(-0.040, 0.325), (0.040, 0.325), (0.012, 0.420), (-0.012, 0.420)], "overskirt", 0.006)
 for sx in (-1, 1):
     stripe(f, "olive", [(sx * 0.043, 0.293), (sx * 0.041, 0.325), (sx * 0.015, 0.420), (sx * 0.006, 0.498)], "overskirt", 0.006, 0.008)
-f.rings("bodice", ["green_dark", "green_dark", "green", "green"], [(0.490, 0.086, 0.074), (0.550, 0.098, 0.086), (0.605, 0.110, 0.090), (0.640, 0.104, 0.074), (0.676, 0.052, 0.046)], n=12, hide="ab")
-f.rings("capelet", ["olive", "green", "green"], [(0.572, 0.168, 0.124, 0, -0.004), (0.590, 0.164, 0.120, 0, -0.004), (0.645, 0.122, 0.088, 0, -0.002), (0.682, 0.060, 0.054)], n=12, fold=[0.03, 0.03, 0.0, 0.0], hide="ab")
-f.rings("collar", ["black", "black"], [(0.664, 0.056, 0.050), (0.712, 0.060, 0.056), (0.730, 0.074, 0.070)], n=10, fold=[0, 0, 0.06], hide="ab")
-for y, z, s in ((0.650, 0.092, 1.2), (0.552, 0.092, 0.9), (0.500, 0.082, 0.9)):
+# Dark scalloped lace along the dipped velvet bodice.
+rim = bodice(f, (490, 86, 74), "green", "green_dark", "black", [
+    (0, 571, 137), (13, 584, 152), (56, 604, 158), (102, 612, 124),
+    (121, 601, 62), (108, 593, -20), (74, 591, -65), (40, 587, -77), (0, 583, -82),
+], trim=14)
+with f.both_sides():
+    for a, b in zip(rim[:4], rim[1:5]):
+        for t in (0.25, 0.75):
+            p = (1-t)*a + t*b
+            f.gem("lace", "lace", p, (0, 1, -0.5), 0.009, 0.018, n=5)
+    stripe(f, "black", [(0.010, 0.669), (0.042, 0.653), (0.068, 0.637), (0.086, 0.624), (0.096, 0.607)], "bodice", 0.005, 0.008)
+    stripe(f, "olive", [(0.018, 0.500), (0.030, 0.542), (0.035, 0.553), (0.045, 0.570), (0.055, 0.586)], "bodice", 0.005)
+f.rings("collar", "black", [(0.663, 0.060, 0.056), (0.712, 0.060, 0.056), (0.730, 0.074, 0.070)], n=10, fold=[0, 0, 0.06], hide="ab")
+for y, z, s in ((0.670, 0.066, 1.1), (0.562, 0.145, 0.8), (0.514, 0.091, 0.8)):
     f.gem("clasp", "gold", (0, y, z), (0, 1, 0) if s > 1 else (1, 0, 0), 0.020 * s, 0.066 * s, n=6)
     f.stud("clasp_gem", "amber", (0, y, z + 0.013 * s), (0, 0.1, 1), 0.014 * s, 0.014, n=5)
 
 lamp_hand = np.array([-0.250, 0.556, 0.140])
-arm(f, "green", [(-0.098, 0.620, 0.0), (-0.178, 0.530, 0.010), (-0.200, 0.515, 0.050)], [0.044, 0.048, 0.046])
+sleeve(f, (-0.098, 0.620, 0.0), (-0.178, 0.530, 0.010), (-0.200, 0.515, 0.050), "green", "black")
 bell_sleeve(f, "green", "olive", (-0.186, 0.520, 0.015), (-0.232, 0.540, 0.102), 0.048, 0.064, 0.150, "black")
 fist(f, "skin", lamp_hand, (1, 0, 0.15), -1, 0.98, out=(0, 0.2, 1))
 with f.at(lamp_hand + (-0.004, -0.152, 0.004), turned(y=15)):
@@ -52,7 +64,7 @@ with f.at(lamp_hand + (-0.004, -0.152, 0.004), turned(y=15)):
         a = 2 * np.pi * (k + 0.5) / 6
         x, z = 0.050 * np.cos(a), 0.050 * np.sin(a)
         f.tube("lamp_post", "gold", [(x, -0.064, z), (x, 0.048, z)], [0.0085, 0.0085], n=4, hide="ab")
-arm(f, "green", [(0.098, 0.620, 0.0), (0.172, 0.520, 0.0), (0.190, 0.470, 0.012)], [0.044, 0.050, 0.050])
+sleeve(f, (0.098, 0.620, 0.0), (0.172, 0.520, 0.0), (0.190, 0.470, 0.012), "green", "black")
 bell_sleeve(f, "green", "olive", (0.180, 0.500, 0.002), (0.216, 0.395, 0.040), 0.050, 0.066, 0.020, "black")
 fist(f, "skin", (0.224, 0.350, 0.050), (0, 0.3, 1), 1, 0.90, out=(0.3, -1, 0.2))
 
@@ -62,7 +74,7 @@ with in_head(f):
     f.decal("mole", "dark", oval(0.076, -0.058, 0.0045, 0.0045, 5), "head", 0.003)
     hair_cap(f, "hair_dark", grow=0.014, top=0.170)
     strands(f, ["hair", "hair_light"], [
-        (-38, -50, -2, 0.044), (-14, -20, 12, 0.042), (12, 10, 8, 0.042), (38, 44, 4, 0.042), 
+        (-38, -50, -2, 0.044), (-14, -20, 12, 0.042), (12, 10, 8, 0.042), (38, 44, 4, 0.042),
     ], size=(0.174, 0.176, 0.166), start=42)
     strands(f, ["hair_light", "hair"], [
         (-68, -78, -42, 0.050, 0.12), (68, 78, -44, 0.050, 0.12), (115, 115, -36, 0.060), (155, 155, -40, 0.062), (205, 205, -40, 0.062), (245, 245, -36, 0.060),
